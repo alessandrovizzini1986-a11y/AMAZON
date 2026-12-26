@@ -41,7 +41,7 @@ export default async function AreaCPage() {
       <PageHeader
         pagina="/carburante-telepass/area-c"
         title="Area C"
-        subtitle="Quante volte entriamo nell'Area C di Milano, quanto costa e quali targhe sono da sistemare sul portale Telepass."
+        subtitle="Quante volte entriamo nell'Area C di Milano, quanto costa e quali targhe sono da sistemare."
       />
       <div className="flex flex-col gap-6">
         <SintesiAreaC puoCaricare={canEdit} mesi={mesiAreaC} targhe={targhe} scarico={controllo && ultimo ? { daSistemare: controllo.voci.length, aPosto: controllo.inFlottaAttive, il: ultimo.caricatoIl.toISOString() } : null} />

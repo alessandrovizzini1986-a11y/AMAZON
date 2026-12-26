@@ -4,7 +4,7 @@ import { assertCan } from "@/lib/rbac";
 import { db } from "@/lib/db";
 import { getConfigStringArray } from "@/lib/config";
 import { BadgeDato } from "@/components/BadgeDato";
-import { PageHeader, SourceNote } from "@/components/ui";
+import { PageHeader } from "@/components/ui";
 import { fmtEurInt, fmtNum } from "@/lib/format";
 import { Quota, fmtQuota, quota } from "@/components/Quota";
 import { StationFilter } from "./StationFilter";
@@ -18,7 +18,7 @@ import { sezioneCosti } from "@/lib/flotta/costiMese";
 import { STATI_FUORI_FLOTTA } from "@/domain/flotta/stati";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Situazione per stazione — FleetDSP" };
+export const metadata = { title: "Situazione per station — FleetDSP" };
 
 // colori fissi dei due appalti, usati in barre e legenda
 const COLOR_AMAZON = "#1f5fa8";
@@ -29,7 +29,7 @@ type StationRow = { stationId: string; code: string; name: string; veicoli: numb
 function Kpi({ label, value, note, href, k }: { label: string; value: string; note: string; href: string; k: string }) {
   return (
     <Link href={href} className="card block p-4 transition-colors hover:border-brand md:p-[22px]">
-      <div className="text-[13px] font-medium text-ink-muted md:text-sm">{label}<Guida cosa={SPIEGAZIONI[k].cosa} da="Anagrafica della flotta: stato, stazione e canone mensile di ogni veicolo" come={SPIEGAZIONI[k].come} perche={SPIEGAZIONI[k].leggi} /></div>
+      <div className="text-[13px] font-medium text-ink-muted md:text-sm">{label}<Guida cosa={SPIEGAZIONI[k].cosa} da="L'elenco dei furgoni: stato, station e canone al mese di ognuno" come={SPIEGAZIONI[k].come} perche={SPIEGAZIONI[k].leggi} /></div>
       <div className="mt-1.5 text-[24px] font-bold leading-tight tracking-[-0.02em] tabular-nums md:mt-2 md:text-[38px]">{value}</div>
       <div className="mt-1 text-[13px] text-ink-muted">{note}</div>
     </Link>
@@ -94,7 +94,7 @@ export default async function DashboardPage({
   const totCanone = sum(rows, "canone");
   const maxCanone = Math.max(1, ...rows.map((r) => r.canone));
   const altriLabel = altriRows.length === 1 ? altriRows[0].code : "altri appalti";
-  const stazioni = (n: number) => `${n} ${n === 1 ? "stazione" : "stazioni"}`;
+  const stazioni = (n: number) => `${n} station`;
 
   const scope = stationList.length === 1 && stationFilter ? stationList[0] : null;
 
@@ -120,13 +120,13 @@ export default async function DashboardPage({
     <div>
       <PageHeader
         pagina={scope ? undefined : "/dashboard"}
-        eyebrow={scope ? `Oggi · Stazione ${scope.code} · ${scope.name}` : undefined}
-        title={scope ? "Veicoli e canone della stazione" : "Situazione per stazione"}
+        eyebrow={scope ? `Oggi · ${scope.code} · ${scope.name}` : undefined}
+        title={scope ? "Furgoni e canone della station" : "Situazione per station"}
         action={
           isAdmin ? (
             <div className="flex flex-wrap items-end gap-2.5">
               <label className="flex flex-col gap-1 text-xs font-semibold text-ink-muted">
-                Stazione
+                Station
                 <StationFilter stations={stations} value={stationFilter ?? ""} />
               </label>
               <ExportExcelButton stationId={stationFilter} />
@@ -135,14 +135,14 @@ export default async function DashboardPage({
         }
       />
 
-      <p className="-mt-4 mb-4 text-sm text-ink-muted"><BadgeDato info={{ stato: "definitivo", periodo: `oggi, ${new Date().toLocaleDateString("it-IT", { timeZone: "Europe/Rome" })}`, fonte: "anagrafica dei mezzi (Elenco dei furgoni, aggiornato dalla Lista Targhe)", nota: "È la fotografia di oggi: non è il costo di un mese. Il costo vero dei furgoni del mese è in «Quanto ci resta» (fatture Europcar dove ci sono)." }} /> Fotografia di oggi della flotta: canoni di contratto, non il costo fatturato del mese.</p>
+      <p className="mb-4 text-sm text-ink-muted"><BadgeDato info={{ stato: "definitivo", periodo: `oggi, ${new Date().toLocaleDateString("it-IT", { timeZone: "Europe/Rome" })}`, fonte: "elenco dei furgoni, aggiornato dalla Lista Targhe", nota: "Il costo vero dei furgoni, mese per mese, è in «Quanto ci resta»." }} /> I canoni di contratto dei furgoni di oggi, non il costo di un mese.</p>
       {/* KPI */}
       <div className={`mb-6 grid grid-cols-2 gap-3 md:gap-4 ${kpiCount === 4 ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
-        <Kpi k="flotta.veicoli" label="Veicoli in flotta" value={fmtNum(totVeicoli)} note="esclusi sostitutivi e dismessi; il Cruscotto conta i furgoni disponibili per le rotte (senza quelli a uso ufficio)" href={fleetHref(stationFilter)} />
-        <Kpi k="flotta.canone" label="Canone mensile totale" value={fmtEurInt(totCanone)} note="impegno fisso al mese" href={fleetHref(stationFilter)} />
+        <Kpi k="flotta.veicoli" label="Furgoni in flotta" value={fmtNum(totVeicoli)} note="senza sostitutivi e restituiti" href={fleetHref(stationFilter)} />
+        <Kpi k="flotta.canone" label="Canone al mese" value={fmtEurInt(totCanone)} note="di tutti i furgoni" href={fleetHref(stationFilter)} />
         {scope ? (
           <Kpi k="flotta.canoneMedio"
-            label="Canone medio per veicolo"
+            label="Canone medio per furgone"
             value={totVeicoli ? fmtEurInt(totCanone / totVeicoli) : "—"}
             note="al mese"
             href={fleetHref(stationFilter)}
@@ -152,14 +152,14 @@ export default async function DashboardPage({
             <Kpi k="flotta.appalto"
               label="Appalto Amazon"
               value={fmtNum(sum(amazonRows, "veicoli"))}
-              note={`${stazioni(amazonRows.length)} · ${fmtEurInt(sum(amazonRows, "canone"))}/mese${altriRows.length ? ` · ${fmtQuota(quota(sum(amazonRows, "canone"), totCanone), "del canone totale")}` : ""}`}
+              note={`${stazioni(amazonRows.length)} · ${fmtEurInt(sum(amazonRows, "canone"))} al mese${altriRows.length ? ` · ${fmtQuota(quota(sum(amazonRows, "canone"), totCanone), "del canone totale")}` : ""}`}
               href="/vehicles"
             />
             {altriRows.length > 0 && (
               <Kpi k="flotta.appalto"
                 label={`Appalto ${altriLabel}`}
                 value={fmtNum(sum(altriRows, "veicoli"))}
-                note={`${stazioni(altriRows.length)} · ${fmtEurInt(sum(altriRows, "canone"))}/mese · ${fmtQuota(quota(sum(altriRows, "canone"), totCanone), "del canone totale")}`}
+                note={`${stazioni(altriRows.length)} · ${fmtEurInt(sum(altriRows, "canone"))} al mese · ${fmtQuota(quota(sum(altriRows, "canone"), totCanone), "del canone totale")}`}
                 href={altriRows.length === 1 ? fleetHref(altriRows[0].stationId) : "/vehicles"}
               />
             )}
@@ -168,10 +168,10 @@ export default async function DashboardPage({
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-5 lg:items-start">
-        {/* grafico: canone mensile per stazione */}
+        {/* grafico: canone al mese per station */}
         <section className="card p-5 md:p-[26px] lg:col-span-3">
           <div className="flex flex-wrap items-baseline justify-between gap-3">
-            <h2 className="text-[19px] font-semibold">Canone mensile per stazione<Guida cosa="Una barra per stazione: il canone di noleggio che si paga ogni mese per i suoi veicoli." da="L'anagrafica dei veicoli del sito, aggiornata dalla Lista Targhe." come="Impegno di oggi: somma del canone mensile intero dei veicoli che la stazione ha adesso (anche quelli a uso ufficio); sostitutivi e dismessi esclusi. Chi non ha il canone scritto vale zero. Non è il costo di un mese: «Quanto ci resta» e il Cruscotto contano i canoni a giorni e seguono gli spostamenti tra stazioni. In piccolo sotto l'importo: % del canone di tutte le stazioni dello stesso appalto (Amazon con Amazon, gli altri con gli altri). Non c'è la % sul fatturato: è l'impegno di oggi, non un mese fatturato." perche="Per vedere dove pesa di più il costo fisso dei furgoni. Un clic sulla barra apre le targhe." /></h2>
+            <h2 className="text-[19px] font-semibold">Canone al mese, station per station<Guida cosa="Una barra per station: il canone di noleggio che si paga ogni mese per i suoi furgoni." da="L'elenco dei furgoni del sito, aggiornato dalla Lista Targhe." come="Somma del canone mensile intero dei furgoni che la station ha adesso (anche quelli a uso ufficio); sostitutivi e restituiti esclusi. Chi non ha il canone scritto vale zero. Non è il costo di un mese: «Quanto ci resta» e il Cruscotto contano i canoni a giorni e seguono gli spostamenti tra station. In piccolo sotto l'importo: % del canone di tutte le station dello stesso appalto (Amazon con Amazon, gli altri con gli altri)." perche="Per vedere dove pesa di più il costo fisso dei furgoni." /></h2>
           {/* percentuale: sul canone delle stazioni dello stesso appalto (Amazon e gli altri non si mescolano) */}
             {altriRows.length > 0 && amazonRows.length > 0 && (
               <div className="flex gap-4 text-[13px] text-[#3c4a5c]">
@@ -186,7 +186,7 @@ export default async function DashboardPage({
                 key={r.stationId}
                 href={fleetHref(r.stationId)}
                 className="group grid min-h-[44px] grid-cols-[56px_1fr_112px] items-center gap-3 md:grid-cols-[64px_1fr_128px] md:gap-3.5"
-                title={`${r.code} — ${r.name}: ${r.veicoli} veicoli, ${fmtEurInt(r.canone)}/mese`}
+                title={`${r.code} — ${r.name}: ${r.veicoli} furgoni, ${fmtEurInt(r.canone)} al mese`}
               >
                 <span className="font-mono text-sm font-semibold group-hover:text-brand">{r.code}</span>
                 <span className="h-[22px] rounded bg-surface-sunken">
@@ -199,17 +199,17 @@ export default async function DashboardPage({
               </Link>
             ))}
           </div>
-          <SourceNote>canone mensile dei veicoli in flotta (non dismessi, non sostitutivi), per stazione · clic su una barra per vedere le targhe</SourceNote>
+          <p className="mt-2 text-xs text-ink-muted">Tocca una barra per vedere le targhe.</p>
         </section>
 
-        {/* tabella: veicoli per stazione */}
+        {/* tabella: furgoni per station */}
         <section className="card p-5 md:p-[26px] lg:col-span-2">
-          <h2 className="text-[19px] font-semibold">Veicoli per stazione<Guida cosa="Quanti veicoli ha ogni stazione, e il totale." da="L'anagrafica dei veicoli del sito, aggiornata dalla Lista Targhe." come="Conta i veicoli di ogni stazione; sostitutivi e dismessi esclusi, perché il sostitutivo copre un veicolo fermo già contato. Tocca il numero (o il codice) per l'elenco delle targhe della stazione, il totale per tutte." perche="Per sapere quanti furgoni ha ogni stazione." /></h2>
+          <h2 className="text-[19px] font-semibold">Furgoni per station<Guida cosa="Quanti furgoni ha ogni station, e il totale." da="L'elenco dei furgoni del sito, aggiornato dalla Lista Targhe." come="Conta i furgoni di ogni station; sostitutivi e restituiti esclusi, perché il sostitutivo copre un furgone fermo già contato. Il Cruscotto conta quelli che possono uscire, senza quelli a uso ufficio. Tocca il numero (o il codice) per l'elenco delle targhe della station, il totale per tutte." perche="Per sapere quanti furgoni ha ogni station." /></h2>
           <table className="mt-3 w-full border-collapse text-[15px]">
             <thead>
               <tr className="text-xs font-semibold uppercase tracking-[0.06em] text-ink-muted">
-                <th className="border-b border-line py-1.5 md:py-2.5 text-left">Stazione</th>
-                <th className="border-b border-line py-1.5 md:py-2.5 text-right">Veicoli</th>
+                <th className="border-b border-line py-1.5 md:py-2.5 text-left">Station</th>
+                <th className="border-b border-line py-1.5 md:py-2.5 text-right">Furgoni</th>
               </tr>
             </thead>
             <tbody>
@@ -219,12 +219,12 @@ export default async function DashboardPage({
                     <Link href={fleetHref(r.stationId)} className="font-mono font-semibold text-brand hover:underline">{r.code}</Link>{" "}
                     <span className="text-ink-muted">{r.name}</span>
                   </td>
-                  <td className="border-b border-[#eef1f4] py-1.5 md:py-2.5 text-right font-semibold tabular-nums"><Link href={fleetHref(r.stationId)} className="hover:text-brand hover:underline" aria-label={`${r.code}: ${fmtNum(r.veicoli)} veicoli. Apri l'elenco delle targhe`}>{fmtNum(r.veicoli)}</Link></td>
+                  <td className="border-b border-[#eef1f4] py-1.5 md:py-2.5 text-right font-semibold tabular-nums"><Link href={fleetHref(r.stationId)} className="hover:text-brand hover:underline" aria-label={`${r.code}: ${fmtNum(r.veicoli)} furgoni. Apri l'elenco delle targhe`}>{fmtNum(r.veicoli)}</Link></td>
                 </tr>
               ))}
               <tr>
                 <td className="py-2 md:py-3 font-bold">Totale</td>
-                <td className="py-2 md:py-3 text-right font-bold tabular-nums"><Link href={fleetHref(stationFilter)} className="hover:text-brand hover:underline" aria-label={`Totale: ${fmtNum(totVeicoli)} veicoli. Apri l'elenco delle targhe`}>{fmtNum(totVeicoli)}</Link></td>
+                <td className="py-2 md:py-3 text-right font-bold tabular-nums"><Link href={fleetHref(stationFilter)} className="hover:text-brand hover:underline" aria-label={`Totale: ${fmtNum(totVeicoli)} furgoni. Apri l'elenco delle targhe`}>{fmtNum(totVeicoli)}</Link></td>
               </tr>
             </tbody>
           </table>

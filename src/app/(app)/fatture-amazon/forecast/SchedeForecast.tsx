@@ -2,14 +2,14 @@ import Link from "next/link";
 
 /** Le schede di Rotte previste: [indirizzo, nome, cosa c'è]. Ognuna legge e calcola solo quello che mostra. */
 export const SCHEDE_FORECAST = [
-  ["previsione", "Previsione", "quanto entrerà nel mese e nelle prossime settimane"],
-  ["confronto", "Previsto e fatturato", "grafico e backtest: quanto ci ha preso la previsione"],
-  ["tariffe", "Come si calcola", "i numeri e le regole su cui si basa la previsione"],
-  ["file", "File caricati", "i forecast caricati sul sito"],
+  ["previsione", "Quanto entrerà", "nel mese e nelle prossime settimane"],
+  ["confronto", "Previsto e fatturato", "quanto ci abbiamo preso, settimana per settimana"],
+  ["tariffe", "Come si calcola", "i numeri e le regole della stima"],
+  ["file", "File caricati", "i file di Amazon con le rotte previste"],
 ] as const;
 
 /** Lo storico è una pagina a sé (24/12/2026): sta seconda, così sul telefono si vede senza scorrere la riga. */
-const STORICO = { href: "/fatture-amazon/forecast/storico", nome: "Storico e furgoni", descr: "come si è mosso il forecast, quanto ci ha preso e quanti furgoni servono" };
+const STORICO = { href: "/fatture-amazon/forecast/storico", nome: "Quanto sono giuste", descr: "di quanto sbaglia Amazon e quanti furgoni servono" };
 
 /** La riga di schede di Rotte previste, uguale nella pagina e nello Storico (`attiva` = «storico»). `url` scrive l'indirizzo di una scheda. */
 export function SchedeForecast({ attiva, url = (q) => (q.scheda ? `/fatture-amazon/forecast?scheda=${q.scheda}` : "/fatture-amazon/forecast") }: { attiva: string; url?: (q: Record<string, string>) => string }) {

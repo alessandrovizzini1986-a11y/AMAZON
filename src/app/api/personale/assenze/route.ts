@@ -66,7 +66,7 @@ export async function GET(req: NextRequest) {
   const tot = { std: 0, sic: 0 };
   for (const st of stations) { const x = rotteDi(st), t = x.std + x.sic; tot.std += x.std; tot.sic += x.sic; const r = rc.addRow([st, x.std, x.sic, t, pct(x.std, t), pct(x.sic, t)]); r.getCell(5).numFmt = "0.0%"; r.getCell(6).numFmt = "0.0%"; }
   const T = tot.std + tot.sic; { const r = rc.addRow(["Totale", tot.std, tot.sic, T, pct(tot.std, T), pct(tot.sic, T)]); totale(r); r.getCell(5).numFmt = "0.0%"; r.getCell(6).numFmt = "0.0%"; }
-  rc.addRow([`In una riga: su ${T.toLocaleString("it-IT")} rotte, ${Math.round(pct(tot.std, T) * 100)}% le hanno fatte gli STD, ${Math.round(pct(tot.sic, T) * 100)}% i SIC.`]).font = { bold: true };
+  rc.addRow([`In una riga: su ${T.toLocaleString("it-IT", { useGrouping: "always" })} rotte, ${Math.round(pct(tot.std, T) * 100)}% le hanno fatte gli STD, ${Math.round(pct(tot.sic, T) * 100)}% i SIC.`]).font = { bold: true };
   if (stimati.length) rc.addRow([`Nota: per ${stimati.map(nomeMese).join(", ")} le rotte STD sono stimate: quota media STD della station nel resto dell'anno, applicata alle rotte fatturate ad Amazon in quel mese (la busta non ha il calendario).`]).font = { italic: true, color: { argb: "FF64748B" } };
   if (buchi.length) rc.addRow([`Nota: manca la busta STD di ${buchi.join(", ")}: quelle rotte non sono contate.`]).font = { italic: true, color: { argb: "FF64748B" } };
   rc.addRow([]);

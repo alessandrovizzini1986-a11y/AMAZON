@@ -1,8 +1,8 @@
 /** Le schede della pagina Amazon: un argomento alla volta, ognuna con il suo indirizzo (?scheda=). I numeri di sintesi in alto restano sempre. */
 export const SCHEDE = [
-  ["assenteismo", "Assenteismo", "Station per mese e da inizio anno, con il dettaglio di ogni numero"],
-  ["persone", "Chi è stato più assente", "Le persone con più giorni di assenza, station per station"],
-  ["priorita", "Dove intervenire", "Le cose da sapere, la classifica per priorità, rischio e peso di ogni station"],
-  ["andamento", "Andamento", "Mese per mese, SIC contro STD e station per mese"],
+  ["assenteismo", "Assenteismo", "station per station, mese per mese"],
+  ["persone", "Chi è stato più assente", "le persone con più giorni di assenza"],
+  ["priorita", "Da dove cominciare", "da quale station cominciare, e perché"],
+  ["andamento", "Mese per mese", "dipendenti e somministrati a confronto"],
 ] as const;
 export type Scheda = (typeof SCHEDE)[number][0];

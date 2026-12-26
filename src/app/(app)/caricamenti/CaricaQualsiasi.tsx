@@ -53,12 +53,12 @@ export function CaricaQualsiasi({ titolare }: { titolare: boolean }) {
       className={`card flex scroll-mt-28 flex-col items-center gap-3 border-2 border-dashed px-4 py-8 text-center transition-colors md:px-8 md:py-12 ${drag ? "border-brand bg-brand-light" : "border-[#c4ccd6]"}`}>
       <input ref={input} type="file" multiple className="hidden" onChange={(e) => { void leggi([...(e.target.files ?? [])]); e.target.value = ""; }} />
       <h2 className="text-[21px] font-semibold leading-tight md:text-[26px]">Trascina qui il file<Guida
-        cosa="Una casella sola per tutti i file: il sito dice che file è, il periodo e la station che legge nel nome, e dove va caricato. Con «Portalo lì» apre la pagina giusta e il file si carica da solo."
+        cosa="Una casella sola per tutti i file: il sito dice che file è e lo porta nella pagina giusta."
         da="Il file che trascini, letto nel browser: non lascia il PC finché non lo carichi nella sua pagina."
-        come="Si riconosce dal contenuto, con le stesse regole delle pagine (fogli, intestazioni delle colonne, testo del PDF); il nome serve solo per periodo e station. Un file non riconosciuto non si indovina: scegli tu dove va."
-        perche="Per non dover ricordare in che pagina va ogni file dei fornitori." /></h2>
-      <p className="max-w-xl text-[15px] text-ink-muted">Il sito capisce che file è e ti porta nella pagina dove si carica. Lì vedi l&apos;anteprima e confermi, come sempre.</p>
-      <button type="button" className="btn-primary px-6 text-base" disabled={lavoro} onClick={() => input.current?.click()}>{lavoro ? "Riconosco i file…" : "Oppure scegli i file"}</button>
+        come="Il sito guarda cosa c'è dentro, non il nome. Se non lo riconosce non tira a indovinare: scegli tu dove va."
+        perche="Per non dover ricordare in che pagina va ogni file." /></h2>
+      <p className="max-w-xl text-[15px] text-ink-muted">Ti porto nella pagina dove si carica: lì guardi e confermi.</p>
+      <button type="button" className="btn-primary px-6 text-base" disabled={lavoro} onClick={() => input.current?.click()}>{lavoro ? "Guardo che file sono…" : "Scegli i file"}</button>
       <p className="text-xs text-ink-muted">Excel, CSV, testo, PDF o JSON, anche più file insieme.</p>
       {esiti.length > 0 && (
         <ul className="mt-1 flex w-full max-w-3xl flex-col gap-2 text-left text-sm" aria-live="polite">
@@ -72,10 +72,10 @@ export function CaricaQualsiasi({ titolare }: { titolare: boolean }) {
                     <span className="block">È il file <b>{r.nome}</b>: {r.perche}.</span>
                     {r.chiusa
                       ? <span className="block font-semibold">{chiLoCarica(r.href)}</span>
-                      : <span className="block text-xs text-ink-muted">Dal nome: periodo {periodo(r.periodo)} · station {r.station ?? "—"} (la pagina lo controlla di nuovo sul contenuto). Va in {r.pagina}.</span>}
+                      : <span className="block text-xs text-ink-muted">{r.periodo ? `${periodo(r.periodo)} · ` : ""}{r.station ? `${r.station} · ` : ""}va in {r.pagina}.</span>}
                     {r.anche && !r.anche.chiusa && <span className="block">Portalo {r.chiusa ? "" : "anche "}in <b>{r.anche.pagina}</b>, {r.anche.quando}.</span>}
                     <span className="mt-1.5 flex flex-wrap gap-2">
-                      {!r.chiusa && <button type="button" className="btn-primary px-3 py-1 text-sm" onClick={() => void vai(e.file, r)}>{r.zona ? "Portalo lì e caricalo" : "Apri la pagina (trascinalo lì)"}</button>}
+                      {!r.chiusa && <button type="button" className="btn-primary px-3 py-1 text-sm" onClick={() => void vai(e.file, r)}>{r.zona ? "Portalo lì e caricalo" : "Apri la pagina e trascinalo lì"}</button>}
                       {r.anche && !r.anche.chiusa && <button type="button" className="btn-secondary px-3 py-1 text-sm" onClick={() => void vai(e.file, r.anche!)}>{r.anche.zona ? "Portalo in" : "Apri"} {r.anche.pagina}</button>}
                     </span>
                   </>
@@ -83,10 +83,10 @@ export function CaricaQualsiasi({ titolare }: { titolare: boolean }) {
                   <span className="block">{e.nonServe.cosa}</span>
                 ) : (
                   <>
-                    <span className="block">Non lo riconosco{e.errore ? `: ${e.errore}` : ""}. Se sai dov&apos;è il suo posto, sceglilo:</span>
+                    <span className="block">Non lo riconosco{e.errore ? `: ${e.errore}` : ""}. Se sai cos&apos;è, sceglilo qui:</span>
                     <span className="mt-1.5 flex flex-wrap items-center gap-2">
                       <select className="input w-auto max-w-full" value={scelta[k] ?? ""} onChange={(x) => setScelta({ ...scelta, [k]: x.target.value })} aria-label={`Dove va ${e.file.name}`}>
-                        <option value="">Scegli il tipo di file…</option>
+                        <option value="">Che file è?</option>
                         {scelte.map((d) => <option key={d.id} value={d.id}>{d.nome} ({d.pagina})</option>)}
                       </select>
                       {aMano && <button type="button" className="btn-primary px-3 py-1 text-sm" onClick={() => void vai(e.file, aMano)}>{aMano.zona ? "Portalo lì e caricalo" : "Apri la pagina"}</button>}
@@ -99,12 +99,12 @@ export function CaricaQualsiasi({ titolare }: { titolare: boolean }) {
         </ul>
       )}
       <details className="w-full max-w-3xl text-left text-sm text-ink-muted">
-        <summary className="cursor-pointer text-center font-semibold text-brand">I file che non passano da qui</summary>
+        <summary className="cursor-pointer text-center font-semibold text-brand">File che non passano da qui</summary>
         <p className="mt-2">
-          {titolare && <>Le buste paga (PDF dei LUL) non si caricano qui: le legge la sessione di lavoro del mese. </>}
+          {titolare && <>Le buste paga (i PDF dei LUL) dalle a Claude. </>}
           {apre("/gls/file") && <>I file di GLS del giorno (consegne, ritiri, log, report) si trascinano in <Link className="underline" href="/gls/file#carica">Carica i file GLS</Link>, anche tutti insieme. </>}
           {apre("/carburante-telepass/telepass") && <>Il file ZTL non lo riconosco: si carica in <Link className="underline" href="/carburante-telepass/telepass">Telepass del mese</Link>. </>}
-          L&apos;elenco dei file, ognuno con la sua pagina, è più sotto, in <a className="underline" href="#file">File, uno per uno</a>.
+          Dove va ogni file è scritto in <a className="underline" href="#file">File, uno per uno</a>.
         </p>
       </details>
     </section>

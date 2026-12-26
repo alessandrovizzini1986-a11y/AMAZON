@@ -15,7 +15,7 @@ export default async function ImportaPage() {
   return (
     <div>
       <PageHeader pagina="/fatture-amazon/importa" title="Importa le fatture PDF"
-        subtitle="Le fatture nuove le scarica il giro del portale Amazon (Amazon → Rotte fatte). Qui ne prendi le righe da incollare in fondo a fatt_2026, oppure trascini i PDF a mano." />
+        subtitle="Le fatture nuove, pronte per il tuo Excel. Se ne manca una, trascina qui il PDF." />
       <DalGiro fatture={dalGiro} />
       <ImportaClient ultimo={ultimo} prossimo={prossimo} note={note} macro={macro} />
     </div>

@@ -3,15 +3,15 @@
 import { useState } from "react";
 
 /**
- * L'export genera un Excel (veicoli + riepilogo per stazione) lato server (può richiedere qualche
+ * L'export genera un Excel (furgoni + riepilogo per station) lato server (può richiedere qualche
  * secondo su cluster grandi): usiamo fetch+blob invece di un semplice <a href>
  * così il bottone riflette il tempo reale di generazione, non solo il click.
  */
 export function ExportExcelButton({ stationId }: { stationId: string | null }) {
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(false), [errore, setErrore] = useState(false);
 
   const handleClick = async () => {
-    setLoading(true);
+    setLoading(true); setErrore(false);
     try {
       const url = `/api/export/monthly${stationId ? `?station=${stationId}` : ""}`;
       const res = await fetch(url);
@@ -30,13 +30,14 @@ export function ExportExcelButton({ stationId }: { stationId: string | null }) {
       a.remove();
       URL.revokeObjectURL(objectUrl);
     } catch {
-      alert("Impossibile generare l'export. Riprova.");
+      setErrore(true);
     } finally {
       setLoading(false);
     }
   };
 
   return (
+    <div>
     <button
       onClick={handleClick}
       disabled={loading}
@@ -45,11 +46,13 @@ export function ExportExcelButton({ stationId }: { stationId: string | null }) {
       {loading ? (
         <span className="inline-flex items-center gap-2">
           <span className="h-3.5 w-3.5 rounded-full border-2 border-current border-t-transparent animate-spin" aria-hidden />
-          Generazione…
+          Preparo il file…
         </span>
       ) : (
-        "Scarica Excel"
+        "Scarica in Excel"
       )}
     </button>
+    {errore && <p role="alert" className="mt-1 text-sm font-semibold text-danger">Non sono riuscito a preparare il file: riprova.</p>}
+    </div>
   );
 }

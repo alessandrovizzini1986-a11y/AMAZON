@@ -32,7 +32,7 @@ describe("secondo giro della giornata: dice solo quello che è nuovo", () => {
   });
   it("qualcosa di nuovo: dice cosa, e che il resto c'era già", () => {
     const f = frasiSecondoGiro({ ...base, rotteOggi: 410, letture: 2, righe: 31 });
-    expect(f[0]).toContain("Dal giro delle 14:32 ho scaricato solo quello che mancava o è cambiato");
+    expect(f[0]).toContain("Dopo quello delle 14:32 ho letto solo quello che mancava o è cambiato");
     expect(f).toContain("Rotte di oggi: 410, 6 in più di prima.");
     expect(f).toContain("Dati che mancavano: 2 letture, 31 righe salvate.");
     expect(frasiSecondoGiro({ ...base, rotteOggi: 410 })).toContain("Dati dei giorni passati: già tutti nel sito.");

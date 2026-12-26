@@ -47,12 +47,12 @@ describe("coda delle decisioni", () => {
     expect(tipiDeclassati(d, OGGI).has("anomalia")).toBe(true);
     const r = coda([voce({ chiave: "nuova", tipo: "anomalia", gravita: "alta" })], d, OGGI);
     expect(r.inVista[0].gravitaVera).toBe("media");
-    expect(r.inVista[0].perche).toMatch(/abbassata/);
+    expect(r.inVista[0].perche).toMatch(/messe da parte più volte/);
     expect(tipiDeclassati(d, "2027-03-01").has("anomalia")).toBe(false);
   });
-  it("la riga «perché è qui» dice gravità, soldi e scadenza", () => {
-    const r = coda([voce({ chiave: "x", impattoEuro: 1234, scadenza: "2026-12-10" })], [], OGGI);
-    expect(r.inVista[0].perche).toBe("È qui per: gravità media · in gioco ≈ 1234 € · in ritardo di 5 giorni.");
+  it("la riga in fondo dice solo quello che la scheda non dice già: il ritardo", () => {
+    const r = coda([voce({ chiave: "x", impattoEuro: 1234, scadenza: "2026-12-10" }), voce({ chiave: "y", impattoEuro: 1, scadenza: "2026-12-20" }), voce({ chiave: "z" })], [], OGGI);
+    expect(r.inVista.map((v) => v.perche)).toEqual(["In ritardo di 5 giorni.", null, null]);
   });
 });
 

@@ -115,5 +115,5 @@ export function unisciStime(stime: string[]): string[] {
     if (e) m.set(nome, (m.get(nome) ?? 0) + Number(e[2].replace(/\./g, "")));
     else if (!m.has(nome)) m.set(nome, null);
   }
-  return [...m].map(([nome, euro]) => (euro === null ? nome : `${nome} (${euro.toLocaleString("it-IT", { useGrouping: true })} €)`));
+  return [...m].map(([nome, euro]) => (euro === null ? nome : `${nome} (${euro.toLocaleString("it-IT", { useGrouping: "always" })} €)`));
 }

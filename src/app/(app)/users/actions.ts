@@ -27,11 +27,11 @@ const erroreCrea = (m: string): never => redirect(`/users?error=${encodeURICompo
 /** Solo il super admin tocca un super admin e solo lui dà il ruolo Admin: altrimenti un Admin potrebbe prendersi tutto. */
 async function proteggi(admin: SessionUser, x: { bersaglio?: string; nuovoRuolo?: string }, no = errore) {
   if (admin.superAdmin) return;
-  if (x.nuovoRuolo === "ADMIN") no("Solo il super admin può dare il ruolo Admin.");
+  if (x.nuovoRuolo === "ADMIN") no("Il ruolo Fleet Manager lo può dare solo il titolare.");
   if (x.bersaglio) {
     const u = await db.user.findUnique({ where: { id: x.bersaglio }, select: { superAdmin: true, role: true } });
-    if (u?.superAdmin) errore("Questo account è del super admin: non si può modificare.");
-    if (x.nuovoRuolo && u?.role === "ADMIN") errore("Solo il super admin può cambiare il ruolo di un Admin.");
+    if (u?.superAdmin) errore("Questo è l'utente del titolare: non si può cambiare.");
+    if (x.nuovoRuolo && u?.role === "ADMIN") errore("Il ruolo di un Fleet Manager lo può cambiare solo il titolare.");
   }
 }
 
@@ -44,10 +44,10 @@ export async function createUserAction(formData: FormData) {
   for (const [k, v] of Object.entries(raw)) clean[k] = v === "" ? undefined : v;
   const data = userSchema.parse(clean);
   await proteggi(admin, { nuovoRuolo: data.role }, erroreCrea);
-  if ((data.role === "DRIVER" || data.role === "RESP_MEZZI") && !data.stationId) erroreCrea("Stazione obbligatoria per Driver e Responsabile Mezzi");
+  if ((data.role === "DRIVER" || data.role === "RESP_MEZZI") && !data.stationId) erroreCrea("Non ho salvato: a un Driver e a un Responsabile Mezzi serve una station. Sceglila accanto al ruolo.");
 
   const existing = await db.user.findUnique({ where: { email: data.email } });
-  if (existing) erroreCrea(`Email ${data.email} già registrata`);
+  if (existing) erroreCrea(`C'è già un utente con l'email ${data.email}.`);
 
   // gli operations seguono una o più station (caselle «stazioni»): senza, non vedrebbero niente
   const stazioni = data.role === "OPERATIONS" ? stationsOperations(formData.getAll("stazioni").map(String)) : [];
@@ -59,13 +59,13 @@ export async function createUserAction(formData: FormData) {
   });
   await audit({ userId: admin.id, action: "user.create", entity: "User", entityId: user.id, meta: { email: data.email, role: data.role, ...(stazioni.length ? { stazioni } : {}) } });
   revalidatePath("/users");
-  redirect(`/users?created=${encodeURIComponent(`${data.email} — password temporanea: ${tempPassword}`)}`);
+  redirect(`/users?created=${encodeURIComponent(`${data.email} — password per il primo accesso: ${tempPassword}`)}`);
 }
 
 export async function toggleUserActiveAction(userId: string) {
   const admin = await requireUser();
   assertCan(admin, "users.manage");
-  if (userId === admin.id) throw new Error("Non puoi disattivare il tuo stesso account");
+  if (userId === admin.id) throw new Error("Non puoi togliere l'accesso a te stesso.");
   await proteggi(admin, { bersaglio: userId });
   const user = await db.user.findUniqueOrThrow({ where: { id: userId } });
   await db.user.update({ where: { id: userId }, data: { active: !user.active } });
@@ -82,7 +82,7 @@ export async function resetUserPasswordAction(userId: string) {
   await db.user.update({ where: { id: userId }, // (non per sé stessi: la password nuova si legge in questa pagina, che con l'obbligo acceso non si aprirebbe)
     data: { passwordHash: await hashPassword(tempPassword), deveCambiarePassword: userId !== admin.id } });
   await audit({ userId: admin.id, action: "user.resetPassword", entity: "User", entityId: userId, meta: { email: user.email } });
-  redirect(`/users?created=${encodeURIComponent(`${user.email} — nuova password temporanea: ${tempPassword}`)}`);
+  redirect(`/users?created=${encodeURIComponent(`${user.email} — password nuova: ${tempPassword}`)}`);
 }
 
 const ROLES = ["ADMIN", "RESP_MEZZI", "DRIVER", "CONTROLLO", "STAGISTA", "COMPLIANCE", "OPERATIONS"] as const;
@@ -94,8 +94,8 @@ export async function changeUserRoleAction(userId: string, formData: FormData) {
   const role = z.enum(ROLES).parse(formData.get("role"));
   const stationId = (formData.get("stationId") as string) || null;
   await proteggi(admin, { bersaglio: userId, nuovoRuolo: role });
-  if (userId === admin.id && role !== "ADMIN") redirect(`/users?error=${encodeURIComponent("Non puoi togliere il ruolo Admin al tuo stesso account")}`);
-  if ((role === "DRIVER" || role === "RESP_MEZZI") && !stationId) redirect(`/users?error=${encodeURIComponent("Stazione obbligatoria per Driver e Responsabile Mezzi")}`);
+  if (userId === admin.id && role !== "ADMIN") redirect(`/users?error=${encodeURIComponent("Non puoi togliere a te stesso il ruolo Fleet Manager.")}`);
+  if ((role === "DRIVER" || role === "RESP_MEZZI") && !stationId) redirect(`/users?error=${encodeURIComponent("Non ho salvato: a un Driver e a un Responsabile Mezzi serve una station. Sceglila accanto al ruolo.")}`);
   const user = await db.user.findUniqueOrThrow({ where: { id: userId } });
   const stazioni = role === "OPERATIONS" ? stationsOperations(formData.getAll("stazioni").map(String)) : [];
   if (role === "OPERATIONS" && !stazioni.length) redirect(`/users?error=${encodeURIComponent("Per un Operations scegli almeno una station (le caselle accanto al ruolo).")}`);
@@ -103,7 +103,7 @@ export async function changeUserRoleAction(userId: string, formData: FormData) {
   await db.user.update({ where: { id: userId }, data: { role, stationId, stazioni, ...(role === "OPERATIONS" ? { menuNascosti: [] } : {}) } });
   await audit({ userId: admin.id, action: "user.role", entity: "User", entityId: userId, meta: { email: user.email, da: user.role, a: role, stationId, ...(stazioni.length ? { stazioni } : {}) } });
   revalidatePath("/users");
-  redirect(`/users?ok=${encodeURIComponent(`${user.email}: ruolo aggiornato. Vale dal prossimo accesso (deve uscire e rientrare).`)}`);
+  redirect(`/users?ok=${encodeURIComponent(`${user.email}: ruolo salvato ✓. Vale dal prossimo accesso: deve uscire e rientrare.`)}`);
 }
 
 /** Imposta una password scelta dall'admin (la password non viene mai salvata in chiaro). */
@@ -111,24 +111,24 @@ export async function setUserPasswordAction(userId: string, formData: FormData) 
   const admin = await requireUser();
   assertCan(admin, "users.manage");
   const pw = String(formData.get("password") ?? "");
-  if (pw.length < 8 || pw.length > 100) redirect(`/users?error=${encodeURIComponent("La password deve avere almeno 8 caratteri")}`);
+  if (pw.length < 8 || pw.length > 100) redirect(`/users?error=${encodeURIComponent("La password non è cambiata: deve avere almeno 8 caratteri.")}`);
   await proteggi(admin, { bersaglio: userId });
   const user = await db.user.findUniqueOrThrow({ where: { id: userId } });
   // una password scelta da un altro si cambia al primo accesso (non per sé stessi)
   await db.user.update({ where: { id: userId }, data: { passwordHash: await hashPassword(pw), deveCambiarePassword: userId !== admin.id } });
   await audit({ userId: admin.id, action: "user.setPassword", entity: "User", entityId: userId, meta: { email: user.email } });
-  redirect(`/users?ok=${encodeURIComponent(`${user.email}: password impostata.${userId !== admin.id ? " Al primo accesso dovrà cambiarla." : ""}`)}`);
+  redirect(`/users?ok=${encodeURIComponent(`${user.email}: password cambiata ✓.${userId !== admin.id ? " Al primo accesso dovrà cambiarla." : ""}`)}`);
 }
 
 /** Flag dei menu: il super admin decide quali voci vede un utente. Le voci non spuntate spariscono dal menu e non si aprono. Vale subito. */
 export async function setUserMenuAction(userId: string, formData: FormData) {
   const admin = await requireSuperAdmin();
   const user = await db.user.findUniqueOrThrow({ where: { id: userId } });
-  if (user.superAdmin) errore("Il super admin vede sempre tutto.");
+  if (user.superAdmin) errore("Il titolare vede sempre tutto.");
   const visibili = new Set(formData.getAll("v").map(String));
   const nascosti = nascostiDaSalvare(user.role, user.menuNascosti, visibili);
   await db.user.update({ where: { id: userId }, data: { menuNascosti: nascosti } });
   await audit({ userId: admin.id, action: "user.menu", entity: "User", entityId: userId, meta: { email: user.email, nascosti } });
   revalidatePath("/users");
-  redirect(`/users?ok=${encodeURIComponent(`${user.firstName} ${user.lastName}: menu aggiornato (${nascosti.length} voci nascoste). Vale da subito.`)}`);
+  redirect(`/users?ok=${encodeURIComponent(`${user.firstName} ${user.lastName}: menu salvato ✓, ${nascosti.length === 1 ? "1 voce nascosta" : `${nascosti.length} voci nascoste`}. Vale da subito.`)}`);
 }

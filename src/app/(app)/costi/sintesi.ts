@@ -26,8 +26,11 @@ const nomeDopo = (m: string) => { const d = meseSpostato(m, 1); return d.slice(0
 
 /** Scarto della stima in % del costo vero, scritto con il segno: «+1,2 %». «—» se manca uno dei due. */
 export function scartoScritto(stima: number | null, vero: number | null): string {
-  return stima && vero ? `${(((stima - vero) / vero) * 100).toLocaleString("it-IT", { maximumFractionDigits: 1, signDisplay: "exceptZero" })} %` : "—";
+  return stima && vero ? `${(((stima - vero) / vero) * 100).toLocaleString("it-IT", { maximumFractionDigits: 1, signDisplay: "exceptZero", useGrouping: "always" })} %` : "—";
 }
+
+/** Stima e costo vero così lontani (oltre il 100%) che la percentuale non dice più di quanto si è sbagliato: uno dei due dati è da controllare. */
+export const troppoLontani = (stima: number | null, vero: number | null) => !!stima && !!vero && Math.abs((stima - vero) / vero) > 1;
 
 /** L'ultimo mese di cui si conosce il costo vero del gruppo (i due gruppi possono averlo diverso). */
 export const ultimoVero = (righe: RigaStima[], g: GruppoCosto): RigaStima | null =>
@@ -42,7 +45,7 @@ export function fraseStima(righe: RigaStima[], g: GruppoCosto, ds = "", nonLetto
   const testa = `${chi}, ${nomeMese(r.mese)}: `, paga = `il costo vero è la paga del 27 ${nomeDopo(r.mese)}`;
   if (!stima) return `${testa}${g === "STD" ? `la fattura dell'agenzia è ${eur(vero!)}` : `${paga}, ${eur(vero!)}`}. ${nonLetto.stima ? `Non riesco a leggere la stima di quel mese. ${RIPROVA}` : "Non trovo la stima di quel mese, quindi non so di quanto avevamo sbagliato."}`;
   const pct = ((stima - vero!) / vero!) * 100, tondo = Math.round(pct * 10) / 10;
-  const esito = tondo === 0 ? "la stima era giusta" : `la stima era troppo ${tondo > 0 ? "alta" : "bassa"} (${scartoScritto(stima, vero)})`, fine = `${esito}${mancano.length ? `, ma in quella stima ${mancano.length === 1 ? "mancava" : "mancavano"} ${mancano.join(", ")}` : ""}.`;
+  const esito = troppoLontani(stima, vero) ? "sono molto lontani, uno dei due è da controllare" : tondo === 0 ? "la stima era giusta" : `la stima era troppo ${tondo > 0 ? "alta" : "bassa"} (${scartoScritto(stima, vero)})`, fine = `${esito}${mancano.length ? `, ma in quella stima ${mancano.length === 1 ? "mancava" : "mancavano"} ${mancano.join(", ")}` : ""}.`;
   return g === "STD" ? `${testa}avevamo stimato ${eur(stima)}, la fattura dell'agenzia è ${eur(vero!)}: ${fine}` : `${testa}${paga}. Avevamo stimato ${eur(stima)}, è stata ${eur(vero!)}: ${fine}`;
 }
 

@@ -16,9 +16,9 @@ export async function passwordGls(): Promise<{ password?: string; errore?: strin
   const user = await requireUser();
   assertCan(user, "spedizioni.view");
   const p = await db.portaleCredenziale.findUnique({ where: { portale: PORTALE_GLS } });
-  if (!p?.passwordCifrata) return { errore: "Nessuna password salvata: scrivila in Modifica accesso." };
+  if (!p?.passwordCifrata) return { errore: "Non c'è nessuna password salvata: scrivila in «Cambia utente o password»." };
   await audit({ userId: user.id, action: "spedizioni.password", entity: "PortaleCredenziale", entityId: p.id, meta: { portale: PORTALE_GLS } });
-  try { return { password: decifra(p.passwordCifrata) }; } catch { return { errore: "La password non si legge: la chiave del server è cambiata. Riscrivila in Modifica accesso." }; }
+  try { return { password: decifra(p.passwordCifrata) }; } catch { return { errore: "La password non si legge più: riscrivila in «Cambia utente o password»." }; }
 }
 
 /** Salva nome utente, sede e (se scritta) password del portale GLS. La password viene cifrata; vuota = resta quella di prima. */

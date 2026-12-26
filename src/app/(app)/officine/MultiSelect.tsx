@@ -84,7 +84,7 @@ export function MultiSelect({
             />
           </div>
           <ul role="listbox" aria-multiselectable="true" className="max-h-72 overflow-y-auto py-1">
-            {visible.length === 0 && <li className="px-3 py-2 text-sm text-ink-muted">Nessun valore</li>}
+            {visible.length === 0 && <li className="px-3 py-2 text-sm text-ink-muted">Niente con queste lettere.</li>}
             {visible.map((o) => {
               const on = isSel(o.value);
               return (

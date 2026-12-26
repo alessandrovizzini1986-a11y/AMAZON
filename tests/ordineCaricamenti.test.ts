@@ -12,8 +12,8 @@ describe("PDF delle fatture: entrano nel sito quando si scaricano o si copiano l
   it("lo dice prima, e dopo dice quante ne ha registrate", () => {
     expect(fraseDaRegistrare(1)).toBe("Una fattura letta, non ancora salvata: entra nel sito quando scarichi o copi le righe.");
     expect(fraseDaRegistrare(12)).toMatch(/^12 fatture lette, non ancora salvate: entrano/);
-    expect(fraseRegistrate(1)).toBe("1 fattura registrata nel sito.");
-    expect(fraseRegistrate(12)).toBe("12 fatture registrate nel sito.");
+    expect(fraseRegistrate(1)).toBe("1 fattura salvata nel sito.");
+    expect(fraseRegistrate(12)).toBe("12 fatture salvate nel sito.");
   });
   it("con fatture che il sito ha già non chiede niente", () => {
     expect(fraseNienteDaRegistrare(20, 0)).toBe("Niente da salvare: queste fatture il sito le ha già.");
@@ -62,9 +62,9 @@ describe("Aggiorna da Lista Targhe: verde solo quando non resta niente da fare",
     expect(avvisoCostoMese(europcar, true)).toContain("La Lista è già applicata: per i canoni di questa fattura serve una nuova");
   });
   it("la frase non dice che i canoni sono cambiati prima di «Applica», né che il costo manca quando c'è già", () => {
-    expect(avvisoCostoMese(europcar, false)).toBe("Fattura letta. I canoni cambiano solo quando applichi la Lista Targhe. Il costo vero del mese non è ancora salvato.");
-    expect(avvisoCostoMese(fatta(europcar), true)).toContain("sono stati applicati");
-    expect(avvisoCostoMese({ ...europcar, costo: "nel-sito" }, false)).toMatch(/Il costo di 11\/2026 il sito ce l'ha già: salvalo di nuovo solo se la fattura è cambiata\.$/);
+    expect(avvisoCostoMese(europcar, false)).toBe("I canoni cambiano solo quando applichi la Lista Targhe. Il costo vero del mese non è ancora salvato.");
+    expect(avvisoCostoMese(fatta(europcar), true)).toContain("sono già sul sito");
+    expect(avvisoCostoMese({ ...europcar, costo: "nel-sito" }, false)).toMatch(/Il costo di novembre 2026 c'è già: salvalo di nuovo solo se la fattura è cambiata\.$/);
     expect(avvisoCostoMese({ ...europcar, costo: "non-so", mese: null }, false)).toMatch(/Non so se il costo del mese è già salvato\.$/);
   });
   it("l'avviso di uscita resta finché ci sono file non applicati o canoni stimati scelti", () => {

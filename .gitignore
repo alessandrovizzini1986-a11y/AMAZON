@@ -54,4 +54,4 @@ android/giro/build/
 *.jks
 
 # file veri di GLS (nomi di autisti e destinatari): servono solo alle prove in locale
-docs/gls/esempi/
+docs/gls/esempi

@@ -2,6 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { aggiornaEsitoOps } from "../../actions";
+import { avvisa } from "@/lib/avvisi";
+import { erroreSalvando } from "@/lib/erroreClient";
 
 /** Esito della verifica con gli Ops (aperto / chiuso / giustificato) + nota, salvati subito. */
 export function EsitoOps({ id, esito, nota, disabled }: { id: string; esito: string; nota: string; disabled: boolean }) {
@@ -11,8 +13,8 @@ export function EsitoOps({ id, esito, nota, disabled }: { id: string; esito: str
   const [pending, start] = useTransition();
   const salva = (nuovoEsito = e, nuovaNota = n) =>
     start(async () => {
-      await aggiornaEsitoOps(id, nuovoEsito, nuovaNota);
-      setSalvato("salvato ✓");
+      try { await aggiornaEsitoOps(id, nuovoEsito, nuovaNota); } catch (x) { avvisa(erroreSalvando(x), { tipo: "errore" }); return; }
+      setSalvato("Salvato ✓");
       window.setTimeout(() => setSalvato(""), 1500);
     });
   return (
@@ -25,7 +27,7 @@ export function EsitoOps({ id, esito, nota, disabled }: { id: string; esito: str
         </select>
         <span className="text-xs text-ok">{pending ? "…" : salvato}</span>
       </div>
-      <input className="input h-9 text-sm" placeholder="Nota (risposta Ops)" value={n} disabled={disabled} onChange={(ev) => setN(ev.target.value)} onBlur={() => n !== nota && salva()} />
+      <input className="input h-9 text-sm" placeholder="cosa ha risposto la station" value={n} disabled={disabled} onChange={(ev) => setN(ev.target.value)} onBlur={() => n !== nota && salva()} />
     </div>
   );
 }

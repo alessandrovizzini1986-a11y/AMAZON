@@ -40,4 +40,4 @@ export function ancoraSeQui(href: string, pagina: string, parametri: Record<stri
 }
 
 /** «1 mezzo», «3 mezzi». */
-export const pl = (n: number, uno: string, tanti: string) => `${n.toLocaleString("it-IT")} ${n === 1 ? uno : tanti}`;
+export const pl = (n: number, uno: string, tanti: string) => `${n.toLocaleString("it-IT", { useGrouping: "always" })} ${n === 1 ? uno : tanti}`;

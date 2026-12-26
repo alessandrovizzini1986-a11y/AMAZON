@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Dropzone } from "@/components/Dropzone";
 import { Guida } from "@/components/Guida";
 import { avvisa } from "@/lib/avvisi";
+import { erroreSalvando } from "@/lib/erroreClient";
 import { fogliDiFile } from "@/lib/telepass/ztl";
 import { cessato, dataDalNome, inScadenzaNelMese, leggiQueryStd, NOME_STATION_STD, riepilogoStd, tariffeMedie, type ContrattoStd } from "@/domain/personale/std";
 import { quante, sommaDi } from "@/domain/righeTotale";
@@ -17,7 +18,7 @@ import { NonAncoraSalvato, useDaConfermare, useInVista } from "@/components/InVi
 type Filtro = "SCADONO" | "ATTIVI" | "CESSATI" | "TUTTI";
 const it = (d: string | null) => (d ? `${d.slice(8)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : "");
 const fine = (d: string | null) => (d && d >= "2070" ? "indeterminato" : it(d));
-const eur = (x: number | null) => (x === null ? "" : x.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+const eur = (x: number | null) => (x === null ? "" : x.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: "always" }));
 const nomeSt = (s: string | null) => (s ? NOME_STATION_STD[s] ?? s : "?");
 const th = "px-2 py-1.5 text-left text-xs font-semibold text-slate-600 border-b border-slate-300 whitespace-nowrap";
 const thn = th + " text-right";
@@ -75,20 +76,20 @@ export function Somministrati({ dati, oggi, gls }: { dati: { versione: string; c
     try {
       const fogli = await fogliDiFile(f);
       const letti = fogli.map((x) => ({ foglio: x.name, ...leggiQueryStd(x.rows) })).sort((a, b) => b.righe.length - a.righe.length)[0];
-      if (!letti?.righe.length) { setMsg(`${f.name}: ${letti?.mancano.length ? `mancano le colonne ${letti.mancano.join(", ")}` : "nessun somministrato Amazon (CDC 5569) o GLS delivery Bologna (CDC 5565)"}.`); return; }
+      if (!letti?.righe.length) { setMsg(`${f.name}: ${letti?.mancano.length ? `non sembra la Query STD-SL dell'agenzia, non trovo le colonne ${letti.mancano.join(", ")}` : "non trovo nessun somministrato nostro, né Amazon (CDC 5569) né GLS Bologna (CDC 5565)"}. Serve il file dell'agenzia di questo mese.`); return; }
       setAttesa({ nomeFile: f.name, versione: dataDalNome(f.name) ?? oggi, daNome: !!dataDalNome(f.name), righe: letti.righe, scartate: letti.scartate });
-    } catch (x) { setMsg(x instanceof Error ? x.message : String(x)); } finally { setLavoro(false); }
+    } catch { setMsg(`Non riesco a leggere ${f.name}. Serve il file Excel dell'agenzia, «Query STD-SL al …».`); } finally { setLavoro(false); }
   };
   const salva = async () => {
     if (!attesa) return;
     setLavoro(true);
     try {
       const r = await caricaQueryStd({ nomeFile: attesa.nomeFile, versione: attesa.versione, righe: attesa.righe });
-      avvisa(`${r.contratti} contratti STD salvati`, { tipo: "ok" });
-      setMsg(`${attesa.nomeFile}: dati al ${it(attesa.versione)}${attesa.daNome ? "" : " (data non trovata nel nome del file: uso oggi)"}. ${r.contratti} contratti di Amazon e GLS Bologna salvati, ${attesa.scartate} righe di altri clienti scartate.`);
+      avvisa(`Salvato ✓ ${r.contratti} contratti`, { tipo: "ok" });
+      setMsg(`${attesa.nomeFile}: dati al ${it(attesa.versione)}${attesa.daNome ? "" : " (nel nome del file non c'è la data: uso oggi)"}. Salvati ${r.contratti} contratti di Amazon e GLS Bologna; ${attesa.scartate} righe di altri clienti lasciate fuori.`);
       setAttesa(null);
       router.refresh();
-    } catch (x) { setMsg(x instanceof Error ? x.message : String(x)); } finally { setLavoro(false); }
+    } catch (x) { setMsg(erroreSalvando(x)); } finally { setLavoro(false); }
   };
   const nuovi = useMemo(() => (attesa ? attesa.righe.filter((c) => c.cliente === (gls ? "GLS" : "AMAZON")) : []), [attesa, gls]);
   const confronto = useMemo(() => {
@@ -106,12 +107,12 @@ export function Somministrati({ dati, oggi, gls }: { dati: { versione: string; c
   return (
     <section id="std" className="card flex flex-col gap-3 p-4 md:p-5" aria-labelledby="std-titolo">
       <div>
-        <h2 id="std-titolo" className="text-[17px] font-semibold">Somministrati STD{gls ? " · GLS Bologna" : ""}<Guida {...{ cosa: "I somministrati dell'agenzia: quanti sono attivi, usciti o in scadenza per station e, sotto, i contratti uno per uno.", da: "Il file dell'agenzia \"Query STD-SL\" che carichi qui ogni mese.", come: "Scadono questo mese = contratti non chiusi con la fine nel mese in corso. Usciti = contratti finiti alla data del file. Il costo orario medio pesa ogni contratto per le sue ore settimanali. Tocca un numero del testo (attivi, usciti, scadono) per l'elenco dei contratti qui sotto con quel filtro; passandoci sopra vedi i primi.", perche: "Per decidere in tempo le proroghe e tenere d'occhio il costo orario." }} /></h2>
+        <h2 id="std-titolo" className="text-[17px] font-semibold">Somministrati{gls ? " · GLS Bologna" : ""}<Guida {...{ cosa: "I somministrati dell'agenzia: quanti sono attivi, usciti o in scadenza per station e, sotto, i contratti uno per uno.", da: "Il file dell'agenzia \"Query STD-SL\" che carichi qui ogni mese.", come: "Scadono questo mese = contratti non chiusi con la fine nel mese in corso. Usciti = contratti finiti alla data del file. Il costo orario medio è quello della fattura dell'agenzia (ADIT) e pesa ogni contratto per le sue ore settimanali. Tocca un numero del testo per vedere solo quei contratti.", perche: "Per decidere in tempo i rinnovi e tenere d'occhio il costo orario." }} /></h2>
         <p className="text-sm text-ink-muted">
           {dati ? <>Dal file dell&apos;agenzia al <b>{it(dati.versione)}</b>: <Conta n={tot.attivi} f="ATTIVI" testo="attivi" />, <Conta n={tot.cessati} f="CESSATI" testo="usciti" />, <b><Conta n={tot.scadono} f="SCADONO" testo="scadono questo mese" /></b>.</> : "Manca il file mensile dell'agenzia (Query STD-SL): caricalo qui sotto."}
-          {medie?.costo ? <> Costo orario medio {eur(medie.costo)} €/h (quello dell&apos;ADIT), pesato sulle ore settimanali.</> : null}
+          {medie?.costo ? <> Costano in media {eur(medie.costo)} € l&apos;ora.</> : null}
         </p>
-        {vecchio && <p className="mt-1 text-sm text-warn">Il file è di più di un mese fa: chiedi all&apos;agenzia quello aggiornato e caricalo <a className="underline" href="#std-carica">qui in fondo</a>.</p>}
+        {vecchio && <p className="mt-1 text-sm text-warn">Il file ha più di un mese: chiedi all&apos;agenzia quello nuovo e caricalo <a className="underline" href="#std-carica">qui in fondo</a>.</p>}
       </div>
       {riep.length > 0 && (
         <div className="overflow-x-auto">
@@ -130,7 +131,7 @@ export function Somministrati({ dati, oggi, gls }: { dati: { versione: string; c
         <>
           <div id="std-elenco" className="flex scroll-mt-4 flex-wrap items-center gap-2 text-sm">
             {([["SCADONO", "Scadono questo mese"], ["ATTIVI", "Attivi"], ["CESSATI", "Usciti"], ["TUTTI", "Tutti"]] as [Filtro, string][]).map(([k, l]) => (
-              <button key={k} type="button" className={filtro === k ? "btn-primary" : "btn-secondary"} onClick={() => setFiltro(k)}>{l}</button>
+              <button key={k} type="button" aria-pressed={filtro === k} className={`inline-flex min-h-9 items-center rounded-full border px-3 font-semibold ${filtro === k ? "border-brand bg-brand-light text-brand" : "border-[#d5dbe3] bg-surface-raised text-ink hover:border-brand hover:text-brand"}`} onClick={() => setFiltro(k)}>{l}</button>
             ))}
             {!gls && (
               <select className="input w-auto" value={station} onChange={(e) => setStation(e.target.value)} aria-label="Station">
@@ -138,12 +139,12 @@ export function Somministrati({ dati, oggi, gls }: { dati: { versione: string; c
                 {riep.map((r) => <option key={r.station} value={r.station}>{nomeSt(r.station)}</option>)}
               </select>
             )}
-            <span className="text-ink-muted">{lista.length} contratti</span>
+            <span className="text-ink-muted">{quante(lista.length, "contratto", "contratti")}</span>
           </div>
-          {lista.length === 0 ? <p className="text-sm text-ink-muted">Nessun contratto con questo filtro.</p> : (
+          {lista.length === 0 ? <p className="text-sm text-ink-muted">Niente con questi filtri.{station !== "TUTTE" || filtro !== "TUTTI" ? <> <button type="button" className="text-brand underline" onClick={() => { setFiltro("TUTTI"); setStation("TUTTE"); }}>Togli i filtri</button></> : null}</p> : (
             <div className="max-h-[480px] overflow-auto">
               <table className="w-full text-sm">
-                <thead className="sticky top-0 bg-white"><tr><th className={th}>Persona</th><th className={th}>Station</th><th className={th}>Mansione</th><th className={thn}>Orario</th><th className={th}>Inizio</th><th className={th}>Prima fine</th><th className={thn}>Proroghe</th><th className={th}>Fine</th><th className={th}>Stato</th><th className={thn} title="Costo orario: quello che l'agenzia fattura nell'ADIT per un'ora ordinaria">Costo €/h</th></tr></thead>
+                <thead className="sticky top-0 bg-white"><tr><th className={th}>Persona</th><th className={th}>Station</th><th className={th}>Mansione</th><th className={thn}>Orario</th><th className={th}>Inizio</th><th className={th}>Prima fine</th><th className={thn}>Proroghe</th><th className={th}>Fine</th><th className={th}>Stato</th><th className={thn} title="Costo orario: quello che l'agenzia fattura per un'ora ordinaria">Costo €/h</th></tr></thead>
                 <tbody>{lista.map((c) => {
                   const uscito = cessato(c, al), s = scad.has(c);
                   return (
@@ -151,12 +152,12 @@ export function Somministrati({ dati, oggi, gls }: { dati: { versione: string; c
                       <td className={td + " font-medium"}>{c.cognome} {c.nome}</td>
                       <td className={td}>{c.station === "PIU_STATION" ? c.stationFile : nomeSt(c.station)}</td>
                       <td className={td}>{c.mansione}{c.livello ? ` · ${c.livello.replace(/[.-]+$/, "")}` : ""}</td>
-                      <td className={tdn}>{c.ftPt === "FT" ? "pieno" : c.pctPt ? `${Math.round(c.pctPt)}%` : c.ftPt ?? ""}{c.oreSettimana ? ` · ${c.oreSettimana.toLocaleString("it-IT")} h/sett` : ""}</td>
+                      <td className={tdn}>{c.ftPt === "FT" ? "pieno" : c.pctPt ? `${Math.round(c.pctPt)}%` : c.ftPt ?? ""}{c.oreSettimana ? ` · ${c.oreSettimana.toLocaleString("it-IT", { useGrouping: "always" })} h/sett` : ""}</td>
                       <td className={td}>{it(c.dataInizio)}</td>
                       <td className={td}>{fine(c.primaFine)}</td>
                       <td className={tdn}>{c.numProroghe || ""}</td>
                       <td className={td + (s ? " font-semibold" : "")}>{fine(c.dataRealeFine)}</td>
-                      <td className={td + (uscito ? " text-ink-muted" : s ? " text-warn" : "")}>{uscito ? c.motivoCessazione ?? "finito" : s ? (c.dataRealeFine! < oggi ? "scaduto: prorogato?" : "da prorogare?") : /indeterminato/i.test(c.tipoContratto ?? "") ? "indeterminato con l'agenzia" : "attivo"}</td>
+                      <td className={td + (uscito ? " text-ink-muted" : s ? " text-warn" : "")}>{uscito ? c.motivoCessazione ?? "finito" : s ? (c.dataRealeFine! < oggi ? "scaduto: è stato rinnovato?" : "da rinnovare?") : /indeterminato/i.test(c.tipoContratto ?? "") ? "indeterminato con l'agenzia" : "attivo"}</td>
                       <td className={tdn}>{eur(c.costoOrario)}</td>
                     </tr>
                   );
@@ -170,16 +171,16 @@ export function Somministrati({ dati, oggi, gls }: { dati: { versione: string; c
       {/* in fondo, in una riga: la pagina si apre per leggere, il file arriva una volta al mese (l'anteprima e l'esito vengono in vista da soli) */}
       <div id="std-carica" className="flex scroll-mt-28 flex-col gap-3">
         <Dropzone compatta riservato condividi={false} titolo="Trascina qui la Query STD-SL dell'agenzia" tipi={["std"]} accept=".xlsx" lavoro={lavoro} onFiles={carica}
-          testo={<>Il file &quot;Query STD-SL al …&quot; di ogni mese. Si tengono solo Amazon (CDC 5569) e GLS delivery Bologna (CDC 5565). Codici fiscali e indirizzi, che nel file ci sono, il sito non li salva.</>} />
+          testo={<>Il file &quot;Query STD-SL al …&quot; di ogni mese. Il sito tiene solo Amazon e GLS Bologna, senza codici fiscali né indirizzi.</>} />
         {msg && <p ref={esito} tabIndex={-1} role="status" className="scroll-mt-24 text-sm font-medium outline-none">{msg}</p>}
         {attesa && confronto && (
           <div ref={daConfermare} tabIndex={-1} className="flex scroll-mt-24 flex-col gap-2 rounded-control border-2 border-warn bg-surface p-3 outline-none">
             <NonAncoraSalvato bottone="Conferma e salva" />
-            <p className="text-sm"><b>{attesa.nomeFile}</b>: dati al {it(attesa.versione)}{attesa.daNome ? "" : " (data non trovata nel nome: uso oggi)"}, {attesa.righe.length} contratti di Amazon e GLS Bologna, {attesa.scartate} righe di altri clienti scartate.</p>
+            <p className="text-sm"><b>{attesa.nomeFile}</b>: dati al {it(attesa.versione)}{attesa.daNome ? "" : " (nel nome non c'è la data: uso oggi)"}, {attesa.righe.length} contratti di Amazon e GLS Bologna. {attesa.scartate} righe di altri clienti restano fuori.</p>
             <ConfrontoPrima titolo={`Somministrati attivi per station${gls ? " (GLS)" : ""}: prima e adesso`} prima={dati ? `il file al ${it(dati.versione)}` : "prima (nessun file)"} adesso={`il file al ${it(attesa.versione)}`} righe={confronto.righe}
-              nota={`Per matricola: ${confronto.entrati} attivi nuovi rispetto al file di prima, ${confronto.usciti} attivi prima che ora non lo sono più.`} />
+              nota={`Rispetto al file di prima: ${confronto.entrati} persone in più e ${confronto.usciti} che non ci sono più.`} />
             <div className="flex flex-wrap gap-2">
-              <button type="button" className="btn-primary" disabled={lavoro} onClick={() => void salva()}>{lavoro ? "Salvo…" : "Conferma e salva"}</button>
+              <button type="button" className="btn-primary" disabled={lavoro} onClick={() => void salva()}>{lavoro ? "Salvo i contratti…" : "Conferma e salva"}</button>
               <button type="button" className="btn-secondary" disabled={lavoro} onClick={() => setAttesa(null)}>Annulla</button>
             </div>
           </div>

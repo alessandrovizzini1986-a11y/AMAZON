@@ -55,7 +55,7 @@ Come su Amazon, due gruppi: i **dipendenti** (SIC) e i **somministrati** (STD). 
       esercizi: [
         g("a", scelta("Perché per GLS non si usa la Verifica tracking di Amazon?", ["Perché GLS non ha i CSV del portale Amazon", "Perché a GLS non ci sono somministrati", "Perché a GLS non si fanno straordinari"], 0, "La verifica Amazon parte dai CSV del portale: GLS non li ha, quindi si incrociano altri file.")),
         g("b", scelta("Quale file diventa busta paga, ed è quindi quello da controllare?", ["Il log giornaliero", "Il file presenze", "Le timbrature"], 1, "Il file presenze è quello che viene pagato: gli altri servono a verificarlo."),
-          scelta("Quale file dice chi è uscito in giro con il furgone?", ["Lo Zucchetti", "Il log giornaliero", "Il file presenze"], 1, "Il log giornaliero registra ogni giro: driver, orari, durata.")),
+          scelta("Quale file dice chi è uscito in giro con il furgone?", ["Lo Zucchetti", "Il log giornaliero", "Il file presenze"], 1, "Il log giornaliero registra ogni giro: autista, orari, durata.")),
         g("c", scelta("Per chi vale lo Zucchetti?", ["Per tutti", "Solo per i dipendenti", "Solo per i somministrati"], 1, "Lo Zucchetti ha l'orario standard dei dipendenti: i somministrati non ci sono.")),
         g("d", scelta("Il file presenze dice che una persona era in malattia; log e timbrature dicono che ha lavorato. Chi ha ragione?", ["Il file presenze, perché è quello ufficiale", "Probabilmente log e timbrature: due file dicono la stessa cosa", "Nessuno: si lascia così"], 1, "Su GLS nessun file ha ragione da solo: conta quello che più file dicono insieme. Qui va chiesto alla sede.")),
       ],
@@ -233,7 +233,7 @@ Un part-time da 4 ore che resta timbrato sette ore e mezza quasi tutti i giorni.
     {
       slug: "il-log-giornaliero", titolo: "Il log giornaliero: chi è uscito in giro", minuti: 9,
       obiettivo: "Usare il log per trovare chi ha lavorato senza ore, e chi ha ore senza aver lavorato.",
-      testo: `Il log giornaliero è il registro dei giri: una riga per ogni driver uscito, ogni giorno. Dice il codice del driver, il nome, la targa, gli orari e la **durata del giro**. È il file che più somiglia ai CSV di Amazon: racconta chi ha lavorato davvero.
+      testo: `Il log giornaliero è il registro dei giri: una riga per ogni autista uscito, ogni giorno. Dice il codice dell'autista, il nome, la targa, gli orari e la **durata del giro**. È il file che più somiglia ai CSV di Amazon: racconta chi ha lavorato davvero.
 
 **Cosa si confronta**
 
@@ -257,13 +257,13 @@ Per questo il sito segnala le ore senza giro solo per chi nel log compare almeno
 
 **Il problema dei nomi**
 
-Il log **non ha il codice fiscale**. Il driver è scritto a mano, e la stessa persona può comparire in modi diversi: cognome e nome invertiti, una doppia in più, il secondo nome sbagliato, il nome tagliato.
+Il log **non ha il codice fiscale**. L'autista è scritto a mano, e la stessa persona può comparire in modi diversi: cognome e nome invertiti, una doppia in più, il secondo nome sbagliato, il nome tagliato.
 
-Il sito riconosce queste varianti. Quando due persone hanno quasi lo stesso nome, guarda **in quali giorni hanno lavorato** per capire chi è chi. Se non è sicuro, **non indovina**: mette il driver in un elenco a parte, «Driver del log non riconosciuto», e quello lo guardi tu.
+Il sito riconosce queste varianti. Quando due persone hanno quasi lo stesso nome, guarda **in quali giorni hanno lavorato** per capire chi è chi. Se non è sicuro, **non indovina**: mette l'autista in un elenco a parte, «Driver del log non riconosciuto», e quello lo guardi tu.
 
-**Un driver che non è nel file presenze**
+**Un autista che non è nel file presenze**
 
-Se nel log c'è un driver che nel file presenze non esiste, le possibilità sono due:
+Se nel log c'è un autista che nel file presenze non esiste, le possibilità sono due:
 
 | Possibilità | Cosa fare |
 |---|---|
@@ -274,13 +274,13 @@ Il secondo caso è serio: le ore di una persona finiscono sul conto sbagliato.
 
 **Regola da ricordare:** il log dice chi è uscito. Chi è uscito deve avere ore, e chi ha un giustificativo non può essere uscito.`,
       esercizi: [
-        g("a", scelta("Nel log un driver è in giro dalle 08:30 alle 13:15. Nel file presenze quel giorno ha 0 ore e un giustificativo. Cosa vuol dire?", ["Tutto a posto", "Ha lavorato, ma nel file è stato scritto altro: è un errore", "Il log è sbagliato di sicuro"], 1, "Chi è uscito in giro ha lavorato: un giustificativo per tutto il giorno non può essere vero.")),
+        g("a", scelta("Nel log un autista è in giro dalle 08:30 alle 13:15. Nel file presenze quel giorno ha 0 ore e un giustificativo. Cosa vuol dire?", ["Tutto a posto", "Ha lavorato, ma nel file è stato scritto altro: è un errore", "Il log è sbagliato di sicuro"], 1, "Chi è uscito in giro ha lavorato: un giustificativo per tutto il giorno non può essere vero.")),
         g("b", scelta("Un nuovo assunto ha ore nel file nei primi due giorni, ma nel log non c'è. Qual è la spiegazione più probabile?", ["Ha rubato le ore", "Era in affiancamento con un collega", "Il file presenze è sbagliato"], 1, "I primi giorni un nuovo assunto esce insieme a un collega: nel log compare solo il collega."),
           scelta("Una persona che fa coordinamento ha ore tutti i giorni ma nel log compare una volta sola. È per forza un errore?", ["Sì, sempre", "No: può lavorare senza uscire con il furgone", "Sì, se è un dipendente"], 1, "Il log registra i giri: chi coordina o sta in magazzino lavora senza comparire.")),
-        g("c", scelta("Perché il log è più difficile da incrociare degli altri file?", ["Perché è in PDF", "Perché non ha il codice fiscale e i nomi sono scritti a mano", "Perché ha troppe righe"], 1, "Senza codice fiscale il driver si riconosce solo dal nome, che può essere scritto in modi diversi.")),
-        g("d", scelta("Due persone hanno quasi lo stesso nome e il sito non capisce di chi è un giro. Cosa fa?", ["Lo assegna alla prima in elenco", "Lo mette tra i driver non riconosciuti, da guardare a mano", "Lo cancella"], 1, "Il sito non indovina: se non è sicuro, lo dice e lascia decidere a te."),
+        g("c", scelta("Perché il log è più difficile da incrociare degli altri file?", ["Perché è in PDF", "Perché non ha il codice fiscale e i nomi sono scritti a mano", "Perché ha troppe righe"], 1, "Senza codice fiscale l'autista si riconosce solo dal nome, che può essere scritto in modi diversi.")),
+        g("d", scelta("Due persone hanno quasi lo stesso nome e il sito non capisce di chi è un giro. Cosa fa?", ["Lo assegna alla prima in elenco", "Lo mette tra gli autisti non riconosciuti, da guardare a mano", "Lo cancella"], 1, "Il sito non indovina: se non è sicuro, lo dice e lascia decidere a te."),
           scelta("Come fa il sito a distinguere due omonimi nel log?", ["Dalla targa", "Dai giorni in cui hanno lavorato nel file presenze", "Dall'ordine delle righe"], 1, "Tra due nomi quasi uguali vince chi ha lavorato negli stessi giorni del giro.")),
-        g("e", scelta("Nel log c'è un driver con 10 giri che nel file presenze di GLS non esiste. Dove lo cerchi?", ["Da nessuna parte", "Nei tracking di Amazon: le sue ore possono essere contate su una station", "Nello Zucchetti del mese prima"], 1, "Se ha lavorato per GLS ma non è nelle presenze GLS, le sue ore possono essere finite su una station Amazon.")),
+        g("e", scelta("Nel log c'è un autista con 10 giri che nel file presenze di GLS non esiste. Dove lo cerchi?", ["Da nessuna parte", "Nei tracking di Amazon: le sue ore possono essere contate su una station", "Nello Zucchetti del mese prima"], 1, "Se ha lavorato per GLS ma non è nelle presenze GLS, le sue ore possono essere finite su una station Amazon.")),
       ],
       approfondisci: [PAGINA, VADEMECUM],
     },

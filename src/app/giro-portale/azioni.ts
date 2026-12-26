@@ -6,7 +6,7 @@ export type AzioniGiro = Pick<typeof Azioni, AzioneTelefono>;
 
 /** Il collegamento con il sito non vale più (biglietto scaduto o tolto): il giro si ferma e lo dice. */
 export class CollegamentoScaduto extends Error {
-  constructor() { super("Il collegamento con il sito è scaduto: premi Chiudi, poi di nuovo il preferito e «Collega». Il giro riprende da dove si è fermato."); }
+  constructor() { super("Il collegamento con il sito è scaduto. Premi «Chiudi», poi di nuovo il preferito e «Collega»: riparto da dove ero."); }
 }
 
 /**
@@ -18,7 +18,7 @@ export function azioniTelefono(biglietto: string): AzioniGiro {
     const r = await fetch(RPC_TELEFONO, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${biglietto}` }, body: JSON.stringify({ azione, argomenti }) });
     if (r.status === 401) throw new CollegamentoScaduto();
     const x = (await r.json().catch(() => null)) as { ok?: boolean; risultato?: unknown; errore?: string } | null;
-    if (!r.ok || !x?.ok) throw new Error(x?.errore ? `Il sito ha risposto: ${x.errore}` : `Il sito ha risposto con un errore (${r.status}).`);
+    if (!r.ok || !x?.ok) throw new Error(r.status < 500 && x?.errore ? x.errore : "Il sito ha risposto con un errore, quindi mi fermo. Quello già letto è salvato: premi di nuovo il preferito tra un po'.");
     return x.risultato;
   };
   return {

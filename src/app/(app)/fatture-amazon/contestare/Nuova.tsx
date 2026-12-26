@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { erroreSalvando } from "@/lib/erroreClient";
 import { segnaContestazione } from "./actions";
 
 const VUOTA = { ds: "", giorno: "", titolo: "", cosa: "", testo: "", importo: "", chiestaDa: "" };
@@ -18,7 +19,7 @@ export function NuovaContestazione({ station }: { station: string[] }) {
       const r = await segnaContestazione(x);
       if ("errore" in r) { setEsito({ errore: r.errore }); return; }
       setX(VUOTA); setEsito({ ok: true }); router.refresh();
-    } catch { setEsito({ errore: "Non riuscito: riprova." }); }
+    } catch (e) { setEsito({ errore: erroreSalvando(e) }); }
   });
   return (
     <form className="grid gap-3 text-sm sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); salva(); }}>
@@ -31,9 +32,9 @@ export function NuovaContestazione({ station }: { station: string[] }) {
       <label className="flex flex-col gap-1"><span className="font-semibold">Quanto manca, senza IVA (se lo sai)</span><input className="input" inputMode="decimal" placeholder="420,90" {...campo("importo")} /></label>
       <label className="flex flex-col gap-1"><span className="font-semibold">Chi l&apos;ha segnalata</span><input className="input" maxLength={120} {...campo("chiestaDa")} /></label>
       <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
-        <button type="submit" className="btn-primary" disabled={attesa}>{attesa ? "Salvo…" : "Segna da contestare"}</button>
+        <button type="submit" className="btn-primary" disabled={attesa}>{attesa ? "Salvo…" : "Salva la contestazione"}</button>
         {esito.errore && <span className="text-danger" role="alert">{esito.errore}</span>}
-        {esito.ok && <span className="text-ok" role="status">Segnata: è nell&apos;elenco qui sopra.</span>}
+        {esito.ok && <span className="text-ok" role="status">Salvata ✓ È nell&apos;elenco qui sopra.</span>}
       </div>
     </form>
   );

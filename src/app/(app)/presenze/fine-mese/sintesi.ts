@@ -1,6 +1,6 @@
 /**
  * Il Fine mese dell'ufficio prima di premere il pulsante: questo mese è già stato controllato? Sono due fatti diversi e si
- * dicono tutti e due: il controllo salvato (serve il pulsante «Salva esecuzione») e le ore del mese salvate per Buste paga
+ * dicono tutti e due: il controllo salvato (serve il pulsante «Salva il controllo») e le ore del mese salvate per Buste paga
  * (si salvano da sole a ogni controllo). Quello che il sito non sa non si dice.
  */
 import type { OreSalvate } from "@/domain/presenze/oreSalvate";
@@ -31,4 +31,4 @@ export function ultimoSalvato(runs: readonly { a: string; eseguitoIl: string }[]
 
 /** «Segnato il 02/01/2031, 09:15 da …: 390 persone con le ore salvate.» `quando` = data e ora già scritte. */
 export const fraseInvio = (v: Invio, quando: string): string =>
-  `Segnato il ${quando}${v.da ? ` da ${v.da}` : ""}: ${v.righe ? `${v.righe.toLocaleString("it-IT")} ${v.righe === 1 ? "persona" : "persone"} con le ore del mese salvate sul sito` : "sul sito le ore del mese non erano ancora salvate"}.`;
+  `Segnato il ${quando}${v.da ? ` da ${v.da}` : ""}: ${v.righe ? `${v.righe.toLocaleString("it-IT", { useGrouping: "always" })} ${v.righe === 1 ? "persona" : "persone"} con le ore del mese salvate sul sito` : "sul sito le ore del mese non erano ancora salvate"}.`;

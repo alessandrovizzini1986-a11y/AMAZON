@@ -36,15 +36,15 @@ const STATUS_TONE: Record<string, "ok" | "warn" | "danger" | "neutral" | "info">
 type SortKey = "targa" | "stationCode" | "modello" | "stato" | "leasingCompany" | "canoneMese";
 type SortDir = "asc" | "desc";
 
-// su mobile restano solo targa, stazione, stato e canone: si leggono al volo
-const FLOTTA = "l'anagrafica dei veicoli del sito, aggiornata dalla Lista Targhe";
+// su mobile restano solo targa, station, stato e canone: si leggono al volo
+const FLOTTA = "L'elenco dei furgoni del sito, aggiornato dalla Lista Targhe.";
 const COLUMNS: { key: SortKey; label: string; right?: boolean; adminOnly?: boolean; desktopOnly?: boolean; cosa: string; come?: string }[] = [
-  { key: "targa", label: "Targa", cosa: "La targa del mezzo: apre la scheda con lo storico delle station." },
-  { key: "stationCode", label: "Stazione", cosa: "La station a cui il mezzo è assegnato oggi." },
+  { key: "targa", label: "Targa", cosa: "La targa: apre la scheda con la storia del furgone." },
+  { key: "stationCode", label: "Station", cosa: "La station in cui è oggi." },
   { key: "modello", label: "Modello", desktopOnly: true, cosa: "Modello e, se scritto, allestimento." },
   { key: "stato", label: "Stato", cosa: "Attivo, in officina, sostitutivo, a uso ufficio o dismesso." },
   { key: "leasingCompany", label: "Noleggio", desktopOnly: true, cosa: "La società di noleggio; «—» se non è scritta." },
-  { key: "canoneMese", label: "Canone/mese", right: true, adminOnly: true, cosa: "Il canone mensile di oggi; «—» se non è scritto nella scheda.", come: "Sotto, in piccolo: % dei canoni della flotta della sua station (mezzi non dismessi e non sostitutivi). Il totale somma i canoni dei mezzi trovati, anche quelli non ancora in vista." },
+  { key: "canoneMese", label: "Canone/mese", right: true, adminOnly: true, cosa: "Il canone mensile di oggi; «—» se non è scritto nella scheda.", come: "Sotto, in piccolo: % dei canoni della sua station, senza sostitutivi e dismessi. Il totale somma tutti i furgoni trovati, anche quelli non in vista." },
 ];
 
 function distinctSorted(values: (string | null)[]): string[] {
@@ -53,7 +53,7 @@ function distinctSorted(values: (string | null)[]): string[] {
 
 /**
  * Ricerca targa + filtri modello/noleggio + ordinamento su ogni colonna:
- * tutto lato client sulla lista già caricata. I filtri stazione/stato
+ * tutto lato client sulla lista già caricata. I filtri station/stato
  * (passati in `filters`) restano link/form GET perché richiedono una nuova
  * query al DB.
  */
@@ -70,6 +70,7 @@ export function VehicleTable({
   canoniStation,
   aperto = false,
   intro,
+  children,
 }: {
   vehicles: VehicleRow[];
   statusLabels: Record<string, string>;
@@ -85,6 +86,8 @@ export function VehicleTable({
   aperto?: boolean;
   /** la prima riga dentro l'elenco: cosa si vede, con la «i» */
   intro?: React.ReactNode;
+  /** la sintesi della pagina: sta tra la casella della targa e i filtri, e lascia il posto al risultato mentre si cerca una targa */
+  children?: React.ReactNode;
 }) {
   const [query, setQuery] = useState("");
   const [modello, setModello] = useState("");
@@ -144,24 +147,25 @@ export function VehicleTable({
 
   return (
     <div ref={radice} className="flex flex-col gap-3">
+      <label className="flex max-w-xl flex-col gap-1.5 text-[13px] font-semibold text-ink-muted">
+        Cerca una targa o un telaio
+        <input
+          type="search"
+          className="input h-12 px-4 font-mono text-[17px] uppercase text-ink placeholder:normal-case"
+          placeholder="Per esempio GS214JN"
+          value={query}
+          onChange={(e) => cerca(setQuery)(e.target.value)}
+        />
+      </label>
+      {!query && children}
       <div className="card flex flex-col gap-4 p-4 md:p-5">
         <div className="flex flex-wrap items-end gap-3">
-          <label className="flex min-w-[240px] flex-[2] flex-col gap-1.5 text-[13px] font-semibold text-ink-muted">
-            Cerca targa o VIN
-            <input
-              type="search"
-              className="input h-12 px-4 font-mono text-[17px] uppercase text-ink placeholder:normal-case"
-              placeholder="Es. GS214JN"
-              value={query}
-              onChange={(e) => cerca(setQuery)(e.target.value)}
-            />
-          </label>
-          <select className="input h-12 min-w-[140px] flex-1" value={modello} onChange={(e) => cerca(setModello)(e.target.value)} aria-label="Filtra per modello">
+          <select className="input h-12 min-w-[140px] flex-1" value={modello} onChange={(e) => cerca(setModello)(e.target.value)} aria-label="Modello">
             <option value="">Tutti i modelli</option>
             {options.modello.map((m) => <option key={m} value={m}>{m}</option>)}
           </select>
-          <select className="input h-12 min-w-[140px] flex-1" value={compagnia} onChange={(e) => cerca(setCompagnia)(e.target.value)} aria-label="Filtra per noleggio">
-            <option value="">Tutti i noleggi</option>
+          <select className="input h-12 min-w-[140px] flex-1" value={compagnia} onChange={(e) => cerca(setCompagnia)(e.target.value)} aria-label="Noleggiatore">
+            <option value="">Tutti i noleggiatori</option>
             {options.compagnia.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
           {filtriAttivi && (
@@ -170,7 +174,7 @@ export function VehicleTable({
               className="btn-secondary h-12"
               onClick={() => { setQuery(""); setModello(""); setCompagnia(""); }}
             >
-              Azzera
+              Togli i filtri
             </button>
           )}
         </div>
@@ -178,14 +182,14 @@ export function VehicleTable({
       </div>
 
       <Esplodi id="elenco" aperto={aperta} titolo="Elenco delle targhe"
-        riassunto={<>{filtered.length === vehicles.length ? pl(vehicles.length, "mezzo", "mezzi") : `${filtered.length.toLocaleString("it-IT")} di ${pl(vehicles.length, "mezzo", "mezzi")}`}{filtriAttivi ? " con la ricerca e i filtri scelti" : ""} · la targa apre la scheda</>}>
+        riassunto={<>{filtered.length === vehicles.length ? pl(vehicles.length, "furgone", "furgoni") : `${filtered.length.toLocaleString("it-IT", { useGrouping: "always" })} di ${pl(vehicles.length, "furgone", "furgoni")}`}{filtriAttivi ? " con questi filtri" : ""}</>}>
         {intro}
         {filtered.length === 0 ? (
           <EmptyState
             message={
               filtriAttivi
-                ? "Nessuna targa corrisponde alla ricerca."
-                : "Nessun veicolo trovato con questi filtri. Per il caricamento iniziale usa «Aggiorna da Lista Targhe»."
+                ? "Nessuna targa con questi filtri. Controlla di aver scelto la station giusta."
+                : "Nessun furgone con questi filtri."
             }
           />
         ) : (
@@ -224,7 +228,7 @@ export function VehicleTable({
                       <td><StatusBadge tone={STATUS_TONE[v.stato]}>{statusLabels[v.stato]}</StatusBadge></td>
                       <td className="hidden text-[#3c4a5c] md:table-cell">{v.leasingCompany ?? "—"}</td>
                       {isAdmin && (
-                        <td className="whitespace-nowrap text-right font-semibold" title="Sotto: % dei canoni della flotta della sua station (non dismessi e non sostitutivi)">{v.canoneMese ? <>{fmtEur(v.canoneMese)}<Quota valore={v.canoneMese} base={canoniStation?.[v.stationCode]} su={`dei canoni ${v.stationCode}`} className="block" /></> : "—"}</td>
+                        <td className="whitespace-nowrap text-right font-semibold" title="Sotto: % dei canoni della sua station, senza sostitutivi e dismessi">{v.canoneMese ? <>{fmtEur(v.canoneMese)}<Quota valore={v.canoneMese} base={canoniStation?.[v.stationCode]} su={`dei canoni ${v.stationCode}`} className="block" /></> : "—"}</td>
                       )}
                     </tr>
                   ))}
@@ -232,7 +236,7 @@ export function VehicleTable({
                 {/* il totale è di tutti i mezzi trovati, anche di quelli oltre le prime righe in vista */}
                 <tfoot>
                   <tr>
-                    <td colSpan={2} className="font-semibold">Totale: {pl(filtered.length, "mezzo", "mezzi")}</td>
+                    <td colSpan={2} className="font-semibold">Totale: {pl(filtered.length, "furgone", "furgoni")}</td>
                     <td className="hidden md:table-cell" />
                     <td />
                     <td className="hidden md:table-cell" />
@@ -242,12 +246,11 @@ export function VehicleTable({
               </table>
             </div>
             {!tutte && filtered.length > RIGHE_SUBITO && (
-              <p className="mt-3 flex flex-wrap items-center gap-3 text-sm text-ink-muted">Vedi le prime {RIGHE_SUBITO} di {filtered.length}. Cerca una targa qui sopra, oppure
+              <p className="mt-3 flex flex-wrap items-center gap-3 text-sm text-ink-muted">Qui ci sono le prime {RIGHE_SUBITO} di {filtered.length}.
                 <button type="button" className="btn-secondary" onClick={() => setTutte(true)}>Mostra tutte le {filtered.length} righe</button></p>
             )}
             <SourceNote>
-              anagrafica dei veicoli del sito — {filtered.length} di {vehicles.length} veicoli al {new Date().toLocaleDateString("it-IT", { timeZone: "Europe/Rome" })}
-              {filtriAttivi ? " · ricerca/filtri attivi" : ""} · clic sulla targa per scheda e storico stazioni
+              elenco dei furgoni del sito, {new Date().toLocaleDateString("it-IT", { timeZone: "Europe/Rome" })}
             </SourceNote>
           </div>
         )}

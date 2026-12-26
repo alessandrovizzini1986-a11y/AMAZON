@@ -34,14 +34,14 @@ export const isPresenzeGls = (sheets: SheetGrid[]) => sheets.some((w) => w.name.
 
 export function leggiAnagraficaGls(sheets: SheetGrid[]): PersonaAnagraficaGls[] {
   const ws = sheets.find((w) => w.name.trim().toLowerCase() === "anagrafica");
-  if (!ws) throw new Error('foglio "Anagrafica" non trovato');
+  if (!ws) throw new Error('Nel file presenze di GLS non trovo il foglio «Anagrafica».');
   const hr = ws.rows.slice(0, 5).findIndex((r) => r.some((v) => s(v).toUpperCase() === "CODICE FISCALE"));
-  if (hr < 0) throw new Error('nel foglio Anagrafica manca la colonna "CODICE FISCALE"');
+  if (hr < 0) throw new Error('Nel foglio «Anagrafica» manca la colonna «CODICE FISCALE».');
   const h = ws.rows[hr].map((v) => s(v).toLowerCase());
   const c = (...n: string[]) => h.findIndex((x) => n.includes(x));
   const k = { nome: c("nome"), cognome: c("cognome"), cf: c("codice fiscale"), ftpt: c("ft / pt", "ft/pt"), pct: c("% contratto"), hs: c("qnt. hh settimanali"), hg: c("qnt. hh giorno"), tipo: c("sic/std"), stato: c("attivo/cessato"), ini: c("data inizio"), fine: c("data fine"), mans: c("mansione") };
   const manca = Object.entries(k).filter(([, i]) => i < 0).map(([n]) => n);
-  if (manca.includes("cf") || manca.includes("tipo") || manca.includes("stato")) throw new Error(`nel foglio Anagrafica mancano colonne (${manca.join(", ")})`);
+  if (manca.includes("cf") || manca.includes("tipo") || manca.includes("stato")) throw new Error(`Nel foglio «Anagrafica» mancano delle colonne (${manca.join(", ")}).`);
   const out: PersonaAnagraficaGls[] = [];
   for (let r = hr + 1; r < ws.rows.length; r++) {
     const cf = normCf(s(at(ws, r, k.cf)));
@@ -82,7 +82,7 @@ export function leggiGrigliaGls(sheets: SheetGrid[], mese: string): { griglia: P
     }
     return { griglia: [...per.values()], giorni: cols.map((x) => x.d), foglio: ws.name };
   }
-  throw new Error(`griglia del mese ${nomeMese.toLowerCase()} (intestazione "Codice Fiscale … Valore" con le date) non trovata`);
+  throw new Error(`Nel file presenze non trovo il foglio di ${nomeMese.toLowerCase()} con i giorni e le ore.`);
 }
 
 /**

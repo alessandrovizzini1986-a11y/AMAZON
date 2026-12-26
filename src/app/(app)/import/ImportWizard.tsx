@@ -54,9 +54,9 @@ export function ImportWizard({ specs }: { specs: SpecInfo[] }) {
 
   return (
     <div className="space-y-6">
-      {/* 1. scelta entità e template */}
+      {/* 1. cosa caricare e modello Excel */}
       <section className="card p-5">
-        <h2 className="font-semibold mb-3">1 · Scegli cosa importare</h2>
+        <h2 className="font-semibold mb-3">1 · Scegli cosa caricare</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
           {specs.map((s) => (
             <button
@@ -71,15 +71,15 @@ export function ImportWizard({ specs }: { specs: SpecInfo[] }) {
           ))}
         </div>
         <p className="text-sm text-ink-muted mt-3">{spec.description}</p>
-        <div className="mt-3 flex gap-3 text-sm">
-          <a className="inline-flex min-h-[44px] items-center underline text-brand" href={`/api/import/template/${entity}`}>Scarica template .xlsx</a>
-          <a className="inline-flex min-h-[44px] items-center underline text-brand" href={`/api/import/template/${entity}?format=csv`}>Scarica template .csv</a>
+        <div className="mt-3 flex flex-wrap gap-x-4 text-sm">
+          <a className="inline-flex min-h-[44px] items-center underline text-brand" href={`/api/import/template/${entity}`}>Scarica il modello (Excel)</a>
+          <a className="inline-flex min-h-[44px] items-center underline text-brand" href={`/api/import/template/${entity}?format=csv`}>Scarica il modello (CSV)</a>
         </div>
       </section>
 
       {/* 2. upload e anteprima */}
       <section className="card p-5">
-        <h2 className="font-semibold mb-3">2 · Carica il file e verifica l&apos;anteprima</h2>
+        <h2 className="font-semibold mb-3">2 · Carica il file e guarda l&apos;anteprima</h2>
         <div className="flex flex-wrap items-center gap-3">
           <input
             ref={fileRef}
@@ -89,7 +89,7 @@ export function ImportWizard({ specs }: { specs: SpecInfo[] }) {
             onChange={() => { setPreview(null); setResult(null); }}
           />
           <button className="btn-primary" onClick={() => analyze(false)} disabled={pending}>
-            {pending ? "Analisi…" : "Analizza file"}
+            {pending ? "Leggo il file…" : "Leggi il file"}
           </button> <Aiuto k="import.analizza" />
         </div>
 
@@ -99,27 +99,27 @@ export function ImportWizard({ specs }: { specs: SpecInfo[] }) {
 
         {preview && !preview.error && (
           <div ref={daConfermare} tabIndex={-1} className="mt-5 scroll-mt-24 space-y-5 outline-none">
-            {daSalvare && <NonAncoraSalvato bottone="Importa" />}
+            {daSalvare && <NonAncoraSalvato bottone="Salva le righe" />}
             <div className="grid grid-cols-3 gap-3 text-center">
               <div className="rounded-control bg-ok-soft py-3">
                 <div className="text-2xl font-bold text-ok">{preview.validCount}</div>
-                <div className="text-xs text-ink-muted">righe valide</div>
+                <div className="text-xs text-ink-muted">righe che vanno bene</div>
               </div>
               <div className="rounded-control bg-warn-soft py-3">
                 <div className="text-2xl font-bold text-warn">{preview.duplicateCount}</div>
-                <div className="text-xs text-ink-muted">duplicati</div>
+                <div className="text-xs text-ink-muted">righe che ci sono già</div>
               </div>
               <div className="rounded-control bg-danger-soft py-3">
                 <div className="text-2xl font-bold text-danger">{preview.errorCount}</div>
-                <div className="text-xs text-ink-muted">righe con errori</div>
+                <div className="text-xs text-ink-muted">righe da correggere</div>
               </div>
             </div>
 
             {/* mapping colonne flessibile */}
             <details className="rounded-control border border-line p-3" open={Object.values(mapping).some((v) => v === null)}>
               <summary className="text-sm font-semibold cursor-pointer">
-                Mapping colonne {Object.values(mapping).some((v) => v === null) && (
-                  <span className="text-warn">— alcune colonne non riconosciute, rimappale qui</span>
+                Quale colonna è cosa {Object.values(mapping).some((v) => v === null) && (
+                  <span className="text-warn">— alcune colonne non le riconosco: indicale tu qui sotto</span>
                 )}
               </summary>
               <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -135,7 +135,7 @@ export function ImportWizard({ specs }: { specs: SpecInfo[] }) {
                         setMapping((m) => ({ ...m, [f.key]: e.target.value === "" ? null : Number(e.target.value) }))
                       }
                     >
-                      <option value="">— non presente —</option>
+                      <option value="">nel file non c&apos;è</option>
                       {preview.headers.map((h, i) => (
                         <option key={i} value={i}>{h || `colonna ${i + 1}`}</option>
                       ))}
@@ -144,7 +144,7 @@ export function ImportWizard({ specs }: { specs: SpecInfo[] }) {
                 ))}
               </div>
               <button className="btn-secondary mt-3" onClick={() => analyze(true)} disabled={pending}>
-                Rianalizza con questo mapping
+                Rileggi il file con queste colonne
               </button> <Aiuto k="import.conferma" />
             </details>
 
@@ -152,7 +152,7 @@ export function ImportWizard({ specs }: { specs: SpecInfo[] }) {
               <div className="overflow-x-auto">
                 <table className="table-base">
                   <thead>
-                    <tr><th>Riga</th><th>Tipo</th><th>Motivo</th></tr>
+                    <tr><th>Riga</th><th>Esito</th><th>Perché</th></tr>
                   </thead>
                   <tbody>
                     {preview.issues.map((iss, i) => (
@@ -160,7 +160,7 @@ export function ImportWizard({ specs }: { specs: SpecInfo[] }) {
                         <td className="font-mono">{iss.rowIndex}</td>
                         <td>
                           <span className={iss.status === "duplicate" ? "badge-warn" : "badge-danger"}>
-                            {iss.status === "duplicate" ? "duplicato" : "errore"}
+                            {iss.status === "duplicate" ? "c'è già" : "da correggere"}
                           </span>
                         </td>
                         <td>{iss.message}</td>
@@ -173,17 +173,17 @@ export function ImportWizard({ specs }: { specs: SpecInfo[] }) {
 
             {/* 3. conferma */}
             <div className="rounded-control border border-line p-4 space-y-3">
-              <h3 className="text-sm font-semibold">3 · Conferma import</h3>
+              <h3 className="text-sm font-semibold">3 · Salva</h3>
               <label className="flex items-start gap-2 text-sm">
                 <input type="radio" name="mode" checked={mode === "partial"} onChange={() => setMode("partial")} className="mt-0.5" />
-                <span>Importa solo le righe valide ({preview.validCount}) e scarta le altre</span>
+                <span>Salva solo le righe che vanno bene ({preview.validCount}) e lascia fuori le altre</span>
               </label>
               <label className="flex items-start gap-2 text-sm">
                 <input type="radio" name="mode" checked={mode === "strict"} onChange={() => setMode("strict")} className="mt-0.5" />
-                <span>Blocco totale: non importare nulla se ci sono errori o duplicati</span>
+                <span>Tutto o niente: se anche una riga non va bene, non salvare nessuna riga</span>
               </label>
               <button className="btn-primary" onClick={commit} disabled={pending || preview.validCount === 0}>
-                {pending ? "Import in corso…" : "Importa"}
+                {pending ? "Salvo le righe: non chiudere la pagina" : "Salva le righe"}
               </button>
             </div>
           </div>
@@ -194,7 +194,7 @@ export function ImportWizard({ specs }: { specs: SpecInfo[] }) {
             <p className="font-semibold">{result.message}</p>
             {result.notes.length > 0 && (
               <div className="mt-2 text-ink">
-                <p className="font-semibold text-xs uppercase">Note operative (conservare):</p>
+                <p className="font-semibold text-xs uppercase">Da copiare adesso, dopo non si vede più:</p>
                 <ul className="list-disc ml-5 mt-1 font-mono text-xs">
                   {result.notes.map((n, i) => <li key={i}>{n}</li>)}
                 </ul>

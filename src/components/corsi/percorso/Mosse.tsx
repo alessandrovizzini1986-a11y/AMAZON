@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { Indovina, Storia, TrovaPericolo } from "@/domain/corsi/percorso";
 import { SCENE } from "./Scene";
+import { erroreSalvando } from "@/lib/erroreClient";
 
 const Titolo = ({ n, children }: { n: number; children: ReactNode }) => (
   <h2 className="flex items-center gap-2 text-[17px] font-semibold">
@@ -42,19 +43,19 @@ function IndovinaMossa({ x, aperta, onFatto }: { x: Indovina; aperta: boolean; o
       <p className="text-[17px] font-medium">{x.domanda}</p>
       {!detto ? (
         <>
-          <div className="flex items-baseline gap-2"><span className="text-[40px] font-semibold leading-none tabular-nums">{v.toLocaleString("it-IT")}</span><span className="text-sm text-ink-muted">{x.unita}</span></div>
+          <div className="flex items-baseline gap-2"><span className="text-[40px] font-semibold leading-none tabular-nums">{v.toLocaleString("it-IT", { useGrouping: "always" })}</span><span className="text-sm text-ink-muted">{x.unita}</span></div>
           <input type="range" min={x.min} max={x.max} step={x.passo} value={v} onChange={(e) => setV(Number(e.target.value))} aria-label={x.domanda} className="h-10 w-full" style={{ accentColor: "var(--color-brand)" }} />
-          <div className="-mt-2 flex justify-between text-xs text-ink-muted"><span>{x.min.toLocaleString("it-IT")}</span><span>{x.max.toLocaleString("it-IT")}</span></div>
-          <button type="button" className="btn-primary self-start" onClick={fatto}>Dico {v.toLocaleString("it-IT")}</button>
+          <div className="-mt-2 flex justify-between text-xs text-ink-muted"><span>{x.min.toLocaleString("it-IT", { useGrouping: "always" })}</span><span>{x.max.toLocaleString("it-IT", { useGrouping: "always" })}</span></div>
+          <button type="button" className="btn-primary self-start" onClick={fatto}>Dico {v.toLocaleString("it-IT", { useGrouping: "always" })}</button>
         </>
       ) : (
         <div className="flex flex-col gap-3" role="status">
-          <div className="flex items-baseline gap-2"><span className="text-[40px] font-semibold leading-none tabular-nums">{x.vero.toLocaleString("it-IT")}</span><span className="text-sm text-ink-muted">{x.unita}</span></div>
+          <div className="flex items-baseline gap-2"><span className="text-[40px] font-semibold leading-none tabular-nums">{x.vero.toLocaleString("it-IT", { useGrouping: "always" })}</span><span className="text-sm text-ink-muted">{x.unita}</span></div>
           <div className="relative h-3 rounded-full bg-surface-sunken" aria-hidden="true">
             {!aperta && <span className="absolute top-1/2 h-5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-ink-faint" style={{ left: pos(v) }} />}
             <span className="absolute top-1/2 h-6 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full" style={{ left: pos(x.vero), background: "var(--color-brand)" }} />
           </div>
-          <p className="rounded-control bg-surface-sunken px-4 py-3 text-sm">{!aperta && <><b>Avevi detto {v.toLocaleString("it-IT")}.</b> {giudizio} </>}{x.rivela}</p>
+          <p className="rounded-control bg-surface-sunken px-4 py-3 text-sm">{!aperta && <><b>Avevi detto {v.toLocaleString("it-IT", { useGrouping: "always" })}.</b> {giudizio} </>}{x.rivela}</p>
         </div>
       )}
     </div>
@@ -157,7 +158,7 @@ export function FermataGioco({ indovina, guarda, testo, tocca, portaVia, carte, 
   const vai = async () => {
     setBusy(true); setErrore("");
     try { if (!fatta) await consegna(); router.push(avanti.href); router.refresh(); }
-    catch (e) { setErrore(e instanceof Error ? e.message : "Non sono riuscito a salvare: riprova."); setBusy(false); }
+    catch (e) { setErrore(erroreSalvando(e)); setBusy(false); }
   };
   let n = 0;
   return (

@@ -28,8 +28,9 @@ export function PageHeader({
   backHref?: string;
   backLabel?: string;
 }) {
+  // in una pagina che è una colonna (`flex-col`) lo spazio sotto il titolo lo dà già la colonna: qui si sommava, e la risposta scendeva
   return (
-    <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
+    <div className="mb-5 flex flex-wrap items-end justify-between gap-4 [.flex-col>&]:mb-0">
       <div>
         {backHref && (
           <Link href={backHref} className="mb-2 inline-flex items-center gap-1 text-sm font-medium text-brand hover:underline">
@@ -86,7 +87,7 @@ export function KpiCard({
       <span aria-hidden className={`absolute inset-y-0 left-0 w-1 ${KPI_ACCENT[tone]}`} />
       <div className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{label}</div>
       <div className={`mt-1 text-2xl font-bold tabular-nums tracking-tight md:text-3xl ${toneClass}`}>{value}</div>
-      <div className="mt-2 truncate text-[11px] text-ink-faint transition-colors group-hover:text-brand">
+      <div className="mt-2 truncate text-xs text-ink-muted transition-colors group-hover:text-brand">
         {source} →
       </div>
     </Link>
@@ -131,5 +132,5 @@ export function EmptyState({ message }: { message: string }) {
 
 /** Nota di tracciabilità sotto tabelle/grafici: fonte, filtro, data estrazione. */
 export function SourceNote({ children }: { children: React.ReactNode }) {
-  return <p className="mt-2 text-[11px] leading-relaxed text-ink-faint">Fonte dati: {children}</p>;
+  return <p className="mt-2 text-xs leading-relaxed text-ink-muted">Fonte dati: {children}</p>;
 }

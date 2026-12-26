@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Guida } from "@/components/Guida";
 import { ETICHETTA_SIGLA, type SiglaTrovata } from "@/domain/presenze/sigle";
 import { proponiSigla, statoSigle, type SiglaVista } from "../sigleActions";
+import { erroreSalvando } from "@/lib/erroreClient";
 
 const ggmm = (d: string) => d.slice(5).split("-").reverse().join("/");
 
@@ -35,20 +36,21 @@ export function SigleDaSpiegare({ trovate }: { trovate: SiglaTrovata[] }) {
     if (giustifica !== "si" && giustifica !== "no") { setErrore(`Per «${t.sigla}» scegli se spiega una giornata senza rotta oppure no.`); return; }
     try {
       const r = await proponiSigla({ sigla: t.sigla, significato: String(fd.get("significato") ?? ""), giustifica: giustifica === "si", esempi: t.esempi });
+      if ("errore" in r) { setErrore(r.errore); return; }
       setNote((m) => new Map(m).set(r.sigla, r));
-    } catch (e) { setErrore(e instanceof Error ? e.message.replace(/^.*"message":\s*"([^"]+)".*$/s, "$1") : "Non sono riuscito a salvare: riprova."); }
+    } catch (e) { setErrore(erroreSalvando(e)); }
   };
 
   return (
     <section className="card flex flex-col gap-3 border-warn p-4 md:p-5" aria-label="Sigle che il sito non conosce">
       <h2 className="text-[19px] font-semibold">Sigle che non conosco ({trovate.length})<Guida
-        cosa="Le sigle scritte nella riga RIPOSO del tracking che il sito non conosce, nei giorni in cui potrebbero spiegare un errore (ore senza rotta, o trasferta senza rotta)."
+        cosa="Le sigle della riga RIPOSO che il sito non conosce, nei giorni in cui potrebbero spiegare un errore."
         da="La verifica appena fatta, sui tracking caricati in Archivio file."
-        come="Più sigle nella stessa cella, per esempio «P+VM», si leggono una per una. Se anche una sola è un giustificativo conosciuto, la giornata è a posto e qui non compare niente."
-        perche="Il sito non decide da solo cosa vuol dire una sigla nuova: lo chiede a te, e il titolare approva. Fino ad allora la riga resta tra gli errori." /></h2>
+        come="Con più sigle nella stessa cella («P+VM») ne basta una che il sito conosce e che giustifica."
+        perche="Il sito non decide da solo: lo chiede a te, e il titolare approva." /></h2>
       <p className="text-sm text-ink-muted">
         {!letto ? "Controllo se qualcuno le ha già spiegate…" : daSpiegare.length
-          ? "Dimmi cosa vogliono dire. La risposta va al titolare: quando approva, il sito le usa dalla verifica dopo. Fino ad allora le righe restano tra gli errori."
+          ? "Dimmi cosa vogliono dire. Quando il titolare approva, il sito le usa dalla verifica dopo. Fino ad allora le righe restano tra gli errori."
           : "Sono già state spiegate tutte: qui sotto vedi a che punto sono."}
       </p>
       {errore && <p role="alert" className="rounded-control bg-danger-soft px-3 py-2 text-sm text-danger">{errore}</p>}

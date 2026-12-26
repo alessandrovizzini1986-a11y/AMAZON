@@ -24,7 +24,7 @@ export function RigaConfig({ chiave, valore }: { chiave: string; valore: string 
       <button className="btn-secondary" disabled={!cambiato || !!a?.errore || attesa}>Salva</button>
       {cambiato && (
         <div id={`ant-${chiave}`} className={`basis-full rounded-control px-3 py-2 text-xs ${a?.errore ? "bg-danger-soft text-danger" : "bg-surface-sunken text-ink-soft"}`} aria-live="polite">
-          {attesa ? "Controllo cosa cambia…" : a?.errore ? <>Non si può salvare: {a.errore}.</> : <><b>Se salvi:</b> {a?.righe.length ? a.righe.join(" ") : "nessun effetto da mostrare."}</>}
+          {attesa ? "Guardo cosa cambia…" : a?.errore ? <>Non si può salvare: {a.errore}.</> : <><b>Se salvi:</b> {a?.righe.length ? a.righe.join(" ") : "non so dirti l'effetto."}</>}
           {!attesa && <button type="button" className="ml-2 underline" onClick={() => setV(valore)}>Rimetti com&apos;era</button>}
         </div>
       )}

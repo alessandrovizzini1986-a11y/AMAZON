@@ -17,7 +17,7 @@ export const NOME_DATO: Record<string, string> = {
   CorsoBlocco: "Blocco di un corso", MogEsito: "Esito MOG", Damage: "Danno", MogVariazione: "Variazione MOG", TelematicaLuogo: "Luogo della telematica", MogContratto: "Contratto MOG",
   Festivo: "Festivo", PresenzeReferente: "Referente delle presenze", PayrollRiga: "Riga del payroll", Q8Transazione: "Rifornimento Q8", Telefono: "Telefono",
   AppConfig: "Impostazione", Segnalibro: "Segnalibro", DecisioneCoda: "Decisione della coda", NoleggioFatturaRiga: "Riga di fattura del noleggio",
-  ConsuntivoRiga: "Riga del consuntivo contabile", StdContratto: "Contratto STD", OrganicoScheda: "Scheda HR", BustaCedolino: "Cedolino", ConnettoreClaude: "Connettore per Claude",
+  ConsuntivoRiga: "Riga della contabilità", StdContratto: "Contratto STD", OrganicoScheda: "Scheda HR", BustaCedolino: "Cedolino", ConnettoreClaude: "Connettore per Claude",
   LavoroDelMese: "Lavoro del mese",
 };
 
@@ -45,7 +45,7 @@ const it = (d: string) => (d.length > 10 ? new Date(d).toLocaleString("it-IT", {
 export function valoreLeggibile(v: unknown): string {
   if (v === null || v === undefined || v === "") return "—";
   if (typeof v === "boolean") return v ? "sì" : "no";
-  if (typeof v === "number") return v.toLocaleString("it-IT");
+  if (typeof v === "number") return v.toLocaleString("it-IT", { useGrouping: "always" });
   if (typeof v === "string") return ISO.test(v) ? it(v) : v;
   if (Array.isArray(v)) {
     if (!v.length) return "nessuno";

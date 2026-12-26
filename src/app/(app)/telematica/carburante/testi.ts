@@ -1,4 +1,4 @@
-/** Costanti e piccoli formati della pagina "Carburante: Q8 e telematica" (server e browser). */
+/** Costanti e piccoli formati della pagina "Gasolio pagato e gasolio messo" (server e browser). */
 import { ETICHETTA_STATO, type Stato } from "@/domain/carburante/riconciliazione";
 import type { DatiRiconciliazione, RigaPagina } from "@/lib/carburante/riconciliazione";
 import { indiceScope, righeIniziali, type GruppoNascosto, type IndiceScope } from "@/lib/carburante/filtro";
@@ -31,8 +31,8 @@ export const chiaveGuidaLocale = (userId: string) => `${CHIAVE_GUIDA}:${userId}`
 export const EVENTO_GUIDA = "carburante:apri-guida";
 export const EVENTO_DATI = "carburante:apri-dati";
 
-/** nome del pannello dei prerequisiti: pulsante, titolo e rimandi usano lo stesso testo */
-export const NOME_PANNELLO = "Prerequisiti e file da caricare";
+/** nome del pannello con i file che servono: pulsante, titolo e rimandi usano lo stesso testo */
+export const NOME_PANNELLO = "Cosa serve";
 
 export const MOTIVI_GIUSTIFICA = ["Furgone sostitutivo", "Sensore guasto", "Errore importazione", "Pagata con altra carta", "Tanica o attrezzatura", "Altro"] as const;
 export type MotivoGiustifica = (typeof MOTIVI_GIUSTIFICA)[number];
@@ -47,14 +47,14 @@ export const abilitata = (href: string, nascosti: readonly string[]) => !bloccat
 /** badge di ogni tipo: icona + testo, mai solo colore */
 export const STILE_STATO: Record<Stato, { icona: string; colore: string; classe: string; testo: string }> = {
   SERBATOIO_FERMO: { icona: "🔴", colore: "rosso", classe: "badge-danger", testo: ETICHETTA_STATO.SERBATOIO_FERMO },
-  LITRI: { icona: "🟠", colore: "arancione", classe: "badge bg-orange-100 text-orange-800", testo: ETICHETTA_STATO.LITRI },
+  LITRI: { icona: "🟠", colore: "arancione", classe: "badge bg-orange-100 text-orange-800", testo: "Litri che non tornano" },
   LUOGO: { icona: "🟡", colore: "giallo", classe: "badge bg-yellow-100 text-yellow-900", testo: ETICHETTA_STATO.LUOGO },
   SENZA_Q8: { icona: "🔵", colore: "blu", classe: "badge-info", testo: ETICHETTA_STATO.SENZA_Q8 },
   REGOLARE: { icona: "🟢", colore: "verde", classe: "badge-ok", testo: ETICHETTA_STATO.REGOLARE },
   NON_VERIFICABILE: { icona: "⚪", colore: "grigio", classe: "badge-neutral", testo: ETICHETTA_STATO.NON_VERIFICABILE },
 };
 
-const numero = (x: number, dec: number) => x.toLocaleString("it-IT", { minimumFractionDigits: dec, maximumFractionDigits: dec });
+const numero = (x: number, dec: number) => x.toLocaleString("it-IT", { minimumFractionDigits: dec, maximumFractionDigits: dec, useGrouping: "always" });
 /** litri con un decimale: "12,3 L" */
 export const litri = (x: number | null | undefined) => (x === null || x === undefined ? "—" : `${numero(x, 1)} L`);
 /** litri con il segno: "−12,3 L", "+4,0 L" */

@@ -1,5 +1,5 @@
 /**
- * Dati della pagina "Carburante: Q8 e telematica": legge il mese dal database e lo passa al motore di abbinamento.
+ * Dati della pagina "Gasolio pagato e gasolio messo": legge il mese dal database e lo passa al motore di abbinamento.
  * Le tappe dei furgoni (pesanti) si leggono solo per le poche giornate che servono.
  */
 import { Prisma } from "@prisma/client";

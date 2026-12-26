@@ -103,8 +103,8 @@ export type CarburanteKm = { mese: string; righe: RigaStation[]; totale: RigaSta
 
 const vuotoFatt = (): Fatturato => ({ totale: 0, rotte: 0, nRotte: 0, carburante: 0, premi: 0, rimborsi: 0, cancellazioni: 0, altro: 0 });
 const ggmm = (s: string) => `${s.slice(8, 10)}/${s.slice(5, 7)}`;
-const n1 = (x: number) => x.toLocaleString("it-IT", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const n3 = (x: number) => x.toLocaleString("it-IT", { minimumFractionDigits: 3, maximumFractionDigits: 3 });
+const n1 = (x: number) => x.toLocaleString("it-IT", { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: "always" });
+const n3 = (x: number) => x.toLocaleString("it-IT", { minimumFractionDigits: 3, maximumFractionDigits: 3, useGrouping: "always" });
 
 function metriche(ds: string, taglio: string | null, kmPagati: number, rimborso: number, q8Euro: number, q8Litri: number, tel: RigaStation["tel"], f: Fatturato): Omit<RigaStation, "motivi"> {
   const euroKmPagato = div(rimborso, kmPagati), euroLitro = div(q8Euro, q8Litri);

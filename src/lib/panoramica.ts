@@ -74,7 +74,7 @@ async function calcola(oggi: string) {
     tenta("rotte fatturate", () => rotteDsMese(meseDa, meseA), new Map<string, number>()),
     tenta("Controlli", () => semaforiTenuti(), null),
     tenta("Da fare", () => codaDecisioni(oggi), null),
-    tenta("Registro di completezza", () => registroCompletezza(oggi), null),
+    tenta("Cosa c'è e cosa manca", () => registroCompletezza(oggi), null),
     tenta("persone che servono per le rotte", () => fabbisognoPersone(oggi), null),
     tenta("cedolini in archivio", () => righeRecapBuste(meseDa, { rilancia: true }), []),
     tenta("ROL ed ex festività", () => rolExfInScadenza(oggi), null),
@@ -84,7 +84,7 @@ async function calcola(oggi: string) {
     tenta("costo per pacco", () => riassuntoCruscotto(oggi), null),
     tenta("noleggiatori", () => db.vehicle.groupBy({ by: ["leasingCompany"], where: { stato: { in: [...STATI_FURGONI_ROTTE] } }, _count: { _all: true } }), []),
     tenta("scorecard di Amazon", () => qualitaStazioni(8), null),
-    // per i collegamenti alle pagine che filtrano per id della station (Mezzi, Situazione per stazione, Telematica)
+    // per i collegamenti alle pagine che filtrano per id della station (Mezzi, Situazione per station, Telematica)
     tenta("station", () => db.station.findMany({ where: { active: true }, select: { id: true, code: true } }), [] as { id: string; code: string }[]),
   ]);
   // le letture non riuscite del Cruscotto contano anche qui: i suoi numeri sono nelle panoramiche (delle novità no: qui non ci sono)

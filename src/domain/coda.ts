@@ -31,7 +31,7 @@ export type VoceCoda = {
 };
 export type Azione = "FATTO" | "RIMANDATO" | "NON_SERVE";
 export type Decisione = { chiave: string; tipo: string; azione: Azione; motivo: string; finoAl: string | null; impronta: string; creataIl: string };
-export type VoceMostrata = VoceCoda & { gravitaVera: Gravita; declassata: boolean; nota: string | null; perche: string };
+export type VoceMostrata = VoceCoda & { gravitaVera: Gravita; declassata: boolean; nota: string | null; perche: string | null };
 
 export const MAX_VOCI = 7;
 export const GIORNI_NON_SERVE = 30;
@@ -39,7 +39,6 @@ export const NON_SERVE_PER_DECLASSARE = 3;
 
 const giorni = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
 const gma = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
-const eur = (x: number) => `${Math.round(x).toLocaleString("it-IT")} €`;
 
 /** Tipi che il titolare ha messo da parte almeno 3 volte negli ultimi 90 giorni: la loro gravità scende di un gradino. */
 export function tipiDeclassati(dec: Decisione[], oggi: string): Set<string> {
@@ -50,12 +49,14 @@ export function tipiDeclassati(dec: Decisione[], oggi: string): Set<string> {
 
 const giu = (g: Gravita): Gravita => (g === "alta" ? "media" : "bassa");
 
-/** La riga «perché è qui», in chiaro. */
-export function perche(v: VoceCoda, gravita: Gravita, declassata: boolean, oggi: string): string {
-  const p = [`gravità ${gravita}${declassata ? " (abbassata: questo tipo l'hai messo da parte più volte)" : ""}`];
-  if (v.impattoEuro) p.push(`in gioco ≈ ${eur(v.impattoEuro)}`);
-  if (v.scadenza) { const g = giorni(oggi, v.scadenza); p.push(g < 0 ? `in ritardo di ${-g} giorni` : g === 0 ? "scade oggi" : `scade tra ${g} giorni (${gma(v.scadenza)})`); }
-  return `È qui per: ${p.join(" · ")}.`;
+/** Quello che la scheda non dice già da sola: di quanto è in ritardo, e se il sito l'ha messa più in basso. null = niente da aggiungere. */
+export function perche(v: VoceCoda, declassata: boolean, oggi: string): string | null {
+  const g = v.scadenza ? giorni(oggi, v.scadenza) : 0;
+  const p = [
+    ...(g < 0 ? [`In ritardo di ${g === -1 ? "un giorno" : `${-g} giorni`}.`] : []),
+    ...(declassata ? ["Meno in alto del solito: voci come questa le hai messe da parte più volte."] : []),
+  ];
+  return p.length ? p.join(" ") : null;
 }
 
 /** Controlli che la coda prende da altre fonti più precise (punti ciechi, totali, doppioni, contratti STD dai rinnovi). */
@@ -122,7 +123,7 @@ export function coda(voci: VoceCoda[], dec: Decisione[], oggi: string) {
     const declassata = declassati.has(v.tipo);
     const gravitaVera = declassata ? giu(v.gravita) : v.gravita;
     const nota = d?.azione === "FATTO" ? (uguale ? `Segnata fatta il ${gma(d.creataIl.slice(0, 10))}, ma il dato non è ancora cambiato.` : `Segnata fatta il ${gma(d.creataIl.slice(0, 10))}; il dato è cambiato ma non basta ancora.`) : null;
-    mostrate.push({ ...v, gravitaVera, declassata, nota, perche: perche(v, gravitaVera, declassata, oggi) });
+    mostrate.push({ ...v, gravitaVera, declassata, nota, perche: perche(v, declassata, oggi) });
   }
   // ordine: gravità, poi in ritardo prima, poi soldi in gioco, poi scadenza più vicina
   const ritardo = (v: VoceCoda) => (v.scadenza && v.scadenza < oggi ? 0 : 1);

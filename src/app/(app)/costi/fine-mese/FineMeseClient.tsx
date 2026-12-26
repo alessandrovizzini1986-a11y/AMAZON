@@ -30,6 +30,8 @@ import { Aiuto, Motivo } from "@/components/Aiuto";
 import { useAvvisoUscita } from "@/components/Percorso";
 import { FILE_RIFIUTATO } from "@/domain/presenze/condivisi";
 import { useAlRitorno } from "@/components/useAlRitorno";
+import { erroreLeggendo, erroreSalvando } from "@/lib/erroreClient";
+import { meseScritto } from "@/lib/mesi";
 import { firmaTracking, sitoNonLetto, statoTracking, type TrackingArchivio } from "@/domain/costi/trackingArchivio";
 
 // codice di lettura dei file (papaparse, tracking, sincronizzazione): si carica quando serve, dopo il primo disegno
@@ -64,10 +66,10 @@ type ControlliStation = {
   accDom: { nome: string; data: string; ore: number }[]; oltre10: number; rapporti: Rapporto[]; mesePrec: ReturnType<typeof rapportoMesePrec>;
 };
 
-const eur = (v: number) => v.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const h1 = (v: number) => v.toLocaleString("it-IT", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const eur = (v: number) => v.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: "always" });
+const h1 = (v: number) => v.toLocaleString("it-IT", { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: "always" });
 const it = (m: string) => m.split("-").reverse().join("/");
-const pct = (f: number) => `${f > 1 ? "+" : ""}${((f - 1) * 100).toLocaleString("it-IT", { maximumFractionDigits: 1 })}%`;
+const pct = (f: number) => `${f > 1 ? "+" : ""}${((f - 1) * 100).toLocaleString("it-IT", { maximumFractionDigits: 1, useGrouping: "always" })}%`;
 
 function Semaforo({ ok, warn, children }: { ok: boolean; warn?: boolean; children: React.ReactNode }) {
   const c = ok ? "bg-ok" : warn ? "bg-warn" : "bg-danger";
@@ -104,10 +106,10 @@ export function FineMeseClient(p: Props) {
   // chi può mettere file sul sito lo dice il sito (chi guarda soltanto li tiene in questo browser)
   const [suSito, setSuSito] = useState(p.canRun);
   const aggiorna = async (forza = false, appena: string[] = []) => {
-    setSync({ testo: "Cerco sul sito i tracking caricati da altri…" });
+    setSync({ testo: "Cerco i tracking caricati da altri…" });
     const e = await sincronizzaCondivisi({ forza, solo: soloTracking, appena, progress: (m) => setSync({ testo: m }) }).catch(sitoNonLetto);
     if (e.puoCaricare !== undefined) setSuSito(e.puoCaricare);
-    setSync(e.errore ? { testo: "", errore: e.errore } : e.scaricati ? { testo: `${e.scaricati} file scaricati dal sito` } : null);
+    setSync(e.errore ? { testo: "", errore: e.errore } : e.scaricati ? { testo: e.scaricati === 1 ? "un file preso dal sito" : `${e.scaricati} file presi dal sito` } : null);
     const qui = await trackingQui();
     if (qui) { setArchivio(qui.mese); setArchivioPrima(qui.prima); }
     setNonLetti(!!e.nonLetti || !qui); setArchivioLetto(true);
@@ -135,7 +137,7 @@ export function FineMeseClient(p: Props) {
     setLavoro(true); setErrore(null); setAvvisi([]); setNonPresi([]);
     const no: string[] = [], letti: { hash: string; nome: string; msg: string }[] = [];
     for (const f of files) {
-      try { const r = await riconosci(f); if (r.kind !== "TRACKING") throw new Error("non è un tracking"); await salvaFile(r); letti.push({ hash: r.hash, nome: r.nome, msg: `${f.name}: ${r.station} ${r.tipo}, mesi ${r.mesi.join(", ")}` }); }
+      try { const r = await riconosci(f); if (r.kind !== "TRACKING") throw new Error("non è un tracking"); await salvaFile(r); letti.push({ hash: r.hash, nome: r.nome, msg: `${f.name}: ${r.station} ${r.tipo}, ${r.mesi.map(meseScritto).join(", ")}` }); }
       catch (e) { no.push(`${f.name}: ${e instanceof Error ? e.message : String(e)}`); }
     }
     // come nell'Archivio delle Presenze: un file sostituito, se lo si ritrascina, torna in vigore; uno tolto a mano no, e va detto
@@ -159,9 +161,9 @@ export function FineMeseClient(p: Props) {
     setLavoro(true); setErrore(null); setRis(null); setSalvata(null); setSalvataSic(null); setTeams(null);
     try {
       const [anno, mm] = p.mese.split("-").map(Number);
-      setStato("Leggo dal sito anagrafica CDL, file MOG e dati del foglio F.O.…");
+      setStato("Leggo i costi delle persone, il file MOG e i dati per i Costi F.O.…");
       const dc = await datiCalcoloFineMese({ mese: p.mese, anagrafica: p.anagrafica?.mese ?? null, mog: p.versioneMog })
-        .catch(() => { throw new Error("Non riesco a leggere dal sito l'anagrafica CDL e il file MOG: controlla la connessione e premi di nuovo Calcola costi."); });
+        .catch(() => { throw new Error("Non riesco a leggere il file dei costi delle persone (CDL) e il file MOG. Controlla la connessione e premi di nuovo «Calcola costi»."); });
       const dati = await caricaDatiMese(p.mese, setStato, soloTracking);
       setAvvisi(dati.avvisi);
       const par = parametriAlla(p.parametri.map((x) => ({ chiave: x.voce, validaDal: x.validaDal, valore: x.valore })), p.fineMese);
@@ -173,7 +175,7 @@ export function FineMeseClient(p: Props) {
       // fin dove è compilato ogni tracking: se manca la fine del mese la stima conta solo i giorni scritti
       const copertura: { station: string; tipo: string; fino: string | null }[] = []; // tipo "SIC mm/aaaa" = tracking del mese prima
       for (const t of dati.tracking.filter((x) => x.tipo === "STD").sort((a, b) => a.station.localeCompare(b.station))) {
-        setStato(`Calcolo ${t.station} STD…`);
+        setStato(`Calcolo i somministrati di ${t.station}…`);
         const { lavoratori } = leggiLavoratori(t.sheets, anno, mm);
         copertura.push({ station: t.station, tipo: "STD", fino: ultimoGiornoCompilato(lavoratori) });
         const o = oreStation(t.station, lavoratori, p.festivi, p.tariffe);
@@ -196,7 +198,7 @@ export function FineMeseClient(p: Props) {
           rapporti: rapportiAdit(o, p.aditCtrl[t.station]), mesePrec: rapportoMesePrec(oreL, p.oreLavoroPrec?.[t.station] ?? null),
         });
       }
-      if (!ore.length) throw new Error(tracking.incerto ? "non sono riuscito a leggere dal sito i tracking STD del mese: ricarica la pagina e riprova" : `nessun tracking STD del mese nell'archivio: ${p.puoArchivio ? "si caricano in Presenze Amazon → Archivio file" : "aggiungili con la zona qui sopra"}`);
+      if (!ore.length) throw new Error(tracking.incerto ? "Non riesco a leggere i tracking dei somministrati del mese. Ricarica la pagina e riprova." : `Mancano i tracking dei somministrati del mese: ${p.puoArchivio ? "si caricano in Presenze Amazon → Archivio file" : "aggiungili con la zona qui sopra"}.`);
       let sic: Sic | null = null;
       const trkSic = dati.tracking.filter((x) => x.tipo === "SIC").sort((a, b) => a.station.localeCompare(b.station));
       if (trkSic.length && dc.righeCdl.length) {
@@ -204,7 +206,7 @@ export function FineMeseClient(p: Props) {
         const parS: ParametriSic = { MOLT_ONERI: par.SIC_MOLT_ONERI ?? SIC_MOLT_ONERI_RISERVA, STR_FT: par.SIC_STR_FT ?? 17.9, STR_PT: par.SIC_STR_PT ?? 16.1, SUPP: par.SIC_SUPP ?? 14.1, DOMFEST: par.SIC_DOMFEST ?? 4.6, MALATTIA_H: par.SIC_MALATTIA_H ?? -9.5, CARENZA_PCT: par.SIC_CARENZA_PCT ?? 0.025 };
         const lav: LavoratoreSic[] = [];
         for (const t of trkSic) {
-          setStato(`Calcolo ${t.station} SIC…`);
+          setStato(`Calcolo i dipendenti di ${t.station}…`);
           const { lavoratori } = leggiLavoratori(t.sheets, anno, mm);
           copertura.push({ station: t.station, tipo: "SIC", fino: ultimoGiornoCompilato(lavoratori) });
           lav.push(...lavoratoriSic(t.station, lavoratori, idx, p.festivi, p.tariffe, festiviMese(anno, mm, t.station, p.festivi).map((f) => f.data)));
@@ -212,7 +214,7 @@ export function FineMeseClient(p: Props) {
         // costo SIC del mese = busta del 27 del mese: base CDL di chi è nel tracking del mese + istituti, assenze e ferie
         // godute dei tracking del mese prima (si pagano un mese dopo)
         const mp = mesePrima(p.mese), [annoP, mmP] = mp.split("-").map(Number);
-        setStato(`Tracking SIC di ${it(mp)} per gli istituti…`);
+        setStato(`Leggo i tracking dei dipendenti di ${meseScritto(mp)}…`);
         const datiPrec = await caricaDatiMese(mp, setStato, soloTracking);
         const trkPrec = datiPrec.tracking.filter((x) => x.tipo === "SIC");
         const lavPrec: LavoratoreSic[] = [];
@@ -248,12 +250,12 @@ export function FineMeseClient(p: Props) {
       setArchivio(usati.mese); setArchivioPrima(usati.prima); setCalcolatoCon(firmaTracking([...usati.mese, ...usati.prima]));
       setDc(dc);
       setRis({ copertura, ore, stime, ctrl, sic, testeStd, mogPer });
-    } catch (e) { setErrore(e instanceof Error ? e.message : String(e)); } finally { setStato(""); setLavoro(false); }
+    } catch (e) { setErrore(erroreLeggendo(e)); } finally { setStato(""); setLavoro(false); }
   };
 
   const salva = async () => {
     if (!ris) return;
-    setLavoro(true);
+    setLavoro(true); setErrore(null);
     try {
       const righe = ris.stime.flatMap((s) => {
         const o = ris.ore.find((x) => x.station === s.station)!;
@@ -266,8 +268,8 @@ export function FineMeseClient(p: Props) {
         ];
       });
       const r = await salvaStima({ mese: p.mese, popolazione: "STD", righe, versioneAnagrafica: null, versioneParametri: `parametri ${p.versioneParametri ?? "—"} · tariffe ADIT ${p.meseTariffe}${p.adeguamento ? ` adeguate ${pct(p.adeguamento.fattore)} al file agenzia del ${it(p.adeguamento.versione)}` : ""}` });
-      void r; setSalvata(`Stima STD ${it(p.mese)} salvata (${eur(totaleStime(ris.stime))} €).`); avvisa(`Stima STD di ${it(p.mese)} salvata`); router.refresh();
-    } catch (e) { setErrore(e instanceof Error ? e.message : String(e)); } finally { setLavoro(false); }
+      void r; setSalvata(`Salvato ✓ Somministrati di ${meseScritto(p.mese)}: ${eur(totaleStime(ris.stime))} €.`); avvisa(`Stima dei somministrati di ${meseScritto(p.mese)} salvata`); router.refresh();
+    } catch (e) { setErrore(erroreSalvando(e)); } finally { setLavoro(false); }
   };
 
   /** Ore per il ricalcolo dei coefficienti dal payroll del mese dopo (gruppo FT = FT + dispatcher). */
@@ -283,7 +285,7 @@ export function FineMeseClient(p: Props) {
 
   const salvaSic = async () => {
     if (!ris?.sic) return;
-    setLavoro(true);
+    setLavoro(true); setErrore(null);
     try {
       const righe = ris.sic.perStation.flatMap((b) => {
         const l = ris.sic!.lordo.find((x) => x.station === b.station)!;
@@ -293,8 +295,8 @@ export function FineMeseClient(p: Props) {
           .concat(oreSicStation(b.station).map(([voce, q]) => ({ station: b.station, voce, quantita: q, tariffa: null, importo: 0 })));
       });
       await salvaStima({ mese: p.mese, popolazione: "SIC", righe, versioneAnagrafica: p.anagrafica?.mese ?? null, versioneParametri: `parametri ${p.versioneParametri ?? "—"} · tariffe ADIT ${p.meseTariffe}${p.adeguamento ? ` adeguate ${pct(p.adeguamento.fattore)} al file agenzia del ${it(p.adeguamento.versione)}` : ""} · ${MARCA_SIC_MESE}` });
-      setSalvataSic(`Stima SIC ${it(p.mese)} (busta del 27/${it(p.mese)}: base del mese + istituti di ${it(mesePrima(p.mese))}) salvata: ${eur(ris.sic.perStation.reduce((a, b) => a + b.totaleEsatto, 0))} €.`); router.refresh();
-    } catch (e) { setErrore(e instanceof Error ? e.message : String(e)); } finally { setLavoro(false); }
+      setSalvataSic(`Salvato ✓ Busta dei dipendenti del 27 ${meseScritto(p.mese)}: ${eur(ris.sic.perStation.reduce((a, b) => a + b.totaleEsatto, 0))} €.`); router.refresh();
+    } catch (e) { setErrore(erroreSalvando(e)); } finally { setLavoro(false); }
   };
 
   const avvisiStation = (st: string) => {
@@ -302,8 +304,8 @@ export function FineMeseClient(p: Props) {
     const out: { peso: number; testo: string }[] = [];
     if (c) {
       if (Math.abs(c.totaliFile - c.oreLette) >= 0.5) out.push({ peso: 9, testo: `ore STD lette ${h1(c.oreLette)} ≠ Totali ${h1(c.totaliFile)}` });
-      for (const r of c.rapporti.filter((x) => x.rosso)) out.push({ peso: 5 + Math.abs((r.rapporto ?? 1) - 1), testo: `${r.voce} stima/ADIT ${r.rapporto!.toLocaleString("it-IT", { maximumFractionDigits: 2 })}` });
-      if (c.mesePrec.rosso) out.push({ peso: 4, testo: `ore/mese prec. ${c.mesePrec.rapporto!.toLocaleString("it-IT", { maximumFractionDigits: 2 })}` });
+      for (const r of c.rapporti.filter((x) => x.rosso)) out.push({ peso: 5 + Math.abs((r.rapporto ?? 1) - 1), testo: `${r.voce} stima/ADIT ${r.rapporto!.toLocaleString("it-IT", { maximumFractionDigits: 2, useGrouping: "always" })}` });
+      if (c.mesePrec.rosso) out.push({ peso: 4, testo: `ore/mese prec. ${c.mesePrec.rapporto!.toLocaleString("it-IT", { maximumFractionDigits: 2, useGrouping: "always" })}` });
       if (c.trasfAMano) out.push({ peso: 3, testo: `${c.trasfAMano} trasferte scritte a mano` });
       if (c.tetto.length) out.push({ peso: 2, testo: `${c.tetto.length} settimane oltre il tetto CCNL` });
       if (c.accDom.length) out.push({ peso: 2, testo: `${c.accDom.length} Accordo di domenica` });
@@ -364,7 +366,7 @@ export function FineMeseClient(p: Props) {
     if (!permessi?.length) { setErroreZtl(`${permessi ? nonEFileZtl(f.name) : `${f.name}: non riesco ad aprirlo.`}${ztl ? ` Continuo a usare ${ztl.nome}.` : ""}`); return; }
     setZtl({ nome: f.name, permessi });
     // resta salvato: serve anche al foglio ztlrimini del Telepass e non va ricaricato ogni volta
-    if (p.canRun) await caricaZtl({ nomeFile: f.name, permessi }).catch(() => setErroreZtl(`${f.name}: l'ho letto e lo uso per questo foglio, ma non sono riuscito a salvarlo sul sito. Trascinalo di nuovo.`));
+    if (p.canRun) await caricaZtl({ nomeFile: f.name, permessi }).catch(() => setErroreZtl(`${f.name}: l'ho letto e lo uso per questo foglio, ma non so se è stato salvato. Trascinalo di nuovo.`));
   };
 
   /** Foglio "AMZ <Mmm> <AAAA>" del file Costi F.O., compilato dai dati del sito. */
@@ -403,38 +405,38 @@ export function FineMeseClient(p: Props) {
 
   const vai = (m: string) => router.push(`/costi/fine-mese?mese=${m}`);
   const righeTab: [string, (o: OreStation, s: StimaStdStation) => number, "h" | "€" | "n"][] = [
-    ["Teste", (o) => o.teste, "n"], ["Ore Standard (ordinarie)", (o) => o.standard - o.standardDF, "h"], ["Ore MAGG50 (Standard dom/festivi)", (o) => o.standardDF, "h"],
-    ["Ore STR30", (o) => o.straord - o.straordDom, "h"], ["Ore STR65 (dom/festivi)", (o) => o.straordDom, "h"], ["Ore SUPP18", (o) => o.suppl - o.supplDom, "h"], ["Ore SUPP65 (dom/festivi)", (o) => o.supplDom, "h"],
-    ["Ore Accordo 39-44 h (esposte, non valorizzate)", (o) => o.accordo, "h"], ["Trasferta gg (di cui dom)", (o) => o.trasfGg, "n"],
-    ["€ Ore × tariffe ADIT", (_o, s) => s.costoOre, "€"], ["€ Trasferte", (_o, s) => s.trasferte, "€"],
-    ...(["FESTIVITA", "FERIE_PERM_GOD", "CARENZA", "CTRB_DIGNITA", "ALTRO", "INTEGR_MOG"] as const).map((v) => [`€ ${{ FESTIVITA: "Festività", FERIE_PERM_GOD: "Ferie/ROL/ExF godute", CARENZA: "Carenza malattia", CTRB_DIGNITA: "CTRB Decr. Dignità", ALTRO: "Altro", INTEGR_MOG: `Integrazione MOG (fatturata in ADIT ${p.meseTariffe ? it(p.meseTariffe) : "—"})` }[v]}`, (_o: OreStation, s: StimaStdStation) => s.righe.find((r) => r.voce === v)!.importo, "€"] as [string, (o: OreStation, s: StimaStdStation) => number, "€"]),
-    ["€ TOTALE STD competenza", (_o, s) => s.totale, "€"],
+    ["Persone", (o) => o.teste, "n"], ["Ore ordinarie", (o) => o.standard - o.standardDF, "h"], ["Ore di domenica e festivi (MAGG50)", (o) => o.standardDF, "h"],
+    ["Straordinari (STR30)", (o) => o.straord - o.straordDom, "h"], ["Straordinari di domenica e festivi (STR65)", (o) => o.straordDom, "h"], ["Supplementari (SUPP18)", (o) => o.suppl - o.supplDom, "h"], ["Supplementari di domenica e festivi (SUPP65)", (o) => o.supplDom, "h"],
+    ["Ore di Accordo (senza costo qui)", (o) => o.accordo, "h"], ["Trasferta, giorni (di cui domenica)", (o) => o.trasfGg, "n"],
+    ["€ Ore × tariffe", (_o, s) => s.costoOre, "€"], ["€ Trasferte", (_o, s) => s.trasferte, "€"],
+    ...(["FESTIVITA", "FERIE_PERM_GOD", "CARENZA", "CTRB_DIGNITA", "ALTRO", "INTEGR_MOG"] as const).map((v) => [`€ ${{ FESTIVITA: "Festività", FERIE_PERM_GOD: "Ferie e permessi goduti", CARENZA: "Carenza malattia", CTRB_DIGNITA: "Contributo Dignità", ALTRO: "Altro", INTEGR_MOG: `Integrazione MOG (fattura di ${p.meseTariffe ? meseScritto(p.meseTariffe) : "—"})` }[v]}`, (_o: OreStation, s: StimaStdStation) => s.righe.find((r) => r.voce === v)!.importo, "€"] as [string, (o: OreStation, s: StimaStdStation) => number, "€"]),
+    ["€ TOTALE", (_o, s) => s.totale, "€"],
   ];
-  const fmt = (v: number, u: string) => (u === "€" ? eur(v) : u === "h" ? h1(v) : v.toLocaleString("it-IT"));
+  const fmt = (v: number, u: string) => (u === "€" ? eur(v) : u === "h" ? h1(v) : v.toLocaleString("it-IT", { useGrouping: "always" }));
 
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end gap-2">
-        <SelettoreMese etichetta="Mese di competenza" value={p.mese} onChange={vai} />
+        <SelettoreMese etichetta="Mese" value={p.mese} onChange={vai} />
       </div>
 
       <section className="card p-4 md:p-5">
-        <h2 className="mb-3 text-[19px] font-semibold">Prerequisiti {it(p.mese)}<Guida cosa={"L'elenco di quello che serve per calcolare i costi del mese, con il semaforo di cosa c'è e cosa manca."} da={"i tracking delle presenze in archivio, il controllo Zucchetti di Presenze Amazon, l'anagrafica CDL di HR e l'ultimo ADIT caricato"} perche={"Con un prerequisito mancante la stima esce incompleta o non si può calcolare."} /></h2>
+        <h2 className="mb-3 text-[19px] font-semibold">Cosa serve per {meseScritto(p.mese)}<Guida cosa={"L'elenco di quello che serve per calcolare i costi del mese, e cosa manca."} da={"i tracking delle presenze in archivio, il controllo Zucchetti di Presenze Amazon, il file dei costi delle persone (CDL) e l'ultima fattura dell'agenzia (ADIT) caricata"} come={"Le tariffe dei somministrati sono quelle dell'ultima fattura dell'agenzia, che ha anche maggiorazioni, festività e carenza. Se nel file dell'agenzia il prezzo dell'ora ordinaria cambia di oltre l'1%, tutte le tariffe a ore si spostano della stessa percentuale (carenza e contributo Dignità restano come sono)."} perche={"Se manca qualcosa la stima esce incompleta o non si può calcolare."} /></h2>
         <ul className="flex flex-col gap-1.5 text-sm">
-          <Semaforo ok={archivioLetto && !tracking.mancano.length} warn={!archivioLetto || tracking.ci > 0}><b>{archivioLetto ? tracking.frase : "Tracking: guardo quali ci sono"}</b>.{sync?.testo && <span className="ml-1 text-ink-muted">· {sync.testo}</span>}{sync?.errore && <span className="ml-1 text-danger">· qualcosa non è andato con i file sul sito: {sync.errore}</span>}{p.puoArchivio && archivioLetto && <> {tracking.incerto ? "Quali ci sono si vede in" : tracking.mancano.length ? "Caricali in" : "Per cambiarne uno:"} <a className="font-semibold text-brand underline" href={indirizzoArchivio} target="_blank" rel="noopener">Presenze Amazon → Archivio file</a> <span className="text-ink-muted">(si apre in un&apos;altra scheda: quando torni qui rileggo l&apos;archivio da solo)</span></>}</Semaforo>
-          <Semaforo ok={!!p.zucchetti} warn>Controllo Zucchetti di fine mese: {p.zucchetti ? <>eseguito il {new Date(p.zucchetti.il).toLocaleDateString("it-IT", { timeZone: "Europe/Rome" })} da {p.zucchetti.da}</> : <>non ancora eseguito (Presenze Amazon → Fine mese)</>}</Semaforo>
-          <Semaforo ok={!!p.anagrafica && p.anagrafica.eta <= 3} warn={!!p.anagrafica}>Anagrafica CDL: {p.anagrafica ? <>versione {it(p.anagrafica.mese)} ({p.anagrafica.eta} mesi){p.anagrafica.eta > 3 && " — più di 3 mesi, chiedi a HR quella nuova"}</> : "nessuna (serve per la stima SIC)"}</Semaforo>
-          <Semaforo ok={!!p.tariffeStd}>Tariffe STD dall&apos;ADIT: {p.meseTariffe ? <>ADIT {it(p.meseTariffe)}{p.adeguamento ? ` adeguate ${pct(p.adeguamento.fattore)}` : ""} (Standard {eur(p.tariffeStd!.STANDARD)} · MAGG50 {eur(p.tariffeStd!.MAGG50)} · STR30 {eur(p.tariffeStd!.STR30)} · SUPP18 {eur(p.tariffeStd!.SUPP18)} · STR65 {eur(p.tariffeStd!.STR65)} €/h)</> : <>nessun ADIT fino al mese precedente: caricalo in <a className="underline" href="/costi/consuntivo">Consuntivo</a></>}</Semaforo>
-          {p.tariffeAgenzia && <li className="list-none pl-6 text-xs text-ink-muted">Confronto: costo orario medio dal file dell&apos;agenzia al {it(p.tariffeAgenzia.versione)} (colonna Costo, contratti attivi, pesato sulle ore) · {p.tariffeAgenzia.perStation.map((x) => `${x.station === "GLS" ? "GLS Bologna" : x.station} ${eur(x.costo ?? 0)}`).join(" · ")} €/h{p.tariffeStd ? <> · Standard ADIT {eur(p.adeguamento?.standardAdit ?? p.tariffeStd.STANDARD)} €/h</> : null}. La stima usa l&apos;ADIT, che ha anche maggiorazioni, festività e carenza{p.adeguamento ? null : <>; se il costo del file si scosta di più dell&apos;1% dall&apos;ora ordinaria dell&apos;ADIT, le tariffe si adeguano da sole</>}.</li>}
-          {p.adeguamento && <Semaforo ok={false} warn>Prezzo dell&apos;ora cambiato: il file dell&apos;agenzia del {it(p.adeguamento.versione)} ha {eur(p.adeguamento.costoFile)} €/h, l&apos;ADIT {p.meseTariffe ? it(p.meseTariffe) : ""} {eur(p.adeguamento.standardAdit)} €/h ({pct(p.adeguamento.fattore)}). La stima sposta tutte le tariffe a ore della stessa percentuale (carenza e contributo Dignità restano come sono).</Semaforo>}
+          <Semaforo ok={archivioLetto && !tracking.mancano.length} warn={!archivioLetto || tracking.ci > 0}><b>{archivioLetto ? tracking.frase : "Tracking: guardo quali ci sono…"}</b>.{sync?.testo && <span className="ml-1 text-ink-muted">· {sync.testo}</span>}{sync?.errore && <span className="ml-1 text-danger">· non ho letto tutti i file: {sync.errore}</span>}{p.puoArchivio && archivioLetto && <> {tracking.incerto ? "Quali ci sono si vede in" : tracking.mancano.length ? "Caricali in" : "Per cambiarne uno:"} <a className="font-semibold text-brand underline" href={indirizzoArchivio} target="_blank" rel="noopener">Presenze Amazon → Archivio file</a> <span className="text-ink-muted">(si apre in un&apos;altra scheda)</span></>}</Semaforo>
+          <Semaforo ok={!!p.zucchetti} warn>Controllo Zucchetti di fine mese: {p.zucchetti ? <>fatto il {new Date(p.zucchetti.il).toLocaleDateString("it-IT", { timeZone: "Europe/Rome" })} da {p.zucchetti.da}</> : <>non risulta ancora fatto (Presenze Amazon → Fine mese)</>}</Semaforo>
+          <Semaforo ok={!!p.anagrafica && p.anagrafica.eta <= 3} warn={!!p.anagrafica}>File dei costi delle persone (CDL): {p.anagrafica ? <>{meseScritto(p.anagrafica.mese)}{p.anagrafica.eta > 3 && ", ha più di 3 mesi: chiedi a HR quello nuovo"}</> : "manca, senza non posso stimare la busta dei dipendenti"}</Semaforo>
+          <Semaforo ok={!!p.tariffeStd}>Tariffe dei somministrati: {p.meseTariffe ? <>dalla fattura dell&apos;agenzia di {meseScritto(p.meseTariffe)}{p.adeguamento ? `, corrette (${pct(p.adeguamento.fattore)})` : ""} (ora ordinaria {eur(p.tariffeStd!.STANDARD)} €)</> : <>manca la fattura dell&apos;agenzia (ADIT), caricala in <a className="underline" href="/costi/consuntivo#carica">Consuntivo</a></>}</Semaforo>
+          {p.tariffeAgenzia && <li className="list-none pl-6 text-xs text-ink-muted">Per confronto, un&apos;ora nel file dell&apos;agenzia del {it(p.tariffeAgenzia.versione)}: {p.tariffeAgenzia.perStation.map((x) => `${x.station === "GLS" ? "GLS Bologna" : x.station} ${eur(x.costo ?? 0)} €`).join(", ")}.</li>}
+          {p.adeguamento && <Semaforo ok={false} warn>Il prezzo dell&apos;ora è cambiato: {eur(p.adeguamento.costoFile)} € nel file dell&apos;agenzia del {it(p.adeguamento.versione)}, {eur(p.adeguamento.standardAdit)} € nella fattura{p.meseTariffe ? ` di ${meseScritto(p.meseTariffe)}` : ""} ({pct(p.adeguamento.fattore)}). La stima usa quello nuovo.</Semaforo>}
         </ul>
         {!p.puoArchivio && <div className="mt-4"><Dropzone condividi={false} titolo="Aggiungi tracking all'archivio" aiuto={suSito ? "costi.tracking" : "costi.tracking.pc"} accept=".xlsx,.xlsm" multiple lavoro={lavoro} onFiles={aggiungi}
           testo={<>Gli stessi file di Presenze Amazon: se li hai già caricati lì non serve. {suSito ? "Vanno anche sul sito, come in Presenze, e prendono il posto di quelli della stessa station e degli stessi mesi." : "Restano solo in questo browser: per metterli sul sito serve chi può caricare i file."}</>} /></div>}
         {nonPresi.length > 0 && <div role="alert" className="mt-3 rounded-control bg-danger-soft px-3 py-2 text-sm text-danger"><p className="font-semibold">{nonPresi.length === 1 ? "Un file non è entrato in archivio." : `${nonPresi.length} file non sono entrati in archivio.`}</p><ul className="mt-1">{nonPresi.map((a) => <li key={a} className="break-words">{a}</li>)}</ul></div>}
         {avvisi.length > 0 && <ul className="mt-3 text-sm text-ink-muted">{avvisi.map((a) => <li key={a}>• {a}</li>)}</ul>}
         {p.canRun && <><button type="button" className="btn-primary mt-4" disabled={lavoro || !p.tariffeStd || stdPresenti.size === 0} onClick={calcola}>Calcola costi</button> <Aiuto k="costi.calcola" /></>}
-        {p.canRun && <Motivo testo={!p.tariffeStd ? "Calcola costi è spento: carica prima l'ADIT del mese precedente in Consuntivo." : stdPresenti.size === 0 ? (!archivioLetto ? null : tracking.incerto ? "Calcola costi è spento: non sono riuscito a leggere dal sito i tracking STD del mese. Ricarica la pagina." : p.puoArchivio ? "Calcola costi è spento: mancano i tracking STD del mese, che si caricano in Presenze Amazon → Archivio file." : "Calcola costi è spento: aggiungi qui sopra i tracking STD del mese.") : null} href={!p.tariffeStd ? "/costi/consuntivo" : p.puoArchivio ? indirizzoArchivio : undefined} />}
-        {daRicalcolare && <p role="status" className="mt-3 rounded-control bg-warn-soft px-3 py-2 text-sm text-warn">I tracking in archivio (quelli del mese, o quelli dei dipendenti di {it(mesePrima(p.mese))}) sono cambiati dopo il calcolo: premi di nuovo «Calcola costi» prima di salvare.</p>}
+        {p.canRun && <Motivo testo={!p.tariffeStd ? "Per calcolare serve prima la fattura dell'agenzia (ADIT) del mese prima: si carica in Consuntivo." : stdPresenti.size === 0 ? (!archivioLetto ? null : tracking.incerto ? "Non riesco a leggere i tracking dei somministrati del mese. Ricarica la pagina." : p.puoArchivio ? "Per calcolare servono i tracking dei somministrati: si caricano in Presenze Amazon → Archivio file." : "Per calcolare aggiungi qui sopra i tracking dei somministrati.") : null} href={!p.tariffeStd ? "/costi/consuntivo" : p.puoArchivio ? indirizzoArchivio : undefined} />}
+        {daRicalcolare && <p role="status" className="mt-3 rounded-control bg-warn-soft px-3 py-2 text-sm text-warn">I tracking sono cambiati dopo il calcolo: premi di nuovo «Calcola costi» prima di salvare.</p>}
         {stato && <p className="mt-2 text-sm text-ink-muted">{stato}</p>}
         {errore && <p className="mt-3 rounded-control bg-danger-soft px-4 py-3 text-sm text-danger">{errore}</p>}
       </section>
@@ -443,15 +445,15 @@ export function FineMeseClient(p: Props) {
         <>
           {ris.copertura.some((c) => trackingIncompleto(c.fino, meseCopertura(c))) && (
             <section className="rounded-control border border-danger/40 bg-danger-soft px-4 py-3 text-sm text-danger">
-              <p className="font-semibold">Tracking non compilati fino alla fine del mese: la stima conta solo i giorni scritti ed è più bassa del vero.</p>
+              <p className="font-semibold">Ci sono tracking fermi prima della fine del mese: la stima è più bassa del vero.</p>
               <p className="mt-1">{ris.copertura.filter((c) => trackingIncompleto(c.fino, meseCopertura(c))).map((c) => `${c.station} ${c.tipo} fino al ${c.fino ? it(c.fino) : "—"}`).join(" · ")}</p>
-              <p className="mt-1">Fatti mandare dalle station i tracking completi del mese, caricali e ricalcola prima di salvare.</p>
+              <p className="mt-1">Fatteli mandare completi dalle station, caricali e ricalcola prima di salvare.</p>
             </section>
           )}
           <section className="card p-4 md:p-5">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-[19px] font-semibold">STD competenza {it(p.mese)} — {eur(totaleStime(ris.stime))} €<Guida cosa={"Il costo stimato dei somministrati per il mese, voce per voce e station per station."} da={"i tracking delle presenze STD del mese (ore e trasferte) e le tariffe dell'ultimo ADIT (fattura dell'agenzia)"} come={"Ore di ogni voce × la sua tariffa. Trasferta alla tariffa della data di ogni giorno. Festività = ore Standard ÷ giorni del mese (parametro STD_GG_MESE, 26 se manca) × festivi del mese della station, alla tariffa Festività. Ferie e permessi goduti = ore di ferie, ROL ed ex festività del tracking × tariffa. Carenza malattia e Altro = una percentuale del costo delle ore (tariffa e parametro). Contributo Dignità = ore lavorate (standard, straordinari, supplementari) × contributo orario. Integrazione MOG = quella della station dal controllo MOG, altrimenti il parametro STD_MOG diviso per le station."} perche={"È il costo di competenza del mese, da salvare prima che arrivi la fattura dell'agenzia."} /></h2>
-              {p.canRun && <><button type="button" className="btn-primary" disabled={lavoro} onClick={salva}>Salva stima STD</button> <Aiuto k="costi.salva.std" /></>}
+              <h2 className="text-[19px] font-semibold">Somministrati di {meseScritto(p.mese)}: {eur(totaleStime(ris.stime))} €<Guida cosa={"Il costo stimato dei somministrati per il mese, voce per voce e station per station."} da={"i tracking dei somministrati del mese (ore e trasferte) e le tariffe dell'ultima fattura dell'agenzia (ADIT)"} come={"Ore di ogni voce × la sua tariffa. Trasferta alla tariffa della data di ogni giorno. Festività = ore Standard ÷ giorni del mese (parametro STD_GG_MESE, 26 se manca) × festivi del mese della station (patrono compreso), alla tariffa Festività. Ferie e permessi goduti = ore di ferie, ROL ed ex festività del tracking × tariffa. Carenza malattia e Altro = una percentuale del costo delle ore (tariffa e parametro). Contributo Dignità = ore lavorate (standard, straordinari, supplementari) × contributo orario. Integrazione MOG = quella della station dal controllo MOG, altrimenti il parametro STD_MOG diviso per le station."} perche={"È il costo del mese, da salvare prima che arrivi la fattura dell'agenzia."} /></h2>
+              {p.canRun && <><button type="button" className="btn-primary" disabled={lavoro} onClick={salva}>Salva la stima dei somministrati</button> <Aiuto k="costi.salva.std" /></>}
             </div>
             {salvata && <p className="mb-3 rounded-control bg-ok-soft px-4 py-3 text-sm text-ok">{salvata}</p>}
             <div className="overflow-x-auto"><table className="table-base text-sm">
@@ -462,43 +464,43 @@ export function FineMeseClient(p: Props) {
                 return <tr key={l} className={l.startsWith("€ TOTALE") ? "font-semibold" : ""}><td>{l}</td>{v.map((x, i) => <td key={i} className="text-right font-mono">{fmt(x, u)}{l.startsWith("Trasferta") ? ` (${ris.ore[i].trasfDom})` : ""}</td>)}<td className="text-right font-mono">{fmt(tot, u)}</td></tr>;
               })}</tbody>
             </table></div>
-            <p className="mt-2 text-xs text-ink-muted">Tariffe dall&apos;ADIT {p.meseTariffe ? it(p.meseTariffe) : "—"}{p.adeguamento ? <> adeguate {pct(p.adeguamento.fattore)} al file dell&apos;agenzia del {it(p.adeguamento.versione)}</> : null}; trasferta alla tariffa della data di ogni giorno; festività = ore Standard / 26 × festivi del mese della station (patrono incluso); parametri validi dal {p.versioneParametri ?? "—"}.</p>
+            <p className="mt-2 text-xs text-ink-muted">Tariffe della fattura di {p.meseTariffe ? meseScritto(p.meseTariffe) : "—"}{p.adeguamento ? <>, corrette ({pct(p.adeguamento.fattore)})</> : null}; coefficienti dal {p.versioneParametri ? it(p.versioneParametri) : "—"}.</p>
           </section>
 
           <section className="card p-4 md:p-5">
-            <h2 className="mb-3 text-[19px] font-semibold">Controlli<Guida cosa={"Una serie di verifiche sui tracking usati per la stima, station per station."} da={"i tracking delle presenze STD del mese, l'ADIT (fattura dell'agenzia) di confronto e la stima salvata del mese prima"} come={"Rapporto = ore della stima ÷ ore dell'ADIT. Rosso se è fuori da 0,85–1,15, se le ore del mese sono fuori da 0,7–1,4 volte quelle del mese prima, o se le ore lette non tornano con la riga Totali del file."} perche={"Per accorgersi di un tracking sbagliato o incompleto prima di salvare la stima."} /></h2>
+            <h2 className="mb-3 text-[19px] font-semibold">I tracking sono giusti?<Guida cosa={"I controlli sui tracking usati per la stima, station per station."} da={"i tracking dei somministrati del mese, la fattura dell'agenzia (ADIT) di confronto e la stima salvata del mese prima"} come={"Rapporto = ore della stima ÷ ore della fattura. Rosso se è fuori da 0,85–1,15, se le ore del mese sono fuori da 0,7–1,4 volte quelle del mese prima, o se le ore lette non tornano con la riga Totali del file."} perche={"Per accorgersi di un tracking sbagliato o incompleto prima di salvare la stima."} /></h2>
             <div className="overflow-x-auto"><table className="table-base text-sm">
               <thead><tr><th>Controllo</th>{ris.ctrl.map((c) => <th key={c.station} className="text-right">{c.station}</th>)}</tr></thead>
               <tbody>
-                <tr><td>Ore lette = riga Totali del file</td>{ris.ctrl.map((c) => { const ok = Math.abs(c.totaliFile - c.oreLette) < 0.5; return <td key={c.station} className={`text-right font-mono ${ok ? "" : "bg-danger-soft text-danger"}`} title={`${c.file} · foglio ${c.foglio}`}>{h1(c.oreLette)}{ok ? "" : ` ≠ ${h1(c.totaliFile)}`}</td>; })}</tr>
+                <tr><td>Ore lette, contro la riga Totali del file</td>{ris.ctrl.map((c) => { const ok = Math.abs(c.totaliFile - c.oreLette) < 0.5; return <td key={c.station} className={`text-right font-mono ${ok ? "" : "bg-danger-soft text-danger"}`} title={`${c.file} · foglio ${c.foglio}`}>{h1(c.oreLette)}{ok ? "" : ` ≠ ${h1(c.totaliFile)}`}</td>; })}</tr>
                 {["Standard", "MAGG50", "STR30", "SUPP18", "Teste"].map((v) => (
-                  <tr key={v}><td>{v === "Teste" ? "Teste tracking / teste" : `Ore ${v} stima /`} ADIT {p.meseCtrl ? it(p.meseCtrl) : "—"}</td>
-                    {ris.ctrl.map((c) => { const r = c.rapporti.find((x) => x.voce === v)!; return <td key={c.station} className={`text-right font-mono ${r.rosso ? "bg-danger-soft text-danger" : ""}`} title={`${h1(r.stima)} / ${h1(r.riferimento)}`}>{r.rapporto === null ? "—" : r.rapporto.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>; })}</tr>
+                  <tr key={v}><td>{v === "Teste" ? "Persone, tracking /" : `Ore ${v}, stima /`} fattura {p.meseCtrl ? meseScritto(p.meseCtrl) : "—"}</td>
+                    {ris.ctrl.map((c) => { const r = c.rapporti.find((x) => x.voce === v)!; return <td key={c.station} className={`text-right font-mono ${r.rosso ? "bg-danger-soft text-danger" : ""}`} title={`${h1(r.stima)} / ${h1(r.riferimento)}`}>{r.rapporto === null ? "—" : r.rapporto.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: "always" })}</td>; })}</tr>
                 ))}
-                <tr><td>Ore lavoro / mese precedente (stima salvata)</td>{ris.ctrl.map((c) => <td key={c.station} className={`text-right font-mono ${c.mesePrec.rosso ? "bg-danger-soft text-danger" : ""}`}>{c.mesePrec.rapporto === null ? "—" : c.mesePrec.rapporto.toLocaleString("it-IT", { maximumFractionDigits: 2 })}</td>)}</tr>
-                <tr><td>Celle trasferta scritte a mano</td>{ris.ctrl.map((c) => <td key={c.station} className={`text-right font-mono ${c.trasfAMano ? "bg-warn-soft text-warn" : ""}`}>{c.trasfAMano}</td>)}</tr>
-                <tr><td>Settimane oltre il tetto CCNL (Standard + Accordo)</td>{ris.ctrl.map((c) => <td key={c.station} className={`text-right font-mono ${c.tetto.length ? "bg-warn-soft text-warn" : ""}`} title={c.tetto.slice(0, 20).map((t) => `${t.nome} sett. ${it(t.settimana)}: ${h1(t.ore)} h > ${t.tetto}`).join("\n")}>{c.tetto.length}</td>)}</tr>
-                <tr><td>Accordo di domenica (R4)</td>{ris.ctrl.map((c) => <td key={c.station} className={`text-right font-mono ${c.accDom.length ? "bg-warn-soft text-warn" : ""}`} title={c.accDom.map((a) => `${a.nome} ${it(a.data)} ${h1(a.ore)} h`).join("\n")}>{c.accDom.length}</td>)}</tr>
-                <tr><td>Giorni con più di 10 ore (R2)</td>{ris.ctrl.map((c) => <td key={c.station} className={`text-right font-mono ${c.oltre10 ? "bg-warn-soft text-warn" : ""}`}>{c.oltre10}</td>)}</tr>
+                <tr><td>Ore di lavoro / mese prima</td>{ris.ctrl.map((c) => <td key={c.station} className={`text-right font-mono ${c.mesePrec.rosso ? "bg-danger-soft text-danger" : ""}`}>{c.mesePrec.rapporto === null ? "—" : c.mesePrec.rapporto.toLocaleString("it-IT", { maximumFractionDigits: 2, useGrouping: "always" })}</td>)}</tr>
+                <tr><td>Trasferte scritte a mano</td>{ris.ctrl.map((c) => <td key={c.station} className={`text-right font-mono ${c.trasfAMano ? "bg-warn-soft text-warn" : ""}`}>{c.trasfAMano}</td>)}</tr>
+                <tr><td>Settimane oltre il massimo del contratto</td>{ris.ctrl.map((c) => <td key={c.station} className={`text-right font-mono ${c.tetto.length ? "bg-warn-soft text-warn" : ""}`} title={c.tetto.slice(0, 20).map((t) => `${t.nome} sett. ${it(t.settimana)}: ${h1(t.ore)} h > ${t.tetto}`).join("\n")}>{c.tetto.length}</td>)}</tr>
+                <tr><td>Ore di Accordo di domenica</td>{ris.ctrl.map((c) => <td key={c.station} className={`text-right font-mono ${c.accDom.length ? "bg-warn-soft text-warn" : ""}`} title={c.accDom.map((a) => `${a.nome} ${it(a.data)} ${h1(a.ore)} h`).join("\n")}>{c.accDom.length}</td>)}</tr>
+                <tr><td>Giorni con più di 10 ore</td>{ris.ctrl.map((c) => <td key={c.station} className={`text-right font-mono ${c.oltre10 ? "bg-warn-soft text-warn" : ""}`}>{c.oltre10}</td>)}</tr>
               </tbody>
             </table></div>
-            <p className="mt-2 text-xs text-ink-muted">Rosso: ore stima/ADIT fuori 0,85–1,15, ore mese/mese precedente fuori 0,7–1,4, ore lette diverse dalla riga Totali. Passa il mouse sulle celle per il dettaglio.</p>
+            <p className="mt-2 text-xs text-ink-muted">Rosso = da controllare prima di salvare. Le soglie sono nella «i» qui sopra.</p>
           </section>
           {ris.sic ? (
             <section className="card p-4 md:p-5">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-[19px] font-semibold">SIC costo di {it(p.mese)} (busta del 27): base del mese + istituti dei tracking di {it(mesePrima(p.mese))} — {eur(ris.sic.perStation.reduce((a, b) => a + b.totaleEsatto, 0))} €<Guida cosa={"Il costo stimato della busta dei dipendenti pagata il 27, voce per voce e station per station."} da={"L'anagrafica CDL di HR (costo mensile pieno) e i tracking delle presenze SIC del mese e del mese prima"} come={"Totale = base + istituti + assenze + ferie godute. Base = costo mensile di chi è nel tracking del mese. Istituti (trasferte, straordinari, festività), assenze e ferie godute vengono dal mese prima, perché si pagano nella busta del mese dopo."} perche={"È il costo dei dipendenti da salvare e poi confrontare con la paga vera."} /></h2>
-                {p.canRun && <><button type="button" className="btn-primary" disabled={lavoro} onClick={salvaSic}>Salva stima SIC</button> <Aiuto k="costi.salva.sic" /></>}
+                <h2 className="text-[19px] font-semibold">Dipendenti, busta del 27 {meseScritto(p.mese)}: {eur(ris.sic.perStation.reduce((a, b) => a + b.totaleEsatto, 0))} €<Guida cosa={"Il costo stimato della busta dei dipendenti pagata il 27, voce per voce e station per station."} da={"Il file dei costi delle persone (CDL), con il costo mensile pieno, e i tracking dei dipendenti del mese e del mese prima"} come={`Totale = base + voci aggiuntive + assenze + ferie godute. Base = costo mensile di chi è nel tracking del mese. Voci aggiuntive (trasferte, straordinari, festività), assenze e ferie godute vengono dal mese prima, perché si pagano nella busta del mese dopo; chi è stato assunto nel mese ha solo la base. Voci aggiuntive: trasferta (esente) + straordinario ${ris.sic.par.STR_FT}/${ris.sic.par.STR_PT} €/h, supplementare ${ris.sic.par.SUPP} €/h, ore di domenica e festivi ${ris.sic.par.DOMFEST} €/h e festività non godute, × ${ris.sic.par.MOLT_ONERI}. Assenze: malattia e infortunio ${ris.sic.par.MALATTIA_H} €/h × ${ris.sic.par.MOLT_ONERI} + carenza, permessi non retribuiti al costo orario. I dispatcher non hanno trasferta.`} perche={"È il costo dei dipendenti da salvare e poi confrontare con la paga vera."} /></h2>
+                {p.canRun && <><button type="button" className="btn-primary" disabled={lavoro} onClick={salvaSic}>Salva la stima dei dipendenti</button> <Aiuto k="costi.salva.sic" /></>}
               </div>
               {salvataSic && <p className="mb-3 rounded-control bg-ok-soft px-4 py-3 text-sm text-ok">{salvataSic}</p>}
               <div className="overflow-x-auto"><table className="table-base text-sm">
                 <thead><tr><th>Voce</th>{ris.sic.perStation.map((b) => <th key={b.station} className="text-right">{b.station}</th>)}<th className="text-right">Totale</th></tr></thead>
-                <tbody>{([["Teste", (b: BustaStation) => b.teste, "n"], ["di cui CDL stimati (media bucket)", (b: BustaStation) => b.cdlStimati, "n"], ["di cui senza tracking del mese prima (nessun istituto)", (b: BustaStation) => (b as BustaStation & { senzaMesePrima: number }).senzaMesePrima, "n"], ["Base CDL", (b: BustaStation) => b.base, "€"], ["Trasferte (dispatcher esclusi)", (b: BustaStation) => b.trasferte, "€"],
-                  ["Istituti (trasferta + lordi × oneri)", (b: BustaStation) => b.istituti, "€"], ["Assenze", (b: BustaStation) => b.assenze, "€"], ["Ferie/ROL/ExF godute", (b: BustaStation) => b.ferieGodute, "€"], ["TOTALE busta", (b: BustaStation) => b.totale, "€"]] as [string, (b: BustaStation) => number, string][]).map(([l, f, u]) => {
+                <tbody>{([["Persone", (b: BustaStation) => b.teste, "n"], ["di cui con il costo stimato (non sono nel file CDL)", (b: BustaStation) => b.cdlStimati, "n"], ["di cui non c'erano nel tracking del mese prima", (b: BustaStation) => (b as BustaStation & { senzaMesePrima: number }).senzaMesePrima, "n"], ["Base", (b: BustaStation) => b.base, "€"], ["Trasferte (dispatcher esclusi)", (b: BustaStation) => b.trasferte, "€"],
+                  ["Voci aggiuntive (trasferte, straordinari, festività)", (b: BustaStation) => b.istituti, "€"], ["Assenze", (b: BustaStation) => b.assenze, "€"], ["Ferie e permessi goduti", (b: BustaStation) => b.ferieGodute, "€"], ["TOTALE busta", (b: BustaStation) => b.totale, "€"]] as [string, (b: BustaStation) => number, string][]).map(([l, f, u]) => {
                   const v = ris.sic!.perStation.map(f);
                   return <tr key={l} className={l.startsWith("TOTALE") ? "font-semibold" : ""}><td>{l}</td>{v.map((x, i) => <td key={i} className={`text-right font-mono ${l.startsWith("di cui") && x ? "bg-warn-soft text-warn" : ""}`}>{fmt(x, u)}</td>)}<td className="text-right font-mono">{fmt(l.startsWith("TOTALE") ? ris.sic!.perStation.reduce((a, b) => a + b.totaleEsatto, 0) : v.reduce((a, x) => a + x, 0), u)}</td></tr>;
                 })}
-                  <tr><td colSpan={ris.sic.perStation.length + 2} className="bg-surface-sunken text-xs font-semibold uppercase text-ink-muted">Metodo del file Stima v2 (confronto, tracking di {it(p.mese)})</td></tr>
+                  <tr><td colSpan={ris.sic.perStation.length + 2} className="bg-surface-sunken text-xs font-semibold uppercase text-ink-muted">Per confronto: il metodo di prima, con i tracking di {meseScritto(p.mese)}</td></tr>
                   {([["SIC lordo (CDL + trasferte + ore × tariffe STD)", (l: SicLordo) => l.lordo], ["Saving ratei goduti", (l: SicLordo) => l.savingRatei], ["Festività non godute (potenziale max)", (l: SicLordo) => l.festNonGodute], ["Ore Accordo (esposte)", (l: SicLordo) => l.accordo], ["gg trasferta dispatcher nel tracking", (l: SicLordo) => l.trasfDispatcherGg]] as [string, (l: SicLordo) => number][]).map(([lab, f]) => {
                     const v = ris.sic!.lordo.map(f);
                     const u = lab.startsWith("Ore") || lab.startsWith("gg") ? "n" : "€";
@@ -506,32 +508,32 @@ export function FineMeseClient(p: Props) {
                   })}
                 </tbody>
               </table></div>
-              {ris.sic.daStimaSalvata.length > 0 && <p className="mb-2 rounded-control bg-warn-soft px-3 py-2 text-sm text-warn">{ris.sic.daStimaSalvata.join(", ")}: il tracking SIC di {it(mesePrima(p.mese))} non è più nell&apos;archivio. Istituti, assenze e ferie godute vengono dalla stima SIC di {it(mesePrima(p.mese))} salvata il {new Date(p.sicMesePrima!.il).toLocaleDateString("it-IT", { timeZone: "Europe/Rome" })}, fatta proprio su quei tracking (totali per station, non persona per persona).</p>}
-              {ris.sic.stationSenzaPrec.length > 0 && <p className="mb-2 rounded-control bg-danger-soft px-3 py-2 text-sm text-danger">Manca il tracking SIC di {it(mesePrima(p.mese))} per {ris.sic.stationSenzaPrec.join(", ")}: lì la busta ha solo la base, senza istituti, assenze e ferie godute. Carica quel tracking e ricalcola.</p>}
+              {ris.sic.daStimaSalvata.length > 0 && <p className="mb-2 rounded-control bg-warn-soft px-3 py-2 text-sm text-warn">{ris.sic.daStimaSalvata.join(", ")}: il tracking dei dipendenti di {meseScritto(mesePrima(p.mese))} non è più nell&apos;archivio. Voci aggiuntive, assenze e ferie godute vengono dalla stima salvata il {new Date(p.sicMesePrima!.il).toLocaleDateString("it-IT", { timeZone: "Europe/Rome" })}, fatta su quei tracking.</p>}
+              {ris.sic.stationSenzaPrec.length > 0 && <p className="mb-2 rounded-control bg-danger-soft px-3 py-2 text-sm text-danger">Manca il tracking dei dipendenti di {meseScritto(mesePrima(p.mese))} per {ris.sic.stationSenzaPrec.join(", ")}: lì la busta ha solo la base. Carica quel tracking e ricalcola.</p>}
               <p className="mt-2 text-xs text-ink-muted">Base = CDL dell&apos;anagrafica {p.anagrafica ? it(p.anagrafica.mese) : ""} (costo pieno mensile) di chi è nel tracking di {it(p.mese)}. Istituti, assenze e ferie godute vengono dai tracking di {it(mesePrima(p.mese))}, perché si pagano nella busta del mese dopo; chi non c&apos;era il mese prima (assunto nel mese) ha solo la base. Istituti: trasferta (esente) + straordinario {ris.sic.par.STR_FT}/{ris.sic.par.STR_PT} €/h, supplementare {ris.sic.par.SUPP} €/h, ore dom/festivo {ris.sic.par.DOMFEST} €/h e festività non godute, × {ris.sic.par.MOLT_ONERI}. Assenze: malattia/infortunio {ris.sic.par.MALATTIA_H} €/h × {ris.sic.par.MOLT_ONERI} + carenza, permessi non retribuiti al costo orario. Dispatcher: nessuna trasferta.
                 {ris.sic.nonTracciati.length > 0 && <> In anagrafica ma non nel tracking: {ris.sic.nonTracciati.length} persone ({eur(ris.sic.nonTracciati.reduce((a, x) => a + x.cdl, 0))} €), escluse.</>}</p>
             </section>
-          ) : <p className="text-sm text-warn">{dc?.righeCdl.length ? "Nessun tracking SIC del mese nell'archivio: la stima SIC non è stata calcolata." : "Nessuna anagrafica CDL: la stima SIC non è stata calcolata."}</p>}
+          ) : <p className="text-sm text-warn">{dc?.righeCdl.length ? "Busta dei dipendenti non calcolata: mancano i tracking dei dipendenti del mese." : "Busta dei dipendenti non calcolata: manca il file dei costi delle persone. Si carica in Parametri e anagrafica."}</p>}
           <section className="card flex flex-col gap-3 p-4 md:p-5">
             <div className="flex flex-wrap gap-2">
-              <button type="button" className="btn-secondary" onClick={excel}>Excel</button> <Aiuto k="costi.excel" />
-              <button type="button" className="btn-secondary" onClick={excelPersonale}>Foglio per Stima_Costo_personale</button> <Aiuto k="costi.excel.personale" />
-              <button type="button" className="btn-secondary" onClick={excelFoglioFO}>Foglio {foglioFO(p.mese)} (Costi F.O.)</button> <Aiuto k="costi.excel.fo" />
-              <button type="button" className="btn-secondary" onClick={testo}>Testo per Teams</button> <Aiuto k="costi.teams" />
+              <button type="button" className="btn-secondary" onClick={excel}>Scarica il calcolo in Excel</button> <Aiuto k="costi.excel" />
+              <button type="button" className="btn-secondary" onClick={excelPersonale}>Scarica il foglio per Stima costo personale</button> <Aiuto k="costi.excel.personale" />
+              <button type="button" className="btn-secondary" onClick={excelFoglioFO}>Scarica il foglio per Costi F.O.</button> <Aiuto k="costi.excel.fo" />
+              <button type="button" className="btn-secondary" onClick={testo}>Copia il testo per Teams</button> <Aiuto k="costi.teams" />
             </div>
             <div className="rounded-control border border-line p-3 text-sm">
-              <p className="font-semibold">Foglio {foglioFO(p.mese)} per il file Costi F.O.</p>
+              <p className="font-semibold">Cosa c&apos;è nel foglio per Costi F.O. ({foglioFO(p.mese)})</p>
               <ul className="mt-1 list-disc pl-5 text-xs text-ink-muted">
-                <li>Carburante Q8: {dc?.fo.q8 ? `elaborazione del ${new Date(dc.fo.q8.il).toLocaleDateString("it-IT", { timeZone: "Europe/Rome" })} (${dc.fo.q8.file})` : <span className="text-warn">manca l&apos;elaborazione Q8 del mese (Telepass e carburante)</span>}</li>
-                <li>Telepass: {dc?.fo.telepass ? `elaborazione del ${new Date(dc.fo.telepass.il).toLocaleDateString("it-IT", { timeZone: "Europe/Rome" })}` : <span className="text-warn">manca l&apos;elaborazione Telepass del mese</span>}</li>
-                <li>Noleggi: {dc ? dc.fo.nMezzi : "—"} mezzi a noleggio nel mese, ognuno per i suoi giorni e nella station in cui era: gli stessi conti della tabella per noleggiatore. Sostitutivi esclusi</li>
-                <li>Busta SIC pagata nel mese: {dc?.fo.bustaSic ? `${eur(dc.fo.bustaSic.importo)} € ${dc.fo.bustaSic.fonte === "payroll" ? "dal payroll del mese" : `dalla stima SIC di ${it(dc.fo.bustaSic.meseStima ?? p.mese)} salvata il ${new Date(dc.fo.bustaSic.il!).toLocaleDateString("it-IT", { timeZone: "Europe/Rome" })}`} (trasferte e straordinari del mese prima già dentro)` : <span className="text-warn">manca: carica il payroll del mese o salva la stima SIC di {it(p.mese)}</span>}</li>
-                <li>Fatturato stimato: {dc?.fatturatoStimato ? `${eur(dc.fatturatoStimato.totale)} €` : <span className="text-warn">non disponibile</span>}</li>
+                <li>Gasolio Q8: {dc?.fo.q8 ? `salvato il ${new Date(dc.fo.q8.il).toLocaleDateString("it-IT", { timeZone: "Europe/Rome" })} (${dc.fo.q8.file})` : <span className="text-warn">manca: carica il file Q8 del mese e salvalo</span>}</li>
+                <li>Telepass: {dc?.fo.telepass ? `salvato il ${new Date(dc.fo.telepass.il).toLocaleDateString("it-IT", { timeZone: "Europe/Rome" })}` : <span className="text-warn">manca: carica il file Telepass del mese e salvalo</span>}</li>
+                <li>Noleggi: {dc ? dc.fo.nMezzi : "—"} mezzi, ognuno per i suoi giorni a noleggio. Senza i sostitutivi</li>
+                <li>Busta dei dipendenti pagata nel mese: {dc?.fo.bustaSic ? `${eur(dc.fo.bustaSic.importo)} € ${dc.fo.bustaSic.fonte === "payroll" ? "dalle paghe del mese" : `dalla stima salvata il ${new Date(dc.fo.bustaSic.il!).toLocaleDateString("it-IT", { timeZone: "Europe/Rome" })}`}` : <span className="text-warn">manca: carica le paghe del mese o salva la stima dei dipendenti</span>}</li>
+                <li>Fatturato, stima: {dc?.fatturatoStimato ? `${eur(dc.fatturatoStimato.totale)} €` : <span className="text-warn">non si riesce a stimare</span>}</li>
                 <li>ZTL Rimini/Cesena (DER2): {ztlNonLetto ? <span className="text-warn">{fraseZtl("non-letto", p.mese, p.puoTelepass)}</span> : fraseZtl(ztl, p.mese, p.puoTelepass)}{p.puoTelepass && <>. <a className="font-semibold text-brand underline" href="/carburante-telepass/telepass#ztl" target="_blank" rel="noopener" onClick={() => { daTelepass.current = true; }}>{ztlNonLetto ? "Guarda" : ztl ? "Aggiornalo" : "Caricalo"} in Telepass del mese</a></>}</li>
               </ul>
-              {!p.puoTelepass && <div className="mt-2"><Dropzone compatta titolo="File ZTL Rimini/Cesena (facoltativo)" testo={<>TARGHE_ZTL_RIMINI_CESENA.xlsx: conta i permessi con data di richiesta nel mese.</>} accept=".xlsx" lavoro={false} onFiles={leggiFileZtl} aiuto="costi.ztl" />{erroreZtl && <p role="alert" className="mt-2 rounded-control bg-danger-soft px-3 py-2 text-sm text-danger [overflow-wrap:anywhere]">{erroreZtl}</p>}</div>}
+              {!p.puoTelepass && <div className="mt-2"><Dropzone compatta titolo="File ZTL Rimini/Cesena (facoltativo)" testo={<>TARGHE_ZTL_RIMINI_CESENA.xlsx: contano i permessi chiesti nel mese.</>} accept=".xlsx" lavoro={false} onFiles={leggiFileZtl} aiuto="costi.ztl" />{erroreZtl && <p role="alert" className="mt-2 rounded-control bg-danger-soft px-3 py-2 text-sm text-danger [overflow-wrap:anywhere]">{erroreZtl}</p>}</div>}
             </div>
-            {teams && <><p className="text-sm text-ok">Copiato negli appunti: incollalo nella chat Teams (se non è stato copiato, selezionalo qui sotto).</p><textarea className="input h-56 w-full font-mono text-xs" readOnly value={teams} /></>}
+            {teams && <><p className="text-sm text-ok">Copiato ✓ Incollalo nella chat Teams. Se non si incolla, copialo da qui sotto.</p><textarea className="input h-56 w-full font-mono text-xs" readOnly value={teams} /></>}
           </section>
         </>
       )}

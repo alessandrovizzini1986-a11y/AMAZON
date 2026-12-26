@@ -2,7 +2,7 @@
 title: "Gestione mezzi e noleggiatori"
 order: 17
 category: "Mezzi"
-updated: "2026-12-24"
+updated: "2026-12-26"
 ---
 
 Questa pagina riassume il passaggio di consegne sulla gestione dei mezzi (15/05/2026): cosa si fa e quando, con chi si parla, dove si trovano tariffe e portali. Le **password non sono qui**: i portali hanno account personali da chiedere (vedi *Portali*). Le multe hanno le loro pagine: [flusso](/vademecum/03-multe-flusso), [albero e template](/vademecum/04-multe-albero-template), [foglio 2026](/vademecum/05-multe-foglio-2026).
@@ -28,8 +28,8 @@ Il file `Lista_Targhe` (cartella Teste+mezzi) dice **quali targhe sono attive, i
 
 1. **Attivi**: una riga per targa in flotta. Distingui sempre **attivo** e **sostitutivo**: cambia il costo. Nelle note scrivi quale targa sostituisce ("sostituisce GD…") o il passaggio tra station ("passata da DLO5 a GLS", "in GLS fino al 25/9").
 2. **Cessati**: quando una targa viene riconsegnata o il contratto si chiude, **sposti la riga** in Cessati con la data di fine. Non cancellarla: è lo storico che conferma le uscite.
-3. **Sul sito**: la riconciliazione flotta legge Attivi e Cessati più le fatture dei noleggiatori. Crea le targhe nuove, dismette quelle uscite (solo se sono in Cessati), aggiorna stato, contratto e canone. Le regole sono in `docs/flotta-kit/PROMPT_aggiorna_targhe_tariffe.md`.
-4. **Come si fa** ([/vehicles/aggiorna](/vehicles/aggiorna), Mezzi → Elenco dei furgoni → Aggiorna da Lista Targhe): trascini la Lista Targhe (e, se le hai, le fatture dei noleggiatori del mese), guardi l'anteprima (nuove, rientrate, dismesse, cambi campo per campo, targhe da verificare) e premi **Applica**. Se nel frattempo qualcuno ha cambiato la flotta, il sito chiede di rifare l'anteprima. Con "tieni il canone del sito" acceso (consigliato se non carichi fatture) il canone già sul sito non viene sovrascritto dalla tariffa della Lista. Alla fine trovi i controlli (attivi senza canone, sostitutivi con canone, doppie) e puoi salvare un **canone stimato** (mediana dei mezzi uguali) o scriverlo a mano per i mezzi senza un simile. La fattura Europcar serve anche al **costo vero del mese**, che si salva a parte: se l'hai messa insieme alla Lista, premi **Salvalo come costo del mese** e poi conferma nel riquadro in fondo.
+3. **Sul sito**: [Aggiorna da Lista Targhe](/vehicles/aggiorna) legge Attivi e Cessati più le fatture dei noleggiatori. Aggiunge le targhe nuove, segna restituite quelle uscite (solo se sono in Cessati), aggiorna stato, contratto e canone.
+4. **Come si fa** ([/vehicles/aggiorna](/vehicles/aggiorna), Mezzi → Elenco dei furgoni → Aggiorna da Lista Targhe): trascini la Lista Targhe (e, se le hai, le fatture dei noleggiatori del mese), premi **Guarda cosa cambia** (targhe **Nuove**, **Rientrate**, **Cambiate**, **Uscite** e **Da guardare**) e poi **Applica sul sito**. Se nel frattempo qualcuno ha cambiato i furgoni, il sito chiede di guardare di nuovo. Con "tieni il canone già sul sito" acceso (consigliato se non carichi fatture) il canone già sul sito non viene sovrascritto dalla tariffa della Lista. Alla fine trovi i controlli (attivi senza canone, sostitutivi con canone, doppie) e puoi salvare un **canone stimato** (quello dei furgoni uguali) o scriverlo a mano per i mezzi senza un simile. La fattura Europcar serve anche al **costo vero del mese**, che si salva a parte: se l'hai messa insieme alla Lista, premi **Salva il costo del mese** e poi conferma nel riquadro in fondo.
 
 ### Attività e periodicità
 
@@ -43,9 +43,9 @@ Il file `Lista_Targhe` (cartella Teste+mezzi) dice **quali targhe sono attive, i
 | Ogni giorno | Furgoni sempre operativi, ognuno col suo sostitutivo | — | Se manca il sostitutivo: subito il Forms Ayvens e una mail al referente Ayvens |
 | Mercoledì e giovedì | Call con i responsabili mezzi: ti mandano la loro lista, la allinei (formattazione condizionale) e verifichi con il pivot | Lista Targhe + pivot | DER1 e GLS non mandano form né mail: solo telefono |
 | Due volte a settimana | Mezzi in manutenzione: problemi aperti, solleciti ad Arval e ALD, reclami sul portale Arval | Analisi Flotta, portale Arval | servizio.clienti@aldautomotive.com |
-| Ogni settimana | Rotte massime del forecast contro furgoni disponibili; pianificazione van nei picchi | Prof_Rampa_Peak, [/fatture-amazon/forecast](/fatture-amazon/forecast) | Per settimana, DS e società di noleggio |
+| Ogni settimana | Furgoni che servono nel giorno più pieno contro furgoni che abbiamo; quanti prenderne nei picchi | Prof_Rampa_Peak, [Bastano i furgoni?](/panoramica/mezzi) | Per settimana, DS e società di noleggio |
 | Ogni settimana | Check list del controllo olio | — | — |
-| Ogni settimana | Addebiti multe ai driver SIC: righe con metodo pagamento diverso da "no costo aziendale" | File Multe + file addebiti | Controlla che il recupero sia arrivato in busta |
+| Ogni settimana | Addebiti multe agli autisti dipendenti: righe con metodo pagamento diverso da "no costo aziendale" | File Multe + file addebiti | Controlla che il recupero sia arrivato in busta |
 | Ogni settimana | Mezzi in trasferta verso GLS (DLO2 → GLS, DLO5 → GLS) | Tracciamento Master GLS | Driver, RA, date, tariffa |
 | Ogni mese | File flotte a Giuseppe Ciuffreda: Lista Targhe, tessere Q8, Telepass (stato attuale e precedente) | FLOTTA_AMAZON-GLS-FUEL_Q8-TELEPASS | Dati vecchi in "before", aggiornati in "actual"; **niente formattazione condizionale** (darebbe falsi positivi sullo storico) |
 | Ogni mese | Chiusura del file Multe e pivot dei costi a carico del progetto | File Multe + pivot | Ad Annalisa Pinazzi |
@@ -96,7 +96,7 @@ Alcuni fornitori mandano un riepilogo mensile o bimensile, altri lavorano a ordi
 
 ### Portali
 
-Ogni portale ha il suo account: **chiedi il tuo** appena puoi. Gli accessi condivisi (utente e password) sono sul sito in [Portali fornitori](/portali) (Aiuto → Siti dei fornitori): le password sono cifrate e le vede solo un ADMIN, dopo aver riscritto la propria password. Ogni visualizzazione resta nel log. Le password condivise durante il passaggio di consegne vanno cambiate e poi aggiornate lì.
+Ogni portale ha il suo account: **chiedi il tuo** appena puoi. Gli accessi condivisi (utente e password) sono sul sito in [Portali fornitori](/portali) (Aiuto → Siti dei fornitori): le vede solo chi gestisce il sito, dopo aver riscritto la propria password. Ogni volta resta scritto in «Chi ha fatto cosa». Le password condivise durante il passaggio di consegne vanno cambiate e poi aggiornate lì.
 
 | Portale | A cosa serve | Come avere l'accesso |
 |---|---|---|
@@ -114,12 +114,12 @@ Ogni portale ha il suo account: **chiedi il tuo** appena puoi. Gli accessi condi
 - Senza un account My Ayvens personale le conferme dei Forms BT non arrivano a te.
 - Il file FLOTTA_AMAZON-GLS-FUEL_Q8-TELEPASS è enorme (circa 16.000 colonne nel foglio Q8): aprilo solo da PC.
 - Le proroghe dei lungo termine si preparano **un anno prima** della scadenza.
-- I verbali arrivati a casa del lavoratore si pagano tramite Tesoreria (Nicola Bellopede) e **poi** si addebitano al driver: è una procedura diversa dalle multe normali (vedi [flusso multe](/vademecum/03-multe-flusso)).
-- Controllo fatture: una targa riconsegnata non deve più comparire a canone il mese dopo. La riconciliazione del sito elenca le targhe **fatturate dopo la cessazione**, da contestare al noleggiatore.
+- I verbali arrivati a casa del lavoratore si pagano tramite Tesoreria (Nicola Bellopede) e **poi** si addebitano all'autista: è una procedura diversa dalle multe normali (vedi [flusso multe](/vademecum/03-multe-flusso)).
+- Controllo fatture: una targa riconsegnata non deve più comparire a canone il mese dopo. Aggiorna da Lista Targhe elenca le targhe **fatturate dopo la cessazione**, da contestare al noleggiatore.
 
 ### Stima costi dei mezzi ([/vehicles/costi](/vehicles/costi), Mezzi → Stima costi dei mezzi)
 
-È la tabella che va nella mail della **stima dei costi**: per Amazon e per GLS, quanto costa ogni noleggiatore nel mese e quanti mezzi ha. La stessa tabella è anche in fondo a [Situazione per stazione](/dashboard#costo-flotta), in una sezione da aprire. **Copia per la mail** la prepara già pronta da incollare. Di solito si manda nell'ultima settimana del mese: il lunedì di quella settimana, alle 14, il sito lo ricorda al titolare nella campanella e sul telefono.
+È la tabella che va nella mail della **stima dei costi**: per Amazon e per GLS, quanto costa ogni noleggiatore nel mese e quanti mezzi ha. La stessa tabella è anche in fondo a [Situazione per station](/dashboard#costo-flotta), in una sezione da aprire. **Copia per la mail** la prepara già pronta da incollare. Di solito si manda nell'ultima settimana del mese: il lunedì di quella settimana, alle 14, il sito lo ricorda al titolare nella campanella e sul telefono.
 
 Come conta i mezzi che non ci sono stati tutto il mese (da dicembre 2026):
 
@@ -132,24 +132,24 @@ Come conta i mezzi che non ci sono stati tutto il mese (da dicembre 2026):
 
 Gli stessi giorni, mezzo per mezzo, valgono anche per il costo dei furgoni station per station in [Quanto ci resta](/conto-economico), per il [Cruscotto](/cruscotto) e per il foglio F.O. dei [costi a fine mese](/costi/fine-mese): la regola è una sola.
 
-### Furgoni la notte a casa ([/telematica/furgoni-casa](/telematica/furgoni-casa), solo super admin)
+### Furgoni la notte a casa ([/telematica/furgoni-casa](/telematica/furgoni-casa), solo il titolare)
 
-Ogni notte il sito scarica la telematica del giorno prima. Per le station scelte (impostazione *telematica.case.station*, oggi DER2 e GLS) guarda dove ogni furgone finisce la sera e lo confronta con le **case dei lavoratori**:
+Ogni sera alle 20, e di nuovo nella notte, il sito legge dai GPS dove sono i furgoni. Per le station scelte (oggi DER2 e GLS; si cambiano in [Configurazione](/config), «Furgoni la notte a casa») guarda dove ogni furgone finisce la sera e lo confronta con le **case dei lavoratori**:
 
-- quelle segnate a mano nei luoghi della telematica (tipo CASA);
-- quelle prese dalle buste paga (tabella *CasaLavoratore*).
+- quelle segnate a mano nel sito;
+- quelle prese dalle buste paga.
 
 Si confrontano solo **via e comune**, scritti in modo uniforme: *V.le* e *Viale* sono uguali, così come maiuscole, accenti e numero civico. Non si salvano numero civico, CAP o altri dati.
 
-**Via vicina (dal 10/12/2026):** il furgone conta come a casa anche se è parcheggiato in una **via vicina** a quella del lavoratore, entro **100 metri** (impostazione *telematica.case.raggioMetri*; 0 = solo la stessa via). Per saperlo il sito cerca le vie sulla mappa di OpenStreetMap (servizio Photon) **solo come "via, comune"**: mai numero civico, nomi o targhe. Ogni via si cerca una volta e resta salvata (tabella *LuogoMappa*). Due vie sono vicine se un loro tratto sta entro il raggio: le vie che si incrociano sono a 0 m. Nella tabella delle notti, sotto il posto, c'è *via vicina: a circa N m*. Non è una misura al metro dal portone: senza civico la casa è "tutta la via".
+**Via vicina (dal 10/12/2026):** il furgone conta come a casa anche se è parcheggiato in una **via vicina** a quella del lavoratore, entro **100 metri** (anche questo si cambia in Configurazione; 0 = solo la stessa via). Per saperlo il sito cerca le vie sulla mappa di OpenStreetMap (servizio Photon) **solo come "via, comune"**: mai numero civico, nomi o targhe. Ogni via si cerca una volta sola. Due vie sono vicine se un loro tratto sta entro il raggio: le vie che si incrociano sono a 0 m. Nella tabella delle notti, sotto il posto, c'è *via vicina: a circa N m*. Non è una misura al metro dal portone: senza civico la casa è "tutta la via".
 
 - **Non sono casa** le officine segnate a mano e i centri autorizzati Ayvens (stessa via e stesso comune), e nemmeno i parcheggi della station.
-- **Storico**: ogni notte trovata resta salvata per 24 mesi, anche quando la telematica cancella le tappe (dopo 120 giorni). Ha giorno, targa, posto, di chi è la casa, chi guidava, l'ora di arrivo e l'ora di ripartenza la mattina dopo.
-- **Recidivo**: almeno 2 notti in 30 giorni oppure 3 in 90. Le notti giustificate non contano.
-- **Avviso del mattino**: tra le notifiche del sito, una volta al giorno e solo se c'è qualcosa. Ogni caso dice anche quante volte è già successo (es. *3ª volta in 30 giorni*).
-- **Giustifica / Conferma**: per ogni notte, con una nota (es. furgone autorizzato a casa, reperibilità). *Riapri* la rimette da verificare.
-- **Ricalcola dai dati della telematica**: rifà il controllo su tutti i giorni che hanno ancora le tappe. Serve dopo aver caricato o cambiato gli indirizzi; le notti già giustificate o confermate restano.
-- **Scarica Excel**: un foglio per persona e uno con tutte le notti.
+- **Storico**: ogni notte trovata resta salvata per 24 mesi, anche quando i percorsi si cancellano (dopo 120 giorni). Ha giorno, targa, posto, di chi è la casa, chi guidava, l'ora di arrivo e l'ora di ripartenza la mattina dopo.
+- **Succede spesso**: almeno 2 notti in 30 giorni oppure 3 in 90. Le notti giustificate non contano.
+- **Avviso**: alle 20, o la mattina per le notti trovate dopo, nella campanella e sul telefono, solo se c'è qualcosa. Dice anche quante volte è già successo (per esempio *3ª volta in 30 giorni*).
+- **Va bene, c'è un motivo** / **Confermo: era a casa**: per ogni notte, con una nota (per esempio furgone autorizzato, reperibilità). **Rimetti da guardare** torna indietro.
+- **Ricontrolla tutti i giorni**: rifà il controllo su tutti i giorni che hanno ancora i percorsi. Serve dopo aver caricato o cambiato gli indirizzi; le notti già guardate restano.
+- **Scarica in Excel**: un foglio per persona e uno con tutte le notti.
 
 **Privacy.** Incrociare gli indirizzi di casa con la posizione dei furgoni è un trattamento di dati personali. Prima di usare questi dati per una contestazione, verifica con HR o il consulente due cose:
 
@@ -158,7 +158,7 @@ Si confrontano solo **via e comune**, scritti in modo uniforme: *V.le* e *Viale*
 
 Gli indirizzi non escono dal sito: nessun servizio esterno di mappe. Le case di chi è uscito si cancellano 30 giorni dopo la cessazione.
 
-### Soste del giro ([/telematica/soste](/telematica/soste), Mezzi → Dove sono i furgoni → Soste del giro, solo super admin)
+### Soste del giro ([/telematica/soste](/telematica/soste), Mezzi → Dove sono i furgoni → Soste del giro, solo il titolare)
 
 «A casa» guarda solo la sera. Qui si guardano le soste **durante il giro**, per i furgoni di GLS. Ce ne sono di due tipi:
 
@@ -177,7 +177,7 @@ Come fa il sito a saperlo:
 
 Cosa puoi fare:
 
-- **Giustifica / Conferma / Riapri**, con una nota, come per le notti. Le giustificate restano in elenco ma non contano nei numeri. Ogni cambio resta scritto in «Chi ha fatto cosa». Una sosta già guardata resta di chi era quando l'hai guardata, anche se poi il log viene corretto: al massimo si aggiornano gli orari.
+- **Va bene, c'è un motivo** / **Confermo la sosta** / **Rimetti da guardare**, con una nota, come per le notti. Le giustificate restano in elenco ma non contano nei numeri. Ogni cambio resta scritto in «Chi ha fatto cosa». Una sosta già guardata resta di chi era quando l'hai guardata, anche se poi il log viene corretto: al massimo si aggiornano gli orari.
 - **Autista per autista**: quante soste, quanto tempo e in quanti giorni nel mese, con lo scarico in Excel.
 - Le soste si cercano ogni notte negli ultimi 7 giorni, e di nuovo ogni volta che arriva il log di GLS. Se il log arriva tardi, o correggi un nome e lo ricarichi, il sito rifà anche i giorni più vecchi, un mese per volta, finché ha i loro percorsi. Le soste restano nel sito 24 mesi, anche quando la telematica cancella i percorsi (dopo 120 giorni). Non parte nessun avviso.
 - Minuti, metri e station si cambiano in [Configurazione](/config), «Soste del giro». Si possono aggiungere station Amazon, ma lì chi guidava non si sa: si trovano solo le soste lunghe, e si contano a parte da quelle di GLS.
@@ -186,12 +186,12 @@ Vale anche qui quello che è scritto sopra sulla **privacy**: prima di usare que
 
 ### Telefoni e SIM ([/telefoni](/telefoni), menu Mezzi)
 
-Il **file Wind ufficiale** del mese (fogli *Mobile Ricaricabile* = SIM, *terminali* = telefoni) dice cosa paghiamo a canone; i file **&lt;DS&gt;_GESTIONE_BYOD** delle station (e QUERY_BYOD, planning_DEVICE) dicono dove sono, a chi sono assegnati, in che stato, e PIN/PUK. In fondo alla pagina, nella riga **File Wind e file delle station**, li trascini tutti insieme: il sito abbina le SIM per numero di telefono e i telefoni per IMEI, mostra l'anteprima e, con **Salva**, sostituisce l'elenco di SIM e telefoni. Il **Censimento SIM** è un'altra cosa: è il giro di ogni sei mesi con le station, e questo caricamento non lo tocca. Se un file è protetto da password, aprilo e salvalo senza prima di trascinarlo.
+Il **file Wind ufficiale** del mese (fogli *Mobile Ricaricabile* = SIM, *terminali* = telefoni) dice cosa paghiamo a canone; i file **&lt;DS&gt;_GESTIONE_BYOD** delle station (e QUERY_BYOD, planning_DEVICE) dicono dove sono, a chi sono assegnati, in che stato, e PIN/PUK. In fondo alla pagina, nella riga **File Wind e file delle station**, li trascini tutti insieme: il sito abbina le SIM per numero e i telefoni per IMEI, ti fa vedere l'anteprima e, con **Salva il nuovo elenco**, sostituisce l'elenco di SIM e telefoni. Il **Censimento SIM** è un'altra cosa: è il giro di ogni sei mesi con le station, e questo caricamento non lo tocca. Se un file è protetto da password, aprilo e salvalo senza prima di trascinarlo.
 
-- **SIM solo Wind** (righe gialle, filtro *Solo Wind*): le paghiamo ma nessuna station le ha: da cercare o da far cessare.
+- **SIM pagate, ma non sappiamo dove** (righe gialle): Wind ce le fa pagare ma nessuna station le ha scritte. Vanno cercate o fatte cessare.
 - **Solo nei file delle station**: SIM o telefoni che le station hanno ma che non sono a canone Wind (cessati, restituiti, di proprietà o di altri contratti).
 - **PIN e PUK ufficiali** arrivano da Wind nel file *consistenza con pin puk iccid* (protetto da password: aprilo e salvalo senza prima di trascinarlo): caricato insieme agli altri, i suoi codici e ICCID vincono su quelli dei file delle station. Se una station ha cambiato il PIN sul telefono (es. 0000) resta scritto nelle note.
-- **PIN e PUK** non compaiono mai nelle tabelle né nell'Excel: li legge solo l'amministratore con **Mostra**, e ogni lettura resta nell'Audit.
+- **PIN e PUK** non compaiono mai nelle tabelle né nell'Excel: li legge solo chi gestisce il sito, con **Mostra PIN e PUK**, e ogni volta resta scritto in «Chi ha fatto cosa».
 - Quando più file dicono cose diverse sulla stessa SIM vale il file di gestione della station, poi i fogli per station di QUERY_BYOD, poi i riepiloghi; i fogli dei restituiti e da cessare contano per ultimi.
 
 - **Situazione** (tabellina in alto e filtro, di base *Solo attivi*): *assegnato* e *a rotazione* come scritto nei file; *scorta* per scorta, backup, scatole e uffici; *dismesso* quando stato o note dicono rotto, spedito, restituito, smarrito, furto, batteria, da cessare o da bloccare; dove lo stato manca (DER2, DLZ2) conta l'assegnatario. Il resto è *attivo, stato non indicato*: da completare nei file delle station.

@@ -21,8 +21,8 @@ describe("Archivio buste: di cosa sono i numeri in testa", () => {
   });
   it("se manca la station scelta lo dice con il suo nome, con i mesi che ci sono", () => {
     const mesi = [["2026-09", "SIC", "GLS"], ["2026-10", "SIC", "GLS"], ["2026-10", "SIC", "DER1"], ["2026-11", "SIC", "DER1"], ["2026-11", "STD", "DER1"]].map(([meseBusta, gruppo, station]) => ({ meseBusta, gruppo, station }));
-    expect(fraseSenzaBuste({ mese: "2026-11", gruppo: "SIC", station: "GLS", mesi })).toBe("Per novembre 2026 non ci sono cedolini SIC di GLS in archivio. Ci sono per: settembre, ottobre.");
-    expect(fraseSenzaBuste({ mese: "2026-11", gruppo: "STD", station: "GLS", mesi })).toBe("Per novembre 2026 non ci sono cedolini STD di GLS in archivio. Non ce ne sono per nessun mese.");
-    expect(fraseSenzaBuste({ mese: "2027-01", gruppo: "SIC", station: "", mesi })).toBe("Per gennaio 2027 non ci sono cedolini SIC in archivio. Ci sono per: settembre 2026, ottobre 2026, novembre 2026.");
+    expect(fraseSenzaBuste({ mese: "2026-11", gruppo: "SIC", station: "GLS", mesi })).toBe("Per novembre 2026 non ci sono cedolini dei dipendenti di GLS. Ci sono per: settembre, ottobre.");
+    expect(fraseSenzaBuste({ mese: "2026-11", gruppo: "STD", station: "GLS", mesi })).toBe("Per novembre 2026 non ci sono cedolini dei somministrati di GLS. Non ce ne sono per nessun mese.");
+    expect(fraseSenzaBuste({ mese: "2027-01", gruppo: "SIC", station: "", mesi })).toBe("Per gennaio 2027 non ci sono cedolini dei dipendenti. Ci sono per: settembre 2026, ottobre 2026, novembre 2026.");
   });
 });

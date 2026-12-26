@@ -11,7 +11,7 @@ describe("Tutti i controlli: la risposta in testa", () => {
     expect(fraseControlli(["guarda", "ok"]).testo).toBe("Niente da sistemare, 1 controllo da guardare, su 2.");
   });
   it("«tutto a posto» solo senza casi e senza controlli grigi", () => {
-    expect(fraseControlli(["ok", "ok"])).toEqual({ testo: "Tutto a posto: 2 controlli e nessun caso aperto.", tuttoOk: true });
+    expect(fraseControlli(["ok", "ok"])).toEqual({ testo: "Tutto a posto: 2 controlli, nessun caso.", tuttoOk: true });
     expect(fraseControlli(["ok", "nd"]).tuttoOk).toBe(false);
     expect(fraseControlli([]).tuttoOk).toBe(false);
   });
@@ -25,13 +25,13 @@ describe("Totali a confronto: i totali tornano?", () => {
   const tre = (b: Blocco) => [b, blocco("std", 10), blocco("mezzi", 10)];
   it("sì, no, e «non so» quando manca un dato o un file intero", () => {
     expect(fraseTotali(tre(blocco("sic", 10))).testo).toBe("Sì, i totali tornano tutti.");
-    expect(fraseTotali(tre(blocco("sic", 12))).testo).toBe("No: 1 totale non torna e c'è 1 eccezione da sistemare.");
+    expect(fraseTotali(tre(blocco("sic", 12))).testo).toBe("No: 1 totale non torna e c'è 1 differenza da sistemare.");
     expect(fraseTotali(tre(blocco("sic", null))).testo).toBe("Non so dirlo per tutti: a 1 totale manca un dato. Gli altri tornano.");
-    expect(fraseTotali([blocco("sic", 10), blocco("mezzi", 10)]).testo).toBe("Non so dirlo per tutti: non si confronta Persone STD perché manca il file. Gli altri tornano.");
+    expect(fraseTotali([blocco("sic", 10), blocco("mezzi", 10)]).testo).toBe("Non so dirlo per tutti: non si confrontano i somministrati perché manca il file. Gli altri tornano.");
   });
-  it("una differenza spiegata ma da sistemare è un'eccezione, non un totale che non torna", () => {
+  it("una differenza spiegata ma da sistemare è «quasi», non un totale che non torna", () => {
     const e = blocco("sic", 12, [{ testo: "prova", valore: 2, eccezione: { causa: "", azione: "", href: "/", impatto: "" } }]);
-    expect(fraseTotali(tre(e))).toEqual({ testo: "Sì, i totali tornano, ma con 1 eccezione da sistemare.", tono: "warn" });
+    expect(fraseTotali(tre(e))).toEqual({ testo: "Quasi: i totali tornano, ma 1 differenza è da sistemare.", tono: "warn" });
   });
   it("il riassunto di una grandezza chiusa", () => {
     expect(fraseBlocco(blocco("sic", 10))).toBe("1 totale a confronto: torna");
@@ -46,7 +46,7 @@ describe("Anomalie per rotta: la risposta in testa", () => {
   it("sì, no, e «non so dirlo» senza un mese completo (mai zero)", () => {
     expect(fraseAnomalie({ mese: "ottobre 2026", quante: 2, giudicate: 7, nonGiudicate: 0 })).toBe("Sì: a ottobre 2026 ci sono 2 numeri fuori dal solito.");
     expect(fraseAnomalie({ mese: "agosto 2026", quante: 0, giudicate: 7, nonGiudicate: 0 })).toBe("No: ad agosto 2026 non c'è niente fuori dal solito.");
-    expect(fraseAnomalie({ mese: "agosto 2026", quante: 0, giudicate: 6, nonGiudicate: 1 })).toBe("No: tra le 6 station che si possono giudicare, ad agosto 2026 non c'è niente fuori dal solito. 1 station non si può giudicare: i dati non sono completi.");
+    expect(fraseAnomalie({ mese: "agosto 2026", quante: 0, giudicate: 6, nonGiudicate: 1 })).toBe("No: tra le 6 station con i dati completi, ad agosto 2026 non c'è niente fuori dal solito. Di una station non lo so: i dati non sono completi.");
     expect(fraseAnomalie(null)).toMatch(/^Non so dirlo/);
   });
   it("un mese con due station complete non si giudica: «non so dirlo», non «no»", () => {
@@ -55,7 +55,7 @@ describe("Anomalie per rotta: la risposta in testa", () => {
     const due = [...prima, punto("DS1", "2026-10"), punto("DS2", "2026-10")];
     expect(anomalie(due, "2026-10")).toEqual([]);
     expect(stationGiudicate(due, "2026-10")).toEqual([]);
-    expect(fraseAnomalie({ mese: "ottobre 2026", quante: 0, giudicate: 0, nonGiudicate: 7 })).toBe("Non so dirlo: a ottobre 2026 ci sono troppo poche station con i dati completi, di quel mese e dei mesi prima, per fare il confronto.");
+    expect(fraseAnomalie({ mese: "ottobre 2026", quante: 0, giudicate: 0, nonGiudicate: 7 })).toBe("Non so dirlo: a ottobre 2026 troppo poche station hanno i dati completi per fare il confronto.");
     // con quattro station complete si giudicano; una quinta senza storia no
     const piu = [...prima, ...quattro.map((d) => punto(d, "2026-10")), punto("DS5", "2026-10")];
     expect(stationGiudicate(piu, "2026-10")).toEqual(quattro);

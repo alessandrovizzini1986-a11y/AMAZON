@@ -48,7 +48,7 @@ Vanno dichiarate tutte, anche quella dentro un telefono rotto o dimenticata in u
       consigli: [
         "Prima di partire apri la pagina Censimento SIM e guarda quanti numeri ha ogni station: DLO2 ne ha più di 200, saprai già chi avrà più lavoro.",
         "Segnati in calendario: lunedì 14 dicembre partenza, ogni lunedì il controllo dell'avanzamento, l'8 gennaio l'ultimo sollecito, il 15 gennaio la scadenza.",
-        "Le feste rallentano tutto: chiedi di compilare almeno i numeri dei driver fissi prima del 23 dicembre.",
+        "Le feste rallentano tutto: chiedi di compilare almeno i numeri degli autisti fissi prima del 23 dicembre.",
         "Se qualcuno ti chiede «allora questa la chiudiamo?», la risposta è sempre la stessa: prima si finisce il censimento, poi decide il titolare.",
       ],
       approfondisci: [PAGINA],
@@ -62,13 +62,13 @@ Vanno dichiarate tutte, anche quella dentro un telefono rotto o dimenticata in u
 
 1. Il nome della persona che compila per ogni station (DER1, DER2, DLO2, DLO4, DLO5, DLZ2, DVN1 e GLS).
 2. La sua email aziendale, per condividerle il file.
-3. Che la persona scelta raccolga **tutti** i numeri della station, non solo quelli dei driver.
+3. Che la persona scelta raccolga **tutti** i numeri della station, non solo quelli degli autisti.
 
 **Di chi sono i numeri da dichiarare**
 
 | Ruolo | Esempio |
 |---|---|
-| Driver | il telefono del giro, personale o a rotazione |
+| Autista | il telefono del giro, personale o a rotazione |
 | Dispatcher | il telefono dell'ufficio della station |
 | Resp. mezzi | il telefono di chi segue i furgoni |
 | Operation | il telefono dell'operations |
@@ -176,7 +176,7 @@ Ogni **lunedì** guarda la scheda «Avanzamento» (o la pagina del sito) e scriv
 | Numero | Cosa vuol dire | Cosa fai |
 |---|---|---|
 | Compilati | numeri con l'uso scelto | solleciti chi è indietro |
-| Candidate alla chiusura | SIM che paghiamo e che nessuno rivendica | le cerchi (prossima lezione) |
+| SIM senza padrone, per ora | SIM che paghiamo e che nessuno rivendica | le cerchi (prossima lezione) |
 | Cambiano station | numeri rivendicati da un'altra station | niente: il sito li sposta |
 | Più SIM alla stessa persona | stesso nome su più numeri | chiedi se servono davvero |
 

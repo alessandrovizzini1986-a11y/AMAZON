@@ -13,7 +13,7 @@ import { caricaRimborsi } from "./dati";
 export async function datiExcelRimborsi(anno: number) {
   const user = await requireUser();
   assertCan(user, "fatturato.view");
-  if (!Number.isInteger(anno) || anno < 2000 || anno > 2100) throw new Error("Anno non valido");
+  if (!Number.isInteger(anno) || anno < 2000 || anno > 2100) throw new Error("L'anno non è giusto.");
   const solo = await stationUtente(user);
   const { tutti, righeAnno } = await caricaRimborsi(solo, `${anno}-01`);
   return { righe: righeAnno, recap: tutti };

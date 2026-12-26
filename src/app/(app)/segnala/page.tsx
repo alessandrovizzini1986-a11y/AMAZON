@@ -28,8 +28,8 @@ export default async function SegnalaPage({ searchParams }: { searchParams: Prom
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-4">
-      <PageHeader eyebrow="Tracking" title="Scrivi all'ufficio" subtitle="Un errore del sito, una cosa che vorresti diversa, un dubbio: scrivilo qui, con una schermata se ce l'hai. Non risponde un assistente automatico: il messaggio arriva al titolare, e la risposta la ritrovi in questa pagina." />
-      {partenza && <p className="-mt-2 text-sm"><Link href={partenza} className="font-semibold text-brand underline">← Torna dove eri</Link></p>}
+      <PageHeader eyebrow="Tracking" title="Scrivi all'ufficio" subtitle="Un errore, una cosa che vorresti diversa, un dubbio. Ti risponde una persona, in questa pagina." />
+      {partenza && <p className="-mt-2 text-sm"><Link href={partenza} className="font-semibold text-brand underline">← Torna alla pagina di prima</Link></p>}
 
       {miei.length === 0 ? <p className="card p-4 text-sm text-ink-muted">Non hai ancora mandato messaggi. Quando ne mandi uno resta qui, con lo stato e la risposta.</p> : (
         <ol className="flex flex-col gap-3" aria-label="I tuoi messaggi">

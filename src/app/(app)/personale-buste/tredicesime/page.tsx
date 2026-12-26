@@ -13,32 +13,31 @@ import { datiTredicesime, type RigaTredicesima, type StationTredicesime } from "
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Tredicesime — FleetDSP" };
 
-const eur = (x: number | null | undefined) => (x == null ? "—" : x.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €");
-const mesi = (x: number | null | undefined) => (x == null ? "—" : x.toLocaleString("it-IT", { maximumFractionDigits: 3 }));
+const eur = (x: number | null | undefined) => (x == null ? "—" : x.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: "always" }) + " €");
+const mesi = (x: number | null | undefined) => (x == null ? "—" : x.toLocaleString("it-IT", { maximumFractionDigits: 3, useGrouping: "always" }));
 const data = (s: string | null) => (s ? s.slice(0, 10).split("-").reverse().join("/") : "—");
-const FONTE = "i PDF delle tredicesime (LUL Zucchetti) letti dalla sessione e salvati a parte dall'archivio dei cedolini";
+const FONTE = "i PDF delle tredicesime (LUL Zucchetti) salvati a parte dall'archivio dei cedolini";
 type Voce = { sezione?: string; codice?: string; descrizione?: string; quantita?: number; unitario?: number; competenza?: number; trattenuta?: number; esclusa?: string };
 
 export default async function TredicesimePage({ searchParams }: { searchParams: Promise<{ anno?: string; station?: string; esito?: string; id?: string }> }) {
   const sp = await searchParams;
   await requireSuperAdmin();
   const d = await datiTredicesime(sp.anno ? Number(sp.anno) : undefined);
-  const testa = (sub: string) => <PageHeader pagina="/personale-buste/tredicesime" poi="Cedolini" title={`Tredicesime${d ? ` ${d.anno}` : ""}`} subtitle={sub} />;
-  if (!d) return <div className="flex flex-col gap-5">{testa("Le tredicesime pagate a dicembre, tenute a parte dalla busta ordinaria.")}<p className="text-sm text-ink-muted">Nessuna tredicesima caricata. I PDF li legge la sessione quando il titolare li manda.</p></div>;
+  const testa = (sub: string, indietro: [string, string] = ["/personale-buste/archivio", "Cedolini"]) => <PageHeader pagina="/personale-buste/tredicesime" poi="Cedolini" backHref={indietro[0]} backLabel={indietro[1]} title={`Tredicesime${d ? ` ${d.anno}` : ""}`} subtitle={sub} />;
+  if (!d) return <div className="flex flex-col gap-5">{testa("Chi ha avuto la tredicesima, per quanti mesi e quanto.")}<p className="text-sm text-ink-muted">Ancora nessuna tredicesima: le carica Claude quando il titolare gli manda i PDF.</p></div>;
 
   const base = `/personale-buste/tredicesime?anno=${d.anno}`;
   // un cedolino, voce per voce
   if (sp.id) {
     const c = await db.tredicesimaCedolino.findUnique({ where: { id: sp.id }, select: { nome: true, station: true, codice: true, qualifica: true, livello: true, voci: true, totCompetenze: true, totTrattenute: true, netto: true, daControllare: true } });
-    if (!c) return <div className="flex flex-col gap-5">{testa("Cedolino non trovato.")}<Link href={base} className="btn-secondary w-fit">← Tredicesime</Link></div>;
+    if (!c) return <div className="flex flex-col gap-5">{testa("Non trovo questo cedolino.", [base, "Tredicesime"])}</div>;
     const voci = (c.voci as Voce[]).filter((v) => v.competenza || v.trattenuta);
     return (
       <div className="flex flex-col gap-5">
-        {testa(`${c.nome} — ${c.station}, codice ${c.codice}${c.qualifica ? `, ${c.qualifica}` : ""}${c.livello ? `, livello ${c.livello}` : ""}`)}
-        <Link href={`${base}&station=${c.station}#elenco`} className="btn-secondary w-fit print:hidden">← Tredicesime di {c.station}</Link>
+        {testa(`${c.nome} — ${c.station}, codice ${c.codice}${c.qualifica ? `, ${c.qualifica}` : ""}${c.livello ? `, livello ${c.livello}` : ""}`, [`${base}&station=${c.station}#elenco`, `Tredicesime di ${c.station}`])}
         <section className="card p-4 md:p-5">
           <h2 className="text-[19px] font-semibold">Voci del cedolino di tredicesima<Guida cosa="Le righe con un importo del cedolino di tredicesima di questa persona, come sono scritte nel PDF." da={FONTE} come="Nessun calcolo: competenze e trattenute sono quelle del cedolino. Il netto è competenze meno trattenute, comprese le imposte." perche="Per controllare una tredicesima senza cercare il PDF." /></h2>
-          {c.daControllare && <p className="mt-1 text-sm text-warn">Questo cedolino non quadra con i suoi totali: va guardato sul PDF.</p>}
+          {c.daControllare && <p className="mt-1 text-sm text-warn">Le righe non tornano con i totali: va guardato sul PDF.</p>}
           <div className="mt-2 overflow-x-auto"><table className="table-base text-sm">
             <thead><tr>
               <ThSpiegato cosa="Il nome della voce scritto nel cedolino." da="PDF della tredicesima">Voce</ThSpiegato>
@@ -51,7 +50,7 @@ export default async function TredicesimePage({ searchParams }: { searchParams: 
             </tbody>
             <tfoot><tr className="font-semibold"><td>Totale</td><td /><td className="text-right font-mono">{eur(c.totCompetenze)}</td><td className="text-right font-mono">{eur(c.totTrattenute)}</td></tr></tfoot>
           </table></div>
-          <p className="mt-2 text-sm">Netto pagato: <b className="font-mono">{eur(c.netto)}</b> <span className="text-xs text-ink-muted">(il totale delle trattenute del cedolino comprende anche l'IRPEF)</span></p>
+          <p className="mt-2 text-sm">Netto pagato: <b className="font-mono">{eur(c.netto)}</b> <span className="text-xs text-ink-muted">(tolte anche le tasse)</span></p>
         </section>
       </div>
     );
@@ -97,22 +96,19 @@ export default async function TredicesimePage({ searchParams }: { searchParams: 
 
   return (
     <div className="flex flex-col gap-5">
-      {testa("Le tredicesime pagate a dicembre, tenute a parte dalla busta ordinaria: chi l'ha ricevuta, per quanti mesi e quanto.")}
-      <div className="flex flex-wrap gap-2 text-sm print:hidden">
-        <Link href="/personale-buste/archivio" className="btn-secondary">← Cedolini</Link>
-        {d.anni.length > 1 && d.anni.map((a) => <Link key={a} href={`/personale-buste/tredicesime?anno=${a}`} className={a === d.anno ? "btn-primary" : "btn-secondary"}>{a}</Link>)}
-      </div>
-      <p className="text-sm text-ink-muted">Il costo del personale del sito conta già ogni mese il rateo di tredicesima: questi importi <b>non si sommano</b> al costo di dicembre. {d.caricatoIl && <>Caricate il {d.caricatoIl.toLocaleDateString("it-IT", { timeZone: "Europe/Rome" })}.</>}</p>
+      {testa("Chi ha avuto la tredicesima, per quanti mesi e quanto.")}
+      {d.anni.length > 1 && <div className="flex flex-wrap gap-2 text-sm print:hidden" role="group" aria-label="Anno">{d.anni.map((a) => <Link key={a} href={`/personale-buste/tredicesime?anno=${a}`} aria-current={a === d.anno ? "true" : undefined} className={`inline-flex h-10 items-center rounded-full border px-4 font-semibold ${a === d.anno ? "border-brand bg-brand-light text-brand" : "border-[#d5dbe3] bg-surface-raised text-ink hover:border-brand hover:text-brand"}`}>{a}</Link>)}</div>}
+      <p className="text-sm text-ink-muted">Questi importi <b>non si sommano</b> al costo di dicembre: una parte è già contata ogni mese. {d.caricatoIl && <>Caricate il {d.caricatoIl.toLocaleDateString("it-IT", { timeZone: "Europe/Rome" })}.</>}</p>
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <NumeroDettaglio etichetta="Persone Amazon" valore={somma("persone")} href="#station" sotto={`${amazon.length} station`} anteprima={amazon.map((s) => [s.station, String(s.persone)])} guida={{ cosa: "Persone delle 7 station Amazon con un cedolino di tredicesima.", da: FONTE, come: "Un cedolino per persona. GLS è a parte, più sotto.", perche: "Per vedere subito se la tredicesima è arrivata a tutti." }} />
-        <NumeroDettaglio etichetta="Lordo Amazon" valore={eur(somma("lordo"))} href="#station" sotto={`netto ${eur(somma("netto"))}`} anteprima={amazon.map((s) => [s.station, eur(s.lordo)])} guida={{ cosa: "Tredicesima lorda delle 7 station Amazon e, sotto, il netto pagato.", da: FONTE, come: "Lordo = voci «Tredicesima» e «Tredicesima E.d.r.». Netto = netto dei cedolini.", perche: "È l'uscita di cassa di dicembre per la tredicesima. Il costo è già contato mese per mese con il rateo." }} />
-        <NumeroDettaglio etichetta="In organico senza tredicesima" valore={d.versioneOrganico ? senzaAmazon.length : "—"} href="#senza" tono={senzaAmazon.length ? "danger" : undefined} sotto={d.versioneOrganico ? `organico di dicembre ${d.anno}` : "organico di dicembre non caricato"} anteprima={senzaAmazon.slice(0, 5).map((s) => [s.nome, s.station])} totaleRighe={senzaAmazon.length} guida={{ cosa: "Persone presenti nell'organico HR di dicembre che non hanno un cedolino di tredicesima.", da: `${FONTE}; ${organicoTesto}`, come: "Abbinamento per codice fiscale o, se è scritto in modo diverso, per matricola.", perche: "Tutti i presenti devono riceverla: chi manca va chiesto a payroll." }} />
-        <NumeroDettaglio etichetta="Mesi diversi dall'atteso" valore={d.versioneOrganico ? diversi.length : "—"} href={`${base}&esito=diversi#elenco`} attivo={soloDiversi && !station} tono={diversi.length ? "warn" : undefined} sotto={d.versioneOrganico ? `${diversi.filter((r) => r.esito === "meno mesi").length} meno, ${diversi.filter((r) => r.esito === "più mesi").length} più` : undefined} anteprima={diversi.slice(0, 5).map((r) => [r.nome, `${mesi(r.mesi)} su ${mesi(r.attesi)}`])} totaleRighe={diversi.length} guida={{ cosa: "Persone pagate per un numero di mesi diverso da quello atteso.", da: `${FONTE}; ${organicoTesto}`, come: "Mesi attesi = mesi in forza nell'anno (almeno 15 giorni nel mese) × percentuale di orario. Tolleranza 0,15.", perche: "È un segnale da guardare, non un errore certo: cambi di orario durante l'anno e assenze che non maturano la tredicesima dall'organico non si vedono." }} />
+        <NumeroDettaglio etichetta="Persone Amazon" valore={somma("persone")} href="#station" sotto={`${amazon.length} station`} anteprima={amazon.map((s) => [s.station, String(s.persone)])} guida={{ cosa: "Persone delle 7 station Amazon con un cedolino di tredicesima.", da: FONTE, come: "Un cedolino per persona. GLS è a parte, più sotto.", perche: "Per vedere se la tredicesima è arrivata a tutti." }} />
+        <NumeroDettaglio etichetta="Lordo Amazon" valore={eur(somma("lordo"))} href="#station" sotto={`netto ${eur(somma("netto"))}`} anteprima={amazon.map((s) => [s.station, eur(s.lordo)])} guida={{ cosa: "Tredicesima lorda delle 7 station Amazon e, sotto, il netto pagato.", da: FONTE, come: "Lordo = voci «Tredicesima» e «Tredicesima E.d.r.». Netto = netto dei cedolini.", perche: "Sono i soldi usciti a dicembre per la tredicesima. Il costo è già contato mese per mese con il rateo." }} />
+        <NumeroDettaglio etichetta="Chi non l'ha avuta" valore={d.versioneOrganico ? senzaAmazon.length : "—"} href="#senza" tono={senzaAmazon.length ? "danger" : undefined} sotto={d.versioneOrganico ? `organico di dicembre ${d.anno}` : "manca il file HR di dicembre"} anteprima={senzaAmazon.slice(0, 5).map((s) => [s.nome, s.station])} totaleRighe={senzaAmazon.length} guida={{ cosa: "Persone presenti nell'organico HR di dicembre che non hanno un cedolino di tredicesima.", da: `${FONTE}; ${organicoTesto}`, come: "Abbinamento per codice fiscale o, se è scritto in modo diverso, per matricola.", perche: "Chi è in forza deve riceverla: chi manca va chiesto all'ufficio paghe." }} />
+        <NumeroDettaglio etichetta="Mesi che non tornano" valore={d.versioneOrganico ? diversi.length : "—"} href={`${base}&esito=diversi#elenco`} attivo={soloDiversi && !station} tono={diversi.length ? "warn" : undefined} sotto={d.versioneOrganico ? `${diversi.filter((r) => r.esito === "meno mesi").length} meno, ${diversi.filter((r) => r.esito === "più mesi").length} più` : undefined} anteprima={diversi.slice(0, 5).map((r) => [r.nome, `${mesi(r.mesi)} su ${mesi(r.attesi)}`])} totaleRighe={diversi.length} guida={{ cosa: "Persone pagate per un numero di mesi diverso da quello atteso.", da: `${FONTE}; ${organicoTesto}`, come: "Mesi attesi = mesi in forza nell'anno (almeno 15 giorni nel mese) × percentuale di orario. Tolleranza 0,15.", perche: "È un segnale da guardare, non un errore certo: cambi di orario durante l'anno e assenze che non maturano la tredicesima dall'organico non si vedono." }} />
       </div>
 
       <section id="station" className="scroll-mt-4 card p-4 md:p-5">
-        <h2 className="text-[19px] font-semibold">Amazon, station per station<Guida cosa="Per ogni station Amazon: quante persone hanno la tredicesima, quante sono in organico, i mesi pagati contro quelli attesi, lordo e netto." da={`${FONTE}; ${organicoTesto}`} come="I mesi attesi sono i mesi in forza nell'anno (almeno 15 giorni nel mese) per la percentuale di orario. Le percentuali piccole sono il peso della station sul lordo delle 7 station." perche="Per controllare la tredicesima prima che lo faccia notare un lavoratore." /></h2>
+        <h2 className="text-[19px] font-semibold">Amazon, station per station<Guida cosa="Per ogni station Amazon: quante persone hanno la tredicesima, quante sono in organico, i mesi pagati contro quelli attesi, lordo e netto." da={`${FONTE}; ${organicoTesto}`} come="I mesi attesi sono i mesi in forza nell'anno (almeno 15 giorni nel mese) per la percentuale di orario. Le percentuali piccole sono il peso della station sul lordo delle 7 station." perche="Per controllare la tredicesima prima che lo chieda una persona." /></h2>
         <Tabella righe={amazon} totale />
       </section>
 
@@ -125,8 +121,8 @@ export default async function TredicesimePage({ searchParams }: { searchParams: 
 
       {d.versioneOrganico && (
         <section id="senza" className="scroll-mt-4 card p-4 md:p-5">
-          <h2 className="text-[19px] font-semibold">In organico senza tredicesima<Guida cosa="Le persone dell'organico HR di dicembre senza un cedolino di tredicesima." da={`${FONTE}; ${organicoTesto}`} come="Abbinamento per codice fiscale o per matricola." perche="Chi è in forza deve riceverla." /></h2>
-          {senzaAmazon.length === 0 ? <p className="mt-1 text-sm text-ok">Nessuno: tutte le persone dell&apos;organico di dicembre hanno la tredicesima.</p> : (
+          <h2 className="text-[19px] font-semibold">Chi è in organico e non l&apos;ha avuta<Guida cosa="Le persone dell'organico HR di dicembre senza un cedolino di tredicesima." da={`${FONTE}; ${organicoTesto}`} come="Abbinamento per codice fiscale o per matricola." perche="Chi è in forza deve riceverla." /></h2>
+          {senzaAmazon.length === 0 ? <p className="mt-1 text-sm text-ok">✓ Nessuno: tutte le persone dell&apos;organico di dicembre hanno la tredicesima.</p> : (
             <div className="mt-2 overflow-x-auto"><table className="table-base text-sm">
               <thead><tr><ThSpiegato cosa="Cognome e nome dall'organico HR." da="file HR di dicembre">Persona</ThSpiegato><ThSpiegato cosa="Station dell'organico HR." da="file HR di dicembre">Station</ThSpiegato><ThSpiegato cosa="Data di assunzione." da="file HR di dicembre">Assunzione</ThSpiegato><ThSpiegato cosa="Data di cessazione, se c'è." da="file HR di dicembre">Cessazione</ThSpiegato></tr></thead>
               <tbody>{senzaAmazon.map((s) => <tr key={s.station + s.matricola}><td>{s.nome}</td><td>{s.station}</td><td>{data(s.dataAssunzione)}</td><td>{data(s.dataCessazione)}</td></tr>)}</tbody>
@@ -138,12 +134,12 @@ export default async function TredicesimePage({ searchParams }: { searchParams: 
 
       {(station || soloDiversi) && (
         <section id="elenco" className="scroll-mt-4 card p-4 md:p-5">
-          <h2 className="text-[19px] font-semibold">{station ? `Tredicesime di ${station}` : "Tutte le station"}{soloDiversi ? " — mesi diversi dall'atteso" : ""}<Guida cosa="Una riga per persona: mesi pagati, mesi attesi, lordo e netto. Il nome apre il cedolino voce per voce." da={`${FONTE}; ${organicoTesto}`} come="Mesi pagati = quantità della voce «Tredicesima». Mesi attesi = mesi in forza nell'anno × percentuale di orario." perche="Per rispondere a una persona che chiede della sua tredicesima e per guardare i casi segnalati." /></h2>
+          <h2 className="text-[19px] font-semibold">{station ? `Tredicesime di ${station}` : "Tutte le station"}{soloDiversi ? ": mesi che non tornano" : ""}<Guida cosa="Una riga per persona: mesi pagati, mesi attesi, lordo e netto. Il nome apre il cedolino voce per voce." da={`${FONTE}; ${organicoTesto}`} come="Mesi pagati = quantità della voce «Tredicesima». Mesi attesi = mesi in forza nell'anno × percentuale di orario." perche="Per rispondere a una persona che chiede della sua tredicesima e per guardare i casi segnalati." /></h2>
           <div className="mt-1 flex flex-wrap gap-2 text-sm print:hidden">
-            {station && <Link href={`${base}&station=${station}${soloDiversi ? "" : "&esito=diversi"}#elenco`} className="btn-secondary">{soloDiversi ? "Mostra tutti" : "Solo mesi diversi"}</Link>}
+            {station && <Link href={`${base}&station=${station}${soloDiversi ? "" : "&esito=diversi"}#elenco`} className="btn-secondary">{soloDiversi ? "Mostra tutti" : "Solo chi non torna"}</Link>}
             <Link href={`${base}#station`} className="btn-secondary">Chiudi l&apos;elenco</Link>
           </div>
-          {elenco.length === 0 ? <p className="mt-2 text-sm text-ink-muted">Nessuna riga.</p> : (
+          {elenco.length === 0 ? <p className="mt-2 text-sm text-ink-muted">Niente con questi filtri.</p> : (
             <div className="mt-2 overflow-x-auto"><table className="table-base text-sm">
               <thead><tr>
                 <ThSpiegato cosa="Nome scritto sul cedolino. Apre il cedolino voce per voce." da="PDF della tredicesima">Persona</ThSpiegato>
@@ -159,9 +155,9 @@ export default async function TredicesimePage({ searchParams }: { searchParams: 
               <tbody>
                 {elenco.map((r) => (
                   <tr key={r.id}>
-                    <td><Link className="text-brand hover:underline" href={`${base}&id=${r.id}`}>{r.nome}</Link>{r.daControllare && <span className="ml-1 text-xs text-warn">da controllare</span>}</td>
+                    <td><Link className="text-brand hover:underline" href={`${base}&id=${r.id}`}>{r.nome}</Link>{r.daControllare && <span className="ml-1 text-xs text-warn">da guardare sul PDF</span>}</td>
                     <td>{r.station}</td><td>{data(r.dataAssunzione)}</td>
-                    <td className="text-right font-mono">{r.pctPt == null ? "—" : r.pctPt > 0 && r.pctPt < 100 ? `${r.pctPt.toLocaleString("it-IT")}%` : "pieno"}</td>
+                    <td className="text-right font-mono">{r.pctPt == null ? "—" : r.pctPt > 0 && r.pctPt < 100 ? `${r.pctPt.toLocaleString("it-IT", { useGrouping: "always" })}%` : "pieno"}</td>
                     <td className="text-right font-mono">{mesi(r.mesi)}</td><td className="text-right font-mono">{mesi(r.attesi)}</td>
                     <td className={r.esito === "meno mesi" || r.esito === "più mesi" ? "text-warn" : r.esito === "non confrontabile" ? "text-ink-muted" : ""}>{r.esito}</td>
                     <td className="text-right font-mono">{eur(r.lordo)}</td><td className="text-right font-mono">{eur(r.netto)}</td>

@@ -1,6 +1,6 @@
 import { SchedeAmazon } from "../schedeAmazon";
 
-/** Dati Amazon e il giro dal telefono: in cima la riga di schede di Amazon, la stessa di tutte le pagine del gruppo. */
+/** Rotte fatte e il giro del portale dal telefono: in cima la riga di schede di Amazon, la stessa di tutte le pagine del gruppo. */
 export default function PortaleAmazonLayout({ children }: { children: React.ReactNode }) {
   return (
     <>

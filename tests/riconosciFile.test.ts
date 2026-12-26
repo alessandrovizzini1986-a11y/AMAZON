@@ -52,7 +52,7 @@ describe("riconoscimento dei file", () => {
     expect(pagina("gls-verifica")).toBe("GLS → Presenze GLS");
     expect(pagina("gls-mese")).toBe("GLS → Costo del personale GLS");
     expect(pagina("adit")).toBe("Soldi → Costo del personale Amazon → Consuntivo");
-    expect(pagina("consuntivo")).toBe("Amazon → Fatturato, fatture e rimborsi → Rimborsi → Carica consuntivo contabile");
+    expect(pagina("consuntivo")).toBe("Amazon → Fatturato, fatture e rimborsi → Rimborsi → Dati della contabilità");
     expect(pagina("lista-targhe")).toBe("Mezzi → Elenco dei furgoni → Aggiorna da Lista Targhe");
     // ogni destinazione comincia con un gruppo del menu
     const gruppi = GRUPPI.map((g) => g.label);

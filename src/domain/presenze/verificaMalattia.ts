@@ -89,7 +89,7 @@ export type EsitoMalattia = {
 
 /** La frase sotto l'esito della verifica. Vuota se non c'è niente da dire. */
 export function fraseMalattia(e: EsitoMalattia | null, mese: string): string {
-  if (!e) return "Malattie e certificati: questa volta non sono riuscito a fare il confronto. Le righe di prima restano com'erano.";
+  if (!e) return "Malattie e certificati: questa volta il confronto non è riuscito. Le righe di prima restano com'erano.";
   if (!e.conGiorni) return "Malattie e certificati: il confronto non c'è, perché manca il tracking dei dipendenti.";
   const pezzi: string[] = [];
   const fineMese = new Date(Date.UTC(Number(mese.slice(0, 4)), Number(mese.slice(5)), 0)).toISOString().slice(0, 10);

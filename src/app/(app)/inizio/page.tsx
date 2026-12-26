@@ -23,13 +23,17 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 export const metadata = { title: "Come va — FleetDSP" };
 
-const num = (n: number | null | undefined) => (n === null || n === undefined ? "—" : Math.round(n).toLocaleString("it-IT"));
-const pct = (p: number | null) => (p === null ? "" : `${p > 0 ? "+" : p < 0 ? "−" : ""}${Math.abs(p).toLocaleString("it-IT", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`);
+const num = (n: number | null | undefined) => (n === null || n === undefined ? "—" : Math.round(n).toLocaleString("it-IT", { useGrouping: "always" }));
+const pct = (p: number | null) => (p === null ? "" : `${p > 0 ? "+" : p < 0 ? "−" : ""}${Math.abs(p).toLocaleString("it-IT", { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: "always" })}%`);
 const data = (d: string, come: Intl.DateTimeFormatOptions) => new Date(`${d}T12:00:00Z`).toLocaleDateString("it-IT", { ...come, timeZone: "UTC" });
 const ggMese = (d: string) => data(d, { day: "numeric", month: "long" });
 const meseAnno = (m: string) => data(`${m}-15`, { month: "long", year: "numeric" });
-/** «dal 13 al 19 dicembre», «dal 28 dicembre al 3 gennaio». */
-const dalAl = (da: string, a: string) => (da.slice(0, 7) === a.slice(0, 7) ? `dal ${data(da, { day: "numeric" })} al ${ggMese(a)}` : `dal ${ggMese(da)} al ${ggMese(a)}`);
+/** «dal 13 al 19 dicembre», «dall'8 al 14 novembre», «dal 28 dicembre al 3 gennaio»; un giorno solo: «il 20 dicembre». */
+const dalAl = (da: string, a: string) => {
+  const g = Number(da.slice(8, 10)), h = Number(a.slice(8, 10)), con = (n: number, x: string, y: string) => (n === 8 || n === 11 ? y : `${x} `);
+  if (da === a) return `${con(g, "il", "l'")}${ggMese(a)}`;
+  return `${con(g, "dal", "dall'")}${da.slice(0, 7) === a.slice(0, 7) ? g : ggMese(da)} ${con(h, "al", "all'")}${ggMese(a)}`;
+};
 
 /** «30 in più» in verde, «25 in meno» in rosso (o al contrario, se meno è meglio); «lo stesso numero» se è uguale. */
 function Differenza({ n, buonoSe = "piu", inizio = false }: { n: number; buonoSe?: "piu" | "meno"; /** a inizio frase */ inizio?: boolean }) {
@@ -89,6 +93,8 @@ export default async function InizioPage({ searchParams }: { searchParams: Promi
   const f = scelta ? d.furgoni.perDs.find((x) => x.ds === scelta)! : d.furgoni.totale;
   const p = scelta ? d.persone.perDs.find((x) => x.ds === scelta)! : d.persone.totale;
   const furgoniCorti = d.furgoni.perDs.filter((x) => x.stato === "mancano"), personeCorte = d.persone.perDs.filter((x) => (x.mancano ?? 0) > 0), personeIgnote = d.persone.perDs.filter((x) => x.mancano === null).map((x) => x.ds);
+  // la settimana in corso può avere le rotte di una parte delle station: finché è così il confronto parla solo di quelle, e lo dice
+  const lette = d.rotte.perDs.filter((x) => x.giorni.length > 0).length, tutteLette = lette === d.ds.length;
   const nonLetti = vedePersone ? d.falliti : d.falliti.filter((x) => !PEZZI_PERSONE.includes(x));
   const viste = adesso ? visteWidget(adesso.widget, mia, adesso.daAssegnare) : null;
   // il grafico di andamento: le ultime dodici settimane complete, per tutte le station o per quella scelta
@@ -112,7 +118,7 @@ export default async function InizioPage({ searchParams }: { searchParams: Promi
     <nav aria-label="Scegli la station" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 md:flex-wrap">
       {[null, ...d.ds].map((x) => (
         <Link key={x ?? "tutte"} href={vai(x, sp.tipo === "tutte" ? "tutte" : tipo)} aria-current={scelta === x ? "page" : undefined} scroll={false}
-          className={`shrink-0 rounded-full border px-3.5 py-1.5 text-sm font-semibold ${scelta === x ? "border-brand bg-brand text-white" : "border-line bg-surface text-ink hover:border-brand"}`}>{x ?? "Tutte le station"}</Link>
+          className={`shrink-0 rounded-full border px-3.5 py-1.5 text-sm font-semibold ${scelta === x ? "border-brand bg-brand-light text-brand" : "border-line bg-surface text-ink hover:border-brand"}`}>{x ?? "Tutte le station"}</Link>
       ))}
     </nav>
   ) : null;
@@ -120,7 +126,7 @@ export default async function InizioPage({ searchParams }: { searchParams: Promi
     <nav aria-label="Scegli il tipo di rotta" className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 md:flex-wrap">
       {[...tipiQui, "tutte" as const].map((x) => { const acceso = x === "tutte" ? tipo === null : tipo === x; return (
         <Link key={x} href={vai(scelta, x)} aria-current={acceso ? "page" : undefined} scroll={false}
-          className={`shrink-0 rounded-full border px-3 py-1 text-[13px] font-semibold ${acceso ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink hover:border-ink"}`}>{x === "tutte" ? "Tutte insieme" : NOME_TIPO_ANDAMENTO[x]}</Link>
+          className={`shrink-0 rounded-full border px-3 py-1 text-[13px] font-semibold ${acceso ? "border-brand bg-brand-light text-brand" : "border-line bg-surface text-ink hover:border-brand"}`}>{x === "tutte" ? "Tutte insieme" : NOME_TIPO_ANDAMENTO[x]}</Link>
       ); })}
     </nav>
   ) : null;
@@ -133,8 +139,8 @@ export default async function InizioPage({ searchParams }: { searchParams: Promi
     { href: "/vehicles", titolo: "I furgoni, uno per uno", descr: "elenco, scadenze, officina" },
     ...(user.role === "ADMIN" ? [{ href: "/vehicles/costi", titolo: "Devo mandare la stima costi dei mezzi", descr: "la tabella per noleggiatore, da copiare nella mail" }] : []),
     { href: "/panoramica/persone", titolo: "Le persone", descr: "chi c'è, chi manca, ferie e malattie" },
-    { href: "/panoramica/soldi", titolo: "Quanto guadagniamo?", descr: "ricavi, costi e margine, mese per mese" },
-    { href: "/controlli", titolo: "Cosa non torna?", descr: "tutti i controlli, con il semaforo" },
+    { href: "/panoramica/soldi", titolo: "Quanto guadagniamo?", descr: "ricavi, costi e quanto resta, mese per mese" },
+    { href: "/controlli", titolo: "Cosa non torna?", descr: "i controlli da sistemare e quelli da guardare" },
     { href: "/caricamenti", titolo: "Devo caricare un file", descr: "trascinalo: il sito dice dove va" },
     { href: "/panoramica", titolo: "Tutta l'azienda in una schermata", descr: "grafici e numeri, area per area" },
   ].filter((x) => puoAprire(user, x.href) && (!["/portale-amazon", "/caricamenti"].includes(x.href) || faGiro));
@@ -144,9 +150,9 @@ export default async function InizioPage({ searchParams }: { searchParams: Promi
       <header className="mb-5">
         <h1 className="text-[32px] font-bold leading-tight tracking-[-0.02em] md:text-[40px]">Come va?</h1>
         <p className="mt-1 max-w-3xl text-[15px] text-ink-muted" id="settimana">
-          Le rotte di oggi arrivano dal giro del portale e sono provvisorie; quelle della settimana sono i giorni già chiusi. Furgoni e persone sono quelli di oggi.
+          {vedeRotte ? "Le rotte di oggi sono provvisorie, quelle della settimana sono i giorni già chiusi." : "I furgoni che abbiamo oggi e quelli che servono."}
         </p>
-        {nonLetti.length > 0 && <p className="mt-2 rounded-control border border-warn bg-warn-soft px-3 py-2 text-sm">Non sono riuscito a leggere: {nonLetti.join(", ")}. Dove vedi «—» il numero manca, non è zero.</p>}
+        {nonLetti.length > 0 && <p className="mt-2 rounded-control border border-warn bg-warn-soft px-3 py-2 text-sm">Adesso non riesco a leggere: {nonLetti.join(", ")}. Ricarica la pagina. Dove vedi «—» il numero manca, non è zero.</p>}
       </header>
       {puoAprire(user, "/riunione") && <p className="mb-3 text-[15px]"><Link href="/riunione" className="font-semibold text-brand underline">Apri i numeri per la riunione</Link> <span className="text-ink-muted">com&apos;è andata, cosa ci aspetta, cosa decidiamo</span></p>}
       {can(user, "vehicle.manage") && <div className="mb-4"><RiconsegneInEvidenza station={scelta} riquadro /></div>}
@@ -155,24 +161,24 @@ export default async function InizioPage({ searchParams }: { searchParams: Promi
         <div className="grid gap-4 lg:grid-cols-2">
           {viste ? (
             <WidgetRotte oggi={viste.oggi} settimana={viste.settimana} vai={faGiro && puoAprire(user, "/portale-amazon") ? "/portale-amazon#forecast" : null} giro={faGiro ? "/portale-amazon" : null}
-              guida={<Guida cosa="le rotte di oggi e della settimana, station per station: le Next contro quelle che Amazon aveva previsto, più same day, ritiri e, nella settimana, le rotte annullate la mattina. Sono gli stessi numeri del widget del telefono" da="oggi: le rotte in programma lette dall'ultimo giro del portale, provvisorie: quelle che hanno già l'autista e quelle che devono ancora partire, anche se l'autista sul portale non c'è ancora. Settimana: i giorni chiusi, con le rotte pagate che Amazon mostra nel portale e, dove manca, quelle del giro. Le previste sono i file del forecast caricati nel sito" come="la differenza e la percentuale sono sulle sole Next, contro le Next previste negli stessi giorni. Il segno accanto alla station dice se lo scostamento è normale per quella station: verde se è nella norma, giallo se è tra i tre giorni peggiori su dieci dell'ultimo anno, rosso se è tra i peggiori uno su dieci. Senza storico o senza numero non c'è segno" perche="è la prima cosa che si chiede la mattina: Amazon ci sta dando le rotte che aveva promesso, e dove no?" />} />
+              guida={<Guida cosa="le rotte di oggi e della settimana, station per station. Next = rotte del giorno dopo a blocco pieno, contro quelle che Amazon aveva previsto. Same = same day. SWA/Micro = i ritiri SWA di DER1 e la micro cargo di DLO4 (cargo bike e Micro Oversize): hanno tariffe loro e stanno fuori dalle Next. Sono gli stessi numeri del widget del telefono" da="oggi: le rotte in programma lette dall'ultimo giro del portale, provvisorie: quelle che hanno già l'autista e quelle che devono ancora partire, anche se l'autista sul portale non c'è ancora. Settimana: i giorni chiusi, con le rotte pagate che Amazon mostra nel portale e, dove manca, quelle del giro. Le previste sono i file del forecast caricati nel sito" come="Diff. e % sono sulle sole Next, contro le Next previste negli stessi giorni. Il segno accanto alla station dice se lo scostamento è normale per quella station: verde se è nella norma, giallo se è tra i tre giorni peggiori su dieci dell'ultimo anno, rosso se è tra i peggiori uno su dieci. Senza storico o senza numero non c'è segno" perche="è la prima cosa che si chiede la mattina: Amazon ci sta dando le rotte che aveva promesso, e dove no?" />} />
           ) : (
-            <section id="rotte" className="card min-w-0 p-5"><h2 className="text-base font-bold">Stanno tagliando le rotte?</h2><p className="mt-2 text-[15px]">Adesso non riesco a leggere le rotte di oggi e della settimana. Riprova tra poco: il grafico qui accanto e il resto della pagina ci sono.</p></section>
+            <section id="rotte" className="card min-w-0 p-5"><h2 className="text-base font-bold">Stanno tagliando le rotte?</h2><p className="mt-2 text-[15px]">Non riesco a leggere le rotte di oggi e della settimana adesso. Ricarica la pagina.</p></section>
           )}
           <section id="andamento" className="card flex min-w-0 scroll-mt-28 flex-col p-4 md:p-5" aria-labelledby="andamento-t">
-            <h2 id="andamento-t" className="text-base font-bold text-ink">Come sta andando?<span className="ml-1 align-middle"><Guida cosa="le rotte fatte nelle ultime dodici settimane complete, contro quelle che Amazon aveva previsto e contro quelle di un anno fa, un tipo di rotta alla volta: Next, Same day e SWA/Micro hanno tariffe diverse, e sommarle nasconde cosa sta crescendo davvero" da="le fatture di Amazon; per le settimane non ancora fatturate, le rotte pagate che Amazon mostra nel portale. Le previste sono i file del forecast caricati nel sito" come="ogni punto è una settimana, da domenica a sabato. Le previste sono degli stessi giorni e delle stesse station delle rotte fatte: dove non coprono tutti i giorni la linea si interrompe. Un anno fa vuol dire la stessa settimana di 52 settimane prima, tutta intera, per le stesse station; se una station allora non c'era la linea si interrompe. Next sono le rotte a blocco pieno; SWA/Micro sono i ritiri SWA di DER1 e la micro cargo di DLO4 (il cargo bike, che vale una rotta ogni due blocchi, e il Micro Oversize); i tre tipi sommati danno «Tutte insieme». La settimana in corso non c'è: sta nel riquadro accanto, giorno per giorno" perche="per capire se un calo di oggi è un caso o una tendenza" /></span></h2>
+            <h2 id="andamento-t" className="text-base font-bold text-ink">Le rotte salgono o scendono?<span className="ml-1 align-middle"><Guida cosa="le rotte fatte nelle ultime dodici settimane complete, contro quelle che Amazon aveva previsto e contro quelle di un anno fa, un tipo di rotta alla volta: Next, Same day e SWA/Micro hanno tariffe diverse, e sommarle nasconde cosa sta crescendo davvero" da="le fatture di Amazon; per le settimane non ancora fatturate, le rotte pagate che Amazon mostra nel portale. Le previste sono i file del forecast caricati nel sito" come="ogni punto è una settimana, da domenica a sabato. Le previste sono degli stessi giorni e delle stesse station delle rotte fatte: dove non coprono tutti i giorni la linea si interrompe. Un anno fa vuol dire la stessa settimana di 52 settimane prima, tutta intera, per le stesse station; se una station allora non c'era la linea si interrompe. Next sono le rotte a blocco pieno; SWA/Micro sono i ritiri SWA di DER1 e la micro cargo di DLO4 (il cargo bike, che vale una rotta ogni due blocchi, e il Micro Oversize); i tre tipi sommati danno «Tutte insieme». La settimana in corso non c'è: sta nel riquadro accanto, giorno per giorno" perche="per capire se un calo di oggi è un caso o una tendenza" /></span></h2>
             {pillole && <div className="mt-2">{pillole}</div>}
             {pilloleTipo && <div className="mt-1.5">{pilloleTipo}</div>}
-            <p className="mt-2 text-[13px] text-ink-muted">Le ultime dodici settimane complete{dove}{tipo ? <>: solo le <b className="text-ink">{cheRotte}</b>, confrontate con sé stesse</> : <>: tutti i tipi di rotta sommati</>}. {tutte ? "La station che scegli qui vale anche per furgoni e persone, più sotto." : ""}</p>
+            <p className="mt-2 text-[13px] text-ink-muted">Ultime 12 settimane complete{dove}, {tipo ? <b className="text-ink">{cheRotte}</b> : "tutti i tipi insieme"}. {tutte ? "La station che scegli vale anche per furgoni e persone." : ""}</p>
             <div className="mt-2">
               <LineeSerie altezza={220} descrizione={`${tipo ? NOME_TIPO_ANDAMENTO[tipo] : "Rotte"}: fatte, previste da Amazon e di un anno fa${dove}, settimana per settimana`}
                 periodi={andamento.map((x, i) => ({ chiave: x.domenica, etichetta: String(numeroSettimana(x.domenica)), stretta: i % 2 === (andamento.length - 1) % 2 ? String(numeroSettimana(x.domenica)) : "", nome: `Settimana ${numeroSettimana(x.domenica)}, ${dalAl(x.domenica, fine(x.domenica))}`, nota: x.nota ?? undefined }))}
                 serie={[{ nome: "Previste da Amazon", colore: "#8a95a5", valori: andamento.map((x) => x.previste) }, { nome: tipo ? `${NOME_TIPO_ANDAMENTO[tipo]} fatte` : "Rotte fatte", colore: COLORI.blu, valori: andamento.map((x) => x.rotte) }, { nome: "Un anno fa", colore: COLORI.arancio, valori: andamento.map((x) => x.unAnnoFa) }]} />
-              {tipo === "swa" && <p className="mt-1 text-xs text-ink-muted">SWA/Micro: i ritiri SWA (oggi solo DER1) e la micro cargo (oggi solo DLO4: cargo bike, due blocchi fanno una rotta, e Micro Oversize). Nelle previste Amazon scrive i ritiri e il cargo bike, non il Micro Oversize.</p>}
+              {tipo === "swa" && <p className="mt-1 text-xs text-ink-muted">I ritiri SWA (oggi solo DER1) e la micro cargo (oggi solo DLO4). Nelle previste Amazon non scrive il Micro Oversize.</p>}
               {tipo ? (
                 <VediNumeri file={`Andamento ${NOME_TIPO_ANDAMENTO[tipo]} ${scelta ?? "tutte le station"}`} colonne={["Settimana", `${NOME_TIPO_ANDAMENTO[tipo]} fatte`, "Previste da Amazon", "Un anno fa"]} formati={[null, fNum, "numero", fNum]}
                   righe={andamento.map((x) => [`${numeroSettimana(x.domenica)} (${dalAl(x.domenica, fine(x.domenica))})`, x.rotte, x.previste, x.unAnnoFa])}
-                  totale={["Totale", somma("rotte"), somma("previste"), somma("unAnnoFa")]} nota="I numeri sotto il grafico sono le settimane Amazon, da domenica a sabato. Dove c'è «—» il dato non copre tutti i giorni della settimana: manca, non è zero." />
+                  totale={["Totale", somma("rotte"), somma("previste"), somma("unAnnoFa")]} nota="Settimane di Amazon, da domenica a sabato. «—» = manca il dato di qualche giorno, non è zero." />
               ) : (
                 <>
                   {tipiQui.length > 1 && (
@@ -185,17 +191,17 @@ export default async function InizioPage({ searchParams }: { searchParams: Promi
                   )}
                   <VediNumeri file={`Andamento rotte ${scelta ?? "tutte le station"}`} colonne={["Settimana", "Rotte fatte", "Previste da Amazon", "Un anno fa", ...tipiQui.map((t) => NOME_TIPO_ANDAMENTO[t])]} formati={[null, fNum, "numero", fNum, ...tipiQui.map(() => fNum)]}
                     righe={andamento.map((x, i) => [`${numeroSettimana(x.domenica)} (${dalAl(x.domenica, fine(x.domenica))})`, x.rotte, x.previste, x.unAnnoFa, ...tipiQui.map((t) => diTipo(t)[i]?.rotte ?? null)])}
-                    totale={["Totale", somma("rotte"), somma("previste"), somma("unAnnoFa"), ...tipiQui.map((t) => somma("rotte", diTipo(t)))]} nota="I numeri sotto il grafico sono le settimane Amazon, da domenica a sabato. Le colonne dei tipi sono le rotte fatte: sommate danno «Rotte fatte». Dove c'è «—» il dato non copre tutti i giorni della settimana: manca, non è zero." />
+                    totale={["Totale", somma("rotte"), somma("previste"), somma("unAnnoFa"), ...tipiQui.map((t) => somma("rotte", diTipo(t)))]} nota="Settimane di Amazon, da domenica a sabato. Le colonne dei tipi, sommate, danno «Rotte fatte». «—» = manca il dato di qualche giorno, non è zero." />
                 </>
               )}
             </div>
-            <p className="mt-3 text-[13px] font-semibold text-ink-muted">{s.inCorso ? "Questa settimana fino a ieri" : "L'ultima settimana completa"}, {periodo}{dove}{tipo ? <>, le {cheRotte}{rTipo && rTipo.giorni.length ? <> (<span className="tabular-nums">{fmt(rTipo.rotte, Number.isInteger(rTipo.rotte) ? "numero" : "numero1")}</span>)</> : null}</> : null}:</p>
+            <p className="mt-3 text-[13px] font-semibold text-ink-muted">{s.inCorso ? "Questa settimana" : "L'ultima settimana completa"}, {periodo}{dove}{!scelta && lette > 0 && !tutteLette ? `, per ora solo ${lette} station su ${d.ds.length}` : ""}{tipo ? <>, le {cheRotte}{rTipo && rTipo.giorni.length ? <> (<span className="tabular-nums">{fmt(rTipo.rotte, Number.isInteger(rTipo.rotte) ? "numero" : "numero1")}</span>)</> : null}</> : null}:</p>
             <ul className="flex flex-col">
               {/* settimana non finita: si confronta fino allo stesso giorno, e lo si dice */}
               {tipo && (!rTipo || !rTipo.giorni.length) && <Frase>Di questa settimana non so ancora dividere le rotte per tipo.</Frase>}
               <RotteAllora c={(rTipo ?? r).settimanaPrima} di={s.inCorso ? "della settimana prima, negli stessi giorni" : "della settimana prima"} />
               {(rTipo ?? r).annoPrima.allora === null ? <Frase>Di un anno fa non ho le {cheRotte}{dove}.</Frase> : <RotteAllora c={(rTipo ?? r).annoPrima} di={s.inCorso ? "di un anno fa, negli stessi giorni" : "di un anno fa, nella stessa settimana"} />}
-              {tagli.adesso !== null && (tagli.prima !== null || tagli.anno !== null) && <Frase>La mattina Amazon ne ha annullate <b className="tabular-nums">{num(tagli.adesso)}</b>.<Nota>({[tagli.prima !== null ? `la settimana prima ${num(tagli.prima)}` : null, tagli.anno !== null ? `un anno fa ${num(tagli.anno)}` : null].filter(Boolean).join(", ")}{s.inCorso ? ", negli stessi giorni" : ""}{tipo ? "; le annullate sono di tutti i tipi insieme" : ""})</Nota></Frase>}
+              {tagli.adesso !== null && (tagli.prima !== null || tagli.anno !== null) && <Frase>La mattina Amazon ne ha tagliate <b className="tabular-nums">{num(tagli.adesso)}</b>.<Nota>({[tagli.prima !== null ? `la settimana prima ${num(tagli.prima)}` : null, tagli.anno !== null ? `un anno fa ${num(tagli.anno)}` : null].filter(Boolean).join(", ")}{s.inCorso ? ", negli stessi giorni" : ""}{tipo ? "; contano tutti i tipi insieme" : ""})</Nota></Frase>}
             </ul>
             {puoAprire(user, "/panoramica") && <Link href={`/panoramica${scelta ? `?rds=${scelta}` : ""}`} className="mt-auto pt-3 text-sm font-semibold text-brand hover:underline">Vedi anche la previsione delle prossime settimane <span aria-hidden>→</span></Link>}
           </section>
@@ -208,12 +214,12 @@ export default async function InizioPage({ searchParams }: { searchParams: Promi
           <Scheda id="furgoni" domanda="Abbiamo abbastanza furgoni?" numero={num(f.disponibili)} unita={`furgoni pronti a uscire oggi${dove}`} href={hrefMezzi} vai="Vedi i furgoni"
             guida={<Guida cosa="quanti furgoni possono uscire oggi, e quanti ne servono nel giorno più pieno, da oggi in avanti" da="l'elenco dei mezzi del sito: quelli attivi, più i sostitutivi che coprono quelli fermi in officina. Quanti ne servono viene dalle rotte previste da Amazon" come="il giorno più pieno è quello con più rotte insieme, da oggi in avanti, in questa settimana e nelle due dopo: i giorni già passati non contano. Il totale è la somma delle station, ognuna con il suo giorno più pieno, perché ognuna deve avere i suoi furgoni. Sono gli stessi numeri del Cruscotto" perche="per sapere se si può restituire un furgone o se ne va cercato uno" />}
             risposta={f.stato === "non-so" ? nonSo("i furgoni", f.disponibili, d.falliti)
-              : f.stato === "bastano" ? <><b>Sì.</b> Da oggi, nel giorno più pieno{!scelta ? " di ogni station" : ""}, ne servono <span className="tabular-nums">{num(f.servono)}</span>: {f.differenza === 0 ? "sono giusti giusti" : <>ne avanzano {num(f.differenza)}</>}.{!scelta && furgoniCorti.length > 0 && <> Però <b className="text-danger">{furgoniCorti.map((x) => `a ${x.ds} ne mancano ${num(-(x.differenza ?? 0))}`).join(", ")}</b>.</>}</>
+              : f.stato === "bastano" ? <>{!scelta && furgoniCorti.length > 0 ? <><b>Non dappertutto:</b> <b className="text-danger">{furgoniCorti.map((x) => `a ${x.ds} ne mancano ${num(-(x.differenza ?? 0))}`).join(", ")}</b>. In tutto</> : <><b>Sì.</b> Da oggi</>}, nel giorno più pieno{!scelta ? " di ogni station" : ""}, ne servono <span className="tabular-nums">{num(f.servono)}</span>: {f.differenza === 0 ? "sono giusti giusti" : <>ne avanzano {num(f.differenza)}</>}.</>
               : <><b>No.</b> Da oggi, nel giorno più pieno{!scelta ? " di ogni station" : ""}, ne servono <span className="tabular-nums">{num(f.servono)}</span>: <b className="text-danger">ne mancano {num(-(f.differenza ?? 0))}</b>.</>}>
             {f.settimanaPrima !== null && f.disponibili !== null && <Frase><Differenza n={f.disponibili - f.settimanaPrima} inizio /> di una settimana fa<Nota>(ne avevamo {num(f.settimanaPrima)}).</Nota></Frase>}
             {f.annoPrima !== null && f.disponibili !== null ? <Frase><Differenza n={f.disponibili - f.annoPrima} inizio /> di un anno fa<Nota>(ne avevamo {num(f.annoPrima)}).</Nota></Frase>
               : <Frase>{f.usatiAnnoPrima !== null ? <>Un anno fa, in questa settimana, nel giorno più pieno ne sono usciti <b className="tabular-nums">{num(f.usatiAnnoPrima)}</b>.</> : <>Di un anno fa non ho i dati dei furgoni.</>}
-                {f.usatiAnnoPrima !== null && fotoDal && <Nota>Quanti ne avevamo in tutto non lo so: il sito li conta ogni giorno solo dal {fotoDal}.</Nota>}</Frase>}
+                {f.usatiAnnoPrima !== null && fotoDal && <Nota>Quanti ne avevamo in tutto non lo so: li conto ogni giorno solo dal {fotoDal}.</Nota>}</Frase>}
           </Scheda>
         )}
 
@@ -248,7 +254,7 @@ export default async function InizioPage({ searchParams }: { searchParams: Promi
                     <ThSpiegato className="text-right" cosa="quante in più o in meno di quelle previste da Amazon, negli stessi giorni" come="la percentuale è sul previsto">Rispetto al previsto</ThSpiegato>
                     <ThSpiegato className="text-right" cosa="quante in più o in meno degli stessi giorni della settimana prima" come="la percentuale è sulla settimana prima">Rispetto alla settimana prima</ThSpiegato>
                     <ThSpiegato className="text-right" cosa="quante in più o in meno della stessa settimana di un anno fa" come="la percentuale è su un anno fa">Rispetto a un anno fa</ThSpiegato>
-                    <ThSpiegato className="text-right" cosa="rotte che Amazon ha annullato la mattina" da="fatture di Amazon o portale">Annullate la mattina</ThSpiegato></>}
+                    <ThSpiegato className="text-right" cosa="rotte che Amazon ha tagliato la mattina" da="fatture di Amazon o portale">Tagliate la mattina</ThSpiegato></>}
                   {vedeFurgoni && <><ThSpiegato className="text-right" cosa="furgoni che possono uscire oggi" da="elenco dei furgoni">Furgoni pronti</ThSpiegato>
                     <ThSpiegato className="text-right" cosa="furgoni che servono nel giorno più pieno, da oggi e per le prossime settimane" da="rotte previste da Amazon">Ne servono</ThSpiegato></>}
                   {vedePersone && <><ThSpiegato className="text-right" cosa="persone che guidano per noi oggi, dipendenti e somministrati" da="file dei dipendenti e file dell'agenzia">Persone</ThSpiegato>
@@ -269,12 +275,12 @@ export default async function InizioPage({ searchParams }: { searchParams: Promi
                 </tbody>
                 <tfoot><tr className="font-semibold">
                   <td>Totale</td>
-                  {vedeRotte && <><td className="text-right tabular-nums">{num(d.rotte.totale.rotte)}</td><Delta c={d.rotte.totale.forecast} /><Delta c={d.rotte.totale.settimanaPrima} /><Delta c={d.rotte.totale.annoPrima} /><td className="text-right tabular-nums">{num(d.rotte.totale.tagli.adesso.tagliate)}</td></>}
+                  {vedeRotte && <><td className="text-right tabular-nums">{num(d.rotte.totale.rotte)}</td><Delta c={d.rotte.totale.forecast} senzaPct={!tutteLette} /><Delta c={d.rotte.totale.settimanaPrima} senzaPct={!tutteLette} /><Delta c={d.rotte.totale.annoPrima} senzaPct={!tutteLette} /><td className="text-right tabular-nums">{num(d.rotte.totale.tagli.adesso.tagliate)}</td></>}
                   {vedeFurgoni && <><td className="text-right tabular-nums">{num(d.furgoni.totale.disponibili)}</td><td className="text-right tabular-nums">{num(d.furgoni.totale.servono)}</td></>}
                   {vedePersone && <><td className="text-right tabular-nums">{num(d.persone.totale.inForza)}</td><td className="text-right tabular-nums">{num(d.persone.totale.servono)}</td></>}
                 </tr></tfoot>
               </table>
-              <p className="mt-2 text-xs text-ink-muted">«+30» vuol dire 30 in più, «−25» 25 in meno. In rosso «ne servono» dove quelli che abbiamo non bastano.</p>
+              <p className="mt-2 text-xs text-ink-muted">«+30» vuol dire 30 in più. In rosso dove quelli che abbiamo non bastano.</p>
             </div>
           </Esplodi>
         </div>
@@ -283,7 +289,7 @@ export default async function InizioPage({ searchParams }: { searchParams: Promi
       {porte.length > 0 && (
         <section className="mt-8" aria-labelledby="porte-t" id="porte">
           <h2 id="porte-t" className="text-base font-bold">Vuoi vedere altro?</h2>
-          <p className="mb-3 text-sm text-ink-muted">Il resto del sito è qui. Se non trovi una cosa, cercala con la lente in alto.</p>
+          <p className="mb-3 text-sm text-ink-muted">Se non trovi una cosa, cercala con la lente in alto.</p>
           <ul className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-3">
             {porte.map((x) => (
               <li key={x.href}><Link href={x.href} className="card group flex h-full min-h-[56px] items-center justify-between gap-3 px-3 py-2.5 transition-colors hover:border-brand sm:px-4 sm:py-3">
@@ -298,8 +304,8 @@ export default async function InizioPage({ searchParams }: { searchParams: Promi
   );
 }
 
-/** Una cella della tabella «Station per station»: «+30» o «−25», con la percentuale in piccolo; «—» se il dato di allora manca. */
-function Delta({ c }: { c: Confronto }) {
+/** Una cella della tabella «Station per station»: «+30» o «−25», con la percentuale in piccolo; «—» se il dato di allora manca. `senzaPct`: il totale è di una parte sola delle station. */
+function Delta({ c, senzaPct = false }: { c: Confronto; senzaPct?: boolean }) {
   if (c.differenza === null) return <td className="text-right text-ink-faint">—</td>;
-  return <td className="text-right tabular-nums">{c.differenza > 0 ? "+" : c.differenza < 0 ? "−" : ""}{num(Math.abs(c.differenza))} <span className="text-xs text-ink-muted" data-quota>{pct(c.pct)}</span></td>;
+  return <td className="text-right tabular-nums">{c.differenza > 0 ? "+" : c.differenza < 0 ? "−" : ""}{num(Math.abs(c.differenza))}{!senzaPct && <> <span className="text-xs text-ink-muted" data-quota>{pct(c.pct)}</span></>}</td>;
 }

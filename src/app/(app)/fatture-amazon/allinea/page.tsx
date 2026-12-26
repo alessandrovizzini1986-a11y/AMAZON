@@ -11,7 +11,7 @@ export default async function AllineaPage() {
   return (
     <div>
       <PageHeader pagina="/fatture-amazon/allinea" title="Controllo con il tuo file"
-        subtitle="Il tuo file è il file AGGREGATO. Il sito non ci scrive mai: lo legge per sapere quali fatture sono già in fatt_2026 e, quando serve, per caricare lo storico delle righe." />
+        subtitle="Facoltativo: trascina il tuo Excel e il sito segna le fatture che hai già incollato." />
       <AllineaClient canStorico={can(user, "fatture.storico")} />
     </div>
   );

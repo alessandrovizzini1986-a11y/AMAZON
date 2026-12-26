@@ -73,7 +73,7 @@ export async function eliminaRegolaMappa(id: string) {
   revalidatePath(PATH);
 }
 
-/** I fogli dell'Excel del forecast, preparati quando si preme "Scarica Excel" (stessi conti della pagina, backtest compreso). */
+/** I fogli dell'Excel del forecast, preparati quando si preme "Scarica in Excel" (stessi conti della pagina, backtest compreso). */
 export async function fogliExcelForecast(n: number, oggi: string): Promise<TabellaExport[]> {
   const user = await requireUser();
   assertCan(user, "forecast.view");

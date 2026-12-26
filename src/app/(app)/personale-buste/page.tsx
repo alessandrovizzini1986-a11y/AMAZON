@@ -31,24 +31,24 @@ export const maxDuration = 60;
 
 /** Le schede: [indirizzo, nome, cosa c'è]. Ognuna legge solo i suoi dati. */
 const SCHEDE = [
-  ["costo", "Costo", "quanto costa il personale, per station e mese"],
+  ["costo", "Costo", "quanto costano le persone, station per station"],
   ["voci", "Voci variabili", "straordinari, trasferte, malattia: voce per voce"],
   ["ore", "Ore e straordinari", "ore in più pagate e chi ne fa di più"],
   ["ferie", "Ferie e permessi", "saldi di ferie, ROL ed ex festività e proiezione a fine anno"],
-  ["multe", "Multe e danni", "addebiti trattenuti in busta"],
-  ["organico", "Organico e somministrati", "controlli incrociati e contratti STD"],
-  ["tracking", "Tracking contro buste", "ore scritte dalla station contro ore pagate"],
+  ["multe", "Multe e danni", "quello che si è tolto dalla busta"],
+  ["organico", "Organico e somministrati", "chi c'è, chi esce e i contratti dell'agenzia"],
+  ["tracking", "Tracking contro buste", "ore scritte dalla station e ore pagate"],
 ] as const;
 const SOLO_AMAZON = ["tracking"];
 const SCHEDA_CLIENT: Record<string, SchedaBuste | undefined> = { costo: "COSTO", voci: "VOCI", ore: "ORE", ferie: "FERIE", multe: "MULTE" };
 const BUSTE = "le buste paga caricate ogni mese (LUL)";
 const GUIDE: Record<string, { cosa: string; da: string; come: string; perche: string }> = {
-  costo: { cosa: "Il costo del personale per station e per mese. Per i dipendenti Amazon in testa c'è il costo del Conto economico e sotto la stima fatta dalle buste, con il costo per persona e per giornata.", da: BUSTE + " e, per i dipendenti Amazon, il conto economico", come: "SIC: costo azienda stimato = (lordo di competenza + quota TFR) × coefficiente dei contributi + rateo di ferie e permessi. STD: lordo in busta. In piccolo, il peso sul fatturato Amazon della stessa station e dello stesso mese (imponibile delle fatture Amazon, come nel Conto economico); per GLS, senza fattura, la quota sul costo totale.", perche: "Per sapere quanto costa ogni station e di cosa è fatto il costo, anche prima che arrivi il consuntivo." },
+  costo: { cosa: "Il costo del personale per station e per mese. Per i dipendenti Amazon in testa c'è il costo del Conto economico e sotto la stima fatta dalle buste, con il costo per persona e per giornata.", da: BUSTE + " e, per i dipendenti Amazon, il conto economico", come: "Dipendenti: costo azienda stimato = (lordo di competenza + quota TFR) × coefficiente dei contributi + rateo di ferie e permessi. Somministrati: lordo in busta. In piccolo, il peso sul fatturato Amazon della stessa station e dello stesso mese; per GLS, senza fattura, la quota sul costo totale.", perche: "Per sapere quanto costa ogni station e di cosa è fatto il costo, anche prima che arrivi il costo vero." },
   voci: { cosa: "Le voci della busta sommate per categoria e per mese: straordinari, trasferte, malattia, premi.", da: BUSTE, come: "Somma degli importi lordi per categoria; tocca una voce per il dettaglio.", perche: "Per capire quale voce fa salire il costo di un mese." },
-  ore: { cosa: "Le ore di straordinario e supplementare pagate, per station e per persona.", da: BUSTE + " e il calendario del LUL", come: "Ore pagate in più e, tra parentesi, la quota sulle ore lavorate del mese.", perche: "Per vedere dove gli straordinari sono strutturali e chi ne fa di più." },
+  ore: { cosa: "Le ore di straordinario e supplementare pagate, per station e per persona.", da: BUSTE + " e il calendario del LUL", come: "Ore pagate in più e, tra parentesi, la quota sulle ore lavorate del mese.", perche: "Per vedere dove si fanno sempre straordinari e chi ne fa di più." },
   ferie: { cosa: "I saldi di ferie, ROL ed ex festività per station e per persona, con la proiezione al 31/12.", da: BUSTE + ", aggiornate con il tracking del mese non ancora in busta", come: "Saldo = residuo dell'anno prima + maturato − goduto. La stima toglie il goduto scritto nel tracking; quando arriva la busta dopo vale la busta.", perche: "Le ferie non godute sono un debito: qui vedi quanto vale e chi ne ha di più." },
-  multe: { cosa: "Multe stradali, danni e provvedimenti disciplinari trattenuti in busta, per station e per persona.", da: BUSTE, come: "Somma delle trattenute per tipo; un importo negativo è una restituzione.", perche: "Per vedere chi accumula addebiti e quanto è stato recuperato." },
-  organico: { cosa: "Gli incroci tra organico, telefoni e contratti, e l'elenco dei somministrati con le scadenze.", da: "l'organico HR, il file dell'agenzia \"Query STD-SL\" e l'anagrafica dei costi", come: "Confronto persona per persona tra i file.", perche: "Per trovare usciti con il telefono ancora assegnato, contratti in scadenza e anagrafiche non aggiornate." },
+  multe: { cosa: "Multe stradali, danni e provvedimenti disciplinari trattenuti in busta, per station e per persona.", da: BUSTE, come: "Somma delle trattenute per tipo; un importo negativo è una restituzione.", perche: "Per vedere a chi si è tolto di più e quanto è stato recuperato." },
+  organico: { cosa: "Quanti dipendenti ci sono, cosa va sistemato (telefoni, contratti, costi) e l'elenco dei somministrati con le scadenze.", da: "l'organico HR, il file dell'agenzia \"Query STD-SL\" e l'anagrafica dei costi", come: "Confronto persona per persona tra i file.", perche: "Per trovare usciti con il telefono ancora assegnato, contratti in scadenza e costi non aggiornati." },
   tracking: { cosa: "Le ore che la station ha scritto nel tracking contro quelle pagate in busta, persona per persona.", da: "Presenze Amazon → Fine mese e le buste", come: "Confronto voce per voce; differenze sotto un quarto d'ora non contano.", perche: "Ore diverse vogliono dire paga sbagliata o saldi di ferie che scendono dalla parte sbagliata." },
 };
 
@@ -115,35 +115,34 @@ export default async function PersonaleBustePage({ searchParams }: { searchParam
   const CAMPI_STD: Record<keyof ContrattoStd, 1> = { contratto: 1, matricola: 1, cognome: 1, nome: 1, cliente: 1, station: 1, stationFile: 1, mansione: 1, qualifica: 1, livello: 1, ftPt: 1, pctPt: 1, oreSettimana: 1, dataInizio: 1, primaFine: 1, fineProroga: 1, dataRealeFine: 1, numProroghe: 1, numContratti: 1, motivoCessazione: 1, tipoContratto: 1, ccnl: 1, tariffa: 1, costoOrario: 1, retribuzioneOraria: 1 };
   const stdScheda = std && { versione: std.versione, contratti: impacca(std.contratti.filter((c) => c.cliente === (gls ? "GLS" : "AMAZON")), Object.keys(CAMPI_STD) as (keyof ContrattoStd)[]) };
   const url = (p: Record<string, string>) => `/personale-buste?${new URLSearchParams({ scheda, ...(gls ? { cliente: "gls" } : {}), anno, ...p })}`;
-  const pill = (attivo: boolean) => `inline-flex min-h-10 items-center rounded-full border px-4 py-1 text-sm font-semibold ${attivo ? "border-brand bg-brand text-white" : "border-[#d5dbe3] bg-surface-raised text-ink hover:border-brand hover:text-brand"}`;
+  const pill = (attivo: boolean) => `inline-flex min-h-10 items-center rounded-full border px-4 py-1 text-sm font-semibold ${attivo ? "border-brand bg-brand-light text-brand" : "border-[#d5dbe3] bg-surface-raised text-ink hover:border-brand hover:text-brand"}`;
   const attiva = SCHEDE.find(([id]) => id === scheda)!;
   // ROL ed ex festività entro marzo: il riquadro c'è solo se qualcuno ne ha (stesso filtro di RolExf)
   const conRolExf = !!rolExf?.persone.some((p) => (p.station === "GLS") === gls);
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader pagina="/personale-buste" title={gls ? "Buste paga · GLS" : "Buste paga · Amazon"} subtitle={`${gls ? "Autisti GLS" : "SIC e STD per station"}: tutto letto dalle buste paga, mese per mese. La vedi solo tu.`} />
-      <DopoLeBuste gls={gls} />
+      <PageHeader pagina="/personale-buste" title={gls ? "Buste paga · GLS" : "Buste paga · Amazon"} subtitle="Quanto costano le persone, gli straordinari, le ferie e le multe, dalle buste paga." />
       <div className="flex flex-col gap-2 print:hidden">
         <div className="flex flex-wrap items-center gap-2 text-sm">
-          <Link className={gls ? "btn-secondary" : "btn-primary"} href={`/personale-buste?scheda=${SOLO_AMAZON.includes(scheda) ? "costo" : scheda}`}>Amazon</Link>
-          <Link className={gls ? "btn-primary" : "btn-secondary"} href={`/personale-buste?cliente=gls&scheda=${SOLO_AMAZON.includes(scheda) ? "costo" : scheda}`}>GLS</Link>
-          <a className="btn-secondary ml-auto" href={`/api/personale/buste${gls ? "?cliente=gls" : ""}`}>Scarica Excel</a>
+          <Link className={pill(!gls)} aria-current={!gls ? "true" : undefined} href={`/personale-buste?scheda=${SOLO_AMAZON.includes(scheda) ? "costo" : scheda}`}>Amazon</Link>
+          <Link className={pill(gls)} aria-current={gls ? "true" : undefined} href={`/personale-buste?cliente=gls&scheda=${SOLO_AMAZON.includes(scheda) ? "costo" : scheda}`}>GLS</Link>
+          <a className="btn-secondary ml-auto" href={`/api/personale/buste${gls ? "?cliente=gls" : ""}`}>Scarica in Excel</a>
         </div>
         <div className="[&>nav]:!mb-0"><Tabs etichetta="Pagine di «Costi, ferie e multe»" posto="sotto" attiva={url({ scheda })} schede={SCHEDE.filter(([id]) => !(gls && SOLO_AMAZON.includes(id))).map(([id, nome]) => ({ href: url({ scheda: id }), label: nome }))} /></div>
         {anni.length > 1 && SCHEDA_CLIENT[scheda] && <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Anno"><span className="mr-1 text-xs font-semibold text-ink-muted">Anno</span>{anni.map((a) => <Link key={a} href={url({ anno: a })} className={pill(anno === a)}>{a}</Link>)}</div>}
       </div>
-      <h2 className="text-[22px] font-bold">{attiva[1]} <span className="text-base font-normal text-ink-muted">· {attiva[2]}{SCHEDA_CLIENT[scheda] ? ` · ${anno}` : ""}</span><Guida {...GUIDE[scheda]} /></h2>
+      <h2 className="text-[22px] font-bold">{attiva[1]} {SCHEDA_CLIENT[scheda] && <span className="text-base font-normal text-ink-muted">{anno}</span>}<span className="text-base font-normal text-ink-muted max-sm:hidden"> · {attiva[2]}</span><Guida {...GUIDE[scheda]} /></h2>
       {/* «Ferie e permessi» (/costi/ferie) dal 24/12/2026 è una voce di Persone: stessi conti, ci si arriva anche da qui */}
       {scheda === "ferie" && (
         <Link href="/costi/ferie" className="card flex min-h-[56px] items-center justify-between gap-3 border-brand px-4 py-3 text-brand hover:bg-brand-light print:hidden">
-          <span className="font-semibold">Quanto valgono in euro e cosa scade il 31 marzo<span className="block text-sm font-normal text-ink-muted">Il valore dei saldi di oggi per station, la proiezione al 31 dicembre e le ore di ROL ed ex festività da smaltire entro marzo.</span></span>
+          <span className="font-semibold">Quanto valgono in euro e cosa scade il 31 marzo<span className="block text-sm font-normal text-ink-muted">Il valore di oggi e quello al 31 dicembre, station per station.</span></span>
           <span aria-hidden className="text-xl">→</span>
         </Link>
       )}
       {scheda === "ferie" && tot.length > 0 && (
         <nav aria-label="Indice della scheda" className="card flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2 text-sm">
-          <span className="font-semibold">In questa scheda<Guida cosa="L'indice della scheda: i numeri di sintesi, poi una tabella per station e una per persona, l'andamento busta per busta e, da dicembre a marzo, i ROL e le ex festività da far godere entro marzo." da="Le stesse buste paga e lo stesso tracking della scheda." come="Ogni voce porta al suo riquadro più sotto." perche="Per arrivare subito alla tabella che serve senza scorrere tutta la pagina." /></span>
-          <a className="text-brand underline" href="#ferie-sintesi">Sintesi</a>
+          <span className="font-semibold">In questa scheda<Guida cosa="L'indice della scheda: i numeri in testa, poi una tabella per station e una per persona, l'andamento busta per busta e, da dicembre a marzo, i ROL e le ex festività da far godere entro marzo." da="Le stesse buste paga e lo stesso tracking della scheda." come="Ogni voce porta al suo riquadro più sotto." perche="Per arrivare subito alla tabella che serve senza scorrere tutta la pagina." /></span>
+          <a className="text-brand underline" href="#ferie-sintesi">I numeri</a>
           <a className="text-brand underline" href="#ferie-station">Per station</a>
           <a className="text-brand underline" href="#ferie-persone">Per persona</a>
           <a className="text-brand underline" href="#ferie-andamento">Andamento busta per busta</a>
@@ -154,8 +153,10 @@ export default async function PersonaleBustePage({ searchParams }: { searchParam
       {scheda === "organico" && <Somministrati key={gls ? "std-gls" : "std"} dati={stdScheda} gls={gls} oggi={new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" })} />}
       {scheda === "tracking" && confronto && <Confronto d={confronto} />}
       {scheda === "tracking" && oreAdecco && <ConfrontoAdecco d={oreAdecco} url={(m) => `${url({ adecco: m })}#adecco`} />}
-      {SCHEDA_CLIENT[scheda] && (tot.length === 0 ? <p className="card p-4 text-sm text-slate-600">Non ci sono ancora buste caricate.</p> : <BusteClient key={`${gls ? "gls" : "amazon"}-${scheda}`} dati={dati} gls={gls} scheda={SCHEDA_CLIENT[scheda]} />)}
+      {SCHEDA_CLIENT[scheda] && (tot.length === 0 ? <p className="card p-4 text-sm text-slate-600">Non c&apos;è ancora nessuna busta nel sito.</p> : <BusteClient key={`${gls ? "gls" : "amazon"}-${scheda}`} dati={dati} gls={gls} scheda={SCHEDA_CLIENT[scheda]} />)}
       {scheda === "ferie" && rolExf && <RolExf d={rolExf} gls={gls} tutte={q.tutte === "1"} hrefTutte={`${url({ tutte: "1" })}#rol-exf`} />}
+      {/* prima i numeri della scheda, poi i lavori da fare dopo le buste e le altre pagine */}
+      <DopoLeBuste gls={gls} />
     </div>
   );
 }

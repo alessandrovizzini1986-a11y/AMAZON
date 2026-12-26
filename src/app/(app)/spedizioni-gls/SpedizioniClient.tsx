@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Aiuto } from "@/components/Aiuto";
 import { AZIONI_GLS, SERVIZI, bollettinoVuoto, cercaStorico, compilaBollettino, controlla, nomeFile, parteVuota, type AzioneGls, type Bollettino, type Parte, type RigaStoricoGls, type Servizio } from "@/domain/gls/bollettino";
+import { erroreSalvando } from "@/lib/erroreClient";
 import { passwordGls, registraBollettino, salvaAccessoGls, storicoBollettini } from "./actions";
 
 type Accesso = { url: string; username: string; sede: string; haPassword: boolean };
@@ -35,17 +36,17 @@ function Accesso({ accesso }: { accesso: Accesso }) {
   const [f, setF] = useState({ username: accesso.username, sede: accesso.sede || "MILANO - M1", password: "" });
   const dopo = (testo: string, ok = true) => { setMsg({ testo, ok }); setTimeout(() => setMsg(null), 6000); };
 
-  const leggiPassword = async () => { const r = await passwordGls(); if (r.errore || !r.password) throw new Error(r.errore ?? "Password non disponibile."); return r.password; };
-  const copiaPassword = async () => { setBusy(true); try { await copia(leggiPassword()); dopo("Password copiata: incollala nel campo Password del portale."); } catch (e) { dopo(e instanceof Error && e.message ? e.message : "Non riesco a copiare: usa Mostra.", false); } finally { setBusy(false); } };
-  const mostra = async () => { if (visibile) { setVisibile(null); return; } setBusy(true); try { setVisibile(await leggiPassword()); setTimeout(() => setVisibile(null), 20000); } catch (e) { dopo(e instanceof Error ? e.message : "Errore", false); } finally { setBusy(false); } };
-  const salva = async () => { setBusy(true); try { await salvaAccessoGls(f); setF({ ...f, password: "" }); setModifica(false); dopo("Accesso salvato."); router.refresh(); } catch { dopo("Non salvato: controlla nome utente e sede.", false); } finally { setBusy(false); } };
+  const leggiPassword = async () => { const r = await passwordGls(); if (r.errore || !r.password) throw new Error(r.errore ?? "Non riesco a leggere la password adesso: riprova."); return r.password; };
+  const copiaPassword = async () => { setBusy(true); try { await copia(leggiPassword()); dopo("Password copiata: incollala nel campo Password del portale."); } catch (e) { dopo(e instanceof Error && e.name === "Error" && e.message ? e.message : "Il browser non mi lascia copiare: usa Mostra.", false); } finally { setBusy(false); } };
+  const mostra = async () => { if (visibile) { setVisibile(null); return; } setBusy(true); try { setVisibile(await leggiPassword()); setTimeout(() => setVisibile(null), 20000); } catch (e) { dopo(e instanceof Error && e.name === "Error" ? e.message : "Non riesco a leggere la password adesso: riprova.", false); } finally { setBusy(false); } };
+  const salva = async () => { setBusy(true); try { await salvaAccessoGls(f); setF({ ...f, password: "" }); setModifica(false); dopo("Salvato ✓"); router.refresh(); } catch (e) { dopo(erroreSalvando(e), false); } finally { setBusy(false); } };
 
   return (
     <section className="card p-4 md:p-5" aria-labelledby="gls-accesso">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 id="gls-accesso" className="text-[19px] font-semibold">1. Entra nel portale GLS</h2>
-          <p className="mt-1 max-w-2xl text-sm text-ink-muted">Il portale GLS non accetta dati già compilati da un altro sito: apri la pagina, copia da qui nome utente e password e scegli la sede nella tendina.</p>
+          <p className="mt-1 max-w-2xl text-sm text-ink-muted">Apri il portale, copia da qui nome utente e password, e scegli la sede.</p>
         </div>
         <a href={accesso.url} target="_blank" rel="noopener noreferrer" className="btn-primary">Apri il portale GLS ↗</a>
       </div>
@@ -54,7 +55,7 @@ function Accesso({ accesso }: { accesso: Accesso }) {
         <div className="rounded-control border border-line p-3">
           <dt className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Nome utente</dt>
           <dd className="mt-1 flex items-center justify-between gap-2"><span className="font-mono text-lg font-semibold">{accesso.username || "—"}</span>
-            {accesso.username && <button type="button" className="btn-secondary px-3 py-1 text-xs" onClick={async () => { try { await copia(accesso.username); dopo("Nome utente copiato."); } catch { dopo("Non riesco a copiare.", false); } }}>Copia</button>}</dd>
+            {accesso.username && <button type="button" className="btn-secondary px-3 py-1 text-xs" onClick={async () => { try { await copia(accesso.username); dopo("Nome utente copiato."); } catch { dopo("Il browser non mi lascia copiare.", false); } }}>Copia</button>}</dd>
         </div>
         <div className="rounded-control border border-line p-3">
           <dt className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Password</dt>
@@ -68,23 +69,23 @@ function Accesso({ accesso }: { accesso: Accesso }) {
           </dd>
         </div>
         <div className="rounded-control border border-line p-3">
-          <dt className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Sede (da scegliere nella tendina)</dt>
+          <dt className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Sede da scegliere</dt>
           <dd className="mt-1 text-lg font-semibold">{accesso.sede || "—"}</dd>
         </div>
       </dl>
       {msg && <p role="status" className={`mt-3 rounded-control px-3 py-2 text-sm ${msg.ok ? "bg-ok-soft text-ok" : "bg-danger-soft text-danger"}`}>{msg.testo}</p>}
 
       {!modifica ? (
-        <button type="button" className="mt-3 text-sm text-ink-muted underline hover:text-ink" onClick={() => setModifica(true)}>Modifica accesso</button>
+        <button type="button" className="mt-3 text-sm text-ink-muted underline hover:text-ink" onClick={() => setModifica(true)}>Cambia utente o password</button>
       ) : (
         <div className="mt-4 rounded-control bg-surface p-3">
-          {!accesso.haPassword && <p className="mb-2 text-sm font-semibold text-warn">La password non è ancora salvata: scrivila qui una volta sola. Viene salvata cifrata e non compare più in chiaro.</p>}
+          {!accesso.haPassword && <p className="mb-2 text-sm font-semibold text-warn">Manca la password: scrivila qui, una volta sola.</p>}
           <div className="grid gap-3 md:grid-cols-4">
             <Campo etichetta="Nome utente" valore={f.username} onChange={(v) => setF({ ...f, username: v })} autoComplete="off" />
             <Campo etichetta="Sede" valore={f.sede} onChange={(v) => setF({ ...f, sede: v })} autoComplete="off" />
             <Campo etichetta={accesso.haPassword ? "Nuova password (vuota = non cambia)" : "Password"} valore={f.password} onChange={(v) => setF({ ...f, password: v })} type="password" autoComplete="new-password" />
             <div className="flex items-end gap-2">
-              <button type="button" className="btn-primary" disabled={busy || !f.username.trim() || !f.sede.trim() || (!accesso.haPassword && !f.password)} onClick={salva}>Salva</button>
+              <button type="button" className="btn-primary" disabled={busy || !f.username.trim() || !f.sede.trim() || (!accesso.haPassword && !f.password)} onClick={salva}>Salva l&apos;accesso</button>
               {accesso.haPassword && <button type="button" className="btn-secondary" onClick={() => setModifica(false)}>Annulla</button>}
             </div>
           </div>
@@ -117,9 +118,9 @@ function Anteprima({ pdf }: { pdf: Uint8Array | null }) {
   return <canvas ref={tela} width={1310} height={948} aria-label="Anteprima del bollettino compilato" className="w-full rounded-control border border-line bg-white" />;
 }
 
-export function SpedizioniClient({ accesso, storico: storicoIniziale }: { accesso: Accesso; storico: RigaStoricoGls[] }) {
+export function SpedizioniClient({ accesso, storico: storicoIniziale }: { accesso: Accesso; /** null = lo storico adesso non si legge */ storico: RigaStoricoGls[] | null }) {
   const [b, setB] = useState<Bollettino>(() => bollettinoVuoto());
-  const [storico, setStorico] = useState(storicoIniziale);
+  const [storico, setStorico] = useState(storicoIniziale ?? []);
   const [cerca, setCerca] = useState("");
   const [nonSalvato, setNonSalvato] = useState(false);
   const cima = useRef<HTMLElement>(null);
@@ -128,7 +129,7 @@ export function SpedizioniClient({ accesso, storico: storicoIniziale }: { access
     try { await registraBollettino({ dati: b, azione }); setNonSalvato(false); setStorico(await storicoBollettini()); }
     catch { setNonSalvato(true); }
   };
-  const riapri = (r: RigaStoricoGls) => { setB({ ...bollettinoVuoto(), ...r.dati }); setProvato(false); setMsg({ testo: `Bollettino del ${r.dataSpedizione.split("-").reverse().join("/")} per ${r.destinatario} riaperto: i dati sono quelli salvati, il PDF esce identico.`, ok: true }); cima.current?.scrollIntoView({ behavior: "smooth", block: "start" }); };
+  const riapri = (r: RigaStoricoGls) => { setB({ ...bollettinoVuoto(), ...r.dati }); setProvato(false); setMsg({ testo: `Bollettino del ${r.dataSpedizione.split("-").reverse().join("/")} per ${r.destinatario} riaperto: è come l'avevi fatto.`, ok: true }); cima.current?.scrollIntoView({ behavior: "smooth", block: "start" }); };
   const trovati = useMemo(() => cercaStorico(storico, cerca), [storico, cerca]);
   const [rubrica, setRubrica] = useState<Parte[]>([]);
   const [pdf, setPdf] = useState<Uint8Array | null>(null);
@@ -187,7 +188,7 @@ export function SpedizioniClient({ accesso, storico: storicoIniziale }: { access
           setMsg({ testo: `Ho scaricato ${f.name} e aperto una mail: allega il file dalla cartella Download.`, ok: true });
         }
       }
-    } catch { scheda?.close(); setMsg({ testo: "Non sono riuscito a creare il PDF: riprova.", ok: false }); } finally { setBusy(false); }
+    } catch { scheda?.close(); setMsg({ testo: "Non riesco a fare il PDF: riprova.", ok: false }); } finally { setBusy(false); }
   };
 
   const parte = (chi: "mittente" | "destinatario", titolo: string) => (
@@ -196,20 +197,20 @@ export function SpedizioniClient({ accesso, storico: storicoIniziale }: { access
       {chi === "destinatario" && recenti.length > 0 && (
         <label className="mb-2 flex flex-col gap-1 text-xs font-semibold text-ink-muted">Destinatari già usati
           <select className="input h-10 font-normal text-ink" value="" onChange={(e) => { const r = recenti[Number(e.target.value)]; if (r) set("destinatario", { ...r }); }}>
-            <option value="">— scegli un destinatario —</option>
+            <option value="">Scegli</option>
             {recenti.map((r, i) => <option key={`${r.nome}${r.cap}${i}`} value={i}>{r.nome} · {r.citta}</option>)}
           </select>
         </label>
       )}
       <div className="grid grid-cols-6 gap-2">
-        <Campo className="col-span-6" etichetta="Nome / ragione sociale *" valore={b[chi].nome} onChange={(v) => setParte(chi, "nome", v)} maxLength={90} autoComplete="off" />
+        <Campo className="col-span-6" etichetta="Nome o ditta *" valore={b[chi].nome} onChange={(v) => setParte(chi, "nome", v)} maxLength={90} autoComplete="off" />
         <Campo className="col-span-6" etichetta="Via e numero *" valore={b[chi].via} onChange={(v) => setParte(chi, "via", v)} maxLength={90} autoComplete="off" />
         <Campo className="col-span-4" etichetta="Città (provincia) *" valore={b[chi].citta} onChange={(v) => setParte(chi, "citta", v)} maxLength={50} autoComplete="off" />
         <Campo className="col-span-2" etichetta="CAP *" valore={b[chi].cap} onChange={(v) => setParte(chi, "cap", v.replace(/\D/g, "").slice(0, 5))} inputMode="numeric" autoComplete="off" />
         <Campo className="col-span-3" etichetta={`Telefono${chi === "destinatario" && b.fermoDeposito ? " *" : ""}`} valore={b[chi].telefono} onChange={(v) => setParte(chi, "telefono", v)} maxLength={25} inputMode="tel" autoComplete="off" />
         <Campo className="col-span-3" etichetta="E-mail" valore={b[chi].email} onChange={(v) => setParte(chi, "email", v)} maxLength={70} type="email" autoComplete="off" />
       </div>
-      {chi === "mittente" && <Campo className="mt-2" etichetta="Rif. mittente (ordine, pratica…)" valore={b.rifMittente} onChange={(v) => set("rifMittente", v)} maxLength={60} />}
+      {chi === "mittente" && <Campo className="mt-2" etichetta="Nostro riferimento (ordine, pratica…)" valore={b.rifMittente} onChange={(v) => set("rifMittente", v)} maxLength={60} />}
       {chi === "destinatario" && <label className="mt-3 flex items-center gap-2 text-sm"><input type="checkbox" checked={b.fermoDeposito} onChange={(e) => set("fermoDeposito", e.target.checked)} />Fermo deposito (ritira in sede GLS)</label>}
     </fieldset>
   );
@@ -220,21 +221,21 @@ export function SpedizioniClient({ accesso, storico: storicoIniziale }: { access
 
       <section ref={cima} className="card scroll-mt-24 p-4 md:p-5" aria-labelledby="gls-bollettino">
         <h2 id="gls-bollettino" className="text-[19px] font-semibold">2. Compila il bollettino di spedizione</h2>
-        <p className="mt-1 max-w-3xl text-sm text-ink-muted">Scrivi i dati qui: finiscono sul modulo GLS originale (Mod. 04), con le condizioni di trasporto in seconda pagina. Firma e timbro si mettono a mano sulla stampa. Il mittente e i destinatari usati restano su questo PC per la prossima volta.</p>
+        <p className="mt-1 max-w-3xl text-sm text-ink-muted">I dati finiscono sul modulo originale di GLS. Firma e timbro si mettono a mano sulla stampa.</p>
 
         <div className="mt-4 grid gap-5 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
           <div className="flex flex-col gap-4">
             <label className={`flex flex-col gap-1 rounded-control border-2 p-3 text-sm font-semibold ${provato && !b.numero.trim() ? "border-danger bg-danger-soft" : "border-brand bg-brand-light"}`}>
               Numero del bollettino *
-              <input className="input h-12 max-w-sm text-lg font-bold tracking-wide text-ink" value={b.numero} onChange={(e) => set("numero", e.target.value)} maxLength={20} autoComplete="off" placeholder="es. M1 123456789" />
-              <span className="text-xs font-normal text-ink-muted">È il numero della spedizione: viene stampato in grande in alto sul modulo, accanto a «Bollettino di spedizione N.». Senza numero il PDF non si crea.</span>
+              <input className="input h-12 max-w-sm text-lg font-bold tracking-wide text-ink" value={b.numero} onChange={(e) => set("numero", e.target.value)} maxLength={20} autoComplete="off" placeholder="Per esempio M1 123456789" />
+              <span className="text-xs font-normal text-ink-muted">È il numero della spedizione. Senza, il PDF non si può fare.</span>
             </label>
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-1">{parte("mittente", "Mittente")}{parte("destinatario", "Destinatario")}</div>
 
             <fieldset className="rounded-control border border-line p-3">
               <legend className="px-1 text-sm font-semibold">Colli e contenuto</legend>
               <div className="grid grid-cols-6 gap-2">
-                <Campo className="col-span-3 md:col-span-1" etichetta="N. colli *" valore={b.colli} onChange={(v) => set("colli", v.replace(/\D/g, "").slice(0, 4))} inputMode="numeric" />
+                <Campo className="col-span-3 md:col-span-1" etichetta="Colli *" valore={b.colli} onChange={(v) => set("colli", v.replace(/\D/g, "").slice(0, 4))} inputMode="numeric" />
                 <Campo className="col-span-3 md:col-span-1" etichetta="Peso kg" valore={b.pesoKg} onChange={(v) => set("pesoKg", v.replace(/[^\d.,]/g, "").slice(0, 7))} inputMode="decimal" />
                 {(["Lato 1 cm", "Lato 2 cm", "Lato 3 cm"] as const).map((e, i) => <Campo key={e} className="col-span-2 md:col-span-1" etichetta={e} valore={b.dimensioni[i]} onChange={(v) => set("dimensioni", b.dimensioni.map((d, k) => (k === i ? v.replace(/[^\d.,]/g, "").slice(0, 5) : d)) as [string, string, string])} inputMode="decimal" />)}
                 <Campo className="col-span-6" etichetta="Contenuto" valore={b.contenuto} onChange={(v) => set("contenuto", v)} maxLength={45} />
@@ -260,7 +261,7 @@ export function SpedizioniClient({ accesso, storico: storicoIniziale }: { access
                 </label>
                 {b.assicurazione === "si" && <Campo className="col-span-6 md:col-span-2" etichetta="Valore in € *" valore={b.valore} onChange={(v) => set("valore", v.replace(/[^\d.,]/g, "").slice(0, 10))} inputMode="decimal" />}
                 <Campo className="col-span-3 md:col-span-2" etichetta="Contrassegno €" valore={b.contrassegno} onChange={(v) => set("contrassegno", v.replace(/[^\d.,]/g, "").slice(0, 10))} inputMode="decimal" placeholder="vuoto = nessuno" />
-                <Campo className="col-span-3 md:col-span-2" etichetta={`Modalità incasso${b.contrassegno.trim() ? " *" : ""}`} valore={b.modalitaIncasso} onChange={(v) => set("modalitaIncasso", v)} maxLength={22} placeholder="es. contanti" />
+                <Campo className="col-span-3 md:col-span-2" etichetta={`Modalità incasso${b.contrassegno.trim() ? " *" : ""}`} valore={b.modalitaIncasso} onChange={(v) => set("modalitaIncasso", v)} maxLength={22} placeholder="Per esempio contanti" />
               </div>
             </fieldset>
 
@@ -283,11 +284,11 @@ export function SpedizioniClient({ accesso, storico: storicoIniziale }: { access
             <Anteprima pdf={pdf} />
             {provato && errori.length > 0 && <ul className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">{errori.map((e) => <li key={e}>• {e}</li>)}</ul>}
             {msg && <p role="status" className={`rounded-control px-3 py-2 text-sm ${msg.ok ? "bg-ok-soft text-ok" : "bg-danger-soft text-danger"}`}>{msg.testo}</p>}
-            {nonSalvato && <p role="alert" className="rounded-control bg-warn-soft px-3 py-2 text-sm text-warn">Il PDF è pronto, ma non sono riuscito a salvarlo nello storico del sito. Riprova con Scarica il PDF.</p>}
+            {nonSalvato && <p role="alert" className="rounded-control bg-warn-soft px-3 py-2 text-sm text-warn">Il PDF è pronto, ma non so se è nello storico. Premi di nuovo «Scarica il PDF».</p>}
             <div className="flex flex-wrap items-center gap-2">
               <button type="button" className="btn-primary" disabled={busy} onClick={() => esegui("scarica")}>Scarica il PDF</button><Aiuto k="gls.scarica" />
               <button type="button" className="btn-secondary" disabled={busy} onClick={() => esegui("stampa")}>Apri per stampare</button>
-              <button type="button" className="btn-secondary" disabled={busy} onClick={() => esegui("invia")}>Invia…</button><Aiuto k="gls.invia" />
+              <button type="button" className="btn-secondary" disabled={busy} onClick={() => esegui("invia")}>Invialo…</button><Aiuto k="gls.invia" />
               <button type="button" className="ml-auto text-sm text-ink-muted underline hover:text-ink" onClick={() => { setB({ ...bollettinoVuoto(oggiIso()), mittente: b.mittente }); setProvato(false); setMsg(null); }}>Nuovo bollettino</button>
             </div>
           </div>
@@ -297,17 +298,17 @@ export function SpedizioniClient({ accesso, storico: storicoIniziale }: { access
       <section className="card p-4 md:p-5" aria-labelledby="gls-storico">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 id="gls-storico" className="text-[19px] font-semibold">Storico dei bollettini</h2>
-            <p className="mt-1 max-w-3xl text-sm text-ink-muted">Ogni bollettino scaricato, stampato o inviato resta qui con tutti i suoi dati, chi l&apos;ha fatto e quando. Con <b>Riapri</b> i dati tornano nel modulo qui sopra e il PDF si rifà identico.</p>
+            <h2 id="gls-storico" className="text-[19px] font-semibold">Bollettini già fatti</h2>
+            <p className="mt-1 max-w-3xl text-sm text-ink-muted">Con <b>Riaprilo</b> i dati tornano nel modulo qui sopra.</p>
           </div>
-          <label className="flex flex-col gap-1 text-xs font-semibold text-ink-muted">Cerca (numero bollettino, destinatario, città, CAP, data…)
-            <input className="input h-10 w-72 max-w-full font-normal text-ink" value={cerca} onChange={(e) => setCerca(e.target.value)} placeholder="es. rossi milano" />
+          <label className="flex flex-col gap-1 text-xs font-semibold text-ink-muted">Cerca un bollettino
+            <input className="input h-10 w-72 max-w-full font-normal text-ink" value={cerca} onChange={(e) => setCerca(e.target.value)} placeholder="Per esempio Milano, o il numero" />
           </label>
         </div>
-        {storico.length === 0 ? <p className="mt-3 text-sm text-ink-muted">Ancora nessun bollettino nello storico: il primo che scarichi comparirà qui.</p> : (
+        {storico.length === 0 ? <p className="mt-3 text-sm text-ink-muted">{storicoIniziale === null ? "Non riesco a leggere i bollettini già fatti adesso. Ricarica la pagina." : "Ancora nessun bollettino: il primo che scarichi lo trovi qui."}</p> : (
           <div className="mt-3 overflow-x-auto">
             <table className="table-base text-sm">
-              <thead><tr><th>Fatto il</th><th>Da</th><th>Data sped.</th><th>Destinatario</th><th>Città</th><th className="text-right">Colli</th><th className="text-right">Kg</th><th className="text-right">Contrassegno €</th><th>N. bollettino</th><th>Cosa</th><th /></tr></thead>
+              <thead><tr><th>Fatto il</th><th>Da</th><th>Spedito il</th><th>Destinatario</th><th>Città</th><th className="text-right">Colli</th><th className="text-right">Kg</th><th className="text-right">Contrassegno €</th><th>Numero</th><th>Cosa ne hai fatto</th><th /></tr></thead>
               <tbody>
                 {trovati.slice(0, 100).map((r) => (
                   <tr key={r.id}>
@@ -316,12 +317,12 @@ export function SpedizioniClient({ accesso, storico: storicoIniziale }: { access
                     <td className="font-medium">{r.destinatario}</td><td>{r.citta} {r.cap}</td>
                     <td className="text-right">{r.colli}</td><td className="text-right">{r.pesoKg || "—"}</td><td className="text-right">{r.contrassegno || "—"}</td><td>{r.numero || "—"}</td>
                     <td>{r.azioni.map((a) => AZIONI_GLS[a as AzioneGls] ?? a).join(", ")}</td>
-                    <td><button type="button" className="btn-secondary px-3 py-1 text-xs" onClick={() => riapri(r)}>Riapri</button></td>
+                    <td><button type="button" className="btn-secondary px-3 py-1 text-xs" onClick={() => riapri(r)}>Riaprilo</button></td>
                   </tr>
                 ))}
               </tbody>
             </table>
-            <p className="mt-2 text-xs text-ink-muted">{trovati.length === storico.length ? `${storico.length} bollettini` : `${trovati.length} trovati su ${storico.length}`}{trovati.length > 100 ? " (mostro i primi 100: stringi la ricerca)" : ""}.</p>
+            <p className="mt-2 text-xs text-ink-muted">{trovati.length === storico.length ? `${storico.length} bollettini` : `${trovati.length} trovati su ${storico.length}`}{trovati.length > 100 ? ", qui i primi 100" : ""}.</p>
           </div>
         )}
       </section>

@@ -95,7 +95,7 @@ Il momento peggiore: **dal 14 al 18 novembre, 11 infortuni in 5 giorni, 9 in Ama
 La notizia buona è che nell'ultimo mese e mezzo gli infortuni sono stati molti ma leggeri, e nessuno grave.
 
 Cosa chiede HSE per i prossimi 30 giorni: **briefing e affiancamento per chi è appena arrivato**.`,
-    tocca: { tipo: "storia", situazione: "È una mattina di peak. Arriva un driver al suo primo giorno, il giro è pieno e siete già in ritardo.", scelte: [
+    tocca: { tipo: "storia", situazione: "È una mattina di peak. Arriva un autista al suo primo giorno, il giro è pieno e siete già in ritardo.", scelte: [
       { testo: "Gli do il furgone e il giro: imparerà facendo.", esito: "Non sa che lo scalino bagnato scivola, né come si muove un roll container, né a chi segnalare. Tutto quello che tu hai imparato in mesi, lui lo scopre oggi, di fretta.", sicura: false },
       { testo: "Dieci minuti con lui: scalino, roll container, piazzale, a chi segnalare.", esito: "Dieci minuti oggi contro giorni di infortunio domani. È il briefing che chiede HSE.", sicura: true },
       { testo: "Lo metto in affiancamento a un collega esperto per i primi giri.", esito: "È l'altra metà di quello che chiede HSE: chi è nuovo impara guardando uno che lo sa fare.", sicura: true },
@@ -422,7 +422,7 @@ Le tre azioni decise:
 Una deroga è un permesso a tempo: si lavora intanto che l'attestato arriva. Se dopo un mese è ancora aperta, non è più una deroga: è un buco.
 
 Per chi guida, la data da sapere a memoria è una: **la scadenza della patente**.`,
-    tocca: { tipo: "storia", situazione: "Controllando le carte ti accorgi che la patente di un driver è scaduta ieri. Il suo giro è già caricato.", scelte: [
+    tocca: { tipo: "storia", situazione: "Controllando le carte ti accorgi che la patente di un autista è scaduta ieri. Il suo giro è già caricato.", scelte: [
       { testo: "Per oggi esce lo stesso, la rinnova domani.", esito: "Con la patente scaduta non si guida, nemmeno per un giorno e nemmeno per un giro già caricato.", sicura: false },
       { testo: "Oggi non guida: il giro va a un altro e lui avvia subito il rinnovo.", esito: "È la sola risposta. E si aggiunge un controllo: le scadenze si guardano un mese prima, non il giorno dopo.", sicura: true },
       { testo: "Lo faccio guidare ma lo affianco a un collega.", esito: "L'affiancamento non sostituisce la patente: sul furgone guida solo chi ce l'ha valida.", sicura: false },

@@ -3,6 +3,8 @@
  * Solo calcoli (niente rete né database). Unità: GIORNI di assenza, non ore: le ore in busta non sono confrontabili tra
  * SIC e STD (un somministrato part time ha giornate di 3–4 ore, un SIC di quasi 8).
  */
+import { aMese } from "@/lib/mesi";
+
 export type Gruppo = "SIC" | "STD";
 export type Vista = Gruppo | "TOTALE";
 export type RigaMese = {
@@ -28,7 +30,7 @@ export type Indicatori = {
   giorniPersi: number;
 };
 export type Livello = "OK" | "ATTENZIONE" | "CRITICA" | "PRIORITARIA";
-export const ETICHETTA_LIVELLO: Record<Livello, string> = { OK: "Sotto controllo", ATTENZIONE: "Attenzione", CRITICA: "Criticità", PRIORITARIA: "Intervento prioritario" };
+export const ETICHETTA_LIVELLO: Record<Livello, string> = { OK: "A posto", ATTENZIONE: "Da guardare", CRITICA: "Da sistemare", PRIORITARIA: "Da sistemare per prima" };
 export const livelloDi = (punti: number): Livello => (punti <= 30 ? "OK" : punti <= 60 ? "ATTENZIONE" : punti <= 80 ? "CRITICA" : "PRIORITARIA");
 export const PESI_RISCHIO = { malattia: 0.5, frequenza: 0.25, gravita: 0.25 } as const;
 export const PESI_PRIORITA = { rischio: 0.6, peso: 0.4 } as const;
@@ -149,38 +151,38 @@ export function mesiAnomali(serie: { mese: string; persi100: number }[]): { mese
 }
 
 const NOME_TRAINO = { malattia: "la malattia", frequenza: "il numero di infortuni", gravita: "la durata degli infortuni" } as const;
-const v = (x: number | null) => (x === null ? "—" : String(x));
-const meseBreve = (m: string) => `${["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"][Number(m.slice(5)) - 1]} ${m.slice(2, 4)}`;
+const n = (x: number) => x.toLocaleString("it-IT", { useGrouping: "always" });
+const v = (x: number | null) => (x === null ? "—" : n(x));
 
-/** Le frasi del riepilogo: al massimo 8, ognuna con una conclusione operativa. */
+/** Le frasi del riepilogo: al massimo 8, corte e con quello che conta per primo. */
 export function riepilogo(a: ReturnType<typeof analisi>, tutte: RigaMese[], vista: Vista, mesi: string[]): { tono: Livello | "INFO"; testo: string }[] {
   const out: { tono: Livello | "INFO"; testo: string }[] = [], s = a.stations;
   if (!s.length) return out;
   const primo = s[0];
-  out.push({ tono: primo.livello, testo: `Dove intervenire per primo: ${primo.station} (priorità ${primo.priorita} su 100). Pesa per il ${primo.quotaGiorni}% dei giorni persi di tutte le station insieme, con il ${primo.quotaPersone}% delle persone; a trainare è ${NOME_TRAINO[primo.traino]}.` });
+  out.push({ tono: primo.livello, testo: `Da dove cominciare: ${primo.station} (priorità ${primo.priorita} su 100), soprattutto per ${NOME_TRAINO[primo.traino]}. Ha ${n(primo.quotaPersone)}% delle persone e ${n(primo.quotaGiorni)}% dei giorni persi.` });
   const rischioso = [...s].sort((x, y) => y.rischio - x.rischio)[0];
-  if (rischioso.station !== primo.station) out.push({ tono: rischioso.livelloRischio, testo: `Il rischio più alto è a ${rischioso.station} (${rischioso.rischio} su 100), per ${NOME_TRAINO[rischioso.traino]}, ma sul totale di tutte le station insieme pesa meno (${rischioso.quotaGiorni}% dei giorni persi): è un problema locale da correggere.` });
+  if (rischioso.station !== primo.station) out.push({ tono: rischioso.livelloRischio, testo: `Il rischio più alto è a ${rischioso.station} (${rischioso.rischio} su 100), per ${NOME_TRAINO[rischioso.traino]}. Sul totale pesa meno: ${n(rischioso.quotaGiorni)}% dei giorni persi.` });
   const migliore = [...s].sort((x, y) => x.rischio - y.rischio)[0];
-  out.push({ tono: "OK", testo: `Chi sta meglio: ${migliore.station} (rischio ${migliore.rischio}): ${v(migliore.tasso.pct)}% di assenteismo contro il ${v(a.tassoNetwork.pct)}% di tutte le station insieme. È la station da cui capire cosa funziona.` });
+  out.push({ tono: "OK", testo: `Chi sta meglio: ${migliore.station}, ${v(migliore.tasso.pct)}% di assenze (tutte le station insieme: ${v(a.tassoNetwork.pct)}%).` });
   const peggiora = s.filter((x) => x.tendenza?.verso === "PEGGIORA").sort((x, y) => y.tendenza!.variazione - x.tendenza!.variazione);
-  if (peggiora.length) out.push({ tono: "CRITICA", testo: `In peggioramento negli ultimi 3 mesi: ${peggiora.map((x) => `${x.station} (+${x.tendenza!.variazione}%, da ${x.tendenza!.prima} a ${x.tendenza!.ora} giorni persi ogni 100 lavoratori)`).join(", ")}. Da seguire nelle prossime settimane.` });
+  if (peggiora.length) out.push({ tono: "CRITICA", testo: `Negli ultimi 3 mesi va peggio: ${peggiora.map((x) => `${x.station} (+${x.tendenza!.variazione}%, da ${n(x.tendenza!.prima)} a ${n(x.tendenza!.ora)} giorni persi ogni 100 persone)`).join(", ")}.` });
   const migliora = s.filter((x) => x.tendenza?.verso === "MIGLIORA").sort((x, y) => x.tendenza!.variazione - y.tendenza!.variazione);
-  if (migliora.length) out.push({ tono: "OK", testo: `In miglioramento: ${migliora.map((x) => `${x.station} (${x.tendenza!.variazione}%)`).join(", ")}.` });
-  // SIC contro STD sul network: dove sta il problema
+  if (migliora.length) out.push({ tono: "OK", testo: `Negli ultimi 3 mesi va meglio: ${migliora.map((x) => `${x.station} (${x.tendenza!.variazione}%)`).join(", ")}.` });
+  // dipendenti e somministrati, tutte le station insieme: dove sta il problema
   if (vista === "TOTALE") {
     const set = new Set(mesi), g = (k: Gruppo) => indicatori(somma(tutte.filter((r) => r.gruppo === k && set.has(r.mese))));
     const sic = g("SIC"), std = g("STD"), ts = tasso(tutte.filter((r) => r.gruppo === "SIC" && set.has(r.mese))), td = tasso(tutte.filter((r) => r.gruppo === "STD" && set.has(r.mese)));
-    out.push({ tono: "INFO", testo: `SIC contro STD: assenteismo ${v(ts.pct)}% i SIC e ${v(td.pct)}% gli STD. Malattia ${v(ts.malattiaPct)}% contro ${v(td.malattiaPct)}%, infortunio ${v(ts.infortunioPct)}% contro ${v(td.infortunioPct)}%, altre assenze ${v(ts.altrePct)}% contro ${v(td.altrePct)}%.` });
+    out.push({ tono: "INFO", testo: `Assenze: dipendenti ${v(ts.pct)}%, somministrati ${v(td.pct)}%. Malattia ${v(ts.malattiaPct)}% e ${v(td.malattiaPct)}%, infortuni ${v(ts.infortunioPct)}% e ${v(td.infortunioPct)}%, altro ${v(ts.altrePct)}% e ${v(td.altrePct)}%.` });
     const divario = s.filter((x) => x.sic && x.std).map((x) => ({ st: x.station, sic: x.sic!.malattia100 + x.sic!.infortunio100, std: x.std!.malattia100 + x.std!.infortunio100 })).filter((x) => Math.min(x.sic, x.std) > 0 && Math.max(x.sic, x.std) / Math.min(x.sic, x.std) >= 2.5).sort((x, y) => Math.abs(y.sic - y.std) - Math.abs(x.sic - x.std));
-    if (divario.length) out.push({ tono: "ATTENZIONE", testo: `Divario forte tra i due gruppi a ${divario.slice(0, 3).map((x) => `${x.st} (${x.sic > x.std ? "SIC" : "STD"} ${Math.round(Math.max(x.sic, x.std))} contro ${Math.round(Math.min(x.sic, x.std))})`).join(", ")}: lì il problema è di un gruppo solo, non della station.` });
+    if (divario.length) out.push({ tono: "ATTENZIONE", testo: `Il problema è di un gruppo solo a ${divario.slice(0, 3).map((x) => `${x.st} (${x.sic > x.std ? "dipendenti" : "somministrati"}: ${Math.round(Math.max(x.sic, x.std))} giorni persi ogni 100 persone, gli altri ${Math.round(Math.min(x.sic, x.std))})`).join(", ")}.` });
   }
   const conInf = s.filter((x) => x.mis.infortunati >= 3);
   if (conInf.length) {
     const freq = [...conInf].sort((x, y) => y.mis.frequenza - x.mis.frequenza)[0], grav = [...conInf].sort((x, y) => y.mis.gravita - x.mis.gravita)[0];
-    out.push({ tono: "ATTENZIONE", testo: `Infortuni: succedono più spesso a ${freq.station} (${freq.mis.infortunati} persone, ${freq.mis.frequenza} ogni 1.000 rotte contro ${a.misNetwork.frequenza} di tutte le station insieme); durano di più a ${grav.station} (${grav.mis.gravita} giorni per infortunato contro ${a.misNetwork.gravita}). Vale una verifica con l'RSPP.` });
+    out.push({ tono: "ATTENZIONE", testo: `Infortuni: più spesso a ${freq.station} (${freq.mis.infortunati === 1 ? "1 persona" : `${freq.mis.infortunati} persone`}, ${n(freq.mis.frequenza)} ogni 1.000 rotte; tutte le station insieme ${n(a.misNetwork.frequenza)}), più lunghi a ${grav.station} (${n(grav.mis.gravita)} giorni a persona; tutte le station insieme ${n(a.misNetwork.gravita)}). Parlane con chi segue la sicurezza.` });
   }
-  const anomali = s.flatMap((x) => mesiAnomali(serieMensile(tutte, vista, mesi, x.station)).map((m) => `${x.station} a ${meseBreve(m.mese)} (${m.valore} contro una media di ${m.media})`));
-  if (anomali.length) out.push({ tono: "INFO", testo: `Mesi fuori dal normale: ${anomali.slice(0, 4).join(", ")} giorni persi ogni 100 lavoratori. Da capire se è stato un evento isolato.` });
+  const anomali = s.flatMap((x) => mesiAnomali(serieMensile(tutte, vista, mesi, x.station)).map((m) => `${x.station} ${aMese(m.mese)} (${n(m.valore)}, di solito ${n(m.media)})`));
+  if (anomali.length) out.push({ tono: "INFO", testo: `Mesi fuori dal solito, in giorni persi ogni 100 persone: ${anomali.slice(0, 4).join(", ")}.` });
   return out.slice(0, 8);
 }
 

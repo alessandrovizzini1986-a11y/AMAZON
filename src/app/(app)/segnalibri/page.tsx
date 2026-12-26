@@ -22,11 +22,11 @@ export default async function SegnalibriPage() {
   return (
     <div className="flex flex-col gap-5">
       <SchedeStrumenti />
-      <PageHeader pagina="/segnalibri" title="Segnalibri" subtitle="Pulsanti da tenere nella barra dei preferiti del browser: si lanciano quando sei su un portale esterno e fanno da soli un lavoro ripetitivo. Qui li trovi tutti, con le istruzioni." />
+      <PageHeader pagina="/segnalibri" title="Segnalibri" subtitle="Pulsanti da mettere tra i preferiti: sul portale giusto fanno da soli un lavoro lungo." />
       {(await puoGiro(user)) && (
         <section className="card p-4 text-sm md:p-5">
-          <h2 className="mb-1 text-base font-semibold">Portale Amazon: un solo preferito<Guida cosa="Il preferito che scarica tutto dal portale logistics.amazon.it: pacchi, DNR, rotte, qualità e fatture nuove." da="Il sito: lo stesso pulsante di Amazon → Rotte fatte." come="Premuto sul portale apre una finestra del sito, che chiede al portale solo quello che manca e lo salva." perche="Un preferito solo al posto di estrattore, esploratore e preferito delle fatture." /></h2>
-          <p className="mb-2 text-ink-muted">Trascinalo nella barra dei preferiti e premilo sulla pagina del portale Amazon. Istruzioni, stato dei dati e recap in <Link className="underline" href="/portale-amazon">Rotte fatte</Link>.</p>
+          <h2 className="mb-1 text-base font-semibold">Il giro del portale Amazon<Guida cosa="Il preferito che prende tutto dal portale di Amazon: pacchi, rotte, qualità e fatture nuove." da="È lo stesso di Amazon → Rotte fatte." come="Premuto sul portale apre una finestra del sito, che prende solo quello che manca e lo salva." /></h2>
+          <p className="mb-2 text-ink-muted">Trascinalo nella barra dei preferiti e premilo sulla pagina del portale Amazon. Il resto è in <Link className="underline" href="/portale-amazon">Rotte fatte</Link>.</p>
           <GiroPortale />
         </section>
       )}

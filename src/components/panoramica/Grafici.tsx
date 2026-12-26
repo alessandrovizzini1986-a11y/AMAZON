@@ -18,7 +18,7 @@ import { COLORI, SERIE } from "./colori";
 const GRIGLIA = "#e7e9ee";
 
 export type { Formato } from "./formati";
-const asse = (x: number, f: Formato) => (f === "pct" ? `${x.toLocaleString("it-IT", { maximumFractionDigits: 1 })}%` : corto(x, f === "euro" || f === "euro2" || f === "euro3"));
+const asse = (x: number, f: Formato) => (f === "pct" ? `${x.toLocaleString("it-IT", { maximumFractionDigits: 1, useGrouping: "always" })}%` : corto(x, f === "euro" || f === "euro2" || f === "euro3"));
 
 type CellaTabella = string | number | null;
 type DatiTabella = {
@@ -106,7 +106,7 @@ export function LineeMese({ mesi, serie, formato, descrizione, extra, altezza = 
 }) {
   const [sel, setSel] = useState<number | null>(null);
   const tutti = serie.flatMap((s) => s.valori).filter((x): x is number => x !== null);
-  if (!tutti.length || !mesi.length) return <p className="text-sm text-ink-muted">Non ci sono ancora dati da disegnare.</p>;
+  if (!tutti.length || !mesi.length) return <p className="text-sm text-ink-muted">Qui manca il dato.</p>;
   const tk = tacche(Math.min(...tutti), Math.max(...tutti), 4, daZero);
   const lo = tk[0], hi = tk[tk.length - 1], n = mesi.length;
   const x = (i: number) => ((i + 0.5) / n) * 100, y = (v: number) => (1 - (v - lo) / (hi - lo || 1)) * 100;
@@ -147,7 +147,7 @@ export function LineeMese({ mesi, serie, formato, descrizione, extra, altezza = 
               <div className="mb-1 font-semibold text-ink">{mesi[sel].nome}</div>
               {serie.map((s) => <div key={s.nome} className="flex items-center justify-between gap-4"><span className="inline-flex items-center gap-1.5 text-ink-muted"><span aria-hidden className="inline-block h-2 w-2 rounded-full" style={{ background: s.colore }} />{s.nome}</span><b className="tabular-nums text-ink">{fmt(s.valori[sel], formato)}</b></div>)}
               {extra?.map((r) => <div key={r.nome} className="flex items-center justify-between gap-4"><span className="text-ink-muted">{r.nome}</span><b className="tabular-nums text-ink">{r.valori[sel] ?? "—"}</b></div>)}
-              {mesi[sel].nota && <div className="mt-1 max-w-[220px] text-[11px] leading-snug text-warn">{mesi[sel].nota}</div>}
+              {mesi[sel].nota && <div className="mt-1 max-w-[220px] text-xs leading-snug text-warn">{mesi[sel].nota}</div>}
               {vaiA && sel !== iScelto && <div className="mt-1 text-[11px] text-brand">Tocca per vedere questo mese</div>}
             </div>
           )}
@@ -157,7 +157,7 @@ export function LineeMese({ mesi, serie, formato, descrizione, extra, altezza = 
           {mesi.map((m, i) => (i % ogni === 0 ? <span key={m.chiave} className={`absolute -translate-x-1/2 text-[11px] ${sel === i || iScelto === i ? "font-semibold text-ink" : "text-ink-muted"}`} style={{ left: `${x(i)}%` }}>{m.etichetta}</span> : null))}
         </div>
       </div>
-      {!daZero && lo > 0 && <p className="mt-1 text-[11px] text-ink-faint">L&apos;asse parte da {asse(lo, formato)}, non da zero: serve a vedere il movimento.</p>}
+      {!daZero && lo > 0 && <p className="mt-1 text-xs text-ink-muted">L&apos;asse non parte da zero.</p>}
     </figure>
   );
 }
@@ -181,7 +181,7 @@ export function BarreClassifica({ righe, formato, descrizione, riferimento, colo
   nomeSopra?: boolean;
 }) {
   const val = righe.map((r) => r.valore).filter((x): x is number => x !== null);
-  if (!val.length) return <p className="text-sm text-ink-muted">Non ci sono ancora dati da disegnare.</p>;
+  if (!val.length) return <p className="text-sm text-ink-muted">Qui manca il dato.</p>;
   const hi = Math.max(0, ...val, riferimento?.valore ?? 0), lo = Math.min(0, ...val, riferimento?.valore ?? 0);
   const amp = hi - lo || 1, zero = ((0 - lo) / amp) * 100;
   const riga = (r: RigaBarra) => {
@@ -193,7 +193,7 @@ export function BarreClassifica({ righe, formato, descrizione, riferimento, colo
           {r.valore !== null && <span aria-hidden className="absolute top-1/2 h-4 -translate-y-1/2" style={{ left: neg ? `${zero - w}%` : `${zero}%`, width: `max(${w}%, 2px)`, background: r.spento ? COLORI.grigio : neg ? COLORI.rosso : colore, borderRadius: neg ? "4px 0 0 4px" : "0 4px 4px 0" }} />}
           {lo < 0 && <span aria-hidden className="absolute inset-y-0 w-px bg-ink-faint" style={{ left: `${zero}%` }} />}
         </span>
-        <span className="w-[92px] shrink-0 text-right text-sm tabular-nums text-ink sm:w-[var(--lv)]">{r.valore === null ? <span className="text-ink-faint">manca</span> : <b className="font-semibold">{fmt(r.valore, formato)}</b>}{r.dopo && <span className="block text-[11px] font-normal leading-tight text-ink-muted sm:whitespace-nowrap">{r.dopo}</span>}</span>
+        <span className="w-[92px] shrink-0 text-right text-sm tabular-nums text-ink sm:w-[var(--lv)]">{r.valore === null ? <span className="text-ink-faint">manca</span> : <b className="font-semibold">{fmt(r.valore, formato)}</b>}{r.dopo && <span className="block text-xs font-normal leading-tight text-ink-muted sm:whitespace-nowrap">{r.dopo}</span>}</span>
       </>
     );
     if (nomeSopra) {
@@ -202,7 +202,7 @@ export function BarreClassifica({ righe, formato, descrizione, riferimento, colo
           <span className="block text-sm font-medium leading-snug text-ink">{r.nome}</span>
           <span className="mt-0.5 flex items-center gap-3">
             <span className="relative h-5 flex-1">{r.valore !== null && <span aria-hidden className="absolute left-0 top-1/2 h-3.5 -translate-y-1/2" style={{ width: `max(${w}%, 2px)`, background: r.spento ? COLORI.grigio : colore, borderRadius: "0 4px 4px 0" }} />}</span>
-            <span className="shrink-0 text-right text-sm tabular-nums text-ink">{r.valore === null ? <span className="text-ink-faint">manca</span> : <b className="font-semibold">{fmt(r.valore, formato)}</b>}{r.dopo && <span className="ml-1.5 text-[11px] font-normal text-ink-muted">{r.dopo}</span>}</span>
+            <span className="shrink-0 text-right text-sm tabular-nums text-ink">{r.valore === null ? <span className="text-ink-faint">manca</span> : <b className="font-semibold">{fmt(r.valore, formato)}</b>}{r.dopo && <span className="ml-1.5 text-xs font-normal text-ink-muted">{r.dopo}</span>}</span>
           </span>
         </>
       );
@@ -252,7 +252,7 @@ export function BarrePezzi({ righe, serie, segnoNome, descrizione, formato = "nu
                 </span>
                 {r.segno !== null && r.segno !== undefined && <span aria-hidden className="absolute top-0 h-6 w-[3px] -translate-x-1/2 rounded-sm bg-ink" style={{ left: `${(r.segno / max) * 100}%`, boxShadow: "0 0 0 2px #fff" }} />}
               </span>
-              <span className="w-[92px] shrink-0 text-right text-sm tabular-nums text-ink"><b className="font-semibold">{r.manca ? "—" : fmt(tot(r), formato)}</b>{r.dopo && <span className="block text-[11px] font-normal leading-tight text-ink-muted">{r.dopo}</span>}</span>
+              <span className="w-[92px] shrink-0 text-right text-sm tabular-nums text-ink"><b className="font-semibold">{r.manca ? "—" : fmt(tot(r), formato)}</b>{r.dopo && <span className="block text-xs font-normal leading-tight text-ink-muted">{r.dopo}</span>}</span>
             </>
           );
           const titolo = r.nota ?? `${r.nome}: ${serie.map((s, i) => `${s.nome} ${fmt(r.parti[i], formato)}`).join(", ")}${segnoNome && r.segno !== null && r.segno !== undefined ? `; ${segnoNome} ${fmt(r.segno, formato)}` : ""}`;
@@ -269,7 +269,7 @@ export function BarrePezzi({ righe, serie, segnoNome, descrizione, formato = "nu
 /** Un totale diviso in poche parti (al più 6): una barra alta, la percentuale scritta dove ci sta, e sotto nomi e valori. */
 export function BarraParti({ parti, formato, descrizione }: { parti: { nome: string; valore: number; href?: string }[]; formato: Formato; descrizione: string }) {
   const tot = parti.reduce((a, p) => a + p.valore, 0);
-  if (!tot) return <p className="text-sm text-ink-muted">Non ci sono ancora dati da disegnare.</p>;
+  if (!tot) return <p className="text-sm text-ink-muted">Qui manca il dato.</p>;
   const scuro = (c: string) => c === COLORI.giallo;
   return (
     <figure className="m-0">
@@ -296,7 +296,7 @@ export function ColonnePezzi({ periodi, serie, descrizione, altezza = 200, forma
   const tk = tacche(0, max, 3), hi = tk[tk.length - 1];
   // sopra la colonna c'è poco posto: gli euro si scrivono interi e senza «€» (l'unità è sull'asse, il valore preciso al tocco)
   const sopra = (x: number) => (formato === "euro" || formato === "euro2" || formato === "euro3" ? fmt(x, "numero") : fmt(x, formato));
-  if (!periodi.length) return <p className="text-sm text-ink-muted">Non ci sono ancora dati da disegnare.</p>;
+  if (!periodi.length) return <p className="text-sm text-ink-muted">Qui manca il dato.</p>;
   return (
     <figure className="m-0">
       <Legenda voci={serie.map((s) => ({ ...s, forma: "quadro" as const }))} />
@@ -314,7 +314,7 @@ export function ColonnePezzi({ periodi, serie, descrizione, altezza = 200, forma
                 {sel === i && (
                   <div className={`pointer-events-none absolute top-0 z-10 w-max rounded-control border border-line bg-surface-raised px-3 py-2 text-xs shadow-lift ${i > periodi.length / 2 ? "right-1/2" : "left-1/2"}`}>
                     <div className="mb-1 font-semibold text-ink">{p.nome}</div>
-                    {p.pieno === false && <div className="mb-1 max-w-[200px] text-[11px] leading-snug text-warn">{p.nota ?? "Manca un gruppo: il totale non si legge."}</div>}
+                    {p.pieno === false && <div className="mb-1 max-w-[200px] text-xs leading-snug text-warn">{p.nota ?? "Manca un gruppo: il totale non si legge."}</div>}
                     {serie.map((s, j) => <div key={s.nome} className="flex items-center justify-between gap-4"><span className="inline-flex items-center gap-1.5 text-ink-muted"><span aria-hidden className="inline-block h-2 w-2 rounded-[2px]" style={{ background: s.colore }} />{s.nome}</span><b className="tabular-nums text-ink">{p.parti[j] == null ? "—" : fmt(p.parti[j]!, formato)}</b></div>)}
                     {p.pieno !== false && tot(p) > 0 && serie.length > 1 && <div className="mt-1 flex items-center justify-between gap-4 border-t border-line pt-1"><span className="text-ink-muted">Totale</span><b className="tabular-nums text-ink">{fmt(tot(p), formato)}</b></div>}
                   </div>
@@ -337,7 +337,7 @@ export function ColonneAffiancate({ periodi, serie, descrizione, altezza = 220, 
   const [sel, setSel] = useState<number | null>(null);
   const max = Math.max(1, ...periodi.flatMap((p) => p.valori.map((x) => x ?? 0)));
   const tk = tacche(0, max, 3), hi = tk[tk.length - 1];
-  if (!periodi.length) return <p className="text-sm text-ink-muted">Non ci sono ancora dati da disegnare.</p>;
+  if (!periodi.length) return <p className="text-sm text-ink-muted">Qui manca il dato.</p>;
   return (
     <figure className="m-0">
       <Legenda voci={serie.map((s) => ({ ...s, forma: "quadro" as const }))} />
@@ -360,8 +360,8 @@ export function ColonneAffiancate({ periodi, serie, descrizione, altezza = 220, 
                     <div className={`pointer-events-none absolute top-0 z-10 w-max rounded-control border border-line bg-surface-raised px-3 py-2 text-xs shadow-lift ${i > periodi.length / 2 ? "right-1/2" : "left-1/2"}`}>
                       <div className="mb-1 font-semibold text-ink">{p.nome}</div>
                       {serie.map((s, j) => <div key={s.nome} className="flex items-center justify-between gap-4"><span className="inline-flex items-center gap-1.5 text-ink-muted"><span aria-hidden className="inline-block h-2 w-2 rounded-[2px]" style={{ background: s.colore }} />{s.nome}</span><b className="tabular-nums text-ink">{p.valori[j] == null ? "—" : fmt(p.valori[j]!, "numero")}</b></div>)}
-                      {diff != null && <div className="mt-1 flex items-center justify-between gap-4 border-t border-line pt-1"><span className="text-ink-muted">Differenza</span><b className="tabular-nums text-ink">{diff > 0 ? "+" : ""}{fmt(diff, "numero")}{a ? ` (${diff > 0 ? "+" : ""}${((diff / a) * 100).toLocaleString("it-IT", { maximumFractionDigits: 1 })}%)` : ""}</b></div>}
-                      {p.nota && <div className="mt-1 max-w-[200px] text-[11px] leading-snug text-ink-muted">{p.nota}</div>}
+                      {diff != null && <div className="mt-1 flex items-center justify-between gap-4 border-t border-line pt-1"><span className="text-ink-muted">Differenza</span><b className="tabular-nums text-ink">{diff > 0 ? "+" : ""}{fmt(diff, "numero")}{a ? ` (${diff > 0 ? "+" : ""}${((diff / a) * 100).toLocaleString("it-IT", { maximumFractionDigits: 1, useGrouping: "always" })}%)` : ""}</b></div>}
+                      {p.nota && <div className="mt-1 max-w-[200px] text-xs leading-snug text-ink-muted">{p.nota}</div>}
                     </div>
                   )}
                 </div>
@@ -396,7 +396,7 @@ export function LineeSerie({ periodi, serie, descrizione, altezza = 240, daZero 
 }) {
   const [sel, setSel] = useState<number | null>(null);
   const tutti = serie.flatMap((s) => s.valori).filter((v): v is number => v !== null), n = periodi.length;
-  if (!tutti.length || !n) return <p className="text-sm text-ink-muted">Non ci sono ancora dati da disegnare.</p>;
+  if (!tutti.length || !n) return <p className="text-sm text-ink-muted">Qui manca il dato.</p>;
   const tk = tacche(Math.min(...tutti), Math.max(...tutti), 4, daZero), lo = tk[0], hi = tk[tk.length - 1];
   const x = (i: number) => ((i + 0.5) / n) * 100, y = (v: number) => (1 - (v - lo) / (hi - lo || 1)) * 100;
   const tratti = (v: (number | null)[]) => { const out: string[] = []; for (let i = 1; i < n; i++) { const a = v[i - 1], b = v[i]; if (a !== null && b !== null) out.push(`M${x(i - 1)},${y(a)} L${x(i)},${y(b)}`); } return out.join(" "); };
@@ -426,14 +426,14 @@ export function LineeSerie({ periodi, serie, descrizione, altezza = 240, daZero 
             <div className={`pointer-events-none absolute top-0 z-10 w-max rounded-control border border-line bg-surface-raised px-3 py-2 text-xs shadow-lift ${sel > n / 2 ? "-translate-x-full" : ""}`} style={{ left: `${x(sel)}%`, marginLeft: sel > n / 2 ? -8 : 8 }}>
               <div className="mb-1 font-semibold text-ink">{scelto.nome}</div>
               {serie.map((s, j) => <div key={s.nome} className="flex items-center justify-between gap-4"><span className="inline-flex items-center gap-1.5 text-ink-muted"><svg width="14" height="6" aria-hidden><line x1="0" x2="14" y1="3" y2="3" stroke={s.colore} strokeWidth="2" strokeDasharray={s.tratteggio ? "4 3" : undefined} /></svg>{s.nome}</span><b className="tabular-nums text-ink">{s.valori[sel] == null ? "—" : fmt(s.valori[sel]!, formato)}</b></div>)}
-              {differenza && a !== null && b !== null && <div className="mt-1 flex items-center justify-between gap-4 border-t border-line pt-1"><span className="text-ink-muted">Differenza</span><b className="tabular-nums text-ink">{b - a > 0 ? "+" : ""}{fmt(b - a, formato)}{a ? ` (${b - a > 0 ? "+" : ""}${(((b - a) / a) * 100).toLocaleString("it-IT", { maximumFractionDigits: 1 })}%)` : ""}</b></div>}
-              {scelto.nota && <div className="mt-1 max-w-[200px] text-[11px] leading-snug text-ink-muted">{scelto.nota}</div>}
+              {differenza && a !== null && b !== null && <div className="mt-1 flex items-center justify-between gap-4 border-t border-line pt-1"><span className="text-ink-muted">Differenza</span><b className="tabular-nums text-ink">{b - a > 0 ? "+" : ""}{fmt(b - a, formato)}{a ? ` (${b - a > 0 ? "+" : ""}${(((b - a) / a) * 100).toLocaleString("it-IT", { maximumFractionDigits: 1, useGrouping: "always" })}%)` : ""}</b></div>}
+              {scelto.nota && <div className="mt-1 max-w-[200px] text-xs leading-snug text-ink-muted">{scelto.nota}</div>}
             </div>
           )}
         </div>
         <div className="absolute bottom-0 right-1 flex h-5" style={{ left: 48 }} aria-hidden>{periodi.map((p, i) => <span key={p.chiave} className={`flex w-0 flex-1 justify-center overflow-visible whitespace-nowrap text-[11px] ${sel === i ? "font-semibold text-ink" : "text-ink-muted"}`}><span className="hidden sm:inline">{p.etichetta}</span><span className="sm:hidden">{p.stretta ?? p.etichetta}</span></span>)}</div>
       </div>
-      {!daZero && lo > 0 && <p className="mt-1 text-[11px] text-ink-muted">L&apos;asse non parte da zero: così la distanza tra le linee si vede meglio.</p>}
+      {!daZero && lo > 0 && <p className="mt-1 text-xs text-ink-muted">L&apos;asse non parte da zero.</p>}
     </figure>
   );
 }
@@ -471,7 +471,7 @@ export type RigaStriscia = {
  * confrontare una misura con l'altra. Chi non ha il dato non ha il punto.
  */
 export function StrisciaConfronto({ righe, scelto, descrizione, nomeRiferimento }: { righe: RigaStriscia[]; scelto: string; descrizione: string; nomeRiferimento?: string }) {
-  if (!righe.length) return <p className="text-sm text-ink-muted">Non ci sono ancora dati da disegnare.</p>;
+  if (!righe.length) return <p className="text-sm text-ink-muted">Qui manca il dato.</p>;
   return (
     <figure className="m-0" role="group" aria-label={descrizione}>
       <Legenda voci={[{ nome: scelto, colore: COLORI.blu, forma: "quadro" }, { nome: "le altre station", colore: COLORI.grigio, forma: "quadro" }, ...(nomeRiferimento ? [{ nome: nomeRiferimento, colore: "#10213a", forma: "segno" as const }] : [])]} />
@@ -495,7 +495,7 @@ export function StrisciaConfronto({ righe, scelto, descrizione, nomeRiferimento 
                 </span>
                 {con.length > 1 && amp > 0 && <span className="flex justify-between px-1 text-[11px] tabular-nums leading-none text-ink-faint"><span>{fmt(lo, r.formato)}</span><span>{fmt(hi, r.formato)}</span></span>}
               </span>
-              <span className="shrink-0 text-sm tabular-nums text-ink sm:w-[150px] sm:text-right">{mio ? <b className="font-semibold">{fmt(mio.valore, r.formato)}</b> : <span className="text-ink-faint">manca</span>}{r.dopo && <span className="ml-2 text-[11px] font-normal leading-tight text-ink-muted sm:ml-0 sm:block">{r.dopo}</span>}</span>
+              <span className="shrink-0 text-sm tabular-nums text-ink sm:w-[150px] sm:text-right">{mio ? <b className="font-semibold">{fmt(mio.valore, r.formato)}</b> : <span className="text-ink-faint">manca</span>}{r.dopo && <span className="ml-2 text-xs font-normal leading-tight text-ink-muted sm:ml-0 sm:block">{r.dopo}</span>}</span>
             </>
           );
           const cls = "flex flex-col gap-x-4 gap-y-1 rounded-control border-t border-line px-2 py-2.5 transition-colors first:border-t-0 hover:bg-surface-sunken sm:flex-row sm:items-center";

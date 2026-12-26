@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { segnaCaso } from "@/app/(app)/controlli/actions";
+import { erroreSalvando } from "@/lib/erroreClient";
 
 /**
  * Pulsante di un caso di controllo: "Segna gestito" (chiede una nota) oppure, se è già gestito, la nota e "Riapri".
@@ -16,7 +17,7 @@ export function SegnaCaso({ controllo, chiave, titolo, stato }: { controllo: str
   const vai = () => {
     const nota = gestito ? undefined : window.prompt("Cosa hai deciso? (per esempio: segnalato all'ufficio paghe, era dovuto, recuperato in busta)", "");
     if (!gestito && nota === null) return;
-    parti(async () => { try { setErrore(""); await segnaCaso({ controllo, chiave, titolo, stato: gestito ? "APERTO" : "GESTITO", nota: nota ?? undefined }); router.refresh(); } catch { setErrore("Non riuscito: riprova"); } });
+    parti(async () => { try { setErrore(""); await segnaCaso({ controllo, chiave, titolo, stato: gestito ? "APERTO" : "GESTITO", nota: nota ?? undefined }); router.refresh(); } catch (e) { setErrore(erroreSalvando(e)); } });
   };
   return (
     <span className="inline-flex flex-col items-start gap-1">

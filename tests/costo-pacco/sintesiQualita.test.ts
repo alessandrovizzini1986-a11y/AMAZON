@@ -6,17 +6,17 @@ import { controlliQualita, type Anomalia } from "@/lib/costo-pacco/qualita";
 
 const a = (codice: string, gravita: Anomalia["gravita"], valore?: number): Anomalia => ({ codice, gravita, dettaglio: "", valore });
 
-describe("Dati del portale: tornano?", () => {
-  it("sì solo senza errori né avvisi; i segnali da sapere non fanno un no", () => {
-    expect(rispostaDati([])).toEqual({ torna: true, frase: "Sì, i dati del portale tornano.", segnali: "", prima: 0 });
+describe("Dati di Amazon: manca qualcosa?", () => {
+  it("«no, tornano» solo senza errori né avvisi; i segnali da sapere non fanno un sì", () => {
+    expect(rispostaDati([])).toEqual({ torna: true, frase: "No, i dati di Amazon tornano.", segnali: "", prima: 0 });
     const r = rispostaDati([a("PACCHI_ROTTA_ANOMALI", "info"), a("PACCHI_ROTTA_ANOMALI", "info"), a("DRIVER_NON_COLLEGATI", "info", 11)]);
     expect(r.torna).toBe(true);
-    expect(r.segnali).toBe("Da sapere, ma non è un errore: 2 giorni con i pacchi a rotta lontani dal solito, 11 driver senza la persona collegata.");
+    expect(r.segnali).toBe("Da sapere, ma non è un errore: 2 giorni con i pacchi a rotta lontani dal solito, 11 autisti da collegare a una persona.");
   });
-  it("no: conta per tipo", () => {
+  it("sì, manca qualcosa: conta per tipo", () => {
     const r = rispostaDati([a("PACCHI_ROTTA_ANOMALI", "info"), a("GIORNO_MANCANTE", "avviso"), a("GIORNO_MANCANTE", "avviso"), a("CONSEGNATI_GT_SPEDITI", "errore")]);
     expect(r.torna).toBe(false);
-    expect(r.frase).toBe("No, qualcosa non torna: 2 giorni senza dati per una station, 1 giorno con più consegnati che spediti.");
+    expect(r.frase).toBe("Sì, qualcosa non torna: 2 giorni senza dati per una station, 1 giorno con più pacchi consegnati che affidati.");
     expect(r.segnali).toContain("1 giorno con i pacchi a rotta");
   });
   it("ogni codice dei controlli ha le sue parole", () => {
@@ -51,11 +51,11 @@ describe("Dati del portale: tornano?", () => {
   it("con una data la risposta è sulle ultime settimane, e i buchi vecchi si contano a parte", () => {
     const g = (data: string) => ({ codice: "GIORNO_MANCANTE", gravita: "avviso" as const, data, dettaglio: "" });
     const r = rispostaDati([g("2026-01-05"), g("2026-02-01")], "2026-11-25");
-    expect(r).toMatchObject({ torna: true, frase: "Sì, nelle ultime 4 settimane i dati del portale tornano.", prima: 2 });
-    expect(rispostaDati([g("2026-01-05"), g("2026-12-01")], "2026-11-25")).toMatchObject({ torna: false, frase: "No, nelle ultime 4 settimane qualcosa non torna: 1 giorno senza dati per una station.", prima: 1 });
+    expect(r).toMatchObject({ torna: true, frase: "No, nelle ultime 4 settimane i dati di Amazon tornano.", prima: 2 });
+    expect(rispostaDati([g("2026-01-05"), g("2026-12-01")], "2026-11-25")).toMatchObject({ torna: false, frase: "Sì, nelle ultime 4 settimane qualcosa non torna: 1 giorno senza dati per una station.", prima: 1 });
   });
 
-  it("un giorno senza dati di DVN5, DVN6 o DLZ3 non fa un «No»", () => {
+  it("un giorno senza dati di DVN5, DVN6 o DLZ3 non fa un «Sì»", () => {
     const g = (stazione: string) => ({ codice: "GIORNO_MANCANTE", gravita: "avviso" as const, stazione, data: "2026-12-01", dettaglio: "" });
     expect(rispostaDati([g("DVN5"), g("DLZ3"), g("DVN5")], "2026-11-25")).toMatchObject({ torna: true, segnali: "DLZ3 e DVN5 non hanno dati tutti i giorni: lavorano solo in certi periodi." });
     expect(rispostaDati([g("DVN1")], "2026-11-25").torna).toBe(false);

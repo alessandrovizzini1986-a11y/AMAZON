@@ -18,27 +18,27 @@ describe("payroll: un caricamento solo salva Amazon e GLS", () => {
   const tutti: PartiPayroll = { amazon, gls };
   it("i due totali restano separati, nell'anteprima e nell'esito: la somma non si scrive mai", () => {
     const righe = righePayroll(tutti);
-    expect(righe.map((r) => r.frase)).toEqual(["Amazon (CDC 5569): 1.234,50 €, 80 dipendenti.", "GLS (CDC 5565): 99,90 €, 1 dipendente."]);
-    expect(esitoPayroll(tutti, "2031-03")).toBe("Costi del personale 03/2031: Amazon e GLS salvati. Amazon 1.234,50 €, GLS 99,90 €.");
+    expect(righe.map((r) => r.frase)).toEqual(["Amazon: 1.234,50 €, 80 dipendenti.", "GLS: 99,90 €, 1 dipendente."]);
+    expect(esitoPayroll(tutti, "2031-03")).toBe("Paghe di marzo 2031 salvate ✓ Amazon 1.234,50 €, GLS 99,90 €.");
     for (const x of [...righe.map((r) => r.frase), esitoPayroll(tutti, "2031-03"), bottonePayroll(tutti, "2031-03")]) expect(x).not.toContain("1.334,40");
   });
   it("il pulsante dice che cosa salva e per quale mese di paga", () => {
-    expect(bottonePayroll(tutti, "2031-03")).toBe("Salva Costi del personale 03/2031, Amazon e GLS");
+    expect(bottonePayroll(tutti, "2031-03")).toBe("Salva le paghe di marzo 2031, Amazon e GLS");
     expect(bottonePayroll({ amazon, gls: niente }, "2031-03")).toMatch(/solo Amazon$/);
     expect(bottonePayroll({ amazon: niente, gls }, "2031-03")).toMatch(/solo GLS$/);
-    expect(bottonePayroll(tutti, "")).toBe("Salva Costi del personale, Amazon e GLS");
+    expect(bottonePayroll(tutti, "")).toBe("Salva le paghe, Amazon e GLS");
   });
   it("una parte che nel file non c'è si dice, prima e dopo, e il mese salvato non si tocca", () => {
-    expect(righePayroll({ amazon, gls: niente })[1].frase).toBe("GLS (CDC 5565): nel file non c'è nessuna riga. Quello che il sito ha già resta com'è.");
-    expect(esitoPayroll({ amazon, gls: niente }, "2031-03")).toMatch(/Amazon salvato.*nessuna riga di GLS: quella parte resta com'era/);
-    expect(esitoPayroll({ amazon: niente, gls }, "2031-03")).toMatch(/GLS salvato.*nessuna riga di Amazon/);
+    expect(righePayroll({ amazon, gls: niente })[1].frase).toBe("GLS: nel file non c'è nessuna riga. Quello che il sito ha già resta com'è.");
+    expect(esitoPayroll({ amazon, gls: niente }, "2031-03")).toMatch(/Amazon: salvate.*nessuna riga di GLS: quella parte resta com'era/);
+    expect(esitoPayroll({ amazon: niente, gls }, "2031-03")).toMatch(/GLS: salvate.*nessuna riga di Amazon/);
     const c = leggi("src/app/(app)/costi/consuntivo/ConsuntivoClient.tsx");
     expect(c).toMatch(/if \(x\.amazon\.righe\) \{/); // Amazon: niente righe, niente cancellazione
     expect(c).toMatch(/for \(let i = 0; i < gls\.length; i \+= 4000\)[^\n]*salvaPayrollGls\(\{ mese: m,/); // GLS: zero righe = nessuna chiamata, e il mese è quello dell'anteprima
   });
   it("se GLS non si salva si legge che cosa è già entrato", () => {
-    expect(parteGlsNonSalvata("2031-03", true, "connessione persa.")).toBe("La parte Amazon di 03/2031 è salvata, quella GLS no: connessione persa. Per quel mese il payroll di GLS adesso può essere vuoto o a metà: non usare «Costo del personale GLS» finché non è salvato. Premi di nuovo il pulsante: riscrive tutto da capo, senza doppioni.");
-    expect(parteGlsNonSalvata("2031-03", false, "x")).toMatch(/^La parte GLS di 03\/2031 non è salvata: x\./);
+    expect(parteGlsNonSalvata("2031-03", true, "connessione persa.")).toBe("Le paghe Amazon di marzo 2031 sono salvate, quelle di GLS forse no: connessione persa. Quelle di GLS adesso possono essere vuote o a metà. Premi di nuovo il pulsante: riscrive tutto da capo, senza doppioni.");
+    expect(parteGlsNonSalvata("2031-03", false, "x")).toMatch(/^Le paghe GLS di marzo 2031 forse non sono salvate: x\./);
   });
   it("il titolo della zona non cambia, e nessuno chiede più di ricaricare il file in Costi GLS", () => {
     const c = leggi("src/app/(app)/costi/consuntivo/ConsuntivoClient.tsx");
@@ -148,7 +148,7 @@ describe("chi timbra a GLS: un controllo solo, nella Verifica", () => {
   it("chi non può aprire Consuntivo non trova il collegamento: il payroll lo trascina in Costi GLS", () => {
     const costi = leggi("src/app/(app)/costi/gls/GlsClient.tsx");
     expect(leggi("src/app/(app)/costi/gls/page.tsx")).toContain('const puoConsuntivo = puoAprire(user, "/costi/consuntivo")');
-    expect(costi).toMatch(/p\.puoConsuntivo \? <>si carica in <Link/);
+    expect(costi).toMatch(/p\.puoConsuntivo \? <>Si caricano in <Link/);
     expect(costi.match(/\/costi\/consuntivo/g)).toHaveLength(1);
   });
 });

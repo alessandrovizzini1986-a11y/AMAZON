@@ -65,7 +65,7 @@ export async function calcolaStorico(n: number, oggi: string): Promise<DatiStori
   const nd = ultimo("ND"), sd = ultimo("SD");
   return {
     oggi, settimanaCorrente: inizioSettimana(oggi), punti, reale: realeMap, precisione: prec, flotta,
-    versioneInUso: { nd: nd ? `wk ${numeroSettimana(nd.versione)} · ${nd.nome}` : null, sd: sd ? `wk ${numeroSettimana(sd.versione)} · ${sd.nome}` : null },
+    versioneInUso: { nd: nd ? `sett. ${numeroSettimana(nd.versione)} · ${nd.nome}` : null, sd: sd ? `sett. ${numeroSettimana(sd.versione)} · ${sd.nome}` : null },
     stations: [...new Set(punti.map((p) => p.station))].sort(),
     daOggi: Object.fromEntries(ultimaVersione(punti).filter((p) => p.piccoDaOggi !== undefined).map((p) => [p.station, p.piccoDaOggi!])),
     servono: servonoAdesso(vers, righeFc, oggi),

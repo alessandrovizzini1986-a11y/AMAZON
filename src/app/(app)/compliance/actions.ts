@@ -20,22 +20,32 @@ async function cambia(id: string, dati: Record<string, unknown>, nuovo: Stato, u
   await db.complianceRiga.update({ where: { id }, data: { ...dati, stato: nuovo, aggiornatoDa: utente.name, ...(r.stato !== nuovo ? { storico: { create: { statoPrecedente: r.stato, statoNuovo: nuovo, utente: utente.name, origine, nota: nota ?? null } } } : {}) } });
 }
 
+/** Un «no» con la sua ragione. Le azioni chiamate dalle pagine lo danno come risposta (`{ errore }`): lanciato, sul sito pubblicato il testo si perde. */
+class Rifiuto extends Error {}
+const conRagione = async (f: () => Promise<void>): Promise<{ errore: string } | void> => { try { await f(); } catch (e) { if (e instanceof Rifiuto) return { errore: e.message }; throw e; } };
+
+/** Per le pagine. L'assistente usa `spunta` e `cambiaStato`, che lanciano l'errore. */
+export async function spuntaRiga(id: string, nomeFile: string) { return conRagione(() => spunta(id, nomeFile)); }
+export async function cambiaStatoRiga(id: string, stato: string, motivo: string, nota: string) { return conRagione(() => cambiaStato(id, stato, motivo, nota)); }
+
 /** "Caricato sul portale": la può mettere chiunque veda il registro. Registra chi e quando. */
 export async function spunta(id: string, nomeFile: string) {
   const user = await requireUser();
   assertCan(user, "compliance.view");
   const r = await db.complianceRiga.findUniqueOrThrow({ where: { id }, select: { stato: true } });
-  if (!puoSpuntare(r.stato)) throw new Error("Questa riga è già caricata o chiusa");
+  if (!puoSpuntare(r.stato)) throw new Rifiuto("Questo documento è già segnato come caricato. Ricarica la pagina.");
   await cambia(id, { caricatoDaId: user.id, caricatoDa: user.name, caricatoIl: new Date(), nomeFileCaricato: z.string().max(200).parse(nomeFile).trim() || null, motivoRifiuto: null }, "CARICATO", user);
   fatto();
 }
 
 /** Toglie la spunta: chi l'ha messa, oppure l'admin. La riga torna a "Ricevuto" (il documento c'è, va ricaricato). */
-export async function togliSpunta(id: string) {
+export async function togliSpunta(id: string) { return conRagione(() => togli(id)); }
+
+async function togli(id: string) {
   const user = await requireUser();
   assertCan(user, "compliance.view");
   const r = await db.complianceRiga.findUniqueOrThrow({ where: { id }, select: { stato: true, caricatoDaId: true } });
-  if (!puoTogliereSpunta(r, { id: user.id, admin: can(user, "compliance.manage") })) throw new Error("Puoi togliere solo la spunta che hai messo tu");
+  if (!puoTogliereSpunta(r, { id: user.id, admin: can(user, "compliance.manage") })) throw new Rifiuto("La spunta la può togliere solo chi l'ha messa, o chi gestisce il registro.");
   await cambia(id, { caricatoDaId: null, caricatoDa: null, caricatoIl: null, nomeFileCaricato: null }, "RICEVUTO", user, "manuale", "spunta tolta");
   fatto();
 }
@@ -44,7 +54,7 @@ export async function cambiaStato(id: string, stato: string, motivo: string, not
   const user = await requireUser();
   assertCan(user, "compliance.manage");
   const s = z.enum(STATI as [Stato, ...Stato[]]).parse(stato), oggi = new Date();
-  if (s === "RESPINTO" && !motivo.trim()) throw new Error("Per segnare Respinto serve il motivo");
+  if (s === "RESPINTO" && !motivo.trim()) throw new Rifiuto("Per segnarlo respinto scrivi il motivo che dà il portale.");
   await cambia(id, {
     motivoRifiuto: s === "RESPINTO" ? motivo.trim().slice(0, 300) : null, note: nota.trim().slice(0, 500) || null,
     ...(s === "RICHIESTO" ? { dataRichiesta: oggi } : {}), ...(s === "RICEVUTO" ? { dataRicezione: oggi } : {}), ...(s === "VALIDATO" ? { dataValidazione: oggi } : {}),
@@ -86,20 +96,20 @@ export async function anteprimaImport(testo: string): Promise<{ diff: Differenza
   const user = await requireUser();
   assertCan(user, "compliance.manage");
   let json: unknown;
-  try { json = JSON.parse(testo); } catch { return { errore: "Il testo incollato non è un JSON valido" }; }
+  try { json = JSON.parse(testo); } catch { return { errore: "Il testo incollato non è quello letto dal portale. Copialo di nuovo, tutto intero." }; }
   const p = schemaImport.safeParse(json);
-  if (!p.success) return { errore: `Formato non riconosciuto: ${p.error.issues.slice(0, 3).map((i) => `${i.path.join(".")} ${i.message}`).join("; ")}` };
+  if (!p.success) return { errore: `Il testo del portale è fatto in un modo che non conosco. Mandalo a chi segue il sito: ${p.error.issues.slice(0, 3).map((i) => `${i.path.join(".")} ${i.message}`).join("; ")}` };
   const reg = (await righe()).map((r) => ({ id: r.id, entita: r.entita, area: r.area, anno: r.anno, mese: r.mese, folder: r.folder, stato: r.stato, scadenzaPortale: r.scadenzaPortale }));
   const template = await db.complianceTemplate.findMany({ select: { id: true, entita: true, area: true, folder: true, regolaScadenza: true, usato: true } });
   return { ...differenze(p.data.righe, reg), ...mancanti(p.data.righe, reg, template), lettoIl: p.data.letto_il };
 }
 
 /** Applica l'import dopo la conferma: ricalcola le differenze sul registro di adesso. Non tocca chi ha caricato e quando. */
-export async function applicaImport(testo: string, creaMancanti = false): Promise<{ applicate: number; create: number }> {
+export async function applicaImport(testo: string, creaMancanti = false): Promise<{ applicate: number; create: number } | { errore: string }> {
   const user = await requireUser();
   assertCan(user, "compliance.manage");
   const a = await anteprimaImport(testo);
-  if ("errore" in a) throw new Error(a.errore);
+  if ("errore" in a) return a;
   let n = 0;
   for (const d of a.diff) {
     if (!d.statoDopo && !d.scadenzaDopo) continue;

@@ -4,13 +4,10 @@ import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { etichetteColonne } from "@/domain/tabelleMobile";
 import { coppieTotale, eTotale, righeDiTotale, totaleNascosto, versoIlTotale } from "@/domain/totaleVisibile";
+import { testoCella } from "./testoCella";
 
-/** Testo di una cella senza la "i" delle spiegazioni, le frecce dell'ordinamento e le percentuali piccole (come TabelleMobile). */
-const testo = (el: Element) => {
-  const c = el.cloneNode(true) as Element;
-  c.querySelectorAll('[role="tooltip"], [role="button"], button > svg, .sr-only, [data-quota]').forEach((x) => x.remove());
-  return (c.textContent ?? "").replace(/[↑↓▲▼⇅]/g, "").replace(/\s+/g, " ").trim();
-};
+/** Il testo di una cella che si vede davvero, senza le percentuali piccole. */
+const testo = (el: Element) => testoCella(el, "[data-quota]");
 
 /** Le righe di totale di una tabella: tutte quelle del tfoot (Amazon e GLS sono due), altrimenti l'ultima del tbody se comincia con «Totale». */
 function righeTotale(t: HTMLTableElement): HTMLTableRowElement[] {

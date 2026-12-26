@@ -6,12 +6,12 @@ import { NIENTE_NEI_CONTROLLI_FATTI, possonoEsserePiu, sonoSenzaDato } from "@/d
  */
 export type PezzoFrase = { testo: string; href?: string; urgente?: boolean };
 
-const n = (x: number) => x.toLocaleString("it-IT");
+const n = (x: number) => x.toLocaleString("it-IT", { useGrouping: "always" });
 const conta = (x: number, uno: string, piu: string) => (x === 1 ? uno : `${n(x)} ${piu}`);
 /** La riga chiusa di «Tutte le sezioni»: quante pagine ci sono dentro. Non sono tutte quelle che si possono aprire: le pagine fuori dal menu si trovano con la ricerca. */
 export const riassuntoSezioni = (gruppi: { items: unknown[] }[]) => {
   const pagine = gruppi.reduce((a, g) => a + g.items.length, 0);
-  return `${conta(pagine, "Una pagina", "pagine")} in ${conta(gruppi.length, "un gruppo", "gruppi")}, con una riga che dice a cosa serve ognuna.`;
+  return `${conta(pagine, "Una pagina", "pagine")} in ${conta(gruppi.length, "un gruppo", "gruppi")}.`;
 };
 
 export function rispostaDaFare(x: {

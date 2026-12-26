@@ -45,11 +45,11 @@ export function righeNonAttribuite(contabilita: NonAttribuito[] | null, conti: P
 
 /** «Non attribuito», chiusa: i costi Amazon senza station del mese e dell'anno. Un mese senza righe non è «zero», e senza la contabilità (`letta` false) il totale non si sa. */
 export function riassuntoNonAttribuito(righe: { mese: string; importo: number | null }[], mese: string, letta = true): string {
-  if (!letta) return "Quanto valgono in tutto non lo so dire: in questo momento la contabilità non si legge. Ricarica la pagina.";
+  if (!letta) return "Non so quanto valgono in tutto: non riesco a leggere la contabilità adesso. Ricarica la pagina.";
   const delMese = righe.filter((x) => x.mese === mese), qui = delMese.length ? { importo: delMese.reduce((s, x) => s + (x.importo ?? 0), 0) } : null, anno = mese.slice(0, 4), tot = righe.reduce((s, x) => s + (x.importo ?? 0), 0);
   const segno = (x: number) => `${x < 0 ? "−" : ""}${eur(x)}`;
-  return `${qui ? `${segno(qui.importo)} ${aMese(mese)}` : `Nessuna riga ${aMese(mese)}`}, ${segno(tot)} in tutto il ${anno}: fuori dai conti delle station e dal totale Amazon.`;
+  return `${qui ? `${segno(qui.importo)} ${aMese(mese)}` : `Nessuna riga ${aMese(mese)}`}, ${segno(tot)} in tutto il ${anno}. Non sono nei conti delle station né nel totale Amazon.`;
 }
 
 /** Tra le stime di una riga ce n'è almeno una che sparisce caricando il file della contabilità (parcheggi e incentivi no). */
-export const stimaDaContabilita = (stime: string[]) => stime.some((s) => /^(personale|mezzi|altri costi|ricavi \(fattura open book)/.test(s));
+export const stimaDaContabilita = (stime: string[]) => stime.some((s) => /^(personale|mezzi|altri costi|ricavi \(fattura GLS)/.test(s));

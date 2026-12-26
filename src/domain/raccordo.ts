@@ -33,13 +33,13 @@ export const voceMancante = (v: Pick<Voce, "pagina" | "href" | "etichetta" | "re
 /** Quanti totali non si sono potuti confrontare: finché ce n'è uno non si può dire che tornano tutti. */
 export const confrontiMancanti = (blocchi: Blocco[]) => blocchi.reduce((a, b) => a + b.voci.filter((v) => !v.riferimento && !v.aParte && residuo(v, riferimentoDi(b)) === null).length, 0);
 
-const segno = (n: number) => (n >= 0 ? `+ ${n.toLocaleString("it-IT")}` : `− ${(-n).toLocaleString("it-IT")}`);
+const segno = (n: number) => (n >= 0 ? `+ ${n.toLocaleString("it-IT", { useGrouping: "always" })}` : `− ${(-n).toLocaleString("it-IT", { useGrouping: "always" })}`);
 
 /** La riga di raccordo leggibile: «393 = 388 in forza oggi + 5 usciti dopo − 3 …». */
 export function fraseRaccordo(v: Voce, rif: Voce): string {
   const pezzi = v.pezzi.filter((p) => p.valore !== 0);
   const r = residuo(v, rif);
-  return [`${(v.valore ?? 0).toLocaleString("it-IT")} = ${(rif.valore ?? 0).toLocaleString("it-IT")} ${rif.etichetta}`,
+  return [`${(v.valore ?? 0).toLocaleString("it-IT", { useGrouping: "always" })} = ${(rif.valore ?? 0).toLocaleString("it-IT", { useGrouping: "always" })} ${rif.etichetta}`,
     ...pezzi.map((p) => `${segno(p.valore)} ${p.testo}`),
     ...(r ? [`${segno(r)} non spiegati`] : [])].join(" ");
 }
@@ -55,7 +55,7 @@ export function eccezioni(blocchi: Blocco[]): RigaEccezione[] {
       for (const p of v.pezzi) if (p.eccezione && p.valore !== 0) out.push({ blocco: b.titolo, voce: `${v.pagina}: ${v.etichetta}`, testo: p.testo, quanti: Math.abs(p.valore), nomi: p.nomi ?? [], ...p.eccezione });
       const r = residuo(v, rif);
       if (r) out.push({ blocco: b.titolo, voce: `${v.pagina}: ${v.etichetta}`, testo: "differenza che i dati non spiegano", quanti: Math.abs(r), nomi: [],
-        causa: "La pagina conta con una regola che il raccordo non conosce, oppure i dati sono cambiati tra una lettura e l'altra.", azione: "Riapri la pagina: se la differenza resta, va aggiunta al raccordo la regola mancante.", href: v.href, impatto: "Il totale della pagina non torna con il riferimento." });
+        causa: "La pagina conta con una regola che questo confronto non conosce, oppure i dati sono cambiati tra una lettura e l'altra.", azione: "Riapri la pagina: se la differenza resta, va aggiunta al raccordo la regola mancante.", href: v.href, impatto: "Il totale della pagina non torna con il riferimento." });
     }
   }
   return out;

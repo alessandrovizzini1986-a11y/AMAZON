@@ -252,7 +252,7 @@ describe("la frase in testa", () => {
   it("niente da guardare in tutto il mese: «Non so dirlo» con il motivo, mai zero", () => {
     expect(fraseSoste({ ...base, giorni: [] })).toBe("Non so dirlo: manca il log di GLS di marzo 2031, e senza non so chi guidava.");
     expect(fraseSoste({ ...base, giorni: [giorno({ viste: 0, daGuardare: 0, conCasa: 0 })] })).toContain("il GPS non ne ha vista nessuna");
-    expect(fraseSoste({ ...base, giorni: [giorno({ note: 0, ignoti: 0, daGuardare: 0, conCasa: 0 })] })).toContain("non è ancora stato collegato alle persone");
+    expect(fraseSoste({ ...base, giorni: [giorno({ note: 0, ignoti: 0, daGuardare: 0, conCasa: 0 })] })).toContain("ma non so ancora chi guidava");
     expect(fraseSoste({ ...base, giorni: [giorno({ daGuardare: 0, conCasa: 0 })] })).toContain("non so chi guidava, o non so dove abita");
   });
   it("un mese passato si riassume; le case tolte dopo l'uscita di una persona non cancellano quello che si era trovato", () => {

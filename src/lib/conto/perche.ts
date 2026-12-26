@@ -34,7 +34,7 @@ export async function percheMargine(conti: ContoMese[], mese: string, nomi: Reco
     if (incompleto !== undefined) { out.push({ ds: d.chiave, stima: false, spiegazione: null, motivo: !p ? "manca il mese prima" : `${incompleto === d ? "questo mese" : "il mese prima"} non è completo${incompleto?.completezza?.mancanti.length ? ` (manca: ${incompleto.completezza.mancanti.join(", ")})` : " (fatture non ancora tutte)"}` }); continue; }
     const conto = (r: typeof d, m: string) => ({ ricavi: r.ricavi.valore ?? 0, costi: Object.fromEntries(VOCI_COSTO.map((v) => [v, r.costi[v].valore ?? 0])), rotte: rotte.get(`${r.chiave}|${m}`) ?? 0 });
     const s = spiegaMargine(d.chiave, conto(p!, prima), conto(d, mese), nomi);
-    out.push({ ds: d.chiave, stima: d.completezza?.stato === "stima" || p!.completezza?.stato === "stima", spiegazione: s, motivo: s ? null : "senza rotte fatturate in uno dei due mesi" });
+    out.push({ ds: d.chiave, stima: d.completezza?.stato === "stima" || p!.completezza?.stato === "stima", spiegazione: s, motivo: s ? null : "in uno dei due mesi non ci sono rotte in fattura" });
   }
   return out.sort((a, b) => Math.abs(b.spiegazione?.delta ?? 0) - Math.abs(a.spiegazione?.delta ?? 0));
 }

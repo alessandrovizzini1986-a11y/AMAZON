@@ -16,7 +16,7 @@ export const maiuscola = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const gg = (d: string) => Number(d.slice(8, 10));
 const alGiorno = (d: string) => (gg(d) === 8 || gg(d) === 11 ? `all'${giorno(d)}` : `al ${giorno(d)}`);
 export const tra = (a: string, b: string) => (a.slice(0, 7) === b.slice(0, 7) ? `${gg(a)}–${gg(b)} ${nomeMese(a)}` : `${giorno(a)} – ${giorno(b)}`);
-export const num = (x: number | null | undefined, d = 0) => (x === null || x === undefined ? "—" : x.toLocaleString("it-IT", { minimumFractionDigits: 0, maximumFractionDigits: d, useGrouping: true }));
+export const num = (x: number | null | undefined, d = 0) => (x === null || x === undefined ? "—" : x.toLocaleString("it-IT", { minimumFractionDigits: 0, maximumFractionDigits: d, useGrouping: "always" }));
 /** 1.121.898 → «1 milione e 122 mila euro», come si dice a voce. */
 export function euroVoce(x: number): string {
   const k = Math.round(x / 1000);
@@ -87,14 +87,14 @@ export function riga(p: PeriodoAmazon): Pezzo[] {
 }
 
 export function fraseFurgoni(f: Omit<FurgoniDs, "ds" | "peggio">, per: readonly FurgoniDs[], ds: string | null, conRiconsegne: boolean, nonLetto = false): Pezzo[] {
-  if (nonLetto && (f.ho === null || f.servono === null)) return ["Adesso non riesco a leggere i furgoni o il forecast: ricarica la pagina tra un minuto."];
-  if (f.ho === null || f.servono === null) return ["Non te lo so dire: mi manca ", forte(f.ho === null ? "il numero dei furgoni" : "il forecast del giorno più pieno"), "."];
+  if (nonLetto && (f.ho === null || f.servono === null)) return ["Adesso non riesco a leggere i furgoni o le rotte previste: ricarica la pagina tra un minuto."];
+  if (f.ho === null || f.servono === null) return ["Non te lo so dire: mi manca ", forte(f.ho === null ? "il numero dei furgoni" : "quante rotte prevede Amazon"), "."];
   const ok = f.avanza! >= 0;
   const testa: Pezzo[] = [forte(ok ? "Oggi sì. " : "No. "), `${ds ? `A ${ds}, nel` : "Nel"} giorno più pieno delle prossime tre settimane ne servono `, forte(num(f.servono)), " e ne abbiamo ", forte(num(f.ho)), ": ", f.avanza === 0 ? "giusti." : { t: `${num(Math.abs(f.avanza!))} in ${ok ? "più" : "meno"}`, tono: ok ? "su" : "giu" }, f.avanza === 0 ? "" : "."];
-  if (!conRiconsegne) return [...testa, " Non riesco a leggere le riconsegne: quanti ne restano dopo non lo so dire."];
+  if (!conRiconsegne) return [...testa, " Non riesco a leggere le restituzioni in programma: quanti ne restano dopo non lo so dire."];
   if (!f.daRestituire && !f.senzaEsito && !f.arrivi && !f.spostati) return testa;
   const giu = ds ? [] : per.filter((x) => (x.avanzaDopo ?? 0) < 0);
-  return [...testa, " Finite le riconsegne in programma ne restano ", forte(num(f.dopo)), ": ", f.avanzaDopo === 0 ? "giusti" : { t: `${num(Math.abs(f.avanzaDopo!))} in ${f.avanzaDopo! > 0 ? "più" : "meno"}`, tono: f.avanzaDopo! > 0 ? "su" : "giu" },
+  return [...testa, " Finite le restituzioni in programma ne restano ", forte(num(f.dopo)), ": ", f.avanzaDopo === 0 ? "giusti" : { t: `${num(Math.abs(f.avanzaDopo!))} in ${f.avanzaDopo! > 0 ? "più" : "meno"}`, tono: f.avanzaDopo! > 0 ? "su" : "giu" },
     giu.length ? `. Ma ne mancano ${elenco(giu.map((x) => `${num(-x.avanzaDopo!)} a ${x.ds}`))}.` : "."];
 }
 

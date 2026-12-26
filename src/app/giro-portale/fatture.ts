@@ -39,7 +39,7 @@ export async function giroFatture(leggi: (r: Richiesta) => Promise<Risposta>, lo
   const corpo = reg.body as unknown;
   const elencoRegioni = (Array.isArray(corpo) ? corpo : ((corpo as { regions?: unknown[] })?.regions ?? [])) as Record<string, unknown>[];
   const regioni = [...new Set(elencoRegioni.map((r) => String(r.regionID ?? r.regionId ?? "")).filter(Boolean))];
-  if (reg.status !== 200 || !regioni.length) { log(`Fatture: il portale non ha dato l'elenco delle regioni (${reg.errore ?? reg.status}). Si riprova al prossimo giro.`, "errore"); return { ...esito, errori: 1 }; }
+  if (reg.status !== 200 || !regioni.length) { log("Fatture: Amazon non mi dà l'elenco. Le guarda il prossimo giro.", "errore"); return { ...esito, errori: 1 }; }
   conta(regioni.length * COMBINAZIONI.length);
   const blocchi: { approvalStatus: string; status: string; rows: Record<string, unknown>[] }[] = [];
   for (const r of regioni) for (const [approvalStatus, status] of COMBINAZIONI) {
@@ -51,7 +51,7 @@ export async function giroFatture(leggi: (r: Richiesta) => Promise<Risposta>, lo
   const elenco = elencoDaRighe(blocchi);
   const scelta = await fattureDaPrendere({ elenco });
   esito.inRevisione = scelta.inRevisione.length; esito.rimandate = scelta.rimandate;
-  log(`Fatture sul portale: ${elenco.length}, già nel sito ${scelta.giaNelSito}, nuove da scaricare ${scelta.scarica.length}${scelta.rimandate ? ` (+${scelta.rimandate} al prossimo giro)` : ""}${scelta.inRevisione.length ? `, in revisione da Amazon ${scelta.inRevisione.length} (non si importano)` : ""}.`, "info");
+  log(`Fatture sul portale: ${elenco.length}, già nel sito ${scelta.giaNelSito}, nuove ${scelta.scarica.length}${scelta.rimandate ? ` (altre ${scelta.rimandate} al prossimo giro)` : ""}${scelta.inRevisione.length ? `, ancora in revisione ${scelta.inRevisione.length} (si prendono quando sono definitive)` : ""}.`, "info");
   if (!scelta.scarica.length) return esito;
   conta(scelta.scarica.length);
 
@@ -59,7 +59,7 @@ export async function giroFatture(leggi: (r: Richiesta) => Promise<Risposta>, lo
   for (const f of scelta.scarica) {
     const x = await leggi(FATTURE.pdf(f.draftInvoiceNumber));
     if (x.blocco) { esito.fermato = x.blocco; break; }
-    if (!x.pdf) { esito.errori++; log(`Fattura ${f.numero}: PDF non scaricato (${x.errore ?? x.status})`, "errore"); continue; }
+    if (!x.pdf) { esito.errori++; log(`Fattura ${f.numero}: il PDF non si è scaricato`, "errore"); continue; }
     const nome = `${f.ds}-${f.numero}.pdf`;
     if (archivia) await archiviaPdf(x.pdf, nome);
     try {
@@ -71,7 +71,7 @@ export async function giroFatture(leggi: (r: Richiesta) => Promise<Risposta>, lo
       lette.push(fatturaDaRegistrare(numero, fattura, nome, await sha256(x.pdf), righe));
       log(`Fattura ${numero} · ${fattura.ds}: ${righe.length} righe`, "ok");
     } catch {
-      esito.errori++; log(`Fattura ${f.numero}: PDF illeggibile. Caricala a mano in Fatture → Importa.`, "errore");
+      esito.errori++; log(`Fattura ${f.numero}: il PDF non si legge. Caricala a mano in Fatture → Importa.`, "errore");
     }
   }
   for (const l of lottiFatture(lette)) esito.nuove += (await registraFattureGiro({ fatture: l })).registrate;

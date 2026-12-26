@@ -1,7 +1,7 @@
 import type { Vista } from "@/domain/personale/analisi";
 import { MESI_NOMI } from "@/lib/mesi";
 
-/** Quante frasi del riepilogo stanno in testa alla pagina: le altre sono nella scheda «Dove intervenire». */
+/** Quante frasi del riepilogo stanno in testa alla pagina: le altre sono nella scheda «Da dove cominciare». */
 export const FRASI_IN_TESTA = 3;
 
 const nome = (m: string) => MESI_NOMI[Number(m.slice(5, 7)) - 1].toLowerCase();

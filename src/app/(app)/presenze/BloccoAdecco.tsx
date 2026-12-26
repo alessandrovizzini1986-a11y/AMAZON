@@ -9,8 +9,9 @@ import { Guida } from "@/components/Guida";
 import { Esplodi } from "@/components/Esplodi";
 import { caricaOreAdecco } from "./mogAction";
 import { diversi as diversiValori, quante, sommaDi } from "@/domain/righeTotale";
+import { meseScritto } from "@/lib/mesi";
 
-const h = (x: number) => x.toLocaleString("it-IT", { maximumFractionDigits: 2 });
+const h = (x: number) => x.toLocaleString("it-IT", { maximumFractionDigits: 2, useGrouping: "always" });
 const it = (s: string) => s.split("-").reverse().join("/");
 const TIPI: TipoGiorno[] = ["PAGATO_NON_LAVORATO", "LAVORATO_NON_PAGATO", "ORE_DIVERSE", "EXTRA_DIVERSO"];
 const TONO: Record<TipoGiorno, string> = { PAGATO_NON_LAVORATO: "badge-danger", LAVORATO_NON_PAGATO: "badge-warn", ORE_DIVERSE: "badge-warn", EXTRA_DIVERSO: "badge-info" };
@@ -27,29 +28,29 @@ export function BloccoAdecco({ mese, tracking }: { mese: string; tracking: Track
   useEffect(() => { let vivo = true; caricaOreAdecco(mese, stations).then((d) => { if (vivo) setAdecco(d); }).catch(() => { if (vivo) setErrore(true); }); return () => { vivo = false; }; }, [mese, stations]);
   const [anno, mm] = mese.split("-").map(Number);
   const diversi = useMemo<GiornoDiverso[]>(() => (adecco?.length ? tracking.flatMap((t) => { try { return confrontaGiorni(leggiLavoratori(t.sheets, anno, mm).lavoratori, adecco, mese, t.station); } catch { return []; } }) : []), [adecco, tracking, mese, anno, mm]);
-  const guida = <Guida cosa={"Giorno per giorno, i somministrati per cui le ore che Adecco paga non tornano con il tracking della station: giorni pagati senza ore nel tracking, giorni lavorati che Adecco non paga, ore diverse."} da={"il Report ore lavorate di Adecco (caricato in Costo del personale Amazon → Consuntivo) e il tracking STD del mese appena letto qui sopra"} come={"Persone abbinate per codice fiscale, poi per nome. Ore lavorate Adecco = Stipendio (nelle domeniche e nei festivi lavorati, la Maggiorazione al 50%); tracking = Standard: le ore di Accordo le paga l'azienda a parte, non Adecco, quindi non si confrontano e sono in una colonna a parte. Differenze sotto mezz'ora al giorno non contano. Ferie, malattia e permessi non fanno scattare il \"pagato non lavorato\": Adecco li paga a parte."} perche={"Per accorgersi subito se paghiamo giorni non lavorati (da contestare ad Adecco) o se manca il pagamento di giorni lavorati (il lavoratore reclamerà)."} />;
-  const titolo = <h2 className="text-[19px] font-semibold">Ore pagate da Adecco contro il tracking STD{guida}</h2>;
-  if (errore) return <section className="card p-4 text-sm">{titolo}<p className="text-warn">Non sono riuscito a leggere le ore Adecco. Riprova più tardi.</p></section>;
-  if (!adecco) return <section className="card p-4 text-sm">{titolo}<p className="text-ink-muted">Leggo le ore Adecco…</p></section>;
-  if (!adecco.length) return <section className="card p-4 text-sm">{titolo}<p className="text-ink-muted">Il Report ore lavorate di Adecco di {it(mese).slice(3)} non è ancora caricato: trascinalo in <Link className="underline" href="/costi/consuntivo">Costo del personale Amazon → Consuntivo</Link>.</p></section>;
+  const guida = <Guida cosa="I giorni in cui le ore pagate da Adecco non sono quelle del tracking dei somministrati." da="Il Report ore lavorate di Adecco, caricato in Costo del personale Amazon → Consuntivo, e il tracking appena letto." come="Le ore di Accordo le paga l'azienda, non Adecco: non si confrontano e hanno una colonna a parte. Sotto mezz'ora al giorno non conta. Ferie, malattia e permessi Adecco li paga a parte: non sono «pagati e non lavorati»." perche="Per contestare ad Adecco i giorni pagati e non lavorati, e accorgersi di quelli lavorati e non pagati." />;
+  const titolo = <h2 className="text-[19px] font-semibold">Ore pagate da Adecco e tracking dei somministrati{guida}</h2>;
+  if (errore) return <section className="card p-4 text-sm">{titolo}<p className="text-warn">Non riesco a leggere le ore di Adecco. Ricarica la pagina.</p></section>;
+  if (!adecco) return <section className="card p-4 text-sm">{titolo}<p className="text-ink-muted">Leggo le ore di Adecco…</p></section>;
+  if (!adecco.length) return <section className="card p-4 text-sm">{titolo}<p className="text-ink-muted">Manca il Report ore lavorate di Adecco di {meseScritto(mese)}: caricalo in <Link className="underline" href="/costi/consuntivo">Costo del personale Amazon → Consuntivo</Link>.</p></section>;
   const visti = tipo ? diversi.filter((d) => d.tipo === tipo) : diversi;
   const ore = (t: TipoGiorno) => diversi.filter((d) => d.tipo === t).reduce((s, d) => s + Math.abs(d.differenza), 0);
   return (
-    <Esplodi id="ore-adecco" titolo="Ore pagate da Adecco contro il tracking STD" riassunto={diversi.length ? <b>{diversi.length} {diversi.length === 1 ? "giorno non torna" : "giorni non tornano"}</b> : "Nessuna differenza."}>
+    <Esplodi id="ore-adecco" titolo="Ore pagate da Adecco e tracking dei somministrati" riassunto={diversi.length ? <b>{diversi.length} {diversi.length === 1 ? "giorno non torna" : "giorni non tornano"}</b> : "✓ Nessuna differenza."}>
       <div className="flex flex-col gap-3">
         <p className="text-sm text-ink-muted">I giorni in cui le ore che Adecco paga non sono quelle del tracking.{guida}</p>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           {TIPI.map((t) => (
             <button key={t} type="button" onClick={() => setTipo(tipo === t ? "" : t)} className={`rounded-control border p-3 text-left ${tipo === t ? "border-brand bg-brand-light" : "border-line"}`}>
               <div className="text-xs text-ink-muted">{NOME_TIPO[t]}</div>
-              <div className="text-xl font-semibold tabular-nums">{diversi.filter((d) => d.tipo === t).length} giorni</div>
-              <div className="text-xs text-ink-muted tabular-nums">{h(Math.round(ore(t)))} h</div>
+              <div className="text-xl font-semibold tabular-nums">{diversi.filter((d) => d.tipo === t).length === 1 ? "1 giorno" : `${diversi.filter((d) => d.tipo === t).length} giorni`}</div>
+              <div className="text-xs text-ink-muted tabular-nums">{h(Math.round(ore(t)))} ore</div>
             </button>
           ))}
         </div>
-        {!diversi.length ? <p className="text-sm text-ok">Nessuna differenza: le ore pagate da Adecco tornano con il tracking.</p> : (
+        {!diversi.length ? <p className="text-sm text-ok">✓ Nessuna differenza: le ore pagate da Adecco sono quelle del tracking.</p> : (
           <div className="overflow-x-auto"><table className="table-base text-sm">
-            <thead><tr><th>Station</th><th>Lavoratore</th><th>Giorno</th><th>Cosa</th><th className="text-right">Tracking h</th><th className="text-right">Adecco h</th><th className="text-right">Differenza h</th><th className="text-right">Accordo nel tracking h</th></tr></thead>
+            <thead><tr><th>Station</th><th>Lavoratore</th><th>Giorno</th><th>Cosa</th><th className="text-right">Ore nel tracking</th><th className="text-right">Ore di Adecco</th><th className="text-right">Differenza</th><th className="text-right">Ore di Accordo</th></tr></thead>
             <tbody>{visti.sort((a, b) => a.station.localeCompare(b.station) || a.nome.localeCompare(b.nome) || a.giorno.localeCompare(b.giorno)).map((d) => (
               <tr key={`${d.cf}|${d.nome}|${d.giorno}`}>
                 <td>{d.station}</td><td>{d.nome}</td><td>{it(d.giorno)}</td><td><span className={TONO[d.tipo]}>{NOME_TIPO[d.tipo]}</span></td>
@@ -63,7 +64,7 @@ export function BloccoAdecco({ mese, tracking }: { mese: string; tracking: Track
               <tfoot><tr className="font-semibold"><td>Totale</td><td>{quante(diversiValori(visti, (d) => d.cf || d.nome), "persona", "persone")}</td><td>{quante(visti.length, "giorno", "giorni")}</td><td></td><td className="text-right font-mono">{h(due(sommaDi(visti, (d) => ore(d.tracking))))}</td><td className="text-right font-mono">{h(due(sommaDi(visti, (d) => ore(d.adecco))))}</td><td className="text-right font-mono">{dif > 0 ? "+" : ""}{h(dif)}</td><td className="text-right font-mono text-ink-muted">{acc ? h(acc) : ""}</td></tr></tfoot>); })()}
           </table></div>
         )}
-        <p className="text-xs text-ink-muted">Tocca un riquadro per vedere solo quel tipo. Differenza positiva = Adecco paga più ore del tracking.</p>
+        <p className="text-xs text-ink-muted">Tocca un riquadro per vedere solo quel tipo. Con il + Adecco paga più ore del tracking.</p>
       </div>
     </Esplodi>
   );

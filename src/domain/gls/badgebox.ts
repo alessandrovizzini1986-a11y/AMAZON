@@ -27,9 +27,9 @@ export const isBadgebox = (sheets: SheetGrid[]) => !!foglio(sheets, "quantit") &
 /** Legge l'export tenendo solo il gruppo GLS (l'export contiene anche le station Amazon e altri clienti). */
 export function leggiBadgebox(sheets: SheetGrid[], mese: string, gruppo = GRUPPO_GLS): Badgebox {
   const q = foglio(sheets, "quantit");
-  if (!q) throw new Error('foglio "Quantità verticali" non trovato');
+  if (!q) throw new Error('Nel file Badgebox non trovo il foglio «Quantità verticali».');
   const hr = q.rows.slice(0, 10).findIndex((r) => r.some((v) => s(v).toLowerCase() === "gruppo"));
-  if (hr < 0) throw new Error('nel foglio "Quantità verticali" manca la colonna Gruppo');
+  if (hr < 0) throw new Error('Nel foglio «Quantità verticali» manca la colonna «Gruppo».');
   const h = q.rows[hr].map((v) => s(v).toLowerCase());
   const k = { nome: h.indexOf("nome"), cog: h.indexOf("cognome"), cf: h.indexOf("codice"), gr: h.indexOf("gruppo"), val: h.indexOf("valore") };
   // le colonne giorno ("01"…"31") sono nella riga sopra l'intestazione

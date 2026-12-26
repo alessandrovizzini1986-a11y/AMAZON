@@ -93,7 +93,7 @@ describe("«è in ritardo»: solo l'ultimo periodo dovuto, con le scadenze del r
   it("un buco vecchio non fa di un file un file indietro, ma si dice", () => {
     const a = statoArrivo([fatture("AA1", "2030-11-10", "2030-12-20")], ["fatturato"], OGGI)!;
     expect(a.indietro).toBe(false);
-    expect(a.nota).toContain("Registro di completezza");
+    expect(a.nota).toContain("Cosa c'è e cosa manca");
     // telematica: un giorno saltato in mezzo, ma l'ultimo giorno dovuto c'è
     const tele = DOMINIO.telematica, c = (ha: string[]) => riga("telematica", "tutte", { "2030-12": cellaGiorni(tele, "2030-12", OGGI, "2030-12-04", { ha: new Set(ha) }) });
     expect(statoArrivo([c(["2030-12-22"])], ["telematica"], OGGI)!.indietro).toBe(false);
@@ -147,9 +147,9 @@ describe("un registro letto a metà non dice «ci sono tutti»", () => {
   });
   it("Cruscotto: «in regola» solo se si è letto tutto", () => {
     expect(rigaDati([], null)).toEqual({ testo: "Dati: non riesco a leggere se manca qualcosa, ricarica la pagina", tono: "warn" });
-    expect(rigaDati([], [])).toEqual({ testo: "Dati Amazon di questi due mesi in regola", tono: "ok" });
+    expect(rigaDati([], [])).toEqual({ testo: "Dati Amazon di questi due mesi: a posto", tono: "ok" });
     expect(rigaDati([], GLS)).toEqual({ testo: "Dati: non so dire se manca qualcosa, adesso non riesco a leggere Mandati GLS e File del giorno di GLS", tono: "warn" });
-    expect(rigaDati([{ stato: "mancante" }, { stato: "atteso" }], GLS)).toMatchObject({ testo: expect.stringContaining("1 manca oltre la scadenza"), tono: "danger" });
+    expect(rigaDati([{ stato: "mancante" }, { stato: "atteso" }], GLS)).toMatchObject({ testo: expect.stringContaining("ne manca uno che doveva già esserci"), tono: "danger" });
     expect(rigaDati([{ stato: "atteso" }], [])).toMatchObject({ tono: "warn" });
   });
   it("registro e semafori letti a metà non restano un'ora in cache", () => {

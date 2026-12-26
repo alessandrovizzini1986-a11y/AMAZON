@@ -10,7 +10,7 @@ import { stationsOperations } from "@/domain/presenze/operations";
 import { ArchivioOps } from "./ArchivioOps";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Archivio presenze — FleetDSP" };
+export const metadata = { title: "Archivio file — FleetDSP" };
 
 function meseDefault(): string {
   const d = new Date();
@@ -29,7 +29,7 @@ export default async function ArchivioPage({ searchParams }: { searchParams: Pro
     const portaleMio = { ...cop, station: cop.station.filter((s) => (mie as string[]).includes(s.stazione)) };
     return (
       <div>
-        <PageHeader eyebrow="Tracking · passo 1" title="Archivio file: i tuoi tracking" subtitle="Qui carichi i tracking delle tue station e, a fine mese, l'export Zucchetti, e vedi cosa manca. Poi passi alla verifica, che ti dice cosa c'è da correggere." />
+        <PageHeader eyebrow="Tracking · passo 1" title="Archivio file: i tuoi tracking" subtitle="Carica i tracking delle tue station e guarda cosa manca. Poi passa alla verifica." />
         <ArchivioOps mese={mese} stations={mie} portale={portaleMio} oggi={oggi} />
       </div>
     );
@@ -50,11 +50,11 @@ export default async function ArchivioPage({ searchParams }: { searchParams: Pro
     <div>
       <PageHeader
         pagina="/presenze/archivio" poi="passo 1"
-        title="Presenze: archivio dei file del tracking"
-        subtitle="Qui si trascinano i tracking SIC e STD e gli export Zucchetti. I pacchi di Amazon arrivano da soli con il giro del portale. I file vanno anche sul sito per qualche settimana: chi apre le Presenze da un altro PC li trova già pronti."
+        title="Archivio file"
+        subtitle="Trascina qui i tracking e i file di Zucchetti, e guarda cosa manca."
       />
       {tableMissing && (
-        <p className="mb-4 rounded-control bg-warn-soft px-3 py-2 text-sm text-warn">Registro file non ancora attivo su questo database: i file restano comunque disponibili su questo PC.</p>
+        <p className="mb-4 rounded-control bg-warn-soft px-3 py-2 text-sm text-warn">Non riesco a leggere quali file sono stati caricati dagli altri: ricarica la pagina.</p>
       )}
       <ArchivioClient mese={mese} registrati={registrati} canRun={can(user, "presenze.run")} portale={portale} />
     </div>

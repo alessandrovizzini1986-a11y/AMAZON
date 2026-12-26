@@ -26,7 +26,7 @@ export async function consegna(x: z.infer<typeof input>): Promise<{ esiti: Esito
   assertCan(user, "vademecum.view");
   const i = input.parse(x);
   const c = corso(i.corso), l = c?.lezioni.find((z1) => z1.slug === i.slug);
-  if (!c || !l) throw new Error("Lezione inesistente");
+  if (!c || !l) throw new Error("Questa lezione non c'è più: torna ai corsi.");
   if (await db.corsoBlocco.findUnique({ where: { userId_corso: { userId: user.id, corso: c.id } } }).catch(() => null)) throw new Error("Questo corso non ti è ancora stato aperto.");
   const righe = await db.corsoProgresso.findMany({ where: { userId: user.id, lezione: { startsWith: `${c.id}/` } } });
   const superate = new Set(righe.filter((r) => r.superataIl).map((r) => r.lezione.slice(c.id.length + 1)));
@@ -52,9 +52,9 @@ export async function consegna(x: z.infer<typeof input>): Promise<{ esiti: Esito
 /** Apre o chiude un corso a una persona. Lo fa solo il titolare; a se stesso non può chiuderlo. */
 export async function impostaBlocco(x: { userId: string; corso: string; bloccato: boolean }): Promise<void> {
   const user = await requireUser();
-  if (!user.superAdmin) throw new Error("Solo il titolare può aprire o chiudere un corso");
+  if (!user.superAdmin) throw new Error("Solo il titolare può aprire o chiudere un corso.");
   const i = z.object({ userId: z.string().min(1).max(60), corso: z.string().min(1).max(40), bloccato: z.boolean() }).parse(x);
-  if (!corso(i.corso)) throw new Error("Corso inesistente");
+  if (!corso(i.corso)) throw new Error("Questo corso non c'è più: ricarica la pagina.");
   if (i.bloccato) await db.corsoBlocco.upsert({ where: { userId_corso: { userId: i.userId, corso: i.corso } }, create: { userId: i.userId, corso: i.corso, creatoDa: user.name }, update: {} });
   else await db.corsoBlocco.deleteMany({ where: { userId: i.userId, corso: i.corso } });
   await audit({ userId: user.id, action: i.bloccato ? "corso.blocca" : "corso.apri", entity: "CorsoBlocco", entityId: i.userId, meta: { corso: i.corso } });
@@ -67,7 +67,7 @@ export async function segnaLetta(x: { corso: string; slug: string }): Promise<vo
   assertCan(user, "vademecum.view");
   const i = z.object({ corso: z.string().min(1).max(40), slug: z.string().min(1).max(60) }).parse(x);
   const c = corso(i.corso), l = c?.lezioni.find((z1) => z1.slug === i.slug);
-  if (!c || !l || !c.guida) throw new Error("Lezione inesistente");
+  if (!c || !l || !c.guida) throw new Error("Questa lezione non c'è più: torna ai corsi.");
   const chiave = chiaveLezione(c.id, l.slug);
   await db.corsoProgresso.upsert({ where: { userId_lezione: { userId: user.id, lezione: chiave } }, create: { userId: user.id, lezione: chiave, tentativi: 1, superataIl: new Date() }, update: { ultimoIl: new Date(), superataIl: new Date() } });
   revalidatePath("/corsi");
@@ -82,7 +82,7 @@ export async function cambiaDomande(x: { corso: string; slug: string }): Promise
   assertCan(user, "vademecum.view");
   const i = z.object({ corso: z.string().min(1).max(40), slug: z.string().min(1).max(60) }).parse(x);
   const c = corso(i.corso), l = c?.lezioni.find((z1) => z1.slug === i.slug);
-  if (!c || !l || c.guida) throw new Error("Lezione inesistente");
+  if (!c || !l || c.guida) throw new Error("Questa lezione non c'è più: torna ai corsi.");
   const righe = await db.corsoProgresso.findMany({ where: { userId: user.id, lezione: { startsWith: `${c.id}/` } } });
   const superate = new Set(righe.filter((r) => r.superataIl).map((r) => r.lezione.slice(c.id.length + 1)));
   if (statoLezioni(c, superate)[c.lezioni.indexOf(l)] !== "aperta") return;

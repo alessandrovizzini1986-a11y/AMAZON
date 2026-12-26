@@ -3,14 +3,14 @@ import { etichettaMese, meseSpostato } from "@/lib/mesi";
 const eur = (n: number) => `${Math.round(n).toLocaleString("it-IT", { useGrouping: "always" } as Intl.NumberFormatOptions)} €`;
 const nome = (m: string) => etichettaMese(m).toLowerCase();
 
-/** I mesi in una frase: «nel payroll di novembre 2026», «nei payroll da gennaio a novembre 2026»; se in mezzo ne manca uno, l'elenco. */
+/** I mesi in una frase: «nelle paghe di novembre 2026», «nelle paghe da gennaio a novembre 2026»; se in mezzo ne manca uno, l'elenco. */
 export function nelPayroll(mesi: string[]): string {
   const m = [...new Set(mesi)].sort();
   if (!m.length) return "";
-  if (m.length === 1) return `nel payroll di ${nome(m[0])}`;
+  if (m.length === 1) return `nelle paghe di ${nome(m[0])}`;
   const corto = (x: string) => (x.slice(0, 4) === m.at(-1)!.slice(0, 4) ? nome(x).split(" ")[0] : nome(x));
-  if (m.length > 2 && m.every((x, i) => !i || meseSpostato(m[i - 1], 1) === x)) return `nei payroll da ${corto(m[0])} a ${nome(m.at(-1)!)}`;
-  return `nei payroll di ${m.slice(0, -1).map(corto).join(", ")} e ${nome(m.at(-1)!)}`;
+  if (m.length > 2 && m.every((x, i) => !i || meseSpostato(m[i - 1], 1) === x)) return `nelle paghe da ${corto(m[0])} a ${nome(m.at(-1)!)}`;
+  return `nelle paghe di ${m.slice(0, -1).map(corto).join(", ")} e ${nome(m.at(-1)!)}`;
 }
 
 /**

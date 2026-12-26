@@ -20,7 +20,7 @@ export default async function AnagrafichePage() {
       <PageHeader
         pagina="/carburante-telepass/anagrafiche"
         title="Fuel card e Telepass"
-        subtitle="Da qui dipende la STATION di ogni transazione. Aggiornale ogni volta che arriva una mail di nuovo dispositivo, nuova carta o cambio station: trascina il file aggiornato, controlla il riepilogo e conferma."
+        subtitle="Di quale station è ogni Telepass e ogni fuel card."
       />
       <AnagraficheClient
         canEdit={can(user, "telepass.anagrafiche")}

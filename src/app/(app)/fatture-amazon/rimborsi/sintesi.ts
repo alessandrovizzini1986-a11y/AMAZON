@@ -6,7 +6,7 @@ import { aMese } from "@/lib/mesi";
 
 const eur = (x: number) => `${Math.round(Math.abs(x)).toLocaleString("it-IT", { useGrouping: "always" } as Intl.NumberFormatOptions)} €`;
 /** Importo con i centesimi, come nelle tabelle; un costo che manca è «—». */
-export const eurCent = (x: number | null) => (x === null ? "—" : x.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+export const eurCent = (x: number | null) => (x === null ? "—" : x.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: "always" }));
 const elenco = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} e ${xs[xs.length - 1]}`);
 /** Sotto mezzo euro è arrotondamento, come il rosso della tabella. */
 const MANCA = -0.5;
@@ -30,9 +30,29 @@ export function costoIncompleto(voce: VoceRimborso, x: { mese: string; dsList: s
   if (voce === "TRAINING") return x.versioneContratti && x.versioneContratti < fineMese(x.mese) ? `il file dei contratti, da cui si contano i nuovi, arriva solo al ${x.versioneContratti.split("-").reverse().join("/")}` : null;
   if (voce === "PARCHEGGI" || x.contabilita) return null;
   const [anno, m] = x.mese.split("-").map(Number);
-  if (voce === "PEDAGGI" && statoElaborazione(x.telepass, anno, m).stato === "PRIMA") return "l'elaborazione Telepass è stata fatta prima della fine del mese, quindi mancano dei passaggi";
+  if (voce === "PEDAGGI" && statoElaborazione(x.telepass, anno, m).stato === "PRIMA") return "il file Telepass è stato caricato prima della fine del mese, quindi mancano dei passaggi";
   if (!x.registro) return "non riesco a leggere se il nostro costo del mese è completo";
   return completoNelRegistro(x.registro, voce === "PEDAGGI" ? "pedaggi" : "carburante", x.mese, x.dsList) ? null : "il nostro costo del mese non è completo";
+}
+
+/** Da dove viene il nostro costo, in parole. `notaCosto` resta com'è: la leggono la pagina e l'Excel per riconoscere la fonte. */
+export function fonteInParole(nota: string): string {
+  if (nota.startsWith("costo da consuntivo contabile")) return "Costo dalla contabilità: può essere spostato di un mese.";
+  if (nota.startsWith("costo da Parametri")) return "Costo dei parcheggi dai Parametri, in proporzione ai giorni.";
+  if (nota.startsWith("Telepass:")) return `Costo dal file Telepass del mese (${nota.slice(9).trim()}).`;
+  if (nota === "Telepass del mese non elaborato") return "Manca ancora il file Telepass del mese.";
+  if (nota === "Q8 del mese non elaborato") return "Manca ancora il file Q8 del mese.";
+  if (nota === "file MOG non caricato") return "Manca il file dei contratti (MOG).";
+  const euro = /× (.+?) €; i nuovi SIC/.exec(nota)?.[1];
+  if (euro) return `Atteso = nuovi somministrati del mese × ${euro} €. I nuovi dipendenti non sono contati.`;
+  const testo = nota.replace("consuntivo contabile", "contabilità").replace(" di ogni DS", " di ogni station").replace(/ \(dettaglio in .*\)$/, "");
+  return testo ? `${testo[0].toUpperCase()}${testo.slice(1)}${testo.endsWith(".") ? "" : "."}` : "";
+}
+
+/** Sotto il «—» di una voce che non si può ancora giudicare: perché, e il conto fatto finora. Il numero in grande sembrerebbe una risposta. */
+export function finora(r: RecapVoce, x: RispostaVoce): string {
+  const d = r.totale.differenza;
+  return x.nonLetto || d === null ? x.testo : `${x.testo} Finora: ${Math.abs(d) < 0.5 ? "in pari" : `${eur(d)} in ${d < 0 ? "meno" : "più"}`}${r.parziale ? `, senza ${elenco(r.parziale.mancano)}` : ""}.`;
 }
 
 export type RispostaVoce = { voce: VoceRimborso; stato: "si" | "no" | "non-si-sa" | "niente"; testo: string; /** le station rimborsate meno del costo: solo quando la risposta è certa */ sotto: { ds: string; manca: number }[]; /** cosa non si è riusciti a leggere: la risposta non c'è per questo */ nonLetto?: string };
@@ -46,7 +66,7 @@ export type RispostaVoce = { voce: VoceRimborso; stato: "si" | "no" | "non-si-sa
 export function rispostaVoce(r: RecapVoce, x: { /** fatture Amazon del mese arrivate fino all'ultimo giorno */ fattureMese: boolean; fattureMeseDopo: boolean; /** perché il nostro costo non è completo (`costoIncompleto`) */ costoIncompleto?: string | null; /** costo preso dalla contabilità, per mese di registrazione */ contabilita?: boolean; /** cosa non si è riusciti a leggere */ nonLetto?: string | null }): RispostaVoce {
   const celle = Object.entries(r.perDs), t = r.totale;
   const nonSi = (perche: string): RispostaVoce => ({ voce: r.voce, stato: "non-si-sa", testo: `Non si può ancora dire: ${perche}.`, sotto: [] });
-  if (x.nonLetto) return { ...nonSi(`non riesco a leggere ${x.nonLetto}, riprova tra poco`), nonLetto: x.nonLetto };
+  if (x.nonLetto) return { ...nonSi(`non riesco a leggere ${x.nonLetto} adesso`), nonLetto: x.nonLetto };
   const senzaCosto = celle.filter(([, c]) => c.costo === null).map(([ds]) => ds);
   const sotto = celle.filter(([, c]) => c.differenza !== null && c.differenza < MANCA).map(([ds, c]) => ({ ds, manca: -c.differenza! })).sort((a, b) => b.manca - a.manca);
   // i parcheggi già rimborsati a tutte le station: non serve aspettare il mese dopo
@@ -107,7 +127,7 @@ export function fraseRimborsi(risposte: RispostaVoce[], recap: RecapVoce[], mese
   const parziali = si.filter((r) => r.sotto.length).map((r) => ` ${ETICHETTA_VOCE[r.voce]}: torna in totale, ma non a ${elenco(r.sotto.map((s) => s.ds))}.`).join("");
   if (no.length) return `No: ${quando} mancano ${elenco(no.map(manca))}.${parziali}${boh.length ? ` Di ${nomi(boh)} non si può ancora dire.` : ""}`;
   const nonLetti = [...new Set(boh.map((r) => r.nonLetto).filter((x): x is string => !!x))];
-  if (boh.length === risposte.length && nonLetti.length) return `Non si può ancora dire: non riesco a leggere ${elenco(nonLetti)}. Riprova tra poco.`;
+  if (boh.length === risposte.length && nonLetti.length) return `Non si può ancora dire: non riesco a leggere ${elenco(nonLetti)}. Ricarica la pagina.`;
   if (boh.length === risposte.length) return `Non si può ancora dire: ${quando} le fatture o i costi non ci sono ancora tutti.`;
   if (boh.length) return si.length ? `Non si può ancora dire per tutto: ${quando} torna il rimborso di ${nomi(si)}, di ${nomi(boh)} non si sa ancora.${parziali}` : `Non si può ancora dire: ${quando} di ${nomi(boh)} non si sa ancora, il resto non ha spese.`;
   if (!si.length) return `Niente da rimborsare ${quando}: nessuna spesa e nessun rimborso.`;

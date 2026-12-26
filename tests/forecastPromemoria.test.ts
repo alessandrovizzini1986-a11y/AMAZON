@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { promemoriaForecast } from "@/domain/forecast/promemoria";
+import { PASSI_FORECAST, promemoriaForecast } from "@/domain/forecast/promemoria";
 
 describe("promemoria forecast del venerdì", () => {
   it("solo il venerdì (ora di Roma), con i nomi della settimana dopo", () => {
@@ -7,10 +7,12 @@ describe("promemoria forecast del venerdì", () => {
     const p = promemoriaForecast(new Date("2026-12-04T07:00:00Z"))!; // venerdì
     expect([p.settimana, p.next, p.same, p.anno]).toEqual([50, "PROF_50_next", "PROF_50_same", 2026]);
     expect(promemoriaForecast(new Date("2026-11-20T09:00:00Z"))!.next).toBe("PROF_48_next");
-    expect(p.testo).toContain("› 2026");
-    expect(p.testo).toContain("[DSP Forecast] Next Day WK50+ PROF");
-    expect(p.testo).toContain("[DSP Forecast] Sub Same Day WK50+ PROF");
-    expect(p.testo).toContain("13 settimane");
+    expect(p.testo).toContain("settimana 50");
+    expect(p.testo).toContain("PROF_50_next e PROF_50_same");
+    // nell'avviso solo cosa fare: il resto sta nella pagina, in «Come si fa»
+    expect(p.testo.length).toBeLessThan(200);
+    const passi = PASSI_FORECAST.join(" ");
+    for (const x of ["[DSP Forecast] Next Day", "[DSP Forecast] Sub Same Day", "13 settimane", "passcode", "SharePoint"]) expect(passi).toContain(x);
   });
   it("a cavallo d'anno la cartella è quella dell'anno della settimana", () => {
     const p = promemoriaForecast(new Date("2027-01-01T08:00:00Z"))!;

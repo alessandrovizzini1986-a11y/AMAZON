@@ -7,7 +7,7 @@ import { puoAprire } from "@/components/navModel";
 import { ConsuntivoClient, type DoveSiVede } from "./ConsuntivoClient";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Consuntivo contabile — FleetDSP" };
+export const metadata = { title: "Dati della contabilità (file FO) — FleetDSP" };
 
 /** Le pagine che cambiano con questo file, nell'ordine in cui si guardano. */
 const DOPO: DoveSiVede[] = [
@@ -22,9 +22,8 @@ export default async function ConsuntivoPage() {
   if (!can(user, "import.run")) redirect("/fatture-amazon/rimborsi");
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader pagina="/fatture-amazon/rimborsi/consuntivo" title="Consuntivo contabile"
-        subtitle="I costi e i ricavi registrati in contabilità, per Amazon (CDC 5569) e GLS (CDC 5565). Carburante, pedaggi e parcheggi valgono nei Rimborsi al posto dei costi stimati; personale, furgoni e le altre voci servono al conto economico, al costo di una rotta e al Cruscotto." />
-      <Link href="/fatture-amazon/rimborsi" className="text-sm text-brand underline">← Torna ai Rimborsi</Link>
+      <PageHeader pagina="/fatture-amazon/rimborsi/consuntivo" title="Dati della contabilità (file FO)" backHref="/fatture-amazon/rimborsi" backLabel="Rimborsi"
+        subtitle="Costi e ricavi registrati in contabilità, per Amazon e GLS." />
       <ConsuntivoClient dopo={DOPO.filter((d) => puoAprire(user, d.href.split("?")[0]))} />
     </div>
   );

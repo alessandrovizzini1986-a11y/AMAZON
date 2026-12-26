@@ -11,6 +11,7 @@ import { NonAncoraSalvato, useDaConfermare } from "@/components/InVista";
 import { confrontaPortali, frasiPortali, nomeGiaPresente } from "@/domain/portali/confronto";
 import { riservato } from "@/lib/telematica/riservato";
 import { istruzioniToni, linkChiamata } from "@/domain/portali/telefono";
+import { erroreLeggendo, erroreSalvando } from "@/lib/erroreClient";
 import { PORTALE_GLS } from "../spedizioni-gls/accesso";
 import { eliminaPortale, mostraPassword, salvaPortali } from "./actions";
 
@@ -69,18 +70,17 @@ function Mostra({ p }: { p: Portale }) {
       <button type="button" className="btn-secondary" onClick={() => setChiara(null)}>Nascondi</button>
     </span>
   );
-  if (!aperto) return <span className="inline-flex items-center gap-2"><span className="font-mono tracking-widest">••••••••</span><button type="button" className="btn-secondary" onClick={() => setAperto(true)}>Mostra</button></span>;
+  if (!aperto) return <span className="inline-flex items-center gap-2"><span className="font-mono tracking-widest">••••••••</span><button type="button" className="btn-secondary" onClick={() => setAperto(true)}>Mostra la password</button></span>;
   return (
-    <form className="inline-flex flex-wrap items-center gap-2" onSubmit={async (e) => { e.preventDefault(); setLavoro(true); setErrore(null); const r = await mostraPassword({ id: p.id, passwordAdmin: pw }); setLavoro(false); setPw(""); if ("password" in r && r.password) { setChiara(r.password); setAperto(false); } else setErrore(r.errore ?? "Errore"); }}>
-      <input className="input w-48" type="password" autoComplete="current-password" placeholder="la tua password admin" value={pw} onChange={(e) => setPw(e.target.value)} required autoFocus aria-label={`Password admin per vedere ${p.portale}`} />
-      <button className="btn-primary" disabled={lavoro}>{lavoro ? "Controllo…" : "Vedi"}</button>
+    <form className="inline-flex flex-wrap items-center gap-2" onSubmit={async (e) => { e.preventDefault(); setLavoro(true); setErrore(null); try { const r = await mostraPassword({ id: p.id, passwordAdmin: pw }); if ("password" in r && r.password) { setChiara(r.password); setAperto(false); } else setErrore(r.errore ?? "Non riesco a leggerla adesso: riprova."); } catch { setErrore("Non riesco a leggerla adesso: riprova."); } setLavoro(false); setPw(""); }}>
+      <input className="input w-48" type="password" autoComplete="current-password" placeholder="la tua password del sito" value={pw} onChange={(e) => setPw(e.target.value)} required autoFocus aria-label={`La tua password del sito, per vedere quella di ${p.portale}`} />
+      <button className="btn-primary" disabled={lavoro}>{lavoro ? "Controllo…" : "Mostrala"}</button>
       <button type="button" className="btn-secondary" onClick={() => { setAperto(false); setErrore(null); }}>Annulla</button>
       {errore && <span className="text-sm text-danger">{errore}</span>}
     </form>
   );
 }
 
-const NON_RIUSCITO = "Non sono riuscito a salvare: controlla i dati e riprova.";
 /** Il portale nel modulo, da cambiare: la password non c'è mai (il sito non la manda al browser) e il campo resta vuoto. */
 const inModulo = (p: Portale): Riga => ({ portale: p.portale, url: p.url, username: p.username, password: null, note: p.note, telefono: p.telefono, telefonoToni: p.telefonoToni });
 
@@ -89,6 +89,7 @@ const Messaggio = ({ e }: { e: Esito }) => (e ? <p role={e.ok ? "status" : "aler
 
 export function PortaliClient({ portali, superAdmin, spedizioni }: { portali: Portale[]; superAdmin: boolean; spedizioni: boolean }) {
   const router = useRouter();
+  const [cerca, setCerca] = useState("");
   const [lavoro, setLavoro] = useState(false);
   const [nuovo, setNuovo] = useState<Riga>(VUOTA);
   /** il portale che si sta cambiando con «Modifica»: il nome è bloccato */
@@ -106,9 +107,9 @@ export function PortaliClient({ portali, superAdmin, spedizioni }: { portali: Po
     setLavoro(true); setEsitoFile(null); setAttesa(null);
     try {
       const righe = (await Promise.all(files.map(leggiPortali))).flat();
-      if (!righe.length) { setEsitoFile({ ok: false, testo: "Nel file non c'è un foglio con le colonne Portale e Password (es. foglio \"Portali\" del passaggio di consegne)." }); return; }
+      if (!righe.length) { setEsitoFile({ ok: false, testo: "In questo file non trovo un foglio con le colonne Portale e Password. Serve quello del passaggio di consegne, con il foglio Portali." }); return; }
       setAttesa({ fonte: files.map((f) => f.name).join(", "), righe });
-    } catch (e) { setEsitoFile({ ok: false, testo: e instanceof Error ? e.message : String(e) }); } finally { setLavoro(false); }
+    } catch (e) { setEsitoFile({ ok: false, testo: erroreLeggendo(e) }); } finally { setLavoro(false); }
   };
   const confermaFile = async () => {
     if (!attesa) return;
@@ -116,8 +117,8 @@ export function PortaliClient({ portali, superAdmin, spedizioni }: { portali: Po
     try {
       const r = await salvaPortali({ righe: attesa.righe, fonte: attesa.fonte });
       if ("errore" in r) { setEsitoFile({ ok: false, testo: r.errore }); return; }
-      setEsitoFile({ ok: true, testo: `${r.righe === 1 ? "1 portale salvato" : `${r.righe} portali salvati`}, password cifrate.` }); setAttesa(null); router.refresh();
-    } catch { setEsitoFile({ ok: false, testo: NON_RIUSCITO }); } finally { setLavoro(false); }
+      setEsitoFile({ ok: true, testo: `Salvato ✓ ${r.righe === 1 ? "un portale" : `${r.righe} portali`}.` }); setAttesa(null); router.refresh();
+    } catch (e) { setEsitoFile({ ok: false, testo: erroreSalvando(e) }); } finally { setLavoro(false); }
   };
   const modifica = (p: Portale) => {
     setNuovo(inModulo(p)); setInModifica(p.portale); setEsitoModulo(null);
@@ -125,50 +126,52 @@ export function PortaliClient({ portali, superAdmin, spedizioni }: { portali: Po
   };
   const svuota = () => { setNuovo(VUOTA); setInModifica(null); };
   const salva = async () => {
-    if (giaCe?.uguale && !confirm(`C'è già un portale che si chiama «${giaCe.portale}». Salvando lo cambi, e quello che qui hai lasciato vuoto si cancella (la password no). Vado avanti?`)) return;
+    if (giaCe?.uguale && !confirm(`C'è già un portale che si chiama «${giaCe.portale}». Salvando lo cambi, e quello che qui hai lasciato vuoto si cancella (la password no). Lo faccio?`)) return;
     setLavoro(true); setEsitoModulo(null);
     try {
       const r = await salvaPortali({ righe: [nuovo], fonte: "manuale" });
       if ("errore" in r) { setEsitoModulo({ ok: false, testo: r.errore }); return; }
-      setEsitoModulo({ ok: true, testo: `${nuovo.portale} salvato.` }); svuota(); router.refresh();
-    } catch { setEsitoModulo({ ok: false, testo: NON_RIUSCITO }); } finally { setLavoro(false); }
+      setEsitoModulo({ ok: true, testo: `Salvato ✓ ${nuovo.portale}.` }); svuota(); router.refresh();
+    } catch (e) { setEsitoModulo({ ok: false, testo: erroreSalvando(e) }); } finally { setLavoro(false); }
   };
 
+  const q = cerca.trim().toLowerCase(), visti = q ? portali.filter((p) => [p.portale, p.url, p.username, p.note].some((x) => x?.toLowerCase().includes(q))) : portali;
   return (
     <>
       <section className="card p-4 md:p-5">
+        {portali.length > 5 && <input type="search" className="input mb-3 h-12 max-w-md" value={cerca} onChange={(e) => setCerca(e.target.value)} placeholder="Cerca un portale" aria-label="Cerca un portale" />}
         <div className="overflow-x-auto"><table className="table-base text-sm">
           <thead><tr>
-            <ThSpiegato cosa="Il fornitore o il servizio." da="Foglio Portali del passaggio di consegne o inserimento a mano qui sotto.">Portale</ThSpiegato>
+            <ThSpiegato cosa="Il fornitore o il servizio.">Portale</ThSpiegato>
             <ThSpiegato cosa="L'indirizzo per entrare nel portale.">Indirizzo</ThSpiegato>
             <ThSpiegato cosa="Il nome utente dell'accesso.">Utente</ThSpiegato>
-            <ThSpiegato cosa="La password, cifrata: si vede solo riscrivendo la tua password del sito.">Password</ThSpiegato>
-            <ThSpiegato cosa="Numero da chiamare (es. numero verde del noleggiatore). «Chiama» dal telefono compone il numero e poi, dopo circa 6 secondi per gruppo, i tasti (opzione, PIN)." come="Se il risponditore non prende i tasti, premili a mano come scritto sotto il numero.">Telefono</ThSpiegato>
+            <ThSpiegato cosa="Si vede solo riscrivendo la tua password del sito.">Password</ThSpiegato>
+            <ThSpiegato cosa="Il numero da chiamare. «Chiama», dal telefono, fa il numero e dopo qualche secondo preme i tasti (opzione, PIN)." come="Se i tasti non passano, premili a mano: sono scritti sotto il numero.">Telefono</ThSpiegato>
             <ThSpiegato cosa="Orari, referenti e cose da sapere.">Note</ThSpiegato><th></th></tr></thead>
-          <tbody>{portali.length === 0 ? <tr><td colSpan={7} className="text-ink-muted">Nessun portale salvato: aggiungili qui sotto, a mano o dal file.</td></tr> : portali.map((p) => (
+          <tbody>{portali.length === 0 ? <tr><td colSpan={7} className="text-ink-muted">Ancora nessun portale: aggiungili qui sotto.</td></tr> : visti.length === 0 ? <tr><td colSpan={7} className="text-ink-muted">Nessun portale con «{cerca.trim()}». <button type="button" className="font-semibold text-brand underline" onClick={() => setCerca("")}>Vedili tutti</button></td></tr> : visti.map((p) => (
             <tr key={p.id}>
               <td className="font-semibold">{p.portale}</td>
               <td className="max-w-56 break-all text-xs">{p.url && /^https?:\/\//.test(p.url) ? <a className="underline" href={p.url.split(" ")[0]} target="_blank" rel="noreferrer noopener">{p.url}</a> : p.url}</td>
               <td className="break-all">{p.username}</td>
               <td><Mostra p={p} /></td>
               <td><Telefono p={p} /></td>
-              <td className="max-w-72 text-xs">{p.note}{p.portale === PORTALE_GLS && spedizioni && <span className="block text-ink-muted">Si usa e si cambia anche da <Link className="text-brand underline" href="/spedizioni-gls">Spedizioni GLS</Link>.</span>}</td>
+              <td className="max-w-72 text-xs">{p.note}{p.portale === PORTALE_GLS && spedizioni && <span className="block text-ink-muted">Si usa e si cambia anche da <Link className="text-brand underline" href="/spedizioni-gls">Spedire un pacco con GLS</Link>.</span>}</td>
               <td><span className="flex flex-wrap gap-2"><button type="button" className="btn-secondary" onClick={() => modifica(p)}>Modifica</button><button type="button" className="btn-secondary" onClick={(e) => { if (inModifica === p.portale) svuota(); const rimetti = nascondi(e.currentTarget); conAnnulla({ testo: `${p.portale} eliminato`, ripristina: rimetti, esegui: () => eliminaPortale(p.id), dopo: () => router.refresh() }); }}>Elimina</button></span></td>
             </tr>))}</tbody>
         </table></div>
-        <p className="mt-2 text-xs text-ink-muted">La password resta visibile 30 secondi, poi si nasconde da sola. Ogni visualizzazione (e ogni tentativo sbagliato) resta scritta in «Chi ha fatto cosa».</p>
+        <p className="mt-2 text-xs text-ink-muted">La password si nasconde da sola dopo 30 secondi. Chi l&apos;ha guardata resta scritto in «Chi ha fatto cosa».</p>
       </section>
 
       <section ref={modulo} id="modulo" tabIndex={-1} className={`card scroll-mt-24 p-4 outline-none md:p-5 ${inModifica ? "border-2 border-brand" : ""}`}>
         <h2 className="mb-2 text-[19px] font-semibold">{inModifica ? `Cambia ${inModifica}` : "Aggiungi un portale"}</h2>
-        <p className="mb-3 text-sm text-ink-muted">{inModifica ? "Cambia quello che serve e salva. La password vuota resta quella salvata; gli altri campi, se li svuoti, si cancellano." : "Per cambiarne uno che c'è già premi «Modifica» sulla sua riga, qui sopra."}</p>
+        <p className="mb-3 text-sm text-ink-muted">{inModifica ? "La password lasciata vuota resta quella di prima; gli altri campi vuoti si cancellano." : "Per cambiarne uno che c'è già premi «Modifica» sulla sua riga."}</p>
         <form className="grid gap-2 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); void salva(); }}>
           <label className="flex flex-col text-sm">Portale<input className="input read-only:bg-surface-sunken" required readOnly={!!inModifica} value={nuovo.portale} onChange={(e) => setNuovo({ ...nuovo, portale: e.target.value })} /></label>
           <label className="flex flex-col text-sm">Indirizzo<input className="input" value={nuovo.url ?? ""} onChange={(e) => setNuovo({ ...nuovo, url: e.target.value || null })} /></label>
           <label className="flex flex-col text-sm">Utente<input className="input" autoComplete="off" value={nuovo.username ?? ""} onChange={(e) => setNuovo({ ...nuovo, username: e.target.value || null })} /></label>
           <label className="flex flex-col text-sm">Password<input className="input" type="password" autoComplete="new-password" placeholder={portali.some((p) => p.portale === inModifica && p.haPassword) ? "resta quella salvata" : ""} value={nuovo.password ?? ""} onChange={(e) => setNuovo({ ...nuovo, password: e.target.value || null })} /></label>
-          <label className="flex flex-col text-sm">Telefono<input className="input" inputMode="tel" placeholder="es. 800 123 456" value={nuovo.telefono ?? ""} onChange={(e) => setNuovo({ ...nuovo, telefono: e.target.value || null })} /></label>
-          <label className="flex flex-col text-sm">Tasti dopo la risposta<input className="input" placeholder="es. 2 1234# (opzione 2, poi il PIN)" value={nuovo.telefonoToni ?? ""} onChange={(e) => setNuovo({ ...nuovo, telefonoToni: e.target.value || null })} /></label>
+          <label className="flex flex-col text-sm">Telefono<input className="input" inputMode="tel" placeholder="Per esempio 800 123 456" value={nuovo.telefono ?? ""} onChange={(e) => setNuovo({ ...nuovo, telefono: e.target.value || null })} /></label>
+          <label className="flex flex-col text-sm">Tasti dopo la risposta<input className="input" placeholder="Per esempio 2 1234#: opzione 2, poi il PIN" value={nuovo.telefonoToni ?? ""} onChange={(e) => setNuovo({ ...nuovo, telefonoToni: e.target.value || null })} /></label>
           <label className="flex flex-col text-sm sm:col-span-2">Note<input className="input" value={nuovo.note ?? ""} onChange={(e) => setNuovo({ ...nuovo, note: e.target.value || null })} /></label>
           {giaCe && (
             <p role="alert" className="flex flex-wrap items-center gap-2 rounded-control bg-warn-soft px-3 py-2 text-sm text-warn sm:col-span-2">
@@ -177,7 +180,7 @@ export function PortaliClient({ portali, superAdmin, spedizioni }: { portali: Po
             </p>
           )}
           <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
-            <button className="btn-primary" disabled={lavoro}>{inModifica ? "Salva le modifiche" : "Salva portale"}</button> <Aiuto k="portali.salva" />
+            <button className="btn-primary" disabled={lavoro}>{inModifica ? "Salva le modifiche" : "Salva il portale"}</button> <Aiuto k="portali.salva" />
             {inModifica && <button type="button" className="btn-secondary" disabled={lavoro} onClick={() => { svuota(); setEsitoModulo(null); }}>Annulla</button>}
           </div>
         </form>
@@ -186,7 +189,7 @@ export function PortaliClient({ portali, superAdmin, spedizioni }: { portali: Po
 
       <section id="carica" className="flex scroll-mt-28 flex-col gap-2">
         <Dropzone compatta archivio={false} titolo="Trascina il file con il foglio Portali" accept=".xlsx" lavoro={lavoro} onFiles={leggi} aiuto="portali.importa"
-          testo={<>Es. <code>Passaggio_Consegne_Mezzi.xlsx</code>, foglio Portali (colonne Portale, URL, Username, Password, Note). Le password sul sito sono cifrate.</>} />
+          testo={<><code>Passaggio_Consegne_Mezzi.xlsx</code>, foglio Portali.</>} />
         <Messaggio e={esitoFile} />
         {attesa && confronto && (
           <div ref={daConfermare} tabIndex={-1} className="card scroll-mt-24 border-2 border-warn p-4 text-sm outline-none">

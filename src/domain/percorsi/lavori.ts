@@ -88,9 +88,9 @@ export const foglioMeta = (r: RigaLavoro): FoglioMeta => { const m = oggetto(r.m
 /** A chi si mandano i tracking completi: i dipendenti a payroll, i somministrati ad Adecco. */
 export const DESTINATARI = ["PAYROLL", "ADECCO"] as const;
 export type Destinatario = (typeof DESTINATARI)[number];
-export const INVIO: Record<Destinatario, { titolo: string; gruppo: "SIC" | "STD" }> = {
-  PAYROLL: { titolo: "Dipendenti mandati a payroll", gruppo: "SIC" },
-  ADECCO: { titolo: "Somministrati mandati ad Adecco", gruppo: "STD" },
+export const INVIO: Record<Destinatario, { titolo: string; /** lo stesso, come cosa da fare: il sito non manda niente, si segna soltanto */ passo: string; gruppo: "SIC" | "STD" }> = {
+  PAYROLL: { titolo: "Dipendenti mandati all'ufficio paghe", passo: "Segna quando mandi i dipendenti all'ufficio paghe", gruppo: "SIC" },
+  ADECCO: { titolo: "Somministrati mandati ad Adecco", passo: "Segna quando mandi i somministrati ad Adecco", gruppo: "STD" },
 };
 /** `righe` = quante persone avevano le ore del mese salvate sul sito quando è stato segnato. */
 export type Invio = { il: string; da: string | null; righe: number };

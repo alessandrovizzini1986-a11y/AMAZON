@@ -40,7 +40,7 @@ describe("Giornata di consegna: rotte previste come «In breve» e Dati Amazon",
     expect(dati).not.toMatch(/forecast/i);
     expect(sorgente("lib/telematica/notti.ts")).not.toContain("previsteDelGiorno");
     const c = sorgente("app/(app)/telematica/giornata/GiornataClient.tsx");
-    expect(c).toContain('titolo="Driver con una rotta, dai pacchi"');
+    expect(c).toContain('titolo="Autisti con una rotta"');
     expect(c).not.toContain("Rotte Amazon fatte");
   });
 });
@@ -121,12 +121,12 @@ describe("Mandati GLS: gli stessi volumi del controllo giornaliero", () => {
     expect(v).toEqual([{ mese: "2030-05", affidate: 150, consegnate: 135, ritiriFatti: 30, ritiriNonFatti: 5, sanzioni: 12.35, nSanzioni: 2 }, { mese: "2030-06", affidate: 10, consegnate: 8, ritiriFatti: 2, ritiriNonFatti: 1, sanzioni: 0, nSanzioni: 0 }]);
     expect(pacchiPerMese(giorni).map((p) => [p.affidati, p.consegnati, p.ritiri])).toEqual(v.map((x) => [x.affidate, x.consegnate, x.ritiriFatti]));
   });
-  it("vengono da totaliMandato; la colonna si chiama ancora «Resa»; il controllo giornaliero si apre solo a chi può", () => {
+  it("vengono da totaliMandato; la colonna si chiama «Consegnati»; il controllo giornaliero si apre solo a chi può", () => {
     const l = sorgente("lib/gls/controllo.ts"), v = l.slice(l.indexOf("export async function volumiGls"), l.indexOf("export type DatiControlloGls"));
     expect(v).toContain("totaliMandato()");
     expect(v).not.toContain("MandatoRiga");
     const p = sorgente("app/(app)/costi/gls/mandati/page.tsx");
-    expect(p).toContain(">Resa</ThSpiegato>");
+    expect(p).toContain(">Consegnati</ThSpiegato>");
     expect(p).toContain("puoControllo ? <Link href={`/gls/controllo?mese=${r.mese}`}");
     expect(puoAprire({ role: "ADMIN" }, "/gls/controllo")).toBe(true);
     expect(puoAprire({ role: "ADMIN", nascosti: SOLO_SUPER }, "/gls/controllo")).toBe(false);

@@ -21,7 +21,7 @@ export type StationLive = { ds: string; amazon: boolean; flotta: number; officin
 
 /**
  * Riepilogo per station, solo conteggi: niente targhe, posizioni, autisti o importi. Amazon e gli altri appalti restano
- * distinti (campo `amazon`), prima Amazon. `flotta` = Situazione per stazione (senza dismessi e sostitutivi).
+ * distinti (campo `amazon`), prima Amazon. `flotta` = Situazione per station (senza dismessi e sostitutivi).
  * Una targa letta da tutti e due i portali conta una volta, con il segnale più recente.
  */
 export function riepilogoLive({ mezzi, posizioni, nonAmazon, adesso }: { mezzi: ContoMezzi[]; posizioni: PosizioneLive[] | null; nonAmazon: string[]; adesso: number }): StationLive[] {

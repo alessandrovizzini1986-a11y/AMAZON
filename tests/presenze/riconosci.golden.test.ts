@@ -33,7 +33,7 @@ describe.skipIf(!hasKit)("riconoscimento dei file del kit", () => {
   });
 
   it("file sconosciuti: motivo esplicito", async () => {
-    await expect(riconosci(new File(["a,b\n1,2"], "boh.csv"))).rejects.toThrow(/non è un export Amazon/);
-    await expect(riconosci(new File(["x"], "foto.png"))).rejects.toThrow(/formato non gestito/);
+    await expect(riconosci(new File(["a,b\n1,2"], "boh.csv"))).rejects.toThrow(/Addetti alla consegna/);
+    await expect(riconosci(new File(["x"], "foto.png"))).rejects.toThrow(/servono i file Excel/);
   });
 });

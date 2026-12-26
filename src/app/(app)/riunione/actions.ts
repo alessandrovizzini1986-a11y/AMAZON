@@ -21,7 +21,7 @@ export async function scriviDecisione(input: { appalto: "AMAZON" | "GLS"; testo:
 }
 export async function segnaDecisione(id: string, stato: "APERTA" | "FATTA" | "LASCIATA"): Promise<Esito> {
   const user = await requireSuperAdmin();
-  if (!["APERTA", "FATTA", "LASCIATA"].includes(stato)) return { errore: "Stato non valido." };
+  if (!["APERTA", "FATTA", "LASCIATA"].includes(stato)) return { errore: "Non ho capito cosa segnare: ricarica la pagina e riprova." };
   const r = await db.decisioneRiunione.updateMany({ where: { id: String(id) }, data: { stato, chiusaIl: stato === "APERTA" ? null : new Date(), chiusaDa: stato === "APERTA" ? null : user.name } });
   if (!r.count) return { errore: "Questa decisione non c'è più: ricarica la pagina." };
   await audit({ userId: user.id, action: "riunione.decisione.stato", entity: "DecisioneRiunione", entityId: String(id), meta: { stato } });

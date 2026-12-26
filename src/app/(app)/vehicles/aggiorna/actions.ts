@@ -49,8 +49,8 @@ export async function applicaFlotta(input: Dati, firma: string) {
   const parsed = dati.parse(input);
   const d = pulisci(parsed);
   const { esito, senzaStation } = await calcola(d);
-  if (senzaStation.length) throw new Error(`station non presenti sul sito: ${senzaStation.join(", ")}`);
-  if (firmaEsito(esito) !== firma) throw new Error("Il sito è cambiato dopo l'anteprima: rifai l'anteprima prima di applicare.");
+  if (senzaStation.length) return { errore: `Queste station non sono sul sito: ${senzaStation.join(", ")}. Non ho aggiornato niente: dillo al titolare.` };
+  if (firmaEsito(esito) !== firma) return { errore: "Nel frattempo i dati del sito sono cambiati: non ho aggiornato niente. Premi di nuovo «Guarda cosa cambia»." };
   const { nomi } = await applicaEsito(esito, user.id, parsed.fonte);
   revalidatePath("/vehicles", "layout"); revalidatePath("/dashboard");
   return { nomi, controlli: await controlli(d.lista), stime: await stimeCanoni() };
@@ -78,7 +78,7 @@ const rigaFattura = z.object({ fornitore: z.string().max(40), fattura: z.string(
 
 /**
  * Fattura del mese di un noleggiatore come costo vero: salva le righe con la station del furgone (o la DS scritta in
- * fattura) e mette il totale fatturato nella Situazione per stazione (FlottaCostoMese, fonte FATTURA).
+ * fattura) e mette il totale fatturato nella Situazione per station (FlottaCostoMese, fonte FATTURA).
  * Sostituisce una fattura già caricata per lo stesso mese e noleggiatore.
  */
 export async function salvaFatturaNoleggio(input: { mese: string; righe: z.infer<typeof rigaFattura>[]; file: string }) {

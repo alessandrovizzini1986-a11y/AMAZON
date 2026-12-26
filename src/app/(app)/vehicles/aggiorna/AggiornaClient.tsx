@@ -12,10 +12,11 @@ import { leggiFatturaEuropcar, meseDaNome } from "@/domain/flotta/fattureNoleggi
 import { useAvvisoUscita } from "@/components/Percorso";
 import { NonAncoraSalvato, useInVista } from "@/components/InVista";
 import { avvisoCostoMese, costoDellaFattura, improntaFile, puntoFatture, puntoLista, restaDaSalvare, type CostoSalvato, type Punto } from "./sintesi";
+import { erroreLeggendo, erroreSalvando } from "@/lib/erroreClient";
 import { anteprimaFlotta, applicaFlotta, fatturaNoleggioPrima, salvaCanoniStimati, type AnteprimaFlotta } from "./actions";
 
-type Esito = Awaited<ReturnType<typeof applicaFlotta>>;
-const eur = (v: number | null) => (v === null ? "—" : v.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+type Esito = Exclude<Awaited<ReturnType<typeof applicaFlotta>>, { errore: string }>;
+const eur = (v: number | null) => (v === null ? "—" : v.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: "always" }));
 const LETTORI: [FatturaRiga["fornitore"], (m: Matrice) => FatturaRiga[]][] = [["ALD", leggiFattureAld], ["ARVAL", leggiFattureArval], ["AVIS", leggiFattureAvis], ["EUROPCAR", leggiFattureEuropcar], ["HERTZ", leggiFattureHertz], ["NOLEGGIARE", leggiFattureNoleggiare]];
 
 function Tabella({ id, titolo, col, righe, vuoto }: { id?: string; titolo: string; col: string[]; righe: (string | number | null)[][]; vuoto?: string }) {
@@ -76,7 +77,7 @@ export function AggiornaClient({ riconsegne, costi, costiSalvati, onCostoMese }:
     const out: string[] = [];
     for (const f of files) {
       try {
-        setStato(`Lettura di ${f.name}…`);
+        setStato(`Leggo ${f.name}…`);
         const buf = await f.arrayBuffer();
         const fogli = await fogliDelFile(buf);
         const trova = (n: string) => fogli.find((x) => x.trim().toLowerCase() === n);
@@ -84,7 +85,7 @@ export function AggiornaClient({ riconsegne, costi, costiSalvati, onCostoMese }:
           const attivi = leggiListaAttivi(await matriceFoglio(buf, trova("attivi")!));
           const cessati = leggiListaCessati(await matriceFoglio(buf, trova("cessati")!));
           setLista({ nome: f.name, attivi, cessati, applicata: false });
-          out.push(`${f.name}: Lista Targhe, ${attivi.length} attivi, ${cessati.length} righe nei Cessati`);
+          out.push(`${f.name}: Lista Targhe, ${attivi.length} furgoni attivi, ${cessati.length} cessati`);
           continue;
         }
         let best: { fornitore: FatturaRiga["fornitore"]; righe: FatturaRiga[] } | null = null, costoMese = false;
@@ -95,12 +96,12 @@ export function AggiornaClient({ riconsegne, costi, costiSalvati, onCostoMese }:
             try { const r = leggi(m); if (r.length && (!best || r.length > best.righe.length)) best = { fornitore, righe: r }; } catch { /* non è questo fornitore */ }
           }
         }
-        if (!best) throw new Error("non è una Lista Targhe né una fattura ALD, Arval, Avis o Europcar riconosciuta");
+        if (!best) throw new Error("non sembra né la Lista Targhe né una fattura di ALD, Arval, Avis, Europcar, Hertz o Noleggiare.");
         const perIlMese = costoMese && best.fornitore === "EUROPCAR", mese = perIlMese ? meseDaNome(f.name) : null;
         const nuova = { nome: f.name, fornitore: best.fornitore, righe: best.righe, file: f, costoMese: perIlMese, mese, nelSito: perIlMese ? await costoGiaNelSito(mese) : null, applicata: false };
         setFatture((x) => [...x.filter((y) => y.nome !== f.name), nuova]);
-        out.push(`${f.name}: fatture ${best.fornitore}, ${best.righe.length} righe`);
-      } catch (e) { out.push(`${f.name}: ${(e as Error).message}`); }
+        out.push(`${f.name}: fattura ${best.fornitore}, ${best.righe.length} righe`);
+      } catch (e) { out.push(`${f.name}: ${erroreLeggendo(e)}`); }
     }
     setStato(""); setMsg(out); setLavoro(false);
   };
@@ -111,24 +112,25 @@ export function AggiornaClient({ riconsegne, costi, costiSalvati, onCostoMese }:
   });
   const anteprima = async () => {
     setLavoro(true); setErrore(null); setEsito(null); setStato("Confronto con il sito…");
-    try { setAnte(await anteprimaFlotta(payload())); } catch (e) { setErrore((e as Error).message); } finally { setLavoro(false); setStato(""); }
+    try { setAnte(await anteprimaFlotta(payload())); } catch (e) { setErrore(erroreLeggendo(e)); } finally { setLavoro(false); setStato(""); }
   };
   const applica = async () => {
-    if (!ante || !confirm(`Applico sul sito: ${ante.conteggi.crea} nuove, ${ante.conteggi.riattiva} riattivate, ${ante.conteggi.aggiorna} aggiornate, ${ante.conteggi.dismetti} dismesse. Procedo?`)) return;
-    setLavoro(true); setErrore(null); setStato("Scrittura sul sito in una transazione…");
+    if (!ante || !confirm(`Aggiorno i mezzi: ${ante.conteggi.crea} nuovi, ${ante.conteggi.riattiva} rientrati, ${ante.conteggi.aggiorna} cambiati, ${ante.conteggi.dismetti} usciti. Lo faccio?`)) return;
+    setLavoro(true); setErrore(null); setStato("Salvo le modifiche: non chiudere la pagina…");
     try {
       const r = await applicaFlotta(payload(), ante.firma);
+      if (r.errore !== undefined) { setErrore(r.errore); return; }
       setLista((l) => l && { ...l, applicata: true }); setFatture((x) => x.map((f) => ({ ...f, applicata: true })));
       setEsito(r); setScelte(new Set(r.stime.filter((s) => s.canone !== null).map((s) => s.targa))); setAnte(null);
-    } catch (e) { setErrore((e as Error).message); } finally { setLavoro(false); setStato(""); }
+    } catch (e) { setErrore(erroreSalvando(e)); } finally { setLavoro(false); setStato(""); }
   };
   const salvaStime = async () => {
     if (!esito) return;
     const num = (t: string) => Number((manuali[t] ?? "").replace(/\./g, "").replace(",", "."));
     const s = esito.stime.filter((x) => scelte.has(x.targa)).map((x) => (x.canone !== null ? { targa: x.targa, canone: x.canone, base: x.base } : { targa: x.targa, canone: num(x.targa), base: "canone inserito a mano" })).filter((x) => x.canone > 0);
     setLavoro(true);
-    try { await salvaCanoniStimati(s); setEsito({ ...esito, stime: esito.stime.filter((x) => !scelte.has(x.targa)) }); setMsg([`${s.length} canoni stimati salvati: nella nota del mezzo c'è da dove vengono.`]); }
-    catch (e) { setErrore((e as Error).message); } finally { setLavoro(false); }
+    try { await salvaCanoniStimati(s); setEsito({ ...esito, stime: esito.stime.filter((x) => !scelte.has(x.targa)) }); setMsg([`Salvati ✓ ${s.length} canoni stimati: da dove vengono è scritto nella nota del furgone.`]); }
+    catch (e) { setErrore(erroreSalvando(e)); } finally { setLavoro(false); }
   };
 
   const c = ante?.conteggi;
@@ -136,17 +138,17 @@ export function AggiornaClient({ riconsegne, costi, costiSalvati, onCostoMese }:
     <div className="flex flex-col gap-5">
       <section className="card p-4 md:p-5">
         <ol className="flex flex-col gap-1 text-sm">
-          <li className={COLORE[passoLista.stato]}>{passoLista.stato === "fatto" ? "✓" : "1."} Lista Targhe (fogli Attivi e Cessati){passoLista.testo && ` — ${passoLista.testo}`}</li>
-          <li className={COLORE[passoFatture.stato] || "text-ink-muted"}>{passoFatture.stato === "fatto" ? "✓" : "2."} Fatture dei noleggiatori (facoltative: ALD YTD, Arval mese, Avis YTD, Europcar mese, Hertz mese, Noleggiare YTD){passoFatture.testo && ` — ${passoFatture.testo}`}</li>
+          <li className={COLORE[passoLista.stato]}>{passoLista.stato === "fatto" ? "✓" : "1."} Lista Targhe{passoLista.testo && `: ${passoLista.testo}`}</li>
+          <li className={COLORE[passoFatture.stato] || "text-ink-muted"}>{passoFatture.stato === "fatto" ? "✓" : "2."} Fatture dei noleggiatori, se le hai: ALD, Arval, Avis, Europcar, Hertz, Noleggiare{passoFatture.testo && `: ${passoFatture.testo}`}</li>
         </ol>
         <label className="mt-3 flex items-start gap-2 text-sm">
           <input type="checkbox" className="mt-1 h-4 w-4" checked={preferisciSito} onChange={(e) => setPreferisciSito(e.target.checked)} />
-          <span>Se una targa non ha fattura, <b>tieni il canone già sul sito</b> invece della tariffa della Lista (consigliato: spesso viene da una fattura di prima)</span>
+          <span>Senza fattura <b>tieni il canone già sul sito</b>, non la tariffa della Lista (consigliato)</span>
         </label>
       </section>
 
       <Dropzone titolo="File della flotta" tipi={["lista-targhe", "fattura-europcar"]} aiuto="flotta.aggiorna.file" multiple accept=".xlsx,.xlsm" lavoro={lavoro} onFiles={carica}
-        testo={<>Trascina la <b>Lista Targhe</b> e, se le hai, le <b>fatture dei noleggiatori</b>. Il tipo si riconosce dal contenuto.</>} />
+        testo={<>La <b>Lista Targhe</b> e, se le hai, le <b>fatture dei noleggiatori</b>.</>} />
       {stato && <p className="text-sm text-ink-muted">{stato}</p>}
       {msg.length > 0 && <ul className="text-sm text-ink-muted">{msg.map((m) => <li key={m}>{m}</li>)}</ul>}
       {errore && <p role="alert" className="rounded-control bg-danger-soft px-4 py-3 text-sm text-danger">{errore}</p>}
@@ -154,73 +156,73 @@ export function AggiornaClient({ riconsegne, costi, costiSalvati, onCostoMese }:
       {daCostoMese.map(({ file, lettura }) => { const giaSalvato = lettura.costo === "nel-sito"; return (
         <div key={improntaFile(file)} role="status" className={`flex flex-wrap items-center gap-3 rounded-control px-4 py-3 text-sm ${giaSalvato ? "border border-line" : "bg-warn-soft text-warn"}`}>
           <span className="min-w-0 flex-1 basis-64"><b className="break-all">{lettura.nome}</b>: {avvisoCostoMese(lettura, listaApplicata)}</span>
-          <button type="button" className={giaSalvato ? "btn-secondary" : "btn-primary"} disabled={lavoro} onClick={() => onCostoMese(file)}>{giaSalvato ? "Salvalo di nuovo" : "Salvalo come costo del mese"}</button>
+          <button type="button" className={giaSalvato ? "btn-secondary" : "btn-primary"} disabled={lavoro} onClick={() => onCostoMese(file)}>{giaSalvato ? "Salvalo di nuovo" : "Salva il costo del mese"}</button>
         </div>
       ); })}
 
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className="btn-primary" disabled={!lista || lavoro} onClick={anteprima}>Anteprima delle modifiche</button><Aiuto k="flotta.aggiorna.anteprima" />
+        <button type="button" className="btn-primary" disabled={!lista || lavoro} onClick={anteprima}>Guarda cosa cambia</button><Aiuto k="flotta.aggiorna.anteprima" />
         {(lista || fatture.length > 0) && !esito && <button type="button" className="btn-secondary" disabled={lavoro} onClick={() => { setLista(null); setFatture([]); setAnte(null); setMsg([]); setErrore(null); }}>Togli i file letti</button>}
       </div>
 
       {ante && c && (
         <section ref={anteprimaInVista} tabIndex={-1} className="flex scroll-mt-24 flex-col gap-3 outline-none">
           <div className={`card flex flex-wrap items-center gap-2 p-4 ${tuttoApplicato ? "" : "border-2 border-warn"}`}>
-            {tuttoApplicato ? <p className="w-full text-sm">Questi file li hai già applicati al sito: premi di nuovo «Applica sul sito» solo se qui sotto vedi una modifica che vuoi.</p>
+            {tuttoApplicato ? <p className="w-full text-sm">Questi file li hai già applicati: rifallo solo se qui sotto vedi una modifica che vuoi.</p>
               : <NonAncoraSalvato bottone="Applica sul sito" piu={fatture.length > 0} />}
             <button type="button" className="btn-primary" disabled={lavoro || ante.senzaStation.length > 0} onClick={applica}>Applica sul sito</button><Aiuto k="flotta.aggiorna.applica" />
           </div>
           <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
             {([
-              ["Nuove", c.crea, "Targhe della Lista Attivi che sul sito non ci sono: verranno create.", "agg-nuove", ante.crea],
-              ["Riattivate", c.riattiva, "Targhe della Lista Attivi che sul sito sono dismesse: tornano attive, con i dati della Lista.", "agg-riattivate", ante.riattiva],
-              ["Aggiornate", c.aggiorna, "Targhe della Lista Attivi già sul sito con almeno un dato diverso (station, stato, contratto, canone…): si aggiornano.", "agg-aggiornate", ante.aggiorna],
-              ["Da dismettere", c.dismetti, "Targhe non dismesse sul sito che non sono nella Lista Attivi ma sono nei Cessati: verranno dismesse.", "agg-dismettere", ante.dismetti],
-              ["Da verificare", c.daVerificare, "Targhe non dismesse sul sito che non sono né nella Lista Attivi né nei Cessati: restano come sono, vanno controllate a mano.", "agg-verificare", ante.daVerificare],
+              ["Nuove", c.crea, "Sono nella Lista e non sul sito: si aggiungono.", "agg-nuove", ante.crea],
+              ["Rientrate", c.riattiva, "Sul sito erano dismesse e nella Lista sono attive: tornano attive.", "agg-riattivate", ante.riattiva],
+              ["Cambiate", c.aggiorna, "Hanno almeno un dato diverso (station, stato, contratto, canone…): si aggiornano.", "agg-aggiornate", ante.aggiorna],
+              ["Uscite", c.dismetti, "Sono nel foglio Cessati: sul sito diventano dismesse.", "agg-dismettere", ante.dismetti],
+              ["Da guardare", c.daVerificare, "Sono sul sito ma in nessuno dei due fogli della Lista: restano come sono, guardale a mano.", "agg-verificare", ante.daVerificare],
             ] as [string, number, string, string, { targa: string; station: string | null }[]][]).map(([l, n, come, id, xs]) => (
-              <div key={l} className="group card relative p-3"><div className="text-xs text-ink-muted">{l}<Guida cosa={`Quante targhe sono «${l.toLowerCase()}» in questa anteprima. L'elenco è nella tabella con lo stesso nome qui sotto.`} da="La Lista Targhe del noleggiatore (fogli Attivi e Cessati) e le fatture caricate qui sopra, confrontate con l'anagrafica dei veicoli del sito." come={`${come} Tocca il numero per aprire la tabella «${l}» qui sotto.`} perche="Per vedere cosa cambierà sul sito prima di premere «Applica sul sito»." /></div>
+              <div key={l} className="group card relative p-3"><div className="text-xs text-ink-muted">{l}<Guida cosa={`Le targhe «${l.toLowerCase()}». Tocca il numero per l'elenco.`} da="La Lista Targhe e le fatture caricate qui sopra, confrontate con i furgoni del sito." come={come} perche="Per vedere cosa cambierà prima di premere «Applica sul sito»." /></div>
                 <button type="button" className="text-2xl font-bold tabular-nums hover:text-brand hover:underline" aria-label={`${l}: ${n}. Apri la tabella`} onClick={() => apriTabella(id)}>{n}<span aria-hidden className="ml-1 text-sm font-normal text-ink-muted">›</span></button>
                 {xs.length > 0 && xs.length <= 12 && <div role="tooltip" className="pointer-events-none absolute left-0 top-full z-30 mt-1 hidden w-[min(280px,80vw)] rounded-control border border-line bg-surface-raised p-2 text-sm shadow-lg group-focus-within:block group-hover:block">{xs.map((x) => <span key={x.targa} className="flex justify-between gap-4"><span className="font-mono">{x.targa}</span><span className="text-ink-muted">{x.station ?? "—"}</span></span>)}</div>}
               </div>
             ))}
           </div>
-          {ante.senzaStation.length > 0 && <p role="alert" className="rounded-control bg-danger-soft px-4 py-3 text-sm text-danger">Station non presenti sul sito: {ante.senzaStation.join(", ")}. Aggiungile in Configurazione prima di applicare.</p>}
+          {ante.senzaStation.length > 0 && <p role="alert" className="rounded-control bg-danger-soft px-4 py-3 text-sm text-danger">Queste station non sono sul sito: {ante.senzaStation.join(", ")}. Finché non ci sono non posso aggiornare: dillo al titolare.</p>}
           <Tabella id="agg-nuove" titolo="Nuove" col={["Targa", "Station", "Stato", "Società", "Modello", "Inizio", "Canone €/mese", "Da dove"]} righe={ante.crea.map((x) => [x.targa, x.station, x.stato, x.societa, x.modello, x.inizio, x.canone, x.fonte])} />
-          <Tabella id="agg-riattivate" titolo="Riattivate" col={["Targa", "Station", "Cambi"]} righe={ante.riattiva.map((x) => [x.targa, x.station, x.cambi])} />
-          <Tabella id="agg-aggiornate" titolo="Aggiornate" col={["Targa", "Station", "Cambi"]} righe={ante.aggiorna.map((x) => [x.targa, x.station, x.cambi])} />
-          <Tabella id="agg-dismettere" titolo="Da dismettere (sono nei Cessati)" col={["Targa", "Station", "Stato", "Società", "Cessata il"]} righe={ante.dismetti.map((x) => [x.targa, x.station, x.stato, x.societa, x.fine])} />
-          <Tabella id="agg-verificare" titolo="Da verificare (attive sul sito, né in Attivi né in Cessati: restano come sono)" col={["Targa", "Station", "Stato", "Motivo"]} righe={ante.daVerificare.map((x) => [x.targa, x.station, x.stato, x.motivo])} />
-          <Tabella titolo="Anomalie da contestare o controllare (non cambiano il sito)" col={["Tipo", "Targa", "Fornitore", "Mese", "Importo", "Dettaglio"]} righe={ante.dettaglioAnomalie.map((a) => [a.tipo, a.targa, a.fornitore, a.mese, a.importo, a.dettaglio])} />
+          <Tabella id="agg-riattivate" titolo="Rientrate" col={["Targa", "Station", "Cosa cambia"]} righe={ante.riattiva.map((x) => [x.targa, x.station, x.cambi])} />
+          <Tabella id="agg-aggiornate" titolo="Cambiate" col={["Targa", "Station", "Cosa cambia"]} righe={ante.aggiorna.map((x) => [x.targa, x.station, x.cambi])} />
+          <Tabella id="agg-dismettere" titolo="Uscite (sono nei Cessati)" col={["Targa", "Station", "Stato", "Società", "Cessata il"]} righe={ante.dismetti.map((x) => [x.targa, x.station, x.stato, x.societa, x.fine])} />
+          <Tabella id="agg-verificare" titolo="Da guardare (nella Lista non ci sono: restano come sono)" col={["Targa", "Station", "Stato", "Perché"]} righe={ante.daVerificare.map((x) => [x.targa, x.station, x.stato, x.motivo])} />
+          <Tabella titolo="Fatture che non tornano, da guardare o contestare" col={["Tipo", "Targa", "Noleggiatore", "Mese", "Importo", "Cosa non torna"]} righe={ante.dettaglioAnomalie.map((a) => [a.tipo, a.targa, a.fornitore, a.mese, a.importo, a.dettaglio])} />
         </section>
       )}
 
       {esito && (
         <section className="flex flex-col gap-3">
-          <p className="rounded-control bg-ok-soft px-4 py-3 text-sm text-ok">✓ Flotta aggiornata. Nomi uniformati su {esito.nomi} veicoli.</p>
+          <p className="rounded-control bg-ok-soft px-4 py-3 text-sm text-ok">✓ Furgoni aggiornati.</p>
           <div className="card p-4 text-sm">
-            <h2 className="mb-2 text-[19px] font-semibold">Controllo dopo la scrittura</h2>
+            <h2 className="mb-2 text-[19px] font-semibold">Torna tutto con la Lista?</h2>
             <ul className="flex flex-col gap-1">
               <li className={esito.controlli.listaNonSulSito.length ? "text-danger" : "text-ok"}>Targhe della Lista non attive sul sito: {esito.controlli.listaNonSulSito.length || "nessuna"} {esito.controlli.listaNonSulSito.join(", ")}</li>
               <li className={esito.controlli.sitoNonInLista.length ? "text-warn" : "text-ok"}>Attive sul sito ma non in Lista: {esito.controlli.sitoNonInLista.length || "nessuna"} {esito.controlli.sitoNonInLista.join(", ")}</li>
               <li className={esito.controlli.doppie.length ? "text-danger" : "text-ok"}>Targhe doppie: {esito.controlli.doppie.length || "nessuna"} {esito.controlli.doppie.join(", ")}</li>
-              <li className={esito.controlli.sostitutiviConCanone.length ? "text-danger" : "text-ok"}>Sostitutivi con canone (non si pagano): {esito.controlli.sostitutiviConCanone.length || "nessuno"}</li>
+              <li className={esito.controlli.sostitutiviConCanone.length ? "text-danger" : "text-ok"}>Sostitutivi con un canone (non dovrebbero averlo): {esito.controlli.sostitutiviConCanone.length || "nessuno"}</li>
               <li className={esito.controlli.attiviSenzaCanone.length ? "text-warn" : "text-ok"}>Attivi senza canone: {esito.controlli.attiviSenzaCanone.length || "nessuno"}</li>
             </ul>
           </div>
           {esito.stime.length > 0 && (
             <div className={`card p-4 text-sm ${stimeScelte ? "border-2 border-warn" : ""}`}>
-              <h2 className="mb-1 text-[19px] font-semibold">Canoni stimati per gli attivi senza canone</h2>
+              <h2 className="mb-1 text-[19px] font-semibold">Furgoni senza canone: quanto costano, più o meno</h2>
               {stimeScelte > 0 && <p className="mb-1 font-semibold text-warn">{stimeScelte === 1 ? "Un canone scelto, non ancora salvato" : `${stimeScelte} canoni scelti, non ancora salvati`}: premi il pulsante qui sotto, o togli la spunta a quelli che non vuoi.</p>}
-              <p className="mb-2 text-ink-muted">Mediana dei mezzi uguali (stessa società, modello e contratto). Scegli quali salvare: la prima fattura li sostituisce.</p>
+              <p className="mb-2 text-ink-muted">È quanto costano gli altri furgoni uguali. Scegli quali salvare: la prima fattura li sostituisce.</p>
               <div className="max-h-96 overflow-auto"><table className="table-base">
-                <thead><tr><th /><th>Targa</th><th>Società</th><th>Modello</th><th>Tipo</th><th className="text-right">€/mese</th><th>Base</th></tr></thead>
+                <thead><tr><th /><th>Targa</th><th>Noleggiatore</th><th>Modello</th><th>Contratto</th><th className="text-right">€/mese</th><th>Da dove viene</th></tr></thead>
                 <tbody>{esito.stime.map((s) => (
                   <tr key={s.targa}><td><input type="checkbox" className="h-4 w-4" disabled={s.canone === null && !(Number((manuali[s.targa] ?? "").replace(",", ".")) > 0)} checked={scelte.has(s.targa)} aria-label={`Salva il canone di ${s.targa}`}
                     onChange={(e) => { const n = new Set(scelte); if (e.target.checked) n.add(s.targa); else n.delete(s.targa); setScelte(n); }} /></td>
                     <td>{s.targa}</td><td>{s.societa}</td><td>{s.modello}</td><td>{s.tipo}</td><td className="text-right font-mono">{s.canone !== null ? eur(s.canone) : (
                       <input className="input h-9 w-24 text-right" inputMode="decimal" placeholder="€/mese" aria-label={`Canone di ${s.targa}`} value={manuali[s.targa] ?? ""}
                         onChange={(e) => { setManuali({ ...manuali, [s.targa]: e.target.value }); const n = new Set(scelte); if (Number(e.target.value.replace(",", ".")) > 0) n.add(s.targa); else n.delete(s.targa); setScelte(n); }} />
-                    )}</td><td className="text-xs">{s.canone === null ? "nessun mezzo simile: scrivilo a mano (es. dal preventivo)" : s.base}</td></tr>
+                    )}</td><td className="text-xs">{s.canone === null ? "nessun furgone simile: scrivilo a mano, per esempio dal preventivo" : s.base}</td></tr>
                 ))}</tbody>
               </table></div>
               <button type="button" className="btn-primary mt-3" disabled={lavoro || stimeScelte === 0} onClick={salvaStime}>{stimeScelte === 1 ? "Salva 1 canone stimato" : `Salva ${stimeScelte} canoni stimati`}</button>
@@ -228,9 +230,9 @@ export function AggiornaClient({ riconsegne, costi, costiSalvati, onCostoMese }:
           )}
           {(riconsegne || costi) && (
             <div className="card flex flex-wrap items-center gap-2 p-4 text-sm">
-              <span className="mr-auto font-semibold">{esito.stime.length > 0 ? "Salvati i canoni che ti servono, il passo dopo:" : "Il passo dopo:"}</span>
-              {riconsegne && <Link href="/vehicles/riconsegne" className="btn-secondary">Guarda i furgoni da restituire</Link>}
-              {costi && <Link href="/vehicles/costi" className="btn-secondary">Guarda il costo del mese</Link>}
+              <span className="mr-auto font-semibold">{esito.stime.length > 0 ? "Quando hai salvato i canoni, il passo dopo:" : "Il passo dopo:"}</span>
+              {riconsegne && <Link href="/vehicles/riconsegne" className="btn-secondary">Furgoni da restituire →</Link>}
+              {costi && <Link href="/vehicles/costi" className="btn-secondary">Stima costi dei mezzi →</Link>}
             </div>
           )}
         </section>

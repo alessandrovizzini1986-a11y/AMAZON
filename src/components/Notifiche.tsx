@@ -16,7 +16,8 @@ const lungo = (testo: string) => testo.includes("\n") || testo.length > 60;
  * È una riga sola, sul telefono (giro del 18/12/2026: occupava un quarto dello schermo in ogni pagina) e dal
  * 20/12/2026 anche sul computer (titolare: «troppa roba tutta insieme… ordine ed essenzialità»: tre avvisi in fila
  * spingevano la pagina fuori dallo schermo): titolo, l'inizio del testo, quanti altri ce ne sono e «Ho letto»;
- * toccando il titolo si aprono tutti per intero.
+ * toccando il titolo si aprono tutti per intero. Dal 26/12/2026 sul telefono il titolo sta su due righe e accanto c'è cosa fare
+ * («Riaprilo e salvalo»): «Ho letto» sta nell'avviso aperto, o nella riga se non c'è altro da fare.
  * Arrivano dal più recente, pochi alla volta: `totale` è quanti sono davvero i non letti, compresi i più vecchi che qui non
  * ci sono ancora (compaiono man mano che si chiudono gli altri).
  */
@@ -37,18 +38,18 @@ export function Notifiche({ notifiche, totale }: { notifiche: Notifica[]; totale
       {!aperto && (
         <div className="flex items-center gap-2 rounded-control border border-brand bg-brand-light pl-3 pr-1">
           <button type="button" aria-expanded={false} onClick={() => setAperto(true)} className="flex min-h-[44px] min-w-0 flex-1 items-center gap-1.5 text-left">
-            <span className="shrink-0 truncate text-sm font-semibold text-brand max-sm:shrink">{prima.titolo}</span>
+            <span className="text-sm font-semibold text-brand max-sm:line-clamp-2 sm:shrink-0 sm:truncate">{prima.titolo}</span>
             <span className="hidden min-w-0 truncate text-sm text-ink-muted sm:inline">{prima.testo.split("\n")[0]}</span>
             {altri > 0 && <span className="shrink-0 rounded-full bg-brand px-1.5 text-xs font-semibold leading-5 text-white" aria-label={altri === 1 ? "e un altro avviso" : `e altri ${altri} avvisi`}>+{altri}</span>}
             <span aria-hidden className="shrink-0 text-xs text-brand">▾</span>
             <span className="sr-only">Tocca per leggere tutto</span>
           </button>
-          {prima.href && <Link href={prima.href} className="hidden shrink-0 rounded-control px-3 text-sm font-semibold text-brand underline-offset-2 hover:underline sm:inline" onClick={() => chiudi(prima.id)}>{prima.etichetta || "Apri"}</Link>}
-          <button type="button" className="shrink-0 rounded-control px-3 text-sm font-semibold text-brand underline-offset-2 hover:underline min-h-[44px]" onClick={() => chiudi(prima.id)}>Ho letto</button>
+          {prima.href && <Link href={prima.href} className="shrink-0 rounded-control px-3 text-sm font-semibold text-brand underline-offset-2 hover:underline max-sm:max-w-[45%] max-sm:text-right max-sm:underline" onClick={() => chiudi(prima.id)}>{prima.etichetta || "Apri"}</Link>}
+          <button type="button" className={`min-h-[44px] shrink-0 rounded-control px-3 text-sm font-semibold text-brand underline-offset-2 hover:underline ${prima.href ? "max-sm:hidden" : ""}`} onClick={() => chiudi(prima.id)}>Ho letto</button>
         </div>
       )}
       <div className={`${aperto ? "flex" : "hidden"} flex-col gap-2`}>
-        <button type="button" aria-expanded onClick={() => setAperto(false)} className="min-h-[44px] self-end px-1 text-xs font-semibold text-brand">Riduci a una riga <span aria-hidden>▴</span></button>
+        <button type="button" aria-expanded onClick={() => setAperto(false)} className="min-h-[44px] self-end px-1 text-xs font-semibold text-brand">Richiudi <span aria-hidden>▴</span></button>
         {aperte.map((n) => {
           const tutto = aperto || estese.includes(n.id) || !lungo(n.testo);
           return (
@@ -64,7 +65,7 @@ export function Notifiche({ notifiche, totale }: { notifiche: Notifica[]; totale
                 </div>
               </div>
               <div className="flex shrink-0 flex-wrap gap-2">
-                {n.href && <Link href={n.href} className="btn-primary text-sm" onClick={() => chiudi(n.id)}>{n.etichetta || "Apri"}</Link>}
+                {n.href && <Link href={n.href} className="btn-secondary border-brand text-sm text-brand" onClick={() => chiudi(n.id)}>{n.etichetta || "Apri"}</Link>}
                 <button type="button" className="btn-secondary text-sm" onClick={() => chiudi(n.id)}>Ho letto</button>
               </div>
             </div>

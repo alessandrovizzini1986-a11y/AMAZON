@@ -19,7 +19,7 @@ describe("solleciti del tracking", () => {
   });
   it("scaduto: dice la conseguenza; gentile: solo campanella", () => {
     const s = solleciti({ oggi: "2027-01-07", combinazioni: COMB, salvati: [], fileMese: [] })[0];
-    expect(s.testo).toMatch(/Conseguenza/);
+    expect(s.testo).toBe("Manca il tracking salvato di AAA e BBB: la scadenza del 5 è passata. Salvalo in Fine mese. Finché manca, i costi di quelle station restano una stima.");
     expect(solleciti({ oggi: "2027-01-01", combinazioni: COMB, salvati: [], fileMese: [] })[0].push).toBe(false);
   });
   it("dal 20: promemoria di metà mese per le station senza file del mese", () => {

@@ -19,6 +19,8 @@ import { FILE_RIFIUTATO } from "@/domain/presenze/condivisi";
 import { condividi } from "@/lib/fileCondivisi";
 import { riprendiPresenzeGls } from "@/lib/gls/ultimiFile";
 import { useAlRitorno } from "@/components/useAlRitorno";
+import { erroreLeggendo } from "@/lib/erroreClient";
+import { meseScritto } from "@/lib/mesi";
 import { firmaTracking, sitoNonLetto, statoTracking, type TrackingArchivio } from "@/domain/costi/trackingArchivio";
 import { PASSO } from "@/domain/percorsi/percorso";
 import { registraFoglioMeta } from "../actions";
@@ -36,7 +38,6 @@ type Ris = { sic: Record<string, OreMeta>; std: Record<string, OreMeta>; glsSic:
 
 const eur = (v: number) => v.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: "always" });
 const ore = (v: number) => v.toLocaleString("it-IT", { maximumFractionDigits: 2, useGrouping: "always" });
-const it = (m: string) => m.split("-").reverse().join("/");
 const CHIAVE = "fleetdsp.metaMese.costiOra";
 /** Il titolo della zona è anche la sezione dell'archivio dei file (e la chiave di «Portalo lì»): non cambiarlo. */
 const ZONA = "Tracking del mese e presenze GLS";
@@ -108,17 +109,17 @@ export function MetaMeseClient(p: Props) {
       try {
         const g = await workbookToGrids(await f.arrayBuffer());
         if (isPresenzeGls(g)) {
-          if (/magazzino/i.test(f.name)) throw new Error("è il file presenze GLS del Magazzino: per la stima serve solo quello Delivery");
+          if (/magazzino/i.test(f.name)) throw new Error("è il file presenze del Magazzino, qui serve quello Delivery");
           const m = mesePresenzeGls(g);
-          if (m !== p.mese) throw new Error(`è il file presenze GLS di ${m ? it(m) : "un mese non riconosciuto"}, serve quello di ${it(p.mese)}`);
+          if (m !== p.mese) throw new Error(m ? `è di ${meseScritto(m)}, qui serve quello di ${meseScritto(p.mese)}` : `non capisco di che mese è, qui serve quello di ${meseScritto(p.mese)}`);
           setGls({ nome: f.name, dati: leggiPresenzeGls(g, m) });
           fileGls.push(f);
-          out.push(`${f.name}: presenze GLS di ${it(m)}`);
+          out.push(`${f.name}: presenze GLS di ${meseScritto(m)}`);
         } else {
           const r = await riconosci(f);
           if (r.kind !== "TRACKING") throw new Error("non è un tracking né il file presenze GLS");
           await salvaFile(r);
-          letti.push({ hash: r.hash, nome: r.nome, msg: `${f.name}: tracking ${r.station} ${r.tipo}, mesi ${r.mesi.map(it).join(", ")}` });
+          letti.push({ hash: r.hash, nome: r.nome, msg: `${f.name}: tracking ${r.station} ${r.tipo}, ${r.mesi.map(meseScritto).join(", ")}` });
         }
       } catch (e) { no.push(`${f.name}: ${e instanceof Error ? e.message : String(e)}`); }
     }
@@ -127,7 +128,7 @@ export function MetaMeseClient(p: Props) {
     // come nell'Archivio delle Presenze: un file sostituito, se lo si ritrascina, torna in vigore; uno tolto a mano no, e va detto
     const e = await aggiorna(true, letti.map((x) => x.hash));
     const rifiutato = (x: { nome: string }) => !!e.rifiutati?.includes(x.nome);
-    setMsg([...out, ...letti.filter((x) => !rifiutato(x)).map((x) => x.msg), ...(letti.length && e.errore ? [`Qualcosa non è andato con i file sul sito (${e.errore}): i tracking letti sono comunque su questo PC.`] : [])]);
+    setMsg([...out, ...letti.filter((x) => !rifiutato(x)).map((x) => x.msg), ...(letti.length && e.errore ? [`Non so se i file sono arrivati sul sito (${e.errore}). I tracking letti sono comunque su questo PC.`] : [])]);
     setNonPresi([...no, ...letti.filter(rifiutato).map((x) => `${x.nome}: ${FILE_RIFIUTATO}`)]);
     setLavoro(false);
   };
@@ -152,13 +153,13 @@ export function MetaMeseClient(p: Props) {
         const r = oreMetaStation(t.station, lavoratori, p.festivi, p.tariffe, { mese: p.mese, finoA, dispatcherTrasferta: t.tipo !== "SIC" });
         (t.tipo === "SIC" ? sic : std)[t.station] = r.ore; sesto += r.sestoFestivo;
       }
-      if (!Object.keys(sic).length && !Object.keys(std).length) throw new Error(tracking.incerto ? `non sono riuscito a leggere dal sito i tracking di ${it(p.mese)}: ricarica la pagina e riprova` : `nessun tracking di ${it(p.mese)} nell'archivio: ${p.puoArchivio ? "si caricano in Presenze Amazon → Archivio file" : "trascinali nella zona qui sopra"}`);
+      if (!Object.keys(sic).length && !Object.keys(std).length) throw new Error(tracking.incerto ? `Non riesco a leggere i tracking di ${meseScritto(p.mese)}. Ricarica la pagina e riprova.` : `Mancano i tracking di ${meseScritto(p.mese)}: ${p.puoArchivio ? "si caricano in Presenze Amazon → Archivio file" : "trascinali nella zona qui sopra"}.`);
       const mancano = [...STATION_ORDINE.filter((s) => !sic[s]).map((s) => `${s} SIC`), ...STATION_ORDINE.filter((s) => !std[s]).map((s) => `${s} STD`), ...(gls ? [] : ["presenze GLS"])];
       const usati = (await trackingQui()) ?? archivio;
       setArchivio(usati); setCalcolatoCon(firmaTracking(usati));
       setRis({ sic, std, glsSic: gls ? oreMetaGls(gls.dati, "SIC", p.festivi, p.tariffe, finoA) : null, glsStd: gls ? oreMetaGls(gls.dati, "STD", p.festivi, p.tariffe, finoA) : null, sesto, giorno, mancano });
       setMsg(dati.avvisi);
-    } catch (e) { setErrore(e instanceof Error ? e.message : String(e)); }
+    } catch (e) { setErrore(erroreLeggendo(e)); }
     setStato(""); setLavoro(false);
   };
 
@@ -180,7 +181,7 @@ export function MetaMeseClient(p: Props) {
 
   const cambiati = costiCambiati(costi, base);
   const rimetti = () => { setCosti(base); try { localStorage.removeItem(CHIAVE); } catch { /* ok */ } };
-  const bottoneRimetti = <button type="button" className="btn-secondary mt-2" onClick={rimetti}>Rimetti quelli di partenza</button>;
+  const bottoneRimetti = <button type="button" className="btn-secondary mt-2" onClick={rimetti}>Rimetti i costi di partenza</button>;
 
   const tabella = (titolo: string, per: Record<string, OreMeta>, voci: readonly (keyof OreMeta)[], glsOre: OreMeta | null, guida: { cosa: string; da: string; come?: string; perche?: string }) => (
     <section className="card p-4 md:p-5">
@@ -211,7 +212,7 @@ export function MetaMeseClient(p: Props) {
           <span className="text-xs font-semibold text-ink-muted">Stima fino al giorno</span>
           <input type="number" min={1} max={gMese} className="input h-11 w-24" value={giorno} onChange={(e) => { const n = Math.min(gMese, Math.max(1, Number(e.target.value) || 1)); setGiorno(n); setRis(null); }} />
         </label>
-        <p className="max-w-md text-sm text-ink-muted">Metti l&apos;ultimo giorno che i tracking coprono per intero (di solito la domenica prima del terzo lunedì). Il mese ha {gMese} giorni.</p>
+        <p className="max-w-md text-sm text-ink-muted">L&apos;ultimo giorno compilato in tutti i tracking: di solito la domenica prima del terzo lunedì.</p>
       </section>
 
       <section className="card p-4 text-sm">
@@ -219,22 +220,21 @@ export function MetaMeseClient(p: Props) {
         <h3 className="mt-2 font-semibold">1. I tracking, dopo la verifica</h3>
         <ul className="mt-1 flex flex-col gap-1">
           <li className="flex items-start gap-2"><span className={`mt-1.5 inline-block h-2.5 w-2.5 shrink-0 rounded-full ${!archivioLetto ? "bg-warn" : !tracking.mancano.length ? "bg-ok" : tracking.ci ? "bg-warn" : "bg-danger"}`} aria-hidden />
-            <span className="min-w-0"><b>{archivioLetto ? tracking.frase : "Tracking: guardo quali ci sono"}</b>.{archivioLetto && sito.errore && <span className="text-danger [overflow-wrap:anywhere]"> Qualcosa non è andato con i file sul sito: {sito.errore}.</span>}{p.puoArchivio && archivioLetto && <> {tracking.incerto ? "Quali ci sono si vede in" : tracking.mancano.length ? "Caricali in" : "Per cambiarne uno:"} <a className="font-semibold text-brand underline" href={`/presenze/archivio?mese=${p.mese}`} target="_blank" rel="noopener">Presenze Amazon → Archivio file</a> <span className="text-ink-muted">(si apre in un&apos;altra scheda: quando torni qui rileggo l&apos;archivio da solo)</span></>}</span></li>
+            <span className="min-w-0"><b>{archivioLetto ? tracking.frase : "Tracking: guardo quali ci sono…"}</b>.{archivioLetto && sito.errore && <span className="text-danger [overflow-wrap:anywhere]"> Non ho letto tutti i file: {sito.errore}.</span>}{p.puoArchivio && archivioLetto && <> {tracking.incerto ? "Quali ci sono si vede in" : tracking.mancano.length ? "Caricali in" : "Per cambiarne uno:"} <a className="font-semibold text-brand underline" href={`/presenze/archivio?mese=${p.mese}`} target="_blank" rel="noopener">Presenze Amazon → Archivio file</a> <span className="text-ink-muted">(si apre in un&apos;altra scheda)</span></>}</span></li>
         </ul>
-        <p className="mt-1 text-ink-muted">Se non l&apos;hai ancora fatta, prima c&apos;è la <Link className="underline" href={PASSO.verifica(p.mese).href}>Verifica tracking</Link>: un errore nel tracking diventa un errore nella stima.</p>
+        <p className="mt-1 text-ink-muted">Prima fai la <Link className="underline" href={PASSO.verifica(p.mese).href}>Verifica tracking</Link>: un errore nel tracking diventa un errore nella stima.</p>
         <h3 className="mt-3 font-semibold">2. Le presenze GLS</h3>
         <ul className="mt-1 flex flex-col gap-1">
-          <li className="flex items-start gap-2"><span className={`mt-1.5 inline-block h-2.5 w-2.5 shrink-0 rounded-full ${gls ? "bg-ok" : "bg-warn"}`} aria-hidden /><span>Presenze GLS di {it(p.mese)} {gls ? `— ${gls.nome}${gls.chi ? `, caricato ${gls.chi}` : ""}` : ripresa.cerco ? "— le cerco tra i file già caricati…" : "— non caricate: la colonna GLS resta vuota"}</span></li>
+          <li className="flex items-start gap-2"><span className={`mt-1.5 inline-block h-2.5 w-2.5 shrink-0 rounded-full ${gls ? "bg-ok" : "bg-warn"}`} aria-hidden /><span>Presenze GLS di {meseScritto(p.mese)}: {gls ? `${gls.nome}${gls.chi ? `, caricato ${gls.chi}` : ""}` : ripresa.cerco ? "le cerco tra i file già caricati…" : "mancano, la colonna GLS resta vuota"}</span></li>
         </ul>
-        {gls?.chi && <p className="mt-2 text-ink-muted">Le presenze GLS le ho aperte da solo: se trascini un file nuovo dello stesso mese, prende il loro posto.</p>}
-        {!gls && ripresa.nonAperti.map((x) => <p key={x} role="alert" className="mt-2 text-warn [overflow-wrap:anywhere]">C&apos;è già il file «{x}», ma non sono riuscito ad aprirlo: trascinalo qui sotto.</p>)}
-        <p className="mt-2 text-ink-muted">Questo elenco vale solo per la stima di metà mese: sono i file del mese scelto, quindi a mese in corso è normale che manchino. Il tracking dei mesi chiusi si salva con Presenze Amazon → Fine mese e il suo stato è in «Cosa non torna» («Presenze del mese scorso salvate»).</p>
-        <p className="mt-2 text-ink-muted">Il file presenze GLS è <b>{nomePresenzeGls(p.mese)}</b> e si trova qui: <span className="font-mono text-[13px]">{PERCORSO_PRESENZE_GLS.join(" › ")}</span>. Serve solo il file <b>Delivery</b>, non il Magazzino.</p>
+        {gls?.chi && <p className="mt-2 text-ink-muted">Questo file l&apos;ho aperto da solo. Se ne trascini uno nuovo, vale quello.</p>}
+        {!gls && ripresa.nonAperti.map((x) => <p key={x} role="alert" className="mt-2 text-warn [overflow-wrap:anywhere]">C&apos;è già il file «{x}», ma non riesco ad aprirlo: trascinalo qui sotto.</p>)}
+        <p className="mt-2 text-ink-muted">Il file è <b>{nomePresenzeGls(p.mese)}</b> (quello <b>Delivery</b>, non il Magazzino) e si trova qui: <span className="font-mono text-[13px] [overflow-wrap:anywhere]">{PERCORSO_PRESENZE_GLS.join(" › ")}</span>.</p>
       </section>
 
       <Dropzone riservato condividi="a-parte" titolo={ZONA} scritta={p.puoArchivio ? "File presenze GLS del mese" : undefined} tipi={p.puoArchivio ? ["gls-mese"] : undefined} multiple accept=".xlsx,.xlsm" lavoro={lavoro} onFiles={aggiungi}
-        testo={p.puoArchivio ? <>Trascina qui il file <b>presenze GLS Delivery</b> di {it(p.mese)}: se qualcuno l&apos;ha già caricato e puoi vederlo, si apre da solo. I tracking si caricano in Presenze Amazon → Archivio file.</> : <>Trascina qui i <b>tracking SIC e STD</b> già verificati (se li hai caricati in Presenze Amazon sono già qui) e il file <b>presenze GLS Delivery</b> di {it(p.mese)} (anche questo si apre da solo, se qualcuno l&apos;ha già caricato e puoi vederlo). Il tipo si riconosce dal contenuto. {suSito ? "I tracking vanno anche sul sito, come in Presenze, e prendono il posto di quelli della stessa station e degli stessi mesi." : "I tracking restano solo in questo browser: per metterli sul sito serve chi può caricare i file."}</>} />
-      {daRicalcolare && <p role="status" className="rounded-control bg-warn-soft px-3 py-2 text-sm text-warn">I tracking in archivio sono cambiati dopo la stima: premi di nuovo «Calcola la stima».</p>}
+        testo={p.puoArchivio ? <>Il file <b>presenze GLS Delivery</b> di {meseScritto(p.mese)}. Se qualcuno l&apos;ha già caricato e puoi vederlo, si apre da solo.</> : <>I <b>tracking SIC e STD</b> già verificati e il file <b>presenze GLS Delivery</b> di {meseScritto(p.mese)}. Quelli già caricati in Presenze Amazon sono già qui. {suSito ? "I tracking vanno anche sul sito, come in Presenze, e prendono il posto di quelli della stessa station e degli stessi mesi." : "I tracking restano solo in questo browser: per metterli sul sito serve chi può caricare i file."}</>} />
+      {daRicalcolare && <p role="status" className="rounded-control bg-warn-soft px-3 py-2 text-sm text-warn">I tracking sono cambiati dopo la stima: premi di nuovo «Calcola la stima».</p>}
       {nonPresi.length > 0 && <div role="alert" className="rounded-control bg-danger-soft px-3 py-2 text-sm text-danger"><p className="font-semibold">{nonPresi.length === 1 ? "Un file non è entrato." : `${nonPresi.length} file non sono entrati.`}</p><ul className="mt-1">{nonPresi.map((m) => <li key={m} className="break-words">{m}</li>)}</ul></div>}
       {msg.length > 0 && <ul className="text-sm text-ink-muted">{msg.map((m) => <li key={m}>{m}</li>)}</ul>}
 
@@ -248,27 +248,27 @@ export function MetaMeseClient(p: Props) {
 
       <div className="flex flex-wrap items-center gap-3">
         <h2 className="w-full text-[19px] font-semibold">3. Calcola la stima</h2>
-        <button type="button" className="btn btn-primary" disabled={lavoro || !p.canRun || archivio.length === 0} onClick={calcola}>{lavoro ? stato || "Lavoro…" : `Calcola la stima al ${giorno}/${p.mese.slice(5)}`}</button>
-        {!p.canRun && <span className="text-sm text-ink-muted">Il tuo ruolo può solo guardare.</span>}
+        <button type="button" className="btn btn-primary" disabled={lavoro || !p.canRun || archivio.length === 0} onClick={calcola}>{lavoro ? stato || "Leggo i file…" : `Calcola la stima al ${giorno}/${p.mese.slice(5)}`}</button>
+        {!p.canRun && <span className="text-sm text-ink-muted">Tu puoi solo guardare: la stima la fa chi chiude i costi.</span>}
         {errore && <p role="alert" className="text-sm text-danger">{errore}</p>}
       </div>
 
       {ris && stima && tot && (
         <>
-          {ris.mancano.length > 0 && <p role="alert" className="card border-warn p-3 text-sm"><b>Stima incompleta</b>: mancano {ris.mancano.join(", ")}. I totali qui sotto non li comprendono.{tracking.incerto && <> I file del sito non li ho letti tutti: possono esserci già. Ricarica la pagina e rifai la stima.</>}{gls && !ris.glsSic && <> Il file presenze GLS adesso c&apos;è: premi di nuovo «Calcola la stima» per contarlo.</>}</p>}
+          {ris.mancano.length > 0 && <p role="alert" className="card border-warn p-3 text-sm"><b>Stima incompleta</b>: mancano {ris.mancano.join(", ")}. I totali qui sotto non li comprendono.{tracking.incerto && <> Non ho letto tutti i file del sito: possono esserci già. Ricarica la pagina e rifai la stima.</>}{gls && !ris.glsSic && <> Il file presenze GLS adesso c&apos;è: premi di nuovo «Calcola la stima» per contarlo.</>}</p>}
           <section className="card p-4 md:p-5">
-            <h2 className="text-[19px] font-semibold">Totali stimati di {it(p.mese)}<Guida cosa={"Il costo stimato del personale: fino al giorno scelto e proiettato sul mese intero, per Amazon dipendenti, Amazon somministrati e GLS."} da={"i tracking delle presenze del mese, il file presenze GLS e i costi orari scritti qui sotto"} come={"Ore di ogni voce × il suo costo orario. Mese intero = totale fino al giorno ÷ giorni contati × giorni del mese. L'ultima colonna è il mese intero ÷ 3 × 4. Per i dipendenti Amazon non si contano le ore Standard."} perche={"È il numero da mandare a metà mese, prima di avere i tracking completi."} /></h2>
+            <h2 className="text-[19px] font-semibold">La stima di {meseScritto(p.mese)}<Guida cosa={"Il costo stimato del personale: fino al giorno scelto e riportato al mese intero, per Amazon dipendenti, Amazon somministrati e GLS."} da={"i tracking delle presenze del mese, il file presenze GLS e i costi orari scritti qui sotto"} come={"Ore di ogni voce × il suo costo orario. Mese intero = totale fino al giorno ÷ giorni contati × giorni del mese. L'ultima colonna è il mese intero ÷ 3 × 4. Per i dipendenti Amazon non si contano le ore Standard."} perche={"È il numero da mandare a metà mese, prima di avere i tracking completi."} /></h2>
             <div className="mt-2 overflow-x-auto">
               <table className="table-base text-sm">
-                <thead><tr><th /><th className="text-right">Fino al {ris.giorno}</th><th className="text-right">Mese intero ({gMese} gg)</th><th className="text-right">Mese intero /3 ×4</th></tr></thead>
+                <thead><tr><th /><th className="text-right">Fino al {ris.giorno}</th><th className="text-right">Mese intero ({gMese} giorni)</th><th className="text-right">Mese intero ÷ 3 × 4</th></tr></thead>
                 <tbody>
-                  <tr><td>Amazon SIC (parte variabile, senza Standard)</td><td className="text-right">{eur(tot.sic.alGiorno)}</td><td className="text-right font-semibold">{eur(tot.sic.mese)}</td><td className="text-right">{eur(tot.sic.quattroTerzi)}</td></tr>
-                  <tr><td>Amazon STD</td><td className="text-right">{eur(tot.std.alGiorno)}</td><td className="text-right font-semibold">{eur(tot.std.mese)}</td><td className="text-right">{eur(tot.std.quattroTerzi)}</td></tr>
+                  <tr><td>Amazon, dipendenti (senza le ore ordinarie)</td><td className="text-right">{eur(tot.sic.alGiorno)}</td><td className="text-right font-semibold">{eur(tot.sic.mese)}</td><td className="text-right">{eur(tot.sic.quattroTerzi)}</td></tr>
+                  <tr><td>Amazon, somministrati</td><td className="text-right">{eur(tot.std.alGiorno)}</td><td className="text-right font-semibold">{eur(tot.std.mese)}</td><td className="text-right">{eur(tot.std.quattroTerzi)}</td></tr>
                   <tr><td>GLS (dipendenti {eur(tot.glsSic)} + somministrati {eur(tot.glsStd)})</td><td className="text-right">{ris.glsSic ? eur(tot.gls.alGiorno) : "—"}</td><td className="text-right font-semibold">{ris.glsSic ? eur(tot.gls.mese) : "—"}</td><td className="text-right">{ris.glsSic ? eur(tot.gls.quattroTerzi) : "—"}</td></tr>
                 </tbody>
               </table>
             </div>
-            <p className="mt-2 text-sm text-ink-muted">Mese intero = totale fino al giorno ÷ {ris.giorno} × {gMese}. {ris.sesto > 0 && <>Festivo lavorato come 6° giorno: {ore(ris.sesto)} ore passate dal 50% al 65%.</>}</p>
+            <p className="mt-2 text-sm text-ink-muted">{ris.sesto > 0 && <>Festivo lavorato come sesto giorno: {ore(ris.sesto)} ore passate dal 50% al 65%.</>}</p>
             <h3 className="mt-4 font-semibold">4. Scarica il foglio e copialo nel file</h3>
             <div className="mt-2 flex flex-wrap gap-3">
               <button type="button" className="btn btn-primary" onClick={scaricaFoglio}>Scarica il foglio {nomeFoglioMeta(p.mese)}</button>
@@ -279,15 +279,15 @@ export function MetaMeseClient(p: Props) {
                 <li>Apri il file <b>{NOME_FILE_STIMA}</b>. Si trova qui: <span className="font-mono text-[13px]">{PERCORSO_FILE_STIMA.join(" › ")}</span></li>
                 <li>Apri anche il foglio scaricato. Tasto destro sulla linguetta <b>{nomeFoglioMeta(p.mese)}</b> in basso → <b>Sposta o copia</b>.</li>
                 <li>In «Nella cartella» scegli <b>{NOME_FILE_STIMA}</b>, in «Prima del foglio» scegli <b>(sposta alla fine)</b>, spunta <b>Crea una copia</b> e premi OK.</li>
-                <li>Se nel file c&apos;è già un foglio {nomeFoglioMeta(p.mese)} di una stima precedente, cancellalo prima (tasto destro → Elimina).</li>
-                <li>Salva. Colori e formule sono gli stessi dei mesi precedenti: non c&apos;è altro da sistemare.</li>
+                <li>Se nel file c&apos;è già un foglio {nomeFoglioMeta(p.mese)} di una stima di prima, cancellalo (tasto destro → Elimina).</li>
+                <li>Salva: colori e formule sono già a posto.</li>
               </ol>
             </div>
           </section>
 
           <section className="card p-4 md:p-5">
-            <h2 className="text-[19px] font-semibold">Costo orario usato<Guida cosa={"Il costo di un'ora per ogni voce (e di una trasferta) usato per trasformare le ore in euro."} da={"I valori del tuo foglio di stima, che puoi cambiare qui; le trasferte vengono dalle tariffe di Costo del personale Amazon → Parametri."} perche={"Se un costo orario cambia lo correggi qui e i totali si aggiornano."} /></h2>
-            <p className="text-sm text-ink-muted">Sono i valori del tuo foglio di ottobre. Se li cambi valgono solo su questo computer. Le trasferte vengono dalle tariffe del sito (GLS: {eur(costi.trasfGls)} €).</p>
+            <h2 className="text-[19px] font-semibold">Costo orario usato<Guida cosa={"Il costo di un'ora per ogni voce (e di una trasferta) usato per trasformare le ore in euro."} da={"I valori del foglio di stima, che puoi cambiare qui; le trasferte vengono dalle tariffe di Costo del personale Amazon → Parametri."} perche={"Se un costo orario cambia lo correggi qui e i totali si aggiornano."} /></h2>
+            <p className="text-sm text-ink-muted">Sono i valori del foglio di ottobre. Se li cambi valgono solo su questo computer. Le trasferte vengono dalle tariffe del sito (GLS: {eur(costi.trasfGls)} €).</p>
             <div className="mt-2 flex flex-wrap gap-3">
               {VOCI_COSTO.map((v) => (
                 <label key={v} className="flex flex-col gap-1 text-xs font-semibold text-ink-muted">{ETICHETTE_META[v]}
@@ -299,8 +299,8 @@ export function MetaMeseClient(p: Props) {
             {cambiati.length > 0 && bottoneRimetti}
           </section>
 
-          {tabella("Ore dipendenti (SIC)", ris.sic, VOCI_META, ris.glsSic, { cosa: "Le ore dei dipendenti per voce, in totale, per station e per GLS, fino al giorno scelto.", da: "i tracking delle presenze SIC del mese e il file presenze GLS", come: "Somma delle ore di ogni voce dal 1° del mese al giorno scelto.", perche: "Sono le ore che, moltiplicate per il costo orario, danno la stima." })}
-          {tabella("Ore somministrati (STD)", ris.std, VOCI_COSTO, ris.glsStd, { cosa: "Le ore dei somministrati per voce, in totale, per station e per GLS, fino al giorno scelto.", da: "i tracking delle presenze STD del mese e il file presenze GLS", come: "Somma delle ore di ogni voce dal 1° del mese al giorno scelto.", perche: "Sono le ore che, moltiplicate per il costo orario, danno la stima." })}
+          {tabella("Ore dei dipendenti (SIC)", ris.sic, VOCI_META, ris.glsSic, { cosa: "Le ore dei dipendenti per voce, in totale, per station e per GLS, fino al giorno scelto.", da: "i tracking delle presenze SIC del mese e il file presenze GLS", come: "Somma delle ore di ogni voce dal 1° del mese al giorno scelto.", perche: "Sono le ore che, moltiplicate per il costo orario, danno la stima." })}
+          {tabella("Ore dei somministrati (STD)", ris.std, VOCI_COSTO, ris.glsStd, { cosa: "Le ore dei somministrati per voce, in totale, per station e per GLS, fino al giorno scelto.", da: "i tracking delle presenze STD del mese e il file presenze GLS", come: "Somma delle ore di ogni voce dal 1° del mese al giorno scelto.", perche: "Sono le ore che, moltiplicate per il costo orario, danno la stima." })}
         </>
       )}
     </div>

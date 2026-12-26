@@ -1,7 +1,7 @@
 /** Testo per Teams: una tabella per station con i totali e i 3 avvisi principali. */
 export type RigaTeams = { station: string; std: number | null; stdTeste: number | null; sic: number | null; sicTeste: number | null; avvisi: { peso: number; testo: string }[] };
 
-const eur = (v: number) => v.toLocaleString("it-IT", { maximumFractionDigits: 0 });
+const eur = (v: number) => v.toLocaleString("it-IT", { maximumFractionDigits: 0, useGrouping: "always" });
 
 export function testoTeams(mese: string, righe: RigaTeams[], note: string[] = []): string {
   const [a, m] = mese.split("-");

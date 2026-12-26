@@ -11,6 +11,7 @@ import { elencoFile, salvaFile } from "@/lib/presenze/archivioLocale";
 import type { EsitoSync } from "@/lib/presenze/condivisi";
 import type { CoperturaMese } from "@/domain/presenze/csvAddetti";
 import { etichettaMese } from "@/lib/mesi";
+import { erroreLeggendo } from "@/lib/erroreClient";
 import { registraFile, type FileMeta } from "../actions";
 import { AttivaNotifiche } from "@/components/AttivaNotifiche";
 import { PAGINA_ZUCCHETTI } from "@/domain/presenze/operations";
@@ -77,7 +78,7 @@ export function ArchivioOps({ mese, stations, portale, oggi }: { mese: string; s
         const parziale = r.parziali?.length ? ` Attenzione: ${r.parziali.map((p) => `${etichettaMese(p.mese).toLowerCase()} ha solo ${p.giorni} giorni (dal ${ggmm(p.dal)} al ${ggmm(p.al)})`).join("; ")}: per quel mese non lo uso.` : "";
         segna(i, { esito: "attesa", msg: `Tracking dei ${r.tipo === "SIC" ? "dipendenti" : "somministrati"} di ${r.station}, ${r.mesi.map((m) => etichettaMese(m).toLowerCase()).join(", ")}.${parziale}` });
       } catch (e) {
-        segna(i, { esito: "errore", msg: e instanceof Error ? e.message : "non riesco a leggerlo" });
+        segna(i, { esito: "errore", msg: erroreLeggendo(e) });
       }
     }
     if (metas.length) { try { await registraFile(metas); } catch { /* il registro è in più: i file sono comunque in archivio */ } }
@@ -87,7 +88,7 @@ export function ArchivioOps({ mese, stations, portale, oggi }: { mese: string; s
     for (const x of letti) {
       if (arrivati.has(x.hash)) segna(x.i, { esito: "ok" });
       else if (r.rifiutati?.includes(x.nome)) segna(x.i, { esito: "errore", msg: "l'ufficio aveva tolto proprio questo file dal sito: non l'ho rimesso. Se è quello giusto, scrivi all'ufficio." });
-      else segna(x.i, { esito: "errore", msg: `l'ho letto ma non sono riuscito a mandarlo al sito${r.errore ? ` (${r.errore})` : ""}. Controlla la connessione e trascinalo di nuovo.` });
+      else segna(x.i, { esito: "errore", msg: `l'ho letto ma non so se è arrivato sul sito: non lo vedo. Controlla la connessione e trascinalo di nuovo.` });
     }
     setLavoro(false);
     router.refresh();
@@ -129,7 +130,7 @@ export function ArchivioOps({ mese, stations, portale, oggi }: { mese: string; s
             perche="Per vedere in una schermata se hai tutto quello che serve prima di fare la verifica." /></h2>
           <p className="mt-0.5 text-sm text-ink-muted">
             {!pronto ? (sincro || "Sto controllando i file…") : mancano.length ? <>Manca ancora: <b className="font-semibold text-danger">{mancano.join(", ")}</b>.</> : <>I tracking ci sono tutti. Puoi passare alla <Link href={PASSO.verifica(mese).href} className="font-semibold text-brand underline">verifica</Link>.</>}{pronto && testa.zucchetti && <> {testa.zucchetti}</>}
-            {sync?.errore && <span className="block text-warn">Sito non raggiungibile adesso: vedo solo i file di questo computer. {sync.errore}</span>}
+            {sync?.errore && <span className="block text-warn">{sync.errore}</span>}
           </p>
         </div>
         <SelettoreMese value={mese} href="/presenze/archivio" />

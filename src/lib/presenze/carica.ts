@@ -10,6 +10,7 @@ import { tuttiIFile } from "./archivioLocale";
 import { workbookToGrids } from "./excelGrid";
 import { leggiLavoratori, ultimoGiornoCompilato } from "@/domain/presenze/lavoratori";
 import { avvisiIntestazione, findTrackingSheet } from "@/domain/presenze/tracking";
+import { meseScritto } from "@/lib/mesi";
 import type { FileLocale } from "./riconosci";
 
 const cache = new Map<string, Promise<SheetGrid[]>>();
@@ -43,7 +44,7 @@ export async function caricaDatiMese(mese: string, progress?: (msg: string) => v
   const sync = soloLettura ? null : await (await import("./condivisi")).sincronizzaCondivisi({ progress, solo });
   const files = await tuttiIFile();
   const avvisi: string[] = [];
-  if (sync?.errore) avvisi.push(`File condivisi sul sito: ${sync.errore}. Il controllo usa i file di questo PC.`);
+  if (sync?.errore) avvisi.push(`${sync.errore} Il controllo usa i file che ci sono qui.`);
   const recenti = (a: FileLocale, b: FileLocale) => b.caricatoIl.localeCompare(a.caricatoIl);
   const tracking: TrackingInput[] = [];
   const sicLetti: FileLocale[] = [];
@@ -66,9 +67,9 @@ export async function caricaDatiMese(mese: string, progress?: (msg: string) => v
   trk.sort((a, b) => delMese(a) - delMese(b) || chiave(a).localeCompare(chiave(b)) || (fino.get(b) ?? "").localeCompare(fino.get(a) ?? "") || recenti(a, b));
   for (const [i, f] of trk.entries()) {
     const k = `${f.station}|${f.tipo}`;
-    if (visti.has(k)) { avvisi.push(`${f.station} ${f.tipo}: più file per lo stesso mese, uso ${tracking.find((t) => t.station === f.station && t.tipo === f.tipo)?.fileName ?? "il più recente"} (ignoro ${f.nome})`); continue; }
+    if (visti.has(k)) { avvisi.push(`${f.station} ${f.tipo}: più file per lo stesso mese, leggo ${tracking.find((t) => t.station === f.station && t.tipo === f.tipo)?.fileName ?? "il più recente"} e non ${f.nome}.`); continue; }
     // un file con il mese sbagliato nel nome, usato perché non ce n'è un altro: va detto
-    if (delMese(f) === 2) avvisi.push(`${f.station} ${f.tipo}: per ${mese.slice(5)}/${mese.slice(0, 4)} sto leggendo ${f.nome}, che dal nome è di un altro mese. Carica il tracking giusto.`);
+    if (delMese(f) === 2) avvisi.push(`${f.station} ${f.tipo}: per ${meseScritto(mese)} sto leggendo ${f.nome}, che dal nome è di un altro mese. Carica il tracking giusto.`);
     visti.add(k);
     progress?.(`Lettura tracking ${i + 1}/${trk.length}: ${f.nome}`);
     const fogli = await grids(f);
@@ -100,7 +101,7 @@ export async function caricaDatiMese(mese: string, progress?: (msg: string) => v
     // se per quel mese si sta già leggendo un file caricato dopo questo, il file parziale è solo un vecchio avanzo: niente avviso
     const fileUsato = usato ? files.find((x) => x.kind === "TRACKING" && x.nome === usato.fileName && x.station === f.station && x.tipo === f.tipo && x.mesi.includes(mese)) : undefined;
     if (fileUsato && fileUsato.caricatoIl > f.caricatoIl) continue;
-    avvisi.push(`${f.station} ${f.tipo}: nel file ${f.nome} il foglio "${p.foglio}" contiene solo ${p.giorni} giorni (dal ${itg(p.dal)} al ${itg(p.al)}), non il mese intero: non lo uso. ${usato ? `Sto leggendo ${usato.fileName}, che è più vecchio: ` : ""}Fatti rimandare il tracking con tutto il mese.`);
+    avvisi.push(`${f.station} ${f.tipo}: nel file ${f.nome} il foglio "${p.foglio}" ha solo ${p.giorni} giorni (dal ${itg(p.dal)} al ${itg(p.al)}): non lo uso. ${usato ? `Sto leggendo ${usato.fileName}, che è più vecchio. ` : ""}Fatti rimandare il tracking con tutto il mese.`);
   }
   const zucchetti: DatiMese["zucchetti"] = [];
   for (const f of files.filter((x) => x.kind === "ZUCCHETTI" && x.mesi.includes(mese)).sort(recenti)) {
@@ -123,7 +124,7 @@ export async function caricaDatiMese(mese: string, progress?: (msg: string) => v
       flexMap.set(`${r.station}|${r.driverId}|${r.data}`, r);
       aggiunti.add(k);
     }
-    if (aggiunti.size) avvisi.push(`Per ${aggiunti.size} ${aggiunti.size === 1 ? "giornata" : "giornate"} (station e giorno) senza CSV Amazon uso i pacchi del portale Amazon, arrivati con il giro (Rotte fatte).`);
+    if (aggiunti.size) avvisi.push(`Per ${aggiunti.size} ${aggiunti.size === 1 ? "giornata" : "giornate"} senza CSV uso i pacchi del portale Amazon, arrivati con il giro.`);
   } catch { /* fuori dal sito (test) o portale non raggiungibile: solo i CSV */ }
   return { tracking, zucchetti, flex: [...flexMap.values()], avvisi };
 }

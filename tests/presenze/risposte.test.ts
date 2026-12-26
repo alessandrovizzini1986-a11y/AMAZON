@@ -51,7 +51,7 @@ describe("Verifica tracking: il verde solo se è fatta, salvata e intera", () =>
       const c = chiudi(rs, "non-salvata");
       expect(c.finita).toBe(false);
       expect(c.risposta.tono).toBe("attesa");
-      expect(c.risposta.testo).toMatch(/^Ho fatto il controllo ma non sono riuscito a salvare le righe: riprova\./);
+      expect(c.risposta.testo).toMatch(/^Ho fatto il controllo, ma non so se le righe sono state salvate: rifai la verifica\./);
     }
     expect(chiudi([], "senza-permesso").finita).toBe(false);
     for (const e of ["in-corso", "fermata"] as const) expect(chiudi(righe(0, 0, 3), e).finita).toBe(false);
@@ -90,7 +90,7 @@ describe("Verifica tracking: il verde solo se è fatta, salvata e intera", () =>
     expect(buchiVerifica(["DER1"], [l("DER1", { pacchiFinoAl: "2026-12-15" })], "2026-12-20")).toEqual(["i pacchi di Amazon arrivano solo fino al 15/12 per DER1"]);
   });
   it("il passo dopo promette solo il mese che la pagina apre", () => {
-    expect(passoDopoVerifica("2026-12", "2026-12-23", false)).toEqual({ quando: "Quando il mese è finito", passo: { titolo: "Controllo di fine mese (tracking vs Zucchetti)", href: "/presenze/fine-mese" } });
+    expect(passoDopoVerifica("2026-12", "2026-12-23", false)).toEqual({ quando: "Quando il mese è finito", passo: { titolo: "Fai il controllo di fine mese con Zucchetti", href: "/presenze/fine-mese" } });
     expect(passoDopoVerifica("2026-11", "2026-12-23", false)).toEqual({ quando: "Il passo dopo", passo: PASSO.fineMese("2026-11") });
     expect(passoDopoVerifica("2026-12", "2027-01-02", false)?.passo).toEqual(PASSO.fineMese("2026-12"));
     expect(passoDopoVerifica("2026-10", "2026-12-23", false)).toBeNull();

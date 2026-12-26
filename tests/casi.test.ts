@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { casiComparsi, avvisiDaMandare, casiAperti, casiNuovi, chiaveCaso, statoPerChiave, type Caso } from "@/domain/casi";
+import { titoloAvviso, casiComparsi, avvisiDaMandare, casiAperti, casiNuovi, chiaveCaso, statoPerChiave, type Caso } from "@/domain/casi";
 
 const caso = (controllo: Caso["controllo"], chiave: string): Caso => ({ controllo, chiave, titolo: `PROVA ${chiave}`, href: "/x" });
 describe("casi dei controlli", () => {
@@ -19,6 +19,11 @@ describe("casi dei controlli", () => {
     expect(avvisiDaMandare(attuali, [])).toEqual([]); // primo giro: in silenzio
     const a = avvisiDaMandare(casiNuovi(attuali, [{ controllo: "FORFAIT", chiave: "PRV1|2026-05", stato: "APERTO", nota: null }]), [{ controllo: "FORFAIT", chiave: "PRV1|2026-05", stato: "APERTO", nota: null }]);
     expect(a).toHaveLength(1); expect(a[0].controllo).toBe("FORFAIT"); expect(a[0].casi.map((c) => c.chiave)).toEqual(["PRV2|2026-06"]);
+  });
+  it("il titolo dell'avviso dice cosa è successo, con il numero giusto", () => {
+    expect([titoloAvviso("FORFAIT", 3), titoloAvviso("ASSENZE", 1), titoloAvviso("COMPLIANCE", 1), titoloAvviso("TARIFFE", 2), titoloAvviso("TARIFFA_NUOVA", 1)]).toEqual([
+      "3 buste da contestare: straordinari pagati a chi ha il forfait", "Un'assenza non retribuita risulta pagata: da verificare", "Scaduto: un documento da mandare",
+      "Amazon ha pagato meno del giusto: 2 righe di fattura", "Amazon ha cambiato una tariffa"]);
   });
   it("novità: i casi della fotografia di partenza non sono novità", () => {
     const s = (chiave: string, quando: string) => ({ controllo: "FORFAIT", chiave, stato: "APERTO", nota: null, vistoIl: quando });

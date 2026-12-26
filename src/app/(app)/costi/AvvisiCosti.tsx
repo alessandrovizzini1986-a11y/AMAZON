@@ -15,7 +15,7 @@ export function AvvisiCosti({ brevi, grave, dove, nome, children }: { brevi: str
   if (!dove || p === dove) return <div id="avvisi" className="scroll-mt-4">{children}</div>;
   return (
     <p role="status" className={`mb-3 flex items-baseline gap-x-2 rounded-control px-4 py-1.5 text-sm print:hidden ${grave ? "bg-danger-soft text-danger" : "bg-warn-soft text-warn"}`}>
-      <span className="min-w-0 flex-1 truncate"><b>{brevi.length === 1 ? "1 avviso" : `${brevi.length} avvisi`}</b>: {brevi.join(", ")}</span>
+      <span className="min-w-0 flex-1 max-sm:line-clamp-2 sm:truncate">{brevi.join(" · ")}</span>
       <Link href={`${dove}#avvisi`} className="shrink-0 whitespace-nowrap font-semibold underline">Leggi<span className="hidden sm:inline"> in {nome}</span></Link>
     </p>
   );

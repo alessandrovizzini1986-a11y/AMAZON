@@ -3,8 +3,22 @@ export const MESI_NOMI = ["Gennaio", "Febbraio", "Marzo", "Aprile", "Maggio", "G
 export const COOKIE_MESE = "fleetdsp_mese";
 
 export const etichettaMese = (m: string) => `${MESI_NOMI[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
-/** Il mese dentro una frase: «a novembre 2026», «ad aprile 2026». */
-export const aMese = (m: string) => { const n = etichettaMese(m).toLowerCase(); return `${n.startsWith("a") ? "ad" : "a"} ${n}`; };
+/** Il mese come si dice, dentro una frase: «novembre 2026». Mai 11/2026. */
+export const meseScritto = (m: string) => etichettaMese(m).toLowerCase();
+/** Con la preposizione: «a novembre 2026», «ad aprile 2026». */
+export const aMese = (m: string) => { const n = meseScritto(m); return `${n.startsWith("a") ? "ad" : "a"} ${n}`; };
+
+/**
+ * Una settimana «AAAA-Wnn» come si dice: «sett. 52». Con il suo primo e ultimo giorno (AAAA-MM-GG) anche le date: «sett. 52, dal 20
+ * al 26 dicembre». Il numero lo sa chi chiama: la settimana di Amazon (domenica–sabato) e quella ISO sono due conti diversi.
+ */
+export function settimanaScritta(sett: string, dal?: string, al?: string): string {
+  const n = `sett. ${Number(sett.split("W").at(-1))}`;
+  if (!dal || !al) return n;
+  const giorno = (d: string) => Number(d.slice(8, 10)), nome = (d: string) => MESI_NOMI[Number(d.slice(5, 7)) - 1].toLowerCase();
+  const da = (g: number) => (g === 8 || g === 11 ? `dall'${g}` : `dal ${g}`), a = (g: number) => (g === 8 || g === 11 ? `all'${g}` : `al ${g}`);
+  return `${n}, ${da(giorno(dal))}${dal.slice(0, 7) === al.slice(0, 7) ? "" : ` ${nome(dal)}`} ${a(giorno(al))} ${nome(al)}`;
+}
 
 /** I mesi contati davvero, in parole: «gennaio–novembre»; con un mese saltato «gennaio–settembre e novembre». `corto`: «gen–nov». */
 export function periodoMesi(mesi: readonly string[], corto = false): string {

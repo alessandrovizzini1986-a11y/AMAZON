@@ -51,7 +51,7 @@ export default function LoginPage() {
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/brand/logo.png" alt="FleetDSP" className="h-32 w-32 object-contain" />
             </div>
-            <p className="mt-1 text-sm text-ink-muted">Gestionale flotta veicoli commerciali</p>
+            <p className="mt-1 text-sm text-ink-muted">Il gestionale dei furgoni</p>
           </div>
           <form onSubmit={accedi} className="space-y-4">
             <div>
@@ -84,12 +84,12 @@ export default function LoginPage() {
               <p className="rounded-control bg-danger-soft px-3 py-2 text-sm text-danger" role="alert">{errore}</p>
             )}
             <button className="btn-primary w-full" disabled={pending}>
-              {pending ? "Accesso in corso…" : "Accedi"}
+              {pending ? "Entro…" : "Accedi"}
             </button>
           </form>
         </div>
         <p className="relative z-10 mt-6 text-center text-xs text-slate-400">
-          FleetDSP · 8 stazioni, una sola fonte di verità
+          Non ricordi la password? Chiedine una nuova a chi ti ha dato l&apos;accesso.
         </p>
       </div>
       {/* neve di dicembre e, per chi lo trova, il mini gioco (doppio clic sul pupazzo) */}

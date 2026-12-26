@@ -127,6 +127,6 @@ export const sommaIntera = (xs: (number | null)[]): number | null => (xs.length 
 /** Differenza in parole, per chi non legge le percentuali: «12 in più», «3 in meno», «uguale». */
 export function inParole(differenza: number | null): string | null {
   if (differenza === null) return null;
-  const n = Math.abs(Math.round(differenza)).toLocaleString("it-IT");
+  const n = Math.abs(Math.round(differenza)).toLocaleString("it-IT", { useGrouping: "always" });
   return differenza === 0 ? "uguale" : differenza > 0 ? `${n} in più` : `${n} in meno`;
 }

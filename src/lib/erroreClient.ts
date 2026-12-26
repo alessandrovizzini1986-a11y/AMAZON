@@ -54,3 +54,22 @@ export function ricaricaSeVersioneVecchia(e: unknown): boolean {
   location.reload();
   return true;
 }
+
+/** L'errore è un messaggio scritto da noi per chi legge? No se viene dalla rete, dal programma, o da Next (che sul sito pubblicato toglie il testo vero). */
+function messaggioNostro(e: unknown): string | null {
+  if (typeof e === "string") return e.trim() || null;
+  if (!(e instanceof Error) || e instanceof DOMException || "digest" in e || ["TypeError", "ReferenceError", "RangeError", "SyntaxError", "ZodError", "AbortError", "TimeoutError"].includes(e.name)) return null;
+  const m = e.message.trim();
+  if (!m || /^[[{]/.test(m) || /Server Components render|unexpected response|Failed to fetch|fetch failed|Load failed|NetworkError|network connection|timed out|Cannot read|is not (a function|defined)|undefined is not/i.test(m)) return null;
+  return m;
+}
+const AGGIORNATO = "Il sito è stato aggiornato mentre la pagina era aperta. Ricaricala e riprova.";
+
+/**
+ * Cosa dire quando un salvataggio finisce in errore. Se la risposta non è arrivata il sito può aver salvato lo stesso: mai «non ho
+ * salvato». Un rifiuto con la sua ragione il server lo dà come risposta (`{ errore }`): lanciato, il suo testo non arriva al browser.
+ */
+export const erroreSalvando = (e: unknown): string => (eVersioneVecchia(e) ? AGGIORNATO : messaggioNostro(e) ?? "Non ho avuto risposta: non so se è stato salvato. Ricarica la pagina e controlla prima di rifarlo.");
+
+/** Lo stesso per una lettura: qui non c'è niente che possa essersi salvato. */
+export const erroreLeggendo = (e: unknown): string => (eVersioneVecchia(e) ? AGGIORNATO : messaggioNostro(e) ?? "Non riesco a leggere i dati adesso. Ricarica la pagina.");

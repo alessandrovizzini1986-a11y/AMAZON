@@ -27,7 +27,7 @@ const inOreMinuti = (dec: number): Esercizio => {
   return { tipo: "numeri", domanda: `Nel tracking leggi ${it(dec)}. Quante ore e quanti minuti sono?`, campi: [{ nome: "Ore", valore: h }, { nome: "Minuti", valore: m }], perche: `Tieni le ${h} ore. Poi 0,${String(Math.round((dec - h) * 100)).padStart(2, "0").replace(/0$/, "")} × 60 = ${m} minuti. Quindi ${h} ore e ${m} minuti.` };
 };
 /** Da ore e minuti al numero con la virgola: minuti ÷ 60. */
-const inDecimale = (h: number, m: number): Esercizio => ({ tipo: "numeri", domanda: `Un driver ha lavorato ${h} ore e ${m} minuti. Che numero scrivi nel tracking?`, campi: [{ nome: "Numero da scrivere", valore: Math.round((h + m / 60) * 100) / 100 }], perche: `Tieni le ${h} ore. Poi ${m} ÷ 60 = ${it(m / 60)}. Quindi ${it(h + m / 60)}.` });
+const inDecimale = (h: number, m: number): Esercizio => ({ tipo: "numeri", domanda: `Un autista ha lavorato ${h} ore e ${m} minuti. Che numero scrivi nel tracking?`, campi: [{ nome: "Numero da scrivere", valore: Math.round((h + m / 60) * 100) / 100 }], perche: `Tieni le ${h} ore. Poi ${m} ÷ 60 = ${it(m / 60)}. Quindi ${it(h + m / 60)}.` });
 
 // ── tracking di esempio (nomi inventati) ──
 const _ = null;
@@ -35,7 +35,7 @@ type Righe = TrackingDemo["righe"];
 const trk = (nome: string, contratto: string, righe: Righe, extra: Partial<TrackingDemo> = {}): TrackingDemo => ({ nome, contratto, righe, ...extra });
 /** "Clicca la cella sbagliata" su un tracking. */
 const cella = (domanda: string, tracking: TrackingDemo, giuste: string[], perche: string): Esercizio => ({ tipo: "cella", domanda, tracking, giuste, perche });
-const TROVA = "Guarda la settimana di questo driver. Clicca la cella sbagliata, oppure spunta «Non c'è nessun errore».";
+const TROVA = "Guarda la settimana di questo autista. Clicca la cella sbagliata, oppure spunta «Non c'è nessun errore».";
 const TROVA_GIORNO = "Guarda il tracking e i pacchi di Amazon. Clicca una cella del giorno da chiedere all'OS, oppure spunta «Non c'è nessun errore».";
 const riga = (...v: Cella[]): Cella[] => v;
 
@@ -43,7 +43,7 @@ const FT_GIUSTO = trk("Bianchi Luca", "CTI FT", { Standard: riga(8, 8, 8, 8, 7, 
 const FT_48_GIUSTO = trk("Verdi Anna", "CTI FT", { Standard: riga(8, 8, 8, 8, 7, _, _), Accordo: riga(_, _, _, _, 1, 2, _), Straordinario: riga(_, _, _, _, _, 6, _), RIPOSO: riga(_, _, _, _, _, _, "R"), Trasferta: riga(1, 1, 1, 1, 1, 1, 0) }, { titolo: "Giusto: 48 ore = Standard 39 + Accordo 3 + Straordinario 6" });
 const FT_48_SBAGLIATO = trk("Verdi Anna", "CTI FT", { Standard: riga(8, 8, 8, 8, 7, _, _), Accordo: riga(_, _, _, _, 1, _, _), Straordinario: riga(_, _, _, _, _, 8, _), RIPOSO: riga(_, _, _, _, _, _, "R"), Trasferta: riga(1, 1, 1, 1, 1, 1, 0) }, { titolo: "Si lascia così: Accordo 1 e Straordinario 8 (riga Accordo non completa, non si chiede)" });
 const PT_GIUSTO = trk("Neri Sara", "CTI PT 24H", { Standard: riga(8, 8, 8, _, _, _, _), Supplementare: riga(_, _, _, 8, 7, _, _), Accordo: riga(_, _, _, _, 1, _, _), RIPOSO: riga(_, _, _, _, _, "R", "R"), Trasferta: riga(1, 1, 1, 1, 1, 0, 0) }, { titolo: "Giusto: part time 24 ore che ne lavora 40 = Standard 24 + Supplementare 15 + Accordo 1" });
-const TUTTE_LE_RIGHE = trk("Rossi Mario", "CTI FT", { Standard: riga(8, 8, _, 8, 7, _, _), Accordo: riga(_, 0.5, _, _, _, _, _), RIPOSO: riga(_, _, _, _, _, "R", "R"), FERIE: riga(_, _, 8, _, _, _, _), Trasferta: riga(1, 1, 0, 1, 1, 0, 0) }, { tutte: true, titolo: "Un driver in una settimana: le 17 righe, come nel file" });
+const TUTTE_LE_RIGHE = trk("Rossi Mario", "CTI FT", { Standard: riga(8, 8, _, 8, 7, _, _), Accordo: riga(_, 0.5, _, _, _, _, _), RIPOSO: riga(_, _, _, _, _, "R", "R"), FERIE: riga(_, _, 8, _, _, _, _), Trasferta: riga(1, 1, 0, 1, 1, 0, 0) }, { tutte: true, titolo: "Un autista in una settimana: le 17 righe, come nel file" });
 
 export const CORSO_TRACKING: Corso = {
   id: "tracking",
@@ -54,7 +54,7 @@ export const CORSO_TRACKING: Corso = {
     {
       slug: "chi-e-dove", titolo: "Cos'è un tracking e chi lo compila", minuti: 5,
       obiettivo: "Sapere cosa sono i file SIC e STD, chi li scrive e qual è il tuo compito.",
-      testo: `Il **tracking** è un file Excel dove ogni station scrive, giorno per giorno, quante ore ha fatto ogni driver. Da lì nascono le buste paga e le fatture: se il tracking è sbagliato, paghiamo sbagliato.
+      testo: `Il **tracking** è un file Excel dove ogni station scrive, giorno per giorno, quante ore ha fatto ogni autista. Da lì nascono le buste paga e le fatture: se il tracking è sbagliato, paghiamo sbagliato.
 
 Ogni station ha **due tracking al mese**:
 
@@ -78,9 +78,9 @@ Le station sono sette: DER1, DER2, DLO2, DLO4, DLO5, DLZ2, DVN1. Quindi i file d
       approfondisci: [{ href: "/vademecum/13-presenze", label: "Istruzioni: Controlli presenze" }],
     },
     {
-      slug: "le-righe", titolo: "Le righe di un driver", minuti: 8,
+      slug: "le-righe", titolo: "Le righe di un autista", minuti: 8,
       obiettivo: "Riconoscere ogni riga del tracking e sapere se vuol dire «ha lavorato» o «non ha lavorato».",
-      testo: `Nel tracking ogni driver è un **blocco di righe**; ogni colonna è un **giorno**. In ogni cella c'è un numero di ore.
+      testo: `Nel tracking ogni autista è un **blocco di righe**; ogni colonna è un **giorno**. In ogni cella c'è un numero di ore.
 
 **Le quattro righe del lavoro** (ha lavorato):
 
@@ -103,17 +103,17 @@ Sotto c'è la riga **Totali**: è la somma di queste quattro.
 | **Permesso non retribuito, assenza ingiustificata** | Assenze non pagate |
 | **MALATTIA, INFORTUNIO** | Malattia e infortunio |
 
-In fondo al blocco c'è **Indennità Trasferta**: vale 1 nei giorni in cui al driver spetta la trasferta.
+In fondo al blocco c'è **Indennità Trasferta**: vale 1 nei giorni in cui all'autista spetta la trasferta.
 
 **Regola da ricordare:** Standard, Supplementare, Accordo e Straordinario vogliono dire «ha lavorato». Tutto il resto vuol dire «non ha lavorato».`,
       figure: [{ tracking: TUTTE_LE_RIGHE, didascalia: "Mercoledì è in ferie: 8 ore nella riga FERIE, niente nelle righe del lavoro, trasferta 0. Sabato e domenica riposo." }],
       esercizi: [
-        g("a", scelta("Quale di queste righe vuol dire che il driver ha lavorato?", ["ROL", "Accordo", "RIPOSO"], 1, "Le righe del lavoro sono quattro: Standard, Supplementare, Accordo, Straordinario. ROL e RIPOSO sono assenze."),
-          scelta("Quale di queste righe vuol dire che il driver NON ha lavorato?", ["Supplementare", "Straordinario", "ExF"], 2, "ExF (ex festività) è un permesso retribuito: quel giorno non ha lavorato.")),
-        g("b", scelta("Un driver ha Standard 8 e Accordo 0,5 nello stesso giorno. Quanto vale la riga Totali?", ["8", "8,5", "0,5"], 1, "Totali è la somma delle quattro righe del lavoro: 8 + 0,5 = 8,5."),
-          scelta("Un driver ha Standard 7 e Straordinario 2 nello stesso giorno. Quanto vale la riga Totali?", ["7", "2", "9"], 2, "Totali è la somma delle quattro righe del lavoro: 7 + 2 = 9.")),
-        g("c", scelta("In un giorno il driver ha 8 ore nella riga FERIE e niente nelle altre. Quel giorno:", ["ha lavorato 8 ore", "non ha lavorato, era in ferie", "ha fatto 8 ore di straordinario"], 1, "FERIE è una riga di assenza: le 8 ore dicono quante ore di ferie, non di lavoro.")),
-        g("d", scelta("Cosa indica la riga Indennità Trasferta?", ["Le ore passate in viaggio", "I giorni in cui al driver spetta la trasferta (1 = sì)", "I chilometri fatti"], 1, "Vale 1 nei giorni in cui spetta l'indennità di trasferta, 0 negli altri.")),
+        g("a", scelta("Quale di queste righe vuol dire che l'autista ha lavorato?", ["ROL", "Accordo", "RIPOSO"], 1, "Le righe del lavoro sono quattro: Standard, Supplementare, Accordo, Straordinario. ROL e RIPOSO sono assenze."),
+          scelta("Quale di queste righe vuol dire che l'autista NON ha lavorato?", ["Supplementare", "Straordinario", "ExF"], 2, "ExF (ex festività) è un permesso retribuito: quel giorno non ha lavorato.")),
+        g("b", scelta("Un autista ha Standard 8 e Accordo 0,5 nello stesso giorno. Quanto vale la riga Totali?", ["8", "8,5", "0,5"], 1, "Totali è la somma delle quattro righe del lavoro: 8 + 0,5 = 8,5."),
+          scelta("Un autista ha Standard 7 e Straordinario 2 nello stesso giorno. Quanto vale la riga Totali?", ["7", "2", "9"], 2, "Totali è la somma delle quattro righe del lavoro: 7 + 2 = 9.")),
+        g("c", scelta("In un giorno l'autista ha 8 ore nella riga FERIE e niente nelle altre. Quel giorno:", ["ha lavorato 8 ore", "non ha lavorato, era in ferie", "ha fatto 8 ore di straordinario"], 1, "FERIE è una riga di assenza: le 8 ore dicono quante ore di ferie, non di lavoro.")),
+        g("d", scelta("Cosa indica la riga Indennità Trasferta?", ["Le ore passate in viaggio", "I giorni in cui all'autista spetta la trasferta (1 = sì)", "I chilometri fatti"], 1, "Vale 1 nei giorni in cui spetta l'indennità di trasferta, 0 negli altri.")),
       ],
     },
     {
@@ -158,16 +158,16 @@ Esempio: 7 ore e 48 minuti → 48 ÷ 60 = 0,8. Quindi **7,8**.
         g("c", inOreMinuti(8.2), inOreMinuti(5.75), inOreMinuti(3.9)),
         g("d", inDecimale(8, 12), inDecimale(7, 15), inDecimale(9, 6)),
         g("e", scelta("Perché nel tracking le ore sono scritte con la virgola e non come sull'orologio?", ["Perché è più corto da scrivere", "Perché Excel deve poterle sommare: con ore e minuti la somma non torna", "Perché lo chiede Amazon"], 1, "I numeri con la virgola si sommano: 7,8 + 7,8 = 15,6. Con ore e minuti la somma sarebbe sbagliata.")),
-        g("f", scelta("Nel tracking di un driver leggi 7,48 in tutti i giorni. Cosa pensi?", ["È giusto: sono 7 ore e 48 minuti", "Probabilmente l'OS voleva scrivere 7 ore e 48 minuti, che si scrive 7,8. Glielo chiedo", "Sono 7 ore e 80 minuti"], 1, "7 ore e 48 minuti si scrive 7,8. Scritto 7,48 vuol dire 7 ore e 29 minuti: mancano quasi 20 minuti al giorno."),
-          scelta("Nel tracking di un driver leggi 8,24 in un giorno. Cosa pensi?", ["Sono 8 ore e 24 minuti", "Probabilmente l'OS voleva scrivere 8 ore e 24 minuti, che si scrive 8,4. Glielo chiedo", "Sono 8 ore e 240 minuti"], 1, "8 ore e 24 minuti si scrive 8,4. Scritto 8,24 vuol dire 8 ore e 14 minuti.")),
+        g("f", scelta("Nel tracking di un autista leggi 7,48 in tutti i giorni. Cosa pensi?", ["È giusto: sono 7 ore e 48 minuti", "Probabilmente l'OS voleva scrivere 7 ore e 48 minuti, che si scrive 7,8. Glielo chiedo", "Sono 7 ore e 80 minuti"], 1, "7 ore e 48 minuti si scrive 7,8. Scritto 7,48 vuol dire 7 ore e 29 minuti: mancano quasi 20 minuti al giorno."),
+          scelta("Nel tracking di un autista leggi 8,24 in un giorno. Cosa pensi?", ["Sono 8 ore e 24 minuti", "Probabilmente l'OS voleva scrivere 8 ore e 24 minuti, che si scrive 8,4. Glielo chiedo", "Sono 8 ore e 240 minuti"], 1, "8 ore e 24 minuti si scrive 8,4. Scritto 8,24 vuol dire 8 ore e 14 minuti.")),
         g("g", { tipo: "numeri", domanda: "Un full time lavora 5 giorni da 7,8 ore. Quante ore fa nella settimana?", campi: [{ nome: "Ore", valore: 39 }], perche: "7,8 × 5 = 39: è proprio l'orario di un full time." },
-          { tipo: "numeri", domanda: "Un driver lavora 3 giorni da 7,8 ore. Quante ore fa in tutto?", campi: [{ nome: "Ore", valore: 23.4 }], perche: "7,8 × 3 = 23,4 (cioè 23 ore e 24 minuti)." }),
+          { tipo: "numeri", domanda: "Un autista lavora 3 giorni da 7,8 ore. Quante ore fa in tutto?", campi: [{ nome: "Ore", valore: 23.4 }], perche: "7,8 × 3 = 23,4 (cioè 23 ore e 24 minuti)." }),
       ],
     },
     {
       slug: "i-contratti", titolo: "I contratti", minuti: 6,
       obiettivo: "Leggere la colonna «Tipo Contratto» e sapere quante ore a settimana prevede.",
-      testo: `Accanto al nome di ogni driver c'è la colonna **Tipo Contratto**. Ti dice quante ore deve fare a settimana: è il numero da cui partono tutti i controlli.
+      testo: `Accanto al nome di ogni autista c'è la colonna **Tipo Contratto**. Ti dice quante ore deve fare a settimana: è il numero da cui partono tutti i controlli.
 
 | Cosa leggi | Cosa vuol dire | Ore a settimana |
 |---|---|---|
@@ -176,7 +176,7 @@ Esempio: 7 ore e 48 minuti → 48 ÷ 60 = 0,8. Quindi **7,8**.
 | **CTI PT 24H**, **CTD PT 32H** | Part time: le ore sono scritte | 24, 32… |
 | **PT 60%** | Part time al 60% di 39 ore | 23,4 |
 | **MOG 35%** | Somministrato con monte ore garantito: gli è garantita solo una parte delle ore, ma può lavorare fino a 39 | fino a 39 |
-| **DISPATCHER** | Lavora in station, non guida | non rientra nei controlli dei driver |
+| **DISPATCHER** | Lavora in station, non guida | non rientra nei controlli degli autisti |
 
 Tre sigle da sapere: **FT** = full time, **PT** = part time, **CTI / CTD** = contratto a tempo indeterminato / determinato.
 
@@ -189,7 +189,7 @@ Per calcolare le ore di un part time in percentuale: 39 × percentuale. Esempio:
           { tipo: "numeri", domanda: "Quante ore a settimana prevede un «CTI PT 24H»?", campi: [{ nome: "Ore", valore: 24 }], perche: "Per i part time le ore sono scritte nel contratto: 24H = 24 ore." }),
         g("c", { tipo: "numeri", domanda: "Quante ore a settimana prevede un «PT 60%»?", campi: [{ nome: "Ore", valore: 23.4 }], perche: "39 × 0,60 = 23,4 ore." },
           { tipo: "numeri", domanda: "Quante ore a settimana prevede un «PT 50%»?", campi: [{ nome: "Ore", valore: 19.5 }], perche: "39 × 0,50 = 19,5 ore." }),
-        g("d", scelta("Un driver ha contratto «DISPATCHER». Nei controlli sulle ore dei driver:", ["si controlla come un full time", "è escluso: lavora in station e non guida", "si controlla come un part time"], 1, "I dispatcher non guidano e non hanno trasferta: sono esclusi dai controlli dei driver.")),
+        g("d", scelta("Un autista ha contratto «DISPATCHER». Nei controlli sulle ore degli autisti:", ["si controlla come un full time", "è escluso: lavora in station e non guida", "si controlla come un part time"], 1, "I dispatcher non guidano e non hanno trasferta: sono esclusi dai controlli degli autisti.")),
       ],
     },
     {
@@ -205,7 +205,7 @@ Per calcolare le ore di un part time in percentuale: 39 × percentuale. Esempio:
 
 Il numero 42 è il **tetto dell'Accordo di secondo livello**, l'accordo sindacale di chi lavora per Amazon. Dove l'Accordo dice una cosa diversa dal contratto nazionale (CCNL), vale l'Accordo. Il tetto è cambiato nel tempo: 43 ore fino al 31/05/2026, **42 dal 01/06/2026**, 41 dal 01/07/2027.
 
-**Perché quelle ore sono assorbite.** Il driver prende la **diaria**: l'indennità di trasferta, 22,50 € per ogni giorno lavorato. L'Accordo (art. 4 sull'orario e art. 5 sulla trasferta; CCNL art. 11 quinquies) dice che, proprio perché c'è la diaria, le ore da 39 a 42 non si pagano come straordinario: sono già compensate da quella. Non è un'ora regalata, è un'ora pagata in un altro modo. Per i part time e i MOG che fanno il same day la diaria è riproporzionata (lo vedi nella lezione sulla trasferta).
+**Perché quelle ore sono assorbite.** L'autista prende la **diaria**: l'indennità di trasferta, 22,50 € per ogni giorno lavorato. L'Accordo (art. 4 sull'orario e art. 5 sulla trasferta; CCNL art. 11 quinquies) dice che, proprio perché c'è la diaria, le ore da 39 a 42 non si pagano come straordinario: sono già compensate da quella. Non è un'ora regalata, è un'ora pagata in un altro modo. Per i part time e i MOG che fanno il same day la diaria è riproporzionata (lo vedi nella lezione sulla trasferta).
 
 **Esempio.** Un full time lavora 6 giorni da 8 ore: 48 ore.
 
@@ -231,7 +231,7 @@ Un limite in più: lo **Straordinario non supera mai 12 ore in una settimana**. 
         g("c", riparto("CTI FT", "Un full time", 36, false), riparto("CTI FT", "Un full time", 32, false)),
         g("d", scelta("Un full time ha lavorato 48 ore. Nel tracking trovi: Standard 39, Accordo 1, Straordinario 8. Cosa fai?", ["Niente: lo Standard è a 39, la riga Accordo non completa non si chiede", "Chiedo di spostare 2 ore dallo Straordinario all'Accordo", "Chiedo di portare lo Standard a 40"], 0, "La riga Accordo può non essere compilata: dopo le 39 ore di Standard le ore possono stare nello Straordinario. Non è una richiesta per l'OS."),
           scelta("Un full time ha lavorato 38 ore. Nel tracking trovi: Standard 32, Straordinario 6. Cosa fai?", ["Niente, il totale è 38", "Chiedo all'OS: lo Straordinario parte solo dopo 39 ore di Standard, qui sono tutte Standard", "Chiedo di mettere 6 ore nell'Accordo"], 1, "Con 38 ore in tutto non si arriva a 39: lo Straordinario non ci può essere. Sono 38 ore di Standard.")),
-        g("f", scelta("Perché le ore da 39 a 42 non sono pagate come straordinario?", ["Perché sono poche", "Perché il driver prende la diaria (indennità di trasferta): l'Accordo le considera già compensate da quella", "Perché le recupera la settimana dopo"], 1, "L'Accordo prevede l'assorbimento perché al driver spetta la diaria per ogni giorno lavorato: quelle ore sono già compensate dall'indennità di trasferta.")),
+        g("f", scelta("Perché le ore da 39 a 42 non sono pagate come straordinario?", ["Perché sono poche", "Perché l'autista prende la diaria (indennità di trasferta): l'Accordo le considera già compensate da quella", "Perché le recupera la settimana dopo"], 1, "L'Accordo prevede l'assorbimento perché all'autista spetta la diaria per ogni giorno lavorato: quelle ore sono già compensate dall'indennità di trasferta.")),
         g("e", scelta("Qual è il tetto dell'Accordo oggi, cioè il numero di ore fino a cui il lavoro è assorbito?", ["39", "42", "44"], 1, "42 ore dal 01/06/2026 (era 43 prima, sarà 41 dal 01/07/2027).")),
       ],
       approfondisci: [{ href: "/vademecum/12-regole-contrattuali", label: "Istruzioni: Regole contrattuali" }],
@@ -281,11 +281,11 @@ Due cose che invece **sono giuste**:
       obiettivo: "Riconoscere una violazione dei giorni di lavoro e distinguerla dal caso «6° giorno di domenica».",
       testo: `Oltre alle ore si contano i **giorni**.
 
-**La regola.** Un driver non può lavorare più di **6 giorni di fila**. Il settimo deve essere riposo.
+**La regola.** Un autista non può lavorare più di **6 giorni di fila**. Il settimo deve essere riposo.
 
 **7 o più giorni di fila** è una violazione: va segnalata **subito al titolare**, oltre che all'OS. Attenzione: i giorni si contano anche **a cavallo di due mesi**. Chi lavora dal 28 ottobre al 3 novembre ha fatto 7 giorni di fila, anche se in ogni mese ne vedi pochi.
 
-**«6° giorno di domenica»** è un'altra cosa: il driver ha lavorato 5 giorni più la domenica, quindi **6 giorni in tutto** nella settimana da lunedì a domenica, con un giorno di riposo in mezzo. Non sono 7. **Non è un errore**: è dentro la regola, ma è il limite. Per questo il sito ti prepara l'elenco: sai già chi sono senza doverli cercare a fine mese.
+**«6° giorno di domenica»** è un'altra cosa: l'autista ha lavorato 5 giorni più la domenica, quindi **6 giorni in tutto** nella settimana da lunedì a domenica, con un giorno di riposo in mezzo. Non sono 7. **Non è un errore**: è dentro la regola, ma è il limite. Per questo il sito ti prepara l'elenco: sai già chi sono senza doverli cercare a fine mese.
 
 | Situazione | È un errore? | Cosa fai |
 |---|---|---|
@@ -297,22 +297,22 @@ Due cose che invece **sono giuste**:
 
 **Regola da ricordare:** al massimo 6 giorni di fila; 7 è una violazione.`,
       esercizi: [
-        g("a", scelta("Un driver lavora da lunedì a domenica, tutti e sette i giorni. È:", ["normale", "il limite, ma è permesso", "una violazione: il massimo è 6 giorni di fila"], 2, "Sette giorni di fila superano il massimo di 6: è una violazione, da segnalare subito.")),
-        g("b", scelta("Un driver lavora dal 28 ottobre al 3 novembre compresi, senza riposi. Quanti giorni di fila sono?", ["4, perché a novembre sono solo 3", "7, perché i giorni si contano anche a cavallo del mese", "3"], 1, "28, 29, 30, 31 ottobre + 1, 2, 3 novembre = 7 giorni di fila. Il cambio di mese non interrompe la fila."),
-          scelta("Un driver lavora dal 27 settembre al 3 ottobre compresi, senza riposi. Quanti giorni di fila sono?", ["3", "4, perché a settembre sono solo 4", "7, perché i giorni si contano anche a cavallo del mese"], 2, "27, 28, 29, 30 settembre + 1, 2, 3 ottobre = 7 giorni di fila. Il cambio di mese non interrompe la fila.")),
-        g("c", scelta("Un driver lavora lunedì, martedì, giovedì, venerdì, sabato e domenica (riposo il mercoledì). Cosa fai?", ["Lo segnalo come violazione", "Niente da chiedere: è «6° giorno di domenica», dentro la regola. Lo trovo nell'elenco", "Chiedo all'OS di togliere la domenica"], 1, "Sei giorni lavorati su sette, con la domenica: è il limite, non un errore.")),
-        g("d", scelta("Un driver lavora 4 giorni, poi ha un giorno di ferie, poi lavora altri 4 giorni. Quanti giorni di fila ha fatto al massimo?", ["9", "8", "4"], 2, "Il giorno di ferie non è un giorno lavorato: interrompe la fila. Le due file sono da 4 giorni.")),
-        g("e", scelta("Trovi un driver con 8 giorni di lavoro di fila. Chi avvisi?", ["Solo l'OS", "Subito il titolare, e chiedo all'OS", "Nessuno fino a fine mese"], 1, "Sette o più giorni di fila vanno segnalati subito al titolare, oltre alla richiesta all'OS.")),
+        g("a", scelta("Un autista lavora da lunedì a domenica, tutti e sette i giorni. È:", ["normale", "il limite, ma è permesso", "una violazione: il massimo è 6 giorni di fila"], 2, "Sette giorni di fila superano il massimo di 6: è una violazione, da segnalare subito.")),
+        g("b", scelta("Un autista lavora dal 28 ottobre al 3 novembre compresi, senza riposi. Quanti giorni di fila sono?", ["4, perché a novembre sono solo 3", "7, perché i giorni si contano anche a cavallo del mese", "3"], 1, "28, 29, 30, 31 ottobre + 1, 2, 3 novembre = 7 giorni di fila. Il cambio di mese non interrompe la fila."),
+          scelta("Un autista lavora dal 27 settembre al 3 ottobre compresi, senza riposi. Quanti giorni di fila sono?", ["3", "4, perché a settembre sono solo 4", "7, perché i giorni si contano anche a cavallo del mese"], 2, "27, 28, 29, 30 settembre + 1, 2, 3 ottobre = 7 giorni di fila. Il cambio di mese non interrompe la fila.")),
+        g("c", scelta("Un autista lavora lunedì, martedì, giovedì, venerdì, sabato e domenica (riposo il mercoledì). Cosa fai?", ["Lo segnalo come violazione", "Niente da chiedere: è «6° giorno di domenica», dentro la regola. Lo trovo nell'elenco", "Chiedo all'OS di togliere la domenica"], 1, "Sei giorni lavorati su sette, con la domenica: è il limite, non un errore.")),
+        g("d", scelta("Un autista lavora 4 giorni, poi ha un giorno di ferie, poi lavora altri 4 giorni. Quanti giorni di fila ha fatto al massimo?", ["9", "8", "4"], 2, "Il giorno di ferie non è un giorno lavorato: interrompe la fila. Le due file sono da 4 giorni.")),
+        g("e", scelta("Trovi un autista con 8 giorni di lavoro di fila. Chi avvisi?", ["Solo l'OS", "Subito il titolare, e chiedo all'OS", "Nessuno fino a fine mese"], 1, "Sette o più giorni di fila vanno segnalati subito al titolare, oltre alla richiesta all'OS.")),
       ],
     },
     {
       slug: "trasferta-e-amazon", titolo: "Ha lavorato davvero? Trasferta e Amazon", minuti: 10,
       obiettivo: "Capire quando spetta la trasferta e leggere i simboli del confronto con Amazon.",
-      testo: `**La trasferta.** Ogni giorno in cui un driver lavora **più di 4 ore** gli spetta l'indennità di trasferta: **22,50 €** (di domenica 7 € in più, quindi 29,50 €). Dal 01/01/2027 diventa 23,50 €. I dispatcher non la prendono.
+      testo: `**La trasferta.** Ogni giorno in cui un autista lavora **più di 4 ore** gli spetta l'indennità di trasferta: **22,50 €** (di domenica 7 € in più, quindi 29,50 €). Dal 01/01/2027 diventa 23,50 €. I dispatcher non la prendono.
 
 **Part time e MOG che fanno il same day.** Per loro la diaria non è intera: è **riproporzionata**, cioè ridotta in proporzione all'orario (Accordo art. 5). Il same day è un turno corto: chi lo fa con un contratto part time o MOG prende una diaria più bassa di chi fa la giornata piena.
 
-**Il confronto con Amazon.** Amazon ci dice, per ogni giorno, quanti pacchi ha consegnato ogni driver: sono i **CSV** che scarichi dal portale. Un driver è «in rotta» se ha consegnato **più di 10 pacchi**.
+**Il confronto con Amazon.** Amazon ci dice, per ogni giorno, quanti pacchi ha consegnato ogni autista: sono i **CSV** che scarichi dal portale. Un autista è «in rotta» se ha consegnato **più di 10 pacchi**.
 
 Il sito confronta le due cose: quello che dice il tracking e quello che ha visto Amazon. Se non tornano compare un simbolo:
 
@@ -325,26 +325,26 @@ Il sito confronta le due cose: quello che dice il tracking e quello che ha visto
 | **ORE** | Più di 10 ore lavorate in un giorno, o un numero impossibile (es. 78) | Di controllare le ore |
 | **ACC** | Un somministrato (STD) ha ore nella riga Accordo di domenica | La domenica è già pagata con maggiorazione: la cella va tolta. Non lo chiedi tu agli OS: lo controlla il titolare |
 
-**Le spiegazioni che chiudono il caso.** Se quel giorno il driver non ha guidato ma ha fatto altro, l'OS lo scrive nella riga RIPOSO con una sigla: **MEZZI** o **SM** (spostamento mezzi), **UFF** (ufficio), **CORSO** o **FORMAZIONE**, **RESCUE**, **VM** (visita medica), oppure la sigla di un'altra station (prestito). Con una di queste sigle il sito non segnala niente.
+**Le spiegazioni che chiudono il caso.** Se quel giorno l'autista non ha guidato ma ha fatto altro, l'OS lo scrive nella riga RIPOSO con una sigla: **MEZZI** o **SM** (spostamento mezzi), **UFF** (ufficio), **CORSO** o **FORMAZIONE**, **RESCUE**, **VM** (visita medica), oppure la sigla di un'altra station (prestito). Con una di queste sigle il sito non segnala niente.
 
 Attenzione: **SB, L1, R, C1, D, F, P non sono spiegazioni**. Sono nomi di turni o di riposi.
 
-**Malattia batte lavorato.** Se nel tracking il driver è in malattia e Amazon lo vede in rotta, non si segnala: è un tema per le risorse umane, non un errore di compilazione.
+**Malattia batte lavorato.** Se nel tracking l'autista è in malattia e Amazon lo vede in rotta, non si segnala: è un tema per le risorse umane, non un errore di compilazione.
 
 **Regola da ricordare:** trasferta se lavora più di 4 ore; in rotta se consegna più di 10 pacchi.`,
       esercizi: [
-        g("a", scelta("Un driver lavora 4 ore esatte. Gli spetta la trasferta?", ["Sì", "No: serve più di 4 ore", "Solo di domenica"], 1, "La trasferta spetta solo sopra le 4 ore lavorate. Con 4 ore esatte no."),
-          scelta("Un driver lavora 4 ore e mezza. Gli spetta la trasferta?", ["No", "Solo di domenica", "Sì: ha lavorato più di 4 ore"], 2, "La trasferta spetta quando le ore lavorate sono più di 4.")),
+        g("a", scelta("Un autista lavora 4 ore esatte. Gli spetta la trasferta?", ["Sì", "No: serve più di 4 ore", "Solo di domenica"], 1, "La trasferta spetta solo sopra le 4 ore lavorate. Con 4 ore esatte no."),
+          scelta("Un autista lavora 4 ore e mezza. Gli spetta la trasferta?", ["No", "Solo di domenica", "Sì: ha lavorato più di 4 ore"], 2, "La trasferta spetta quando le ore lavorate sono più di 4.")),
         g("b", { tipo: "numeri", domanda: "Quanto vale la trasferta di un giorno lavorato di domenica, nel 2026? (in euro)", campi: [{ nome: "Euro", valore: 29.5 }], perche: "22,50 € + 7,00 € della domenica = 29,50 €." },
-          { tipo: "numeri", domanda: "Un driver lavora 3 giorni feriali da 8 ore nel 2026. Quanto prende di trasferta in tutto? (in euro)", campi: [{ nome: "Euro", valore: 67.5 }], perche: "22,50 € × 3 giorni = 67,50 €." }),
+          { tipo: "numeri", domanda: "Un autista lavora 3 giorni feriali da 8 ore nel 2026. Quanto prende di trasferta in tutto? (in euro)", campi: [{ nome: "Euro", valore: 67.5 }], perche: "22,50 € × 3 giorni = 67,50 €." }),
         g("g", scelta("Un part time che fa il same day ha diritto alla diaria. Quanto prende?", ["La diaria intera, come un full time", "Una diaria riproporzionata, cioè ridotta in proporzione all'orario", "Niente: il same day non dà diritto alla diaria"], 1, "Per i part time e i MOG che fanno il same day la diaria è riproporzionata: più bassa di quella intera."),
           scelta("Un MOG che fa il same day ha diritto alla diaria. Quanto prende?", ["Niente: i MOG non hanno la diaria", "La diaria intera", "Una diaria riproporzionata, cioè ridotta in proporzione all'orario"], 2, "Per i part time e i MOG che fanno il same day la diaria è riproporzionata: più bassa di quella intera.")),
-        g("c", scelta("Nel tracking un driver ha 8 ore e la trasferta, ma su Amazon quel giorno non compare. Che simbolo è?", ["−1", "+1", "A"], 1, "+1: trasferta pagata, ma Amazon non lo vede in rotta. Si chiede all'OS cosa ha fatto."),
-          scelta("Amazon vede un driver con 140 pacchi consegnati, ma nel tracking quel giorno ha 0 ore. Che simbolo è?", ["−1", "+1", "H"], 0, "−1: Amazon lo vede in rotta ma nel tracking manca la giornata. L'OS la deve inserire.")),
-        g("d", scelta("Un driver ha un +1, ma nella riga RIPOSO di quel giorno c'è scritto MEZZI. Cosa succede?", ["Va chiesto comunque all'OS", "Niente: MEZZI spiega cosa ha fatto e il sito non lo segnala", "Va tolta la trasferta"], 1, "MEZZI (spostamento mezzi) è una delle sigle che spiegano la giornata: il caso è chiuso.")),
-        g("e", scelta("Quale di queste sigle NON è una spiegazione valida nella riga RIPOSO?", ["UFF", "CORSO", "SB"], 2, "SB è il nome di un turno, non dice cosa ha fatto il driver. UFF e CORSO invece sì."),
+        g("c", scelta("Nel tracking un autista ha 8 ore e la trasferta, ma su Amazon quel giorno non compare. Che simbolo è?", ["−1", "+1", "A"], 1, "+1: trasferta pagata, ma Amazon non lo vede in rotta. Si chiede all'OS cosa ha fatto."),
+          scelta("Amazon vede un autista con 140 pacchi consegnati, ma nel tracking quel giorno ha 0 ore. Che simbolo è?", ["−1", "+1", "H"], 0, "−1: Amazon lo vede in rotta ma nel tracking manca la giornata. L'OS la deve inserire.")),
+        g("d", scelta("Un autista ha un +1, ma nella riga RIPOSO di quel giorno c'è scritto MEZZI. Cosa succede?", ["Va chiesto comunque all'OS", "Niente: MEZZI spiega cosa ha fatto e il sito non lo segnala", "Va tolta la trasferta"], 1, "MEZZI (spostamento mezzi) è una delle sigle che spiegano la giornata: il caso è chiuso.")),
+        g("e", scelta("Quale di queste sigle NON è una spiegazione valida nella riga RIPOSO?", ["UFF", "CORSO", "SB"], 2, "SB è il nome di un turno, non dice cosa ha fatto l'autista. UFF e CORSO invece sì."),
           scelta("Quale di queste sigle NON è una spiegazione valida nella riga RIPOSO?", ["L1", "RESCUE", "VM"], 0, "L1 è il nome di una rotta standard, non una spiegazione. RESCUE e VM invece sì.")),
-        g("f", scelta("Amazon vede un driver con 8 pacchi consegnati. Per il controllo è «in rotta»?", ["Sì", "No: servono più di 10 pacchi", "Dipende dalla station"], 1, "Un driver è in rotta solo se ha consegnato più di 10 pacchi.")),
+        g("f", scelta("Amazon vede un autista con 8 pacchi consegnati. Per il controllo è «in rotta»?", ["Sì", "No: servono più di 10 pacchi", "Dipende dalla station"], 1, "Un autista è in rotta solo se ha consegnato più di 10 pacchi.")),
       ],
       approfondisci: [{ href: "/vademecum/13-presenze", label: "Istruzioni: i simboli e le regole fisse" }],
     },
@@ -481,7 +481,7 @@ Negli esercizi clicchi **una cella del giorno** che chiederesti all'OS. Va bene 
 
 **Le settimane a cavallo.** Le ore si controllano per settimane intere. La settimana che inizia nel mese prima si controlla solo se nell'archivio c'è anche il tracking del mese prima; altrimenti il sito la salta e te lo dice.
 
-**L'Excel.** Con *Scarica Excel* hai tutto in un file leggero. Puoi cambiare lo stato anche lì e ricaricarlo, ma senza toccare la colonna Chiave.
+**L'Excel.** Con *Scarica in Excel* hai tutto in un file. Puoi cambiare lo stato anche lì e ricaricarlo, ma senza toccare la colonna Chiave.
 
 **Regola da ricordare:** chiedi una volta sola. Dopo aver mandato il messaggio, segna sempre le righe come chieste.`,
       esercizi: [
@@ -514,10 +514,10 @@ Ripasso veloce delle regole:
         g("b", riparto("CTI PT 32H", "Un part time da 32 ore", 43, true), riparto("CTI PT 24H", "Un part time da 24 ore", 45, true), riparto("CTI PT 20H", "Un part time da 20 ore", 42, true)),
         g("c", scelta("Un full time ha lavorato 40 ore: Standard 40, Straordinario 0. Cosa chiedi all'OS?", ["Niente, è giusto", "Di spostare 1 ora dallo Standard allo Straordinario", "Di togliere 1 ora"], 1, "Lo Standard di un full time si ferma a 39: l'ora in più va nello Straordinario."),
           scelta("Un full time ha 39 ore di Standard da lunedì a sabato e poi lavora la domenica 8 ore, scritte in Standard. Cosa chiedi all'OS?", ["Di spostare tutte le 8 ore della domenica nello Straordinario", "Niente, è giusto", "Di mettere 3 ore in Accordo e 5 in Straordinario"], 0, "Fatte le 39 ore di Standard, il resto va tutto in Straordinario: le 8 ore della domenica non si dividono con l'Accordo.")),
-        g("d", scelta("Un driver lavora dal 30 novembre al 6 dicembre compresi. Cosa fai?", ["Niente: in ogni mese sono pochi giorni", "È una violazione (7 giorni di fila): avviso il titolare e chiedo all'OS", "Lo metto nell'elenco «6° giorno di domenica»"], 1, "30 novembre + dall'1 al 6 dicembre = 7 giorni di fila. La fila si conta anche a cavallo del mese.")),
-        g("e", scelta("Amazon vede un driver con 120 pacchi il 12 del mese. Nel tracking il 12 ha 8 ore di MALATTIA e nessuna ora di lavoro. Cosa succede?", ["È un −1 da chiedere all'OS", "Non si segnala: malattia batte lavorato", "Si toglie la malattia"], 1, "Se il tracking dice malattia e Amazon lo vede in rotta, non è un errore di compilazione: non si segnala in questo controllo.")),
+        g("d", scelta("Un autista lavora dal 30 novembre al 6 dicembre compresi. Cosa fai?", ["Niente: in ogni mese sono pochi giorni", "È una violazione (7 giorni di fila): avviso il titolare e chiedo all'OS", "Lo metto nell'elenco «6° giorno di domenica»"], 1, "30 novembre + dall'1 al 6 dicembre = 7 giorni di fila. La fila si conta anche a cavallo del mese.")),
+        g("e", scelta("Amazon vede un autista con 120 pacchi il 12 del mese. Nel tracking il 12 ha 8 ore di MALATTIA e nessuna ora di lavoro. Cosa succede?", ["È un −1 da chiedere all'OS", "Non si segnala: malattia batte lavorato", "Si toglie la malattia"], 1, "Se il tracking dice malattia e Amazon lo vede in rotta, non è un errore di compilazione: non si segnala in questo controllo.")),
         g("f", scelta("Un somministrato (STD) ha 3 ore nella riga Accordo di domenica. Che simbolo compare e perché?", ["+1, perché manca la rotta", "ACC, perché la domenica è già pagata con maggiorazione e quella cella va tolta", "ORE, perché ha lavorato troppo"], 1, "ACC: per i somministrati la domenica non va nella riga Accordo.")),
-        g("g", scelta("Un driver ha 6 ore nel tracking, la trasferta a 1, e su Amazon 0 pacchi. Nella riga RIPOSO c'è scritto «SB». Cosa fai?", ["Niente: SB spiega la giornata", "Chiedo all'OS cosa ha fatto: SB è un turno, non una spiegazione", "Tolgo io la trasferta"], 1, "SB non è una spiegazione valida: resta un +1 da chiedere. E il tracking non lo correggi tu.")),
+        g("g", scelta("Un autista ha 6 ore nel tracking, la trasferta a 1, e su Amazon 0 pacchi. Nella riga RIPOSO c'è scritto «SB». Cosa fai?", ["Niente: SB spiega la giornata", "Chiedo all'OS cosa ha fatto: SB è un turno, non una spiegazione", "Tolgo io la trasferta"], 1, "SB non è una spiegazione valida: resta un +1 da chiedere. E il tracking non lo correggi tu.")),
         g("i",
           cella(TROVA, trk("Gallo Piero", "CTI FT", { Standard: riga(8, 8, 8, 7, _, _, _), Straordinario: riga(_, _, _, _, 5, _, _), RIPOSO: riga(_, _, _, _, _, "R", "R"), Trasferta: riga(1, 1, 1, 1, 1, 0, 0) }), ["Straordinario|4"], "36 ore in tutto: Standard 31 e Straordinario 5. Lo Straordinario parte solo dopo 39 ore di Standard: le 5 ore di venerdì sono Standard."),
           cella(TROVA, trk("Longo Rita", "CTI PT 24H", { Standard: riga(8, 8, 8, _, _, _, _), Supplementare: riga(_, _, _, 8, _, _, _), RIPOSO: riga(_, _, _, _, "R", "R", "R"), Trasferta: riga(1, 1, 1, 1, 0, 0, 0) }), [NESSUN_ERRORE], "Part time da 24 ore con 32 ore: Standard 24 e Supplementare 8. È compilato bene.")),

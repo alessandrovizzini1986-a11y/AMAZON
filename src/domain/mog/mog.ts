@@ -181,7 +181,7 @@ const giornoMese = (d: string) => String(Number(d.slice(8)));
  * vuoti. Una riga per persona; chi ha un contratto attivo e nessuna riga nel tracking va inserito o segnalato come cessato.
  */
 export function messaggioChiusuraMog(station: string, mese: string, esiti: EsitoMog[]): string {
-  const h = (x: number) => x.toLocaleString("it-IT", { maximumFractionDigits: 1 });
+  const h = (x: number) => x.toLocaleString("it-IT", { maximumFractionDigits: 1, useGrouping: "always" });
   const righe = esiti.filter((e) => e.station === station).map((e) => ({ e, d: daChiudere(e) })).filter((x) => x.d && x.e.stato !== "A RISCHIO");
   const nome = `${mese.slice(5)}/${mese.slice(0, 4)}`;
   if (!righe.length) return `MOG ${station} ${nome}: nessuno sotto il monte ore, il tracking può partire.`;

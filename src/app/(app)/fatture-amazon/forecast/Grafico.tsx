@@ -4,11 +4,11 @@
  */
 const PREV = "#2a78d6"; // serie 1
 const REAL = "#eb6834"; // serie 2
-const k = (x: number) => `${Math.round(x / 1000).toLocaleString("it-IT")} k€`;
+const k = (x: number) => `${Math.round(x / 1000).toLocaleString("it-IT", { useGrouping: "always" })} mila €`;
 
 export function GraficoSettimane({ punti }: { punti: { label: string; previsto: number; reale: number | null }[] }) {
   if (!punti.length) return null;
-  const W = 760, H = 240, L = 56, B = 28, T = 12;
+  const W = 760, H = 240, L = 72, B = 28, T = 12;
   const max = Math.max(...punti.flatMap((p) => [p.previsto, p.reale ?? 0])) * 1.1 || 1;
   const step = (W - L - 8) / punti.length;
   const bw = Math.min(22, (step - 10) / 2);
@@ -18,7 +18,7 @@ export function GraficoSettimane({ punti }: { punti: { label: string; previsto: 
     <figure className="m-0">
       <div className="mb-2 flex gap-4 text-xs text-ink-muted">
         <span className="flex items-center gap-1"><span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: PREV }} /> Previsto</span>
-        <span className="flex items-center gap-1"><span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: REAL }} /> Fatturato (rotte + extra previsti)</span>
+        <span className="flex items-center gap-1"><span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: REAL }} /> Fatturato (rotte e extra)</span>
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full max-w-[760px]" role="img" aria-label="Previsto e fatturato per settimana">
         {ticks.map((t) => (
@@ -31,7 +31,7 @@ export function GraficoSettimane({ punti }: { punti: { label: string; previsto: 
           const x0 = L + i * step + (step - 2 * bw - 2) / 2;
           const col = (x: number, v: number, c: string, nome: string) => (
             <g>
-              <title>{`${p.label} · ${nome}: ${v.toLocaleString("it-IT", { maximumFractionDigits: 0 })} €`}</title>
+              <title>{`${p.label} · ${nome}: ${v.toLocaleString("it-IT", { maximumFractionDigits: 0, useGrouping: "always" })} €`}</title>
               <rect x={x - 3} y={T} width={bw + 6} height={H - T - B} fill="transparent" />
               <path d={`M${x},${y(0)} V${y(v) + 4} q0,-4 4,-4 h${bw - 8} q4,0 4,4 V${y(0)} Z`} fill={c} />
             </g>

@@ -32,7 +32,7 @@ export function MappaClient({ flotta, iniziale = "TUTTE", superAdmin = false }: 
       const r = await fetch("/api/telematica/posizioni", { cache: "no-store" });
       if (!r.ok) throw new Error();
       setDati(await r.json()); setErrore(null);
-    } catch { setErrore("Non riesco a leggere le posizioni. Riprovo tra un minuto."); }
+    } catch { setErrore("Non riesco a leggere le posizioni: riprovo tra un minuto."); }
   }, []);
   // si aggiorna solo mentre la scheda è in vista: una mappa dimenticata aperta non consuma niente
   useEffect(() => {
@@ -86,14 +86,18 @@ export function MappaClient({ flotta, iniziale = "TUTTE", superAdmin = false }: 
     return { flotta: mie.length, viste: mie.length - fuori.length, fuori };
   }, [dati, flotta, station]);
 
+  // i portali che adesso non rispondono: dei loro furgoni non si dice «non trasmettono», non lo si sa
+  const nonLetti = [...new Set((dati?.errori ?? []).map((e) => FONTE[e.fonte as keyof typeof FONTE] ?? e.fonte))].join(" e ");
   return (
     <div className="flex flex-col gap-3">
+      {errore && <p className="text-sm text-red-700">{errore}</p>}
+      {dati?.errori.map((e) => <p key={e.fonte} className="text-sm text-amber-700">{FONTE[e.fonte as keyof typeof FONTE] ?? e.fonte}: {e.messaggio}{superAdmin && e.passo === "credenziali" && <> <Link href="/portali" className="font-semibold text-brand underline">Apri Portali fornitori</Link></>}</p>)}
       {copertura && copertura.flotta > 0 && (
         <details className={`rounded-control px-3 py-2 text-sm ${copertura.fuori.length ? "bg-warn-soft" : "bg-ok-soft"}`}>
           <summary className="cursor-pointer">
-            <b>Sulla mappa {copertura.viste} dei {copertura.flotta} mezzi in flotta{station === "TUTTE" ? "" : ` di ${station}`} ({Math.round((copertura.viste / copertura.flotta) * 100)}% della flotta)</b>
-            {copertura.fuori.length ? `: gli altri ${copertura.fuori.length} non trasmettono a Targa né a FlottaWeb, quindi qui non ci sono. Tocca per l'elenco.` : ": la telematica li vede tutti."}
-            <Guida cosa="Quanti mezzi della flotta la mappa vede davvero." da="La flotta del sito (Elenco dei furgoni, senza dismessi e sostitutivi) e le posizioni lette adesso da Targa e FlottaWeb." come="Mezzi in flotta con la stessa targa tra le posizioni lette, diviso i mezzi in flotta (della station scelta)." perche="Una mappa con pochi mezzi non vuol dire pochi furgoni in strada: i mezzi senza telematica non ci sono." />
+            <b>Sulla mappa ci sono {copertura.viste} furgoni su {copertura.flotta}{station === "TUTTE" ? "" : ` di ${station}`} ({Math.round((copertura.viste / copertura.flotta) * 100)}%)</b>
+            {copertura.fuori.length ? (nonLetti ? `: gli altri ${copertura.fuori.length} non li vedo, perché adesso non riesco a leggere ${nonLetti}. Tocca per l'elenco.` : `: gli altri ${copertura.fuori.length} non trasmettono a Targa né a FlottaWeb. Tocca per l'elenco.`) : ": il GPS li vede tutti."}
+            <Guida cosa="Quanti dei nostri furgoni la mappa vede davvero." da="L'elenco dei furgoni del sito (senza dismessi e sostitutivi) e le posizioni lette adesso da Targa e FlottaWeb." come="I furgoni in elenco di cui c'è una posizione, diviso tutti i furgoni in elenco (della station scelta)." perche="Pochi furgoni sulla mappa non vuol dire pochi furgoni in strada: quelli senza GPS qui non ci sono." />
           </summary>
           {copertura.fuori.length > 0 && <p className="mt-2 font-mono text-xs">{copertura.fuori.join(" · ")}</p>}
         </details>
@@ -103,13 +107,11 @@ export function MappaClient({ flotta, iniziale = "TUTTE", superAdmin = false }: 
           <option value="TUTTE">Tutte le station</option>
           {stations.map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
-        <input className="input w-40" placeholder="Cerca targa" value={cerca} onChange={(e) => setCerca(e.target.value)} aria-label="Cerca targa" />
-        <span className="text-slate-600">{!dati ? "Carico le posizioni…" : <>{visibili.length} mezzi · <span className="text-emerald-700">{inMoto} in movimento</span> · {visibili.length - inMoto - muti} fermi{muti ? <> · <span className="text-red-700">{muti} senza segnale da oltre un giorno</span></> : null}<Guida cosa="Quanti furgoni ci sono sulla mappa con i filtri scelti: in movimento (verdi), fermi (grigi) e senza segnale da più di un giorno (rossi). L'elenco accanto alla mappa ha una riga per furgone: toccala per trovarlo sulla mappa." da="I portali Targa e FlottaWeb, letti in questo momento. La station di ogni targa viene dall'anagrafica dei veicoli del sito." come="In movimento = sopra i 3 km/h. Senza segnale = l'ultima posizione ha più di 24 ore. Tutti gli altri sono fermi." perche="Per vedere subito dove sono i mezzi e quali non trasmettono più." /></>}</span>
+        <input className="input w-40" placeholder="Cerca una targa" value={cerca} onChange={(e) => setCerca(e.target.value)} aria-label="Cerca targa" />
+        <span className="text-slate-600">{!dati ? "Carico le posizioni…" : <>{visibili.length} furgoni · <span className="text-emerald-700">{inMoto} in movimento</span> · {visibili.length - inMoto - muti} fermi{muti ? <> · <span className="text-red-700">{muti} senza segnale da oltre un giorno</span></> : null}<Guida cosa="Quanti furgoni ci sono sulla mappa: in movimento (verdi), fermi (grigi), senza segnale da più di un giorno (rossi). Tocca una riga dell'elenco per trovare il furgone." da="I portali Targa e FlottaWeb, letti in questo momento. La station viene dall'elenco dei furgoni." come="In movimento = sopra i 3 km/h. Senza segnale = l'ultima posizione ha più di 24 ore. Tutti gli altri sono fermi." perche="Per vedere subito dove sono i furgoni e quali non trasmettono più." /></>}</span>
         <span className="ml-auto text-slate-500">{dati ? `Aggiornata alle ${new Date(dati.lettoIl).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" })}` : "Carico…"}</span>
         <button className="btn-secondary" onClick={carica}>Aggiorna</button>
       </div>
-      {errore && <p className="text-sm text-red-700">{errore}</p>}
-      {dati?.errori.map((e) => <p key={e.fonte} className="text-sm text-amber-700">{FONTE[e.fonte as keyof typeof FONTE] ?? e.fonte}: {e.messaggio}{superAdmin && e.passo === "credenziali" && <> <Link href="/portali" className="font-semibold text-brand underline">Apri Portali fornitori</Link></>}</p>)}
       <div className="grid gap-3 lg:grid-cols-[1fr_20rem]">
         <div ref={div} className="h-[60vh] min-h-[22rem] w-full overflow-hidden rounded-lg border border-slate-200 lg:h-[72vh]" />
         <div className="card max-h-[40vh] overflow-y-auto p-0 lg:max-h-[72vh]">
@@ -120,7 +122,7 @@ export function MappaClient({ flotta, iniziale = "TUTTE", superAdmin = false }: 
                 <tr key={`${p.fonte}|${p.targa}`} className="cursor-pointer border-t border-slate-100 hover:bg-slate-50" onClick={() => vai(p)}>
                   <td className="px-3 py-1.5 font-medium">{p.targa}</td>
                   <td className="px-2 py-1.5">{p.station ?? "—"}</td>
-                  <td className="px-2 py-1.5" style={{ color: colore(p) }}>{vecchio(p) ? `Muto dal ${ora(p.quando)}` : p.velocita > 3 ? `${Math.round(p.velocita)} km/h` : "Fermo"}</td>
+                  <td className="px-2 py-1.5" style={{ color: colore(p) }}>{vecchio(p) ? `Nessun segnale dal ${ora(p.quando)}` : p.velocita > 3 ? `${Math.round(p.velocita)} km/h` : "Fermo"}</td>
                 </tr>
               ))}
             </tbody>

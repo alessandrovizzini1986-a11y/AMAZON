@@ -9,13 +9,22 @@ import { inizioSettimana } from "@/lib/incentivi-peak/calcolo";
 import { settimanaIso } from "@/lib/costo-pacco/periods";
 
 import type { StatoRicorso } from "./stati";
-export { STATI_RICORSO, type StatoRicorso } from "./stati";
+export { nomeLinea, STATI_RICORSO, type StatoRicorso } from "./stati";
 export type StatoSalvato = { inizioSettimana: string; ds: string; stato: string; importoContestato: number | null; importoRecuperato: number | null; note: string };
 export type RigaVista = RigaVerifica & { stato: StatoRicorso | null; notaStato: string; importoRecuperato: number | null; daContestare: boolean;
   /** pagato in meno, non deciso, con la scadenza del ricorso già passata */
   scaduto: boolean };
 
 const r0 = (n: number) => Math.round(n);
+
+/** I testi scritti dalla libreria del kit (avvisi, note, dati che mancano) come si leggono in pagina: «sett. 49», 20/12/2026, «più». */
+export const inParole = (t: string): string => t
+  .replace(/\b([A-Z]{3}\d) ([NS]D)\b/g, (_, ds, l) => `${ds} ${l === "ND" ? "Next" : "Same day"}`)
+  .replace(/\b\d{4}-W(\d{2})\b/g, (_, n) => `sett. ${Number(n)}`).replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, "$3/$2/$1").replace(/\bpiu'/g, "più")
+  .replace("del registro fatture", "di quelle che abbiamo in fattura").replace("data emissione mancante", "manca la data della fattura").replace(/\bBaseline\b/g, "Rotte di partenza")
+  .replace("mancante: P2 non calcolabile", "mancanti: il P2 non si può calcolare").replace("forecast/portale", "rotte previste o del portale").replace("Rotte da forecast", "Rotte previste").replace(/ per DS e linea\b/, " per station");
+/** Da dove vengono le rotte di una settimana. */
+export const nomeFonte = (f: string): string => ({ fattura: "in fattura", portale: "Harmony o giro del portale", forecast: "previste", misto: "in parte previste", manuale: "corrette a mano", nessuna: "—" })[f] ?? f;
 const ESITO_RICORSO = "Pagato in meno: valuta ricorso";
 
 /** Righe della verifica con lo stato del ricorso; senza le settimane a 0 € calcolati e senza fattura. Un ricorso con la
@@ -175,7 +184,7 @@ export type PercheDs = {
 };
 
 const mediana = (xs: number[]) => { const s = [...xs].sort((a, b) => a - b); if (!s.length) return null; const m = Math.floor(s.length / 2); return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
-const n1 = (x: number) => x.toLocaleString("it-IT", { maximumFractionDigits: 1 });
+const n1 = (x: number) => x.toLocaleString("it-IT", { maximumFractionDigits: 1, useGrouping: "always" });
 
 /**
  * Perché una DS prende tanto o poco incentivo (titolare 16/12/2026, docs/incentivi-peak/PROMPT_dashboard.md). Il P2 dipende dalle
@@ -206,14 +215,14 @@ export function perchePerDs(calcolo: RigaCalcolo[], p: ParametriPeak): PercheDs[
   const mTot = mediana(confr.map((b) => b.totale)), mRap = mediana(confr.map((b) => b.rapporto!)), mMed = mediana(confr.map((b) => b.mediaNd!));
   const pct = (r: number) => `${Math.round((r - 1) * 100)}%`;
   return base.map((b): PercheDs => {
-    const cr = b.giorniCrSotto ? ` ${b.giorniCrSotto} giorni con CR sotto il 100% (P2 a metà prezzo, P1 perso quel giorno).` : "";
+    const cr = b.giorniCrSotto ? ` ${b.giorniCrSotto === 1 ? "Un giorno" : `${b.giorniCrSotto} giorni`} con l'affidabilità (CR) sotto il 100%: lì il P2 vale la metà e il P1 non c'è.` : "";
     if (!b.baseNd || b.mediaNd === null || mTot === null || mRap === null || mMed === null)
-      return { ...b, motivo: "solo_p1", frase: `Nessuna baseline next day: solo P1 (12 € a rotta next day, 7 € same day, nel periodo del P1)${p.baseline[`${b.ds} SD`] !== undefined ? ` e P2 sul same day (baseline ${p.baseline[`${b.ds} SD`]})` : ""}.${cr}` };
-    const dati = `${n1(b.mediaNd)} rotte al giorno, baseline ${b.baseNd}: ${n1(b.fattore!)} rotte in più al giorno`;
-    if (b.totale >= mTot) return { ...b, motivo: "sopra", frase: `Sopra la mediana delle DS. ${dati}${b.euroIncrementale ? `, ${n1(b.euroIncrementale)} € per rotta sopra la baseline` : ""}.${cr}` };
+      return { ...b, motivo: "solo_p1", frase: `Per le Next non ha rotte di partenza: prende solo il P1 (12 € a rotta Next, 7 € Same day, nel periodo del P1)${p.baseline[`${b.ds} SD`] !== undefined ? ` e il P2 sul Same day (rotte di partenza ${p.baseline[`${b.ds} SD`]})` : ""}.${cr}` };
+    const dati = `${n1(b.mediaNd)} rotte al giorno, rotte di partenza ${b.baseNd}: ${n1(Math.abs(b.fattore!))} rotte ${b.fattore! < 0 ? "in meno" : "in più"} al giorno`;
+    if (b.totale >= mTot) return { ...b, motivo: "sopra", frase: `Tra le station che prendono di più. ${dati}${b.euroIncrementale ? `, ${n1(b.euroIncrementale)} € per ogni rotta sopra quelle di partenza` : ""}.${cr}` };
     const daRap = b.rapporto! / mRap, daMed = b.mediaNd / mMed;
     return daRap <= daMed
-      ? { ...b, motivo: "baseline", frase: `Baseline alta: le rotte superano la baseline del ${pct(b.rapporto!)} (DS mediana ${pct(mRap)}). ${dati}.${cr}` }
-      : { ...b, motivo: "rotte", frase: `Poche rotte: ${n1(b.mediaNd)} al giorno contro ${n1(mMed)} della DS mediana (baseline ${b.baseNd}).${cr}` };
+      ? { ...b, motivo: "baseline", frase: `Rotte di partenza alte. ${dati} (sopra quelle di partenza: ${pct(b.rapporto!)}; nella station a metà classifica: ${pct(mRap)}).${cr}` }
+      : { ...b, motivo: "rotte", frase: `Poche rotte: ${n1(b.mediaNd)} al giorno, contro ${n1(mMed)} della station a metà classifica (rotte di partenza ${b.baseNd}).${cr}` };
   }).sort((a, b) => b.totale - a.totale || a.ds.localeCompare(b.ds));
 }

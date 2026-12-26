@@ -31,7 +31,7 @@ export default async function ImportPage() {
       <PageHeader
         pagina="/import"
         title="Import iniziale"
-        subtitle="Caricamento iniziale da Excel/CSV: template, anteprima con validazione, import controllato. Solo Admin."
+        subtitle="Scarica il modello, riempilo, caricalo: vedi l'anteprima prima di salvare."
       />
       <div className="mb-5 flex flex-col gap-1 rounded-control bg-surface-sunken px-4 py-3 text-sm">
         <p><b>I mezzi e i canoni di ogni mese</b> non si caricano da qui: arrivano dalla Lista Targhe e dalle fatture dei noleggiatori, in {puoAprire(user, "/vehicles/aggiorna") ? <Link className="font-semibold text-brand underline" href="/vehicles/aggiorna">Aggiorna da Lista Targhe</Link> : "Aggiorna da Lista Targhe"}.</p>
@@ -42,14 +42,14 @@ export default async function ImportPage() {
       <section className="card p-5 mt-6">
         <h2 className="font-semibold mb-3">Caricamenti fatti</h2>
         {jobs.length === 0 ? (
-          <p className="text-sm text-ink-muted">Nessun import eseguito finora.</p>
+          <p className="text-sm text-ink-muted">Da qui nessuno ha ancora caricato niente.</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="table-base">
               <thead>
                 <tr>
-                  <th>Data</th><th>Chi</th><th>Tipo di dato</th><th>File</th>
-                  <th>Esito</th><th>Importate</th><th>Scartate</th><th>Errori</th>
+                  <th>Data</th><th>Chi</th><th>Cosa</th><th>File</th>
+                  <th>Esito</th><th>Righe salvate</th><th>Righe scartate</th><th>Cosa non andava</th>
                 </tr>
               </thead>
               <tbody>
@@ -63,15 +63,15 @@ export default async function ImportPage() {
                       <td className="font-mono text-xs">{j.fileName}</td>
                       <td>
                         <StatusBadge tone={j.status === "COMPLETATO" ? "ok" : j.status === "PARZIALE" ? "warn" : "danger"}>
-                          {j.status}
+                          {j.status === "COMPLETATO" ? "salvato" : j.status === "PARZIALE" ? "salvato in parte" : "non salvato"}
                         </StatusBadge>
                       </td>
-                      <td>{j.importedRows}/{j.totalRows}</td>
+                      <td>{j.importedRows} su {j.totalRows}</td>
                       <td>{j.skippedRows}</td>
                       <td className="max-w-md">
                         {errors.length > 0 && (
                           <details>
-                            <summary className="cursor-pointer text-xs text-ink-muted">{errors.length} errori</summary>
+                            <summary className="cursor-pointer text-xs text-ink-muted">{errors.length === 1 ? "1 riga" : `${errors.length} righe`}</summary>
                             <ul className="text-xs mt-1 space-y-0.5">
                               {errors.slice(0, 20).map((e, i) => (
                                 <li key={i}><span className="font-mono">riga {e.row}</span>: {e.error}</li>

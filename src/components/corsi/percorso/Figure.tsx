@@ -5,7 +5,7 @@
 import type { Figura, NumeroGrande, Tono } from "@/domain/corsi/percorso";
 
 const TONO: Record<Tono, string> = { male: "text-danger", bene: "text-ok", neutro: "text-ink" };
-const it = (n: number) => n.toLocaleString("it-IT");
+const it = (n: number) => n.toLocaleString("it-IT", { useGrouping: "always" });
 
 function Numeri({ titolo, numeri }: { titolo?: string; numeri: NumeroGrande[] }) {
   return (

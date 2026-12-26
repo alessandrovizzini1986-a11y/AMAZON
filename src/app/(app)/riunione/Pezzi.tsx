@@ -22,7 +22,7 @@ export function Scelta<T extends string>({ nome, voci, scelta, cambia, colonne }
     <div role="group" aria-label={nome} className="grid gap-1" style={{ gridTemplateColumns: colonne ?? `repeat(${voci.length}, minmax(0, 1fr))` }}>
       {voci.map((v) => (
         <button key={v.id} type="button" aria-pressed={v.id === scelta} onClick={() => cambia(v.id)}
-          className={`min-h-[40px] rounded-control border px-0.5 text-[12.5px] font-semibold leading-tight lg:text-[14px] ${v.id === scelta ? "border-brand bg-brand text-white" : "border-line bg-surface-raised text-ink"}`}>{v.nome}</button>
+          className={`min-h-[40px] rounded-control border px-0.5 text-[12.5px] font-semibold leading-tight lg:text-[14px] ${v.id === scelta ? "border-brand bg-brand-light text-brand" : "border-line bg-surface-raised text-ink"}`}>{v.nome}</button>
       ))}
     </div>
   );

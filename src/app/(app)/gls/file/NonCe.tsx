@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { erroreSalvando } from "@/lib/erroreClient";
 import { segnaAssenti } from "./actions";
 
 /**
@@ -15,7 +16,7 @@ export function NonCe({ giorno, tipi, assente, children, piccolo = false }: { gi
     if (lavoro) return;
     setLavoro(true); setErrore("");
     try { const r = await segnaAssenti(giorno, tipi, assente); if (r.ok) router.refresh(); else setErrore(r.errore); }
-    catch { setErrore("Non sono riuscito a segnarlo: riprova."); }
+    catch (e) { setErrore(erroreSalvando(e)); }
     finally { setLavoro(false); }
   };
   return (

@@ -101,12 +101,15 @@ describe("la pagina «In breve» con il widget", () => {
   it("sul telefono resta una griglia, ha la riga del totale e spiega le sigle", () => {
     expect(widget).toContain('data-tabella="larga"');
     expect(widget).toContain("<tfoot>");
-    expect(widget).toContain("Next = rotte del giorno dopo");
+    expect(widget).toContain("Ann. = tagliate la mattina da Amazon.");
+    expect(pagina).toContain("Next = rotte del giorno dopo"); // le definizioni lunghe stanno nella «i» del riquadro
+    // con le rotte di una parte delle station il numero grande e la percentuale del totale non si mostrano
+    expect(widget).toContain('{aMeta ? "—" : num(t.next)}'); expect(widget).toContain('{aMeta ? "—" : pct(t.pct)}');
     expect(widget).toContain("sr-only"); // il semaforo non è solo un colore
   });
 });
 
-describe("«Come sta andando?» tipo per tipo: ogni tipo di rotta ha la sua tariffa e si confronta con sé stesso", () => {
+describe("«Le rotte salgono o scendono?» tipo per tipo: ogni tipo di rotta ha la sua tariffa e si confronta con sé stesso", () => {
   // Dati inventati. Oggi = martedì 08/12/2026; l'ultima settimana completa è 29/11–05/12, un anno fa 30/11–06/12/2025.
   const DOM = "2026-11-29", ANNO = addGiorni(DOM, -364);
   // `swa` = SWA/Micro: i ritiri di DER1 e la micro cargo di DLO4 stanno nella stessa voce, fuori dalle next

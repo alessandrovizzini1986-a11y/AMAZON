@@ -18,7 +18,7 @@ export type StatoApp = { scaricata: string | null; aperta: string | null; giro: 
 function riconosci(ua: string, tocchi: number): Browser {
   const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && tocchi > 1);
   if (ios) {
-    if (/CriOS|FxiOS|EdgiOS/.test(ua)) return { guida: "iphone", telefono: true, avviso: "Stai usando un browser diverso da Safari. Su iPhone il preferito è più comodo con Safari (parte con un tocco dai segnalibri): apri questa pagina con Safari e fai lì anche il login ad Amazon." };
+    if (/CriOS|FxiOS|EdgiOS/.test(ua)) return { guida: "iphone", telefono: true, avviso: "Su iPhone il preferito funziona meglio con Safari: apri questa pagina con Safari ed entra lì anche in Amazon." };
     return { guida: "iphone", telefono: true };
   }
   if (/Android/.test(ua)) return { guida: "android", telefono: true };
@@ -87,17 +87,17 @@ function PercorsoApp({ app, stato }: { app: NonNullable<InfoApp>; stato: StatoAp
   return (
     <section id="app-android" className="mb-4">
       <h2 className="mb-1 text-base font-bold">Con l&apos;app: apri e il giro parte</h2>
-      <p className="mb-3">«FleetDSP Giro» è un&apos;app solo per questo: dentro c&apos;è la pagina di Amazon e, sopra, la finestra del sito. Niente preferiti e niente da scrivere.</p>
+      <p className="mb-3">«FleetDSP Giro» è un&apos;app solo per questo. Non c&apos;è niente da scrivere.</p>
       {stato.aggiornamento && (
         <p className="mb-3 rounded-control border border-warn bg-warn-soft px-3 py-2" role="status" id="app-aggiornamento">
-          <b>C&apos;è una versione nuova dell&apos;app ({app.nome || app.versione}).</b> Quella che hai funziona lo stesso. Per aggiornarla rifai i passi qui sotto: scaricala e installala <b>sopra</b> quella che hai. Non devi togliere niente e non devi rientrare in Amazon.
+          <b>C&apos;è una versione nuova dell&apos;app ({app.nome || app.versione}).</b> Quella che hai funziona lo stesso. Per aggiornarla rifai i passi qui sotto, senza togliere quella che hai: non devi rientrare in Amazon.
         </p>
       )}
       {giro && <p className="mb-3 rounded-control border border-ok bg-ok-soft px-3 py-2 font-semibold text-ok" role="status" id="app-fatta">✓ Tutto fatto. D&apos;ora in poi: apri l&apos;app «FleetDSP Giro» e il giro parte da solo.</p>}
       <ol className="flex flex-col gap-3">
         <Passo n={1} titolo="Scarica l'app" fatto={scaricata} aperto esito={stato.scaricata ? `Scaricata il ${stato.scaricata}.` : "Ce l'hai già: l'app si è collegata al sito."}>
           <a className="btn-primary" href="/portale-amazon/telefono/app" id="scarica-app" onClick={() => setRiletture(10)}>{scaricata ? "Scarica di nuovo" : "Scarica l'app per Android"}</a>
-          <p className="mt-1 text-xs text-ink-muted">Versione {app.nome || app.versione} del {app.del}. Questo passo si chiude da solo quando il sito vede lo scaricamento.</p>
+          <p className="mt-1 text-xs text-ink-muted">Versione {app.nome || app.versione} del {app.del}.</p>
           {riletture > 0 && !scaricata && <p className="mt-1 text-ink-muted" role="status">Aspetto lo scaricamento…</p>}
         </Passo>
         <Passo n={2} titolo="Installala" fatto={p2} aperto={scaricata} esito={aperta ? "Installata: l'app si è collegata al sito." : "Hai confermato di averla installata."}>
@@ -107,23 +107,23 @@ function PercorsoApp({ app, stato }: { app: NonNullable<InfoApp>; stato: StatoAp
         </Passo>
         <Passo n={3} titolo="Apri l'app ed entra" fatto={aperta} aperto={p2} esito={`L'app si è collegata al sito il ${stato.aperta}.`}>
           <p>Apri <b>«FleetDSP Giro»</b> dal telefono. Anche lì i passi sono guidati: prima entri in <b>Amazon</b> come sempre (password e codice si scrivono nella pagina di Amazon e restano nel telefono), poi, la prima volta, entri nel <b>sito</b>.</p>
-          <p className="mt-2 text-ink-muted" role="status">In attesa dell&apos;app… questo passo diventa verde da solo quando l&apos;app si collega al sito.</p>
+          <p className="mt-2 text-ink-muted" role="status">Aspetto l&apos;app: il passo diventa verde da solo.</p>
           <button type="button" className="btn-secondary mt-2" onClick={controlla}>{controllo ? "Controllo…" : "Controlla adesso"}</button>
           {!aperta && installata && <p className="mt-2 text-xs"><button type="button" className="underline" onClick={() => setInstallata(false)}>Non l&apos;ho ancora installata: torna al passo 2</button></p>}
         </Passo>
         <Passo n={4} titolo="Il primo giro" fatto={giro} aperto={aperta} esito={`Ultimo giro dall'app finito il ${stato.giro}.`}>
           <p>Nell&apos;app il giro parte da solo: lasciala aperta fino a <b>«Giro finito»</b>, poi «Chiudi».</p>
-          <p className="mt-2 text-ink-muted" role="status">In attesa della fine del giro… questo passo diventa verde da solo.</p>
+          <p className="mt-2 text-ink-muted" role="status">Aspetto la fine del giro: il passo diventa verde da solo.</p>
           <button type="button" className="btn-secondary mt-2" onClick={controlla}>{controllo ? "Controllo…" : "Controlla adesso"}</button>
         </Passo>
       </ol>
       <details className="mt-3 rounded-control border border-line px-3 py-2">
         <summary className="cursor-pointer font-semibold">Cosa fa e cosa non fa l&apos;app</summary>
         <ul className="mt-2 list-disc pl-5">
-          <li>Fa le stesse letture del preferito, e solo quelle: lo stesso codice, chiuso dentro l&apos;app. Il sito non può fargli fare altro.</li>
-          <li>Password, codici e accesso ad Amazon restano dentro l&apos;app, sul telefono: il sito non li vede.</li>
-          <li>Non lavora da sola: il giro si fa solo con l&apos;app aperta e in primo piano.</li>
-          <li>Non si aggiorna da sola: quando c&apos;è una versione nuova lo dicono questa pagina e l&apos;app a fine giro, e si riscarica da qui. Si installa sopra quella che hai, senza togliere niente.</li>
+          <li>Legge i dati di Amazon, gli stessi del preferito, e nient&apos;altro.</li>
+          <li>Password e codici di Amazon restano sul telefono: il sito non li vede.</li>
+          <li>Lavora solo quando è aperta e in primo piano.</li>
+          <li>Non si aggiorna da sola: quando c&apos;è una versione nuova te lo dicono questa pagina e l&apos;app a fine giro.</li>
         </ul>
       </details>
     </section>
@@ -163,8 +163,7 @@ function PercorsoPreferito({ guida }: { guida: Guida }) {
   return (
     <div>
       <p className="mb-3">
-        Il telefono non lascia che un sito salvi un preferito da solo: lo deve fare chi lo usa, <b>una volta</b>. Sono tre passi e una prova, uno alla volta.
-        Dopo, ogni giorno: apri Amazon, {android ? <>scrivi <b>giro</b> nella barra dell&apos;indirizzo e tocca la riga con la stella</> : <>apri i segnalibri e tocca <b>{NOME_PREFERITO_TELEFONO}</b></>}.
+        Il preferito si mette <b>una volta sola</b>: tre passi e una prova. Dopo, ogni giorno: apri Amazon, {android ? <>scrivi <b>giro</b> nella barra dell&apos;indirizzo e tocca la riga con la stella</> : <>apri i segnalibri e tocca <b>{NOME_PREFERITO_TELEFONO}</b></>}.
       </p>
       {riuscita && (
         <div className="mb-3 rounded-control border border-ok bg-ok-soft px-3 py-3" role="status" id="preferito-ok">
@@ -176,7 +175,7 @@ function PercorsoPreferito({ guida }: { guida: Guida }) {
       {android && !riuscita && (
         <details className="mb-3 rounded-control border border-line px-3 py-2">
           <summary className="cursor-pointer font-semibold">Usi Chrome anche sul computer? Forse il preferito c&apos;è già</summary>
-          <p className="mt-2">Se sul computer e sul telefono Chrome ha lo stesso account Google, i preferiti passano da soli. Sul computer vai in Rotte fatte e trascina di nuovo il pulsante «★ FleetDSP – Giro portale» nella barra dei preferiti (così arriva la versione che sa lavorare sul telefono). Poi qui vai alla prova e scrivi <b>FleetDSP</b> al posto di <b>giro</b>.</p>
+          <p className="mt-2">Con lo stesso account Google i preferiti passano da soli. Sul computer vai in Rotte fatte e trascina di nuovo il pulsante «★ FleetDSP – Giro portale» nella barra dei preferiti. Poi qui vai alla prova e scrivi <b>FleetDSP</b> al posto di <b>giro</b>.</p>
           <button type="button" className="btn-secondary mt-2" onClick={() => { setCopiato("si"); setSalvato(true); setIncollato(true); }}>L&apos;ho rifatto sul computer: vai alla prova</button>
         </details>
       )}
@@ -185,7 +184,7 @@ function PercorsoPreferito({ guida }: { guida: Guida }) {
           <button type="button" className="btn-primary" disabled={!codice} onClick={copia} id="copia-preferito">{copiato === "si" ? "Copialo di nuovo" : "Copia il preferito"}</button>
           {copiato === "a-mano" && (
             <div className="mt-2">
-              <p className="mb-1 text-danger">Il telefono non mi lascia copiare da solo. Tieni premuto nel riquadro qui sotto, «Seleziona tutto», poi «Copia».</p>
+              <p className="mb-1 text-danger">Il telefono non mi lascia copiare. Tieni premuto nel riquadro qui sotto, «Seleziona tutto», poi «Copia».</p>
               <textarea readOnly value={codice} rows={3} className="w-full rounded border border-line bg-surface p-2 text-xs" onFocus={(e) => e.currentTarget.select()} />
               <Avanti onClick={() => setCopiato("si")}>L&apos;ho copiato, avanti</Avanti>
             </div>
@@ -253,19 +252,19 @@ function PercorsoPreferito({ guida }: { guida: Guida }) {
       <details className="mt-3 rounded-control border border-line px-3 py-2">
         <summary className="cursor-pointer font-semibold">Alla prova non succede niente, o compare un avviso</summary>
         <ul className="mt-2 list-disc pl-5">
-          <li><b>Compare «Apri prima logistics.amazon.it…»</b>: il preferito c&apos;è e parte, ma è una versione di prima (per esempio arrivata dal computer). Sul telefono serve quella di adesso: rifai i passi 1–3, oppure rifai il preferito sul computer.</li>
-          <li><b>Si apre una ricerca su Google</b>: hai premuto Invio, o toccato una riga senza la stella. Torna qui e tocca proprio la riga con la stella.</li>
+          <li><b>Compare «Apri prima logistics.amazon.it…»</b>: il preferito c&apos;è, ma è di una versione vecchia. Rifai i passi 1–3.</li>
+          <li><b>Si apre una ricerca su Google</b>: hai premuto Invio, o toccato una riga senza la stella. Torna qui e tocca la riga con la stella.</li>
           <li><b>La riga con la stella non c&apos;è</b>: il preferito non è salvato, o nell&apos;indirizzo è rimasto quello di questa pagina. Rifai i passi 2 e 3: nel campo dell&apos;indirizzo deve esserci solo il testo incollato, che comincia con «javascript:».</li>
           <li><b>Non parte toccandolo dall&apos;elenco dei preferiti di Chrome</b>: è normale, su Android parte solo dalla barra dell&apos;indirizzo.</li>
         </ul>
         {(salvato || incollato) && !riuscita && <button type="button" className="btn-secondary mt-2" onClick={() => { setSalvato(false); setIncollato(false); }}>Rifaccio i passi 2 e 3</button>}
       </details>
-      <p className="mt-3 text-xs text-ink-muted">Il preferito fa solo letture sul portale con la tua sessione: password e codici di Amazon restano nel browser del telefono. Premuto su questa pagina non legge niente: dice solo che c&apos;è.</p>
+      <p className="mt-3 text-xs text-ink-muted">Il preferito legge i dati di Amazon e basta: password e codici restano sul telefono.</p>
     </div>
   );
 }
 
-const Attesa = () => <p className="mt-2 text-ink-muted" role="status">Aspetto il preferito… questo passo si chiude solo quando il preferito risponde davvero: non c&apos;è un pulsante per saltarlo.</p>;
+const Attesa = () => <p className="mt-2 text-ink-muted" role="status">Aspetto il preferito: il passo diventa verde da solo quando risponde.</p>;
 
 export function Installa({ app, stato }: { app: InfoApp; stato: StatoApp }) {
   const [browser, setBrowser] = useState<Browser | null>(null);
@@ -278,17 +277,17 @@ export function Installa({ app, stato }: { app: InfoApp; stato: StatoApp }) {
 
   return (
     <div className="text-sm" data-titolo-pulito>
-      {browser && !browser.telefono && <p className="mb-3 rounded-control border border-warn bg-warn-soft px-3 py-2">Questa pagina serve <b>sul telefono</b>: aprila da lì (Amazon → Rotte fatte, oppure cerca «telefono»). Sul computer il preferito si trascina nella barra dei preferiti da Rotte fatte.</p>}
+      {browser && !browser.telefono && <p className="mb-3 rounded-control border border-warn bg-warn-soft px-3 py-2">Questa pagina serve <b>sul telefono</b>: aprila da lì cercando «telefono». Per il computer il preferito è in Rotte fatte.</p>}
       {browser?.avviso && <p className="mb-3 rounded-control border border-warn bg-warn-soft px-3 py-2">{browser.avviso}</p>}
       <div className="mb-3 flex flex-wrap items-center gap-2" role="group" aria-label="Che telefono hai">
-        <span className="text-ink-muted">Guida per:</span>
+        <span className="text-ink-muted">Che telefono hai?</span>
         {(["android", "iphone"] as const).map((g) => (
-          <button key={g} type="button" aria-pressed={guida === g} onClick={() => setGuida(g)} className={`rounded-full border px-3 py-1.5 text-sm ${guida === g ? "border-brand bg-brand font-semibold text-white" : "border-line bg-surface"}`}>{g === "android" ? "Android" : "iPhone (Safari)"}</button>
+          <button key={g} type="button" aria-pressed={guida === g} onClick={() => setGuida(g)} className={`rounded-full border px-3 py-1.5 text-sm ${guida === g ? "border-brand bg-brand-light font-semibold text-brand" : "border-line bg-surface"}`}>{g === "android" ? "Android" : "iPhone (Safari)"}</button>
         ))}
       </div>
 
       {conApp && <PercorsoApp app={app!} stato={stato} />}
-      {android && !app && <p className="mb-3 rounded-control border border-line px-3 py-2 text-ink-muted" id="app-android">L&apos;app per Android non è ancora stata caricata nel sito: per ora c&apos;è il preferito.</p>}
+      {android && !app && <p className="mb-3 rounded-control border border-line px-3 py-2 text-ink-muted" id="app-android">L&apos;app per Android qui non c&apos;è ancora: per ora si usa il preferito.</p>}
 
       {conApp ? (
         <section className="mt-4 rounded-control border border-line px-3 py-2" id="senza-app">
@@ -297,8 +296,7 @@ export function Installa({ app, stato }: { app: InfoApp; stato: StatoApp }) {
         </section>
       ) : (
         <section id="senza-app">
-          <h2 className="mb-2 text-base font-bold">{android ? "Con il preferito (Chrome)" : "Con il preferito"}</h2>
-          {!android && <p className="mb-2 text-ink-muted">Per iPhone l&apos;app non c&apos;è: si usa il preferito.</p>}
+          <h2 className="mb-2 text-base font-bold">{android ? "Con il preferito (Chrome)" : "Con il preferito (per iPhone l'app non c'è)"}</h2>
           <PercorsoPreferito guida={guida} />
         </section>
       )}

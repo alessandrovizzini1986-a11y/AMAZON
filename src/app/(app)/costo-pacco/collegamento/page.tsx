@@ -11,7 +11,7 @@ import { TabellaCorta } from "@/components/TabellaCorta";
 import { sommaDi } from "@/domain/righeTotale";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Costo per pacco: collegamento driver — FleetDSP" };
+export const metadata = { title: "Autisti da collegare — FleetDSP" };
 
 /** Driver Amazon (transporter_id) ↔ persone del sito (SIC per codice busta, STD per matricola). Solo super admin. */
 export default async function CollegamentoPage({ searchParams }: { searchParams: Promise<{ tutti?: string }> }) {
@@ -30,17 +30,17 @@ export default async function CollegamentoPage({ searchParams }: { searchParams:
 
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader pagina="/costo-pacco/collegamento" title="Collegamento driver" subtitle="Ogni driver Amazon (ID del portale) va collegato alla persona del sito, per mettere il suo costo accanto ai suoi pacchi. Il sito collega da solo chi ha lo stesso nome di una sola persona; qui sistemi gli altri. La vedi solo tu." />
+      <PageHeader pagina="/costo-pacco/collegamento" title="Autisti da collegare" subtitle="Chi è, nel sito, ogni autista di Amazon. Qui sistemi quelli che il sito non ha riconosciuto." />
       <section className="card p-4 md:p-5">
-        <h2 className="mb-2 text-[19px] font-semibold">Stato del collegamento<Guida cosa="Quanti driver Amazon sono collegati a una persona del sito e quanti pacchi restano senza persona." da="Il portale Amazon (driver e nomi) e le persone del sito: SIC dall'archivio dei cedolini (codice busta), STD dal file dell'agenzia «Query STD-SL» (matricola)." come="Collegamento automatico: stesso nome, senza accenti e in qualsiasi ordine, e una sola persona con quel nome. Gli altri si collegano a mano." perche="Senza collegamento i pacchi del driver contano nel totale della DS, ma il suo costo per pacco non si può calcolare." /></h2>
-        <p className="text-sm">{int(trasp.length - liberi.length)} driver collegati su {int(trasp.length)}; {int(liberi.length)} senza persona, con {int(pacchiLiberi)} pacchi ({pacchiTot ? ((pacchiLiberi / pacchiTot) * 100).toLocaleString("it-IT", { maximumFractionDigits: 1 }) : 0} % del totale).</p>
-        <div className="mt-3 flex flex-wrap gap-2"><CollegaAuto /><a className="btn-secondary" href={tutti ? "/costo-pacco/collegamento" : "/costo-pacco/collegamento?tutti=1"}>{tutti ? "Solo i non collegati" : "Mostra anche i collegati"}</a></div>
+        <h2 className="mb-2 text-[19px] font-semibold">{liberi.length ? `${int(liberi.length)} ${liberi.length === 1 ? "autista" : "autisti"} da collegare` : "Tutti gli autisti sono collegati"}<Guida cosa="Quanti autisti di Amazon il sito ha riconosciuto e quanti no." da="Il portale Amazon, i cedolini dei dipendenti e il file dei somministrati." come="Il sito collega da solo chi ha lo stesso nome di una sola persona, in qualsiasi ordine e senza accenti. Gli altri si collegano a mano." perche="Senza collegamento non si sa quanto costa un suo pacco." /></h2>
+        <p className="text-sm">{int(trasp.length - liberi.length)} su {int(trasp.length)} sono già collegati.{liberi.length > 0 && <> Agli altri vanno {int(pacchiLiberi)} pacchi, il {pacchiTot ? ((pacchiLiberi / pacchiTot) * 100).toLocaleString("it-IT", { maximumFractionDigits: 1, useGrouping: "always" }) : 0}% del totale.</>}</p>
+        <div className="mt-3 flex flex-wrap gap-2"><CollegaAuto /><a className="btn-secondary" href={tutti ? "/costo-pacco/collegamento" : "/costo-pacco/collegamento?tutti=1"}>{tutti ? "Mostra solo quelli da collegare" : "Mostra anche i collegati"}</a></div>
       </section>
       <section className="card p-4 md:p-5">
-        <h2 className="mb-3 text-[19px] font-semibold">{tutti ? "Tutti i driver" : "Driver da collegare"} ({elenco.length})<Guida cosa="I driver Amazon, dal più carico di pacchi. Scegli la persona e premi Salva." da="Il portale Amazon e le persone del sito." come="Scrivi il nome e scegli dall'elenco: la persona è salvata come SIC:codice busta o STD:matricola. Per scollegare svuota il campo e salva." perche="Il collegamento serve a mettere il costo della persona accanto ai suoi pacchi." /></h2>
+        <h2 className="mb-3 text-[19px] font-semibold">{tutti ? "Tutti gli autisti" : "Chi sono?"}<Guida cosa="Gli autisti di Amazon, da chi ha più pacchi." da="Il portale Amazon e le persone del sito." come="Scrivi il nome, scegli la persona dall'elenco e premi Salva: nel campo resta il suo codice. Per scollegare svuota il campo e salva." perche="Serve a mettere il costo della persona accanto ai suoi pacchi." /></h2>
         <datalist id="persone">{opzioni.map((p) => <option key={p.chiave} value={p.chiave}>{`${p.nome}${p.station ? ` · ${p.station}` : ""}`}</option>)}</datalist>
         <TabellaCorta righe={elenco.length}><div className="overflow-x-auto"><table className="table-base text-sm" data-tabella-intera>
-          <thead><tr><ThSpiegato cosa="Nome e ID del driver come li scrive Amazon." come="—" da="Il portale Amazon (pacchi per driver e giorno).">Driver (portale)</ThSpiegato><ThSpiegato cosa="Codici delle station del portale dove ha consegnato." come="Codici come nel portale (DLZ3, DVN5, DVN6 compresi)." da="Il portale Amazon (pacchi per driver e giorno).">DS</ThSpiegato><ThSpiegato cosa="L'ultimo giorno con pacchi." come="Giorno più recente nei dati caricati." da="Il portale Amazon (pacchi per driver e giorno).">Ultimo giorno</ThSpiegato><ThSpiegato className="text-right" cosa="Pacchi spediti in tutto il periodo caricato." come="Somma di tutti i giorni." da="Il portale Amazon (pacchi per driver e giorno).">Pacchi</ThSpiegato><ThSpiegato cosa="La persona del sito: SIC:codice busta o STD:matricola." come="Scegli dall'elenco e salva; campo vuoto + Salva = scollega." da="Archivio dei cedolini (SIC) e file «Query STD-SL» (STD).">Persona</ThSpiegato><th><span className="sr-only">Azione</span></th></tr></thead>
+          <thead><tr><ThSpiegato cosa="Nome e codice dell'autista come li scrive Amazon." da="Il portale Amazon.">Autista</ThSpiegato><ThSpiegato cosa="Le station dove ha consegnato." come="Come nel portale, con DLZ3, DVN5 e DVN6 a parte." da="Il portale Amazon.">Station</ThSpiegato><ThSpiegato cosa="L'ultimo giorno in cui ha avuto pacchi." da="Il portale Amazon.">Ultimo giorno</ThSpiegato><ThSpiegato className="text-right" cosa="Pacchi affidati in tutto." come="Somma di tutti i giorni nel sito." da="Il portale Amazon.">Pacchi</ThSpiegato><ThSpiegato cosa="La persona del sito: SIC è un dipendente, STD un somministrato." come="Scegli dall'elenco e salva. Per scollegare svuota il campo e salva." da="Cedolini e file dei somministrati.">Persona</ThSpiegato><th><span className="sr-only">Azione</span></th></tr></thead>
           <tbody>{elenco.map((t) => (
             <tr key={t.transporterId}>
               <td>{t.nomeAmazon}<div className="text-xs text-ink-muted">{t.transporterId}</div></td>
@@ -50,14 +50,14 @@ export default async function CollegamentoPage({ searchParams }: { searchParams:
               <td colSpan={2}>
                 <form action={salvaCollegamento} className="flex flex-wrap items-center gap-2">
                   <input type="hidden" name="transporterId" value={t.transporterId} />
-                  <input name="persona" list="persone" defaultValue={t.persona ?? ""} placeholder="SIC:… o STD:…" className="input w-44" aria-label={`Persona di ${t.nomeAmazon}`} />
+                  <input name="persona" list="persone" defaultValue={t.persona ?? ""} placeholder="Scrivi il nome e sceglilo dall'elenco" className="input w-72 max-w-full" aria-label={`Persona di ${t.nomeAmazon}`} />
                   <button className="btn-secondary">Salva</button>
-                  {t.persona && <span className="text-xs text-ink-muted">{t.nomePersona} · {t.metodo === "auto" ? "automatico" : "a mano"}</span>}
+                  {t.persona && <span className="text-xs text-ink-muted">{t.nomePersona} · {t.metodo === "auto" ? "dal sito" : "a mano"}</span>}
                 </form>
               </td>
             </tr>
           ))}</tbody>
-          {elenco.length > 0 && <tfoot><tr className="font-semibold"><td>Totale</td><td></td><td>{int(elenco.length)} driver</td><td className="text-right font-mono">{int(sommaDi(elenco, (t) => pp.get(t.transporterId)))}</td><td></td><td></td></tr></tfoot>}
+          {elenco.length > 0 && <tfoot><tr className="font-semibold"><td>Totale</td><td></td><td>{int(elenco.length)} {elenco.length === 1 ? "autista" : "autisti"}</td><td className="text-right font-mono">{int(sommaDi(elenco, (t) => pp.get(t.transporterId)))}</td><td></td><td></td></tr></tfoot>}
         </table></div></TabellaCorta>
       </section>
     </div>

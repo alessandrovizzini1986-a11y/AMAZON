@@ -1,5 +1,5 @@
 /**
- * Filtri della pagina "Carburante: Q8 e telematica" (e del suo export Excel/CSV): stessi parametri nell'indirizzo,
+ * Filtri della pagina "Gasolio pagato e gasolio messo" (e del suo export Excel/CSV): stessi parametri nell'indirizzo,
  * stessa scelta delle righe. Puro: niente database, si usa dal server, dal browser e nei test.
  */
 import { ELENCO_FLOTTE, ORDINE_STATI, riepiloga, type Flotta, type Riepilogo, type Riga } from "@/domain/carburante/riconciliazione";

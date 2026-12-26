@@ -17,36 +17,36 @@ import { aggiornaRifornimentiTelematica, scaricaGiornoTelematica } from "../acti
 import { SENZA_STATION, TUTTE, serieGiorni, sintesiFurgoni, statoScarico, type GiornoScarico, type KmGiorno } from "./sintesi";
 
 /** il numero conta le giornate (un furgone in un giorno) da riscaricare, non i singoli rifornimenti */
-const giornate = (n: number) => `${n.toLocaleString("it-IT")} ${n === 1 ? "giornata" : "giornate"} con rifornimenti`;
+const giornate = (n: number) => `${n.toLocaleString("it-IT", { useGrouping: "always" })} ${n === 1 ? "giornata" : "giornate"} con rifornimenti`;
 const num = (x: number | null | undefined, dec = 0) => (x == null ? "—" : x.toLocaleString("it-IT", { minimumFractionDigits: dec, maximumFractionDigits: dec, useGrouping: "always" } as Intl.NumberFormatOptions));
 const gm = (g: string) => `${g.slice(8)}/${g.slice(5, 7)}`;
 const MESI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
 const SETTIMANA = ["domenica", "lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato"];
 /** il giorno della settimana senza passare dal fuso del browser: server e browser scrivono la stessa cosa */
 const giornoSettimana = (g: string) => SETTIMANA[new Date(`${g}T12:00:00Z`).getUTCDay()];
-const TELEMATICA = "telematica dei furgoni (portali Targa e FlottaWeb)";
+const TELEMATICA = "GPS dei furgoni (Targa e FlottaWeb)";
 
 type Colonna = { k: keyof RiepilogoTarga; nome: string; dec?: number; testo?: boolean; cosa: string; come?: string; da?: string };
 /** lo spazio occupato nel database si mostra solo quando si avvicina al limite: prima non porta a nessuna decisione */
 const SOGLIA_SPAZIO_MB = 400;
 const COLONNE: Colonna[] = [
   { k: "targa", nome: "Targa", testo: true, cosa: "La targa del furgone. Apre la giornata dell'ultimo giorno in cui è stato usato.", da: TELEMATICA },
-  { k: "station", nome: "Station", testo: true, cosa: "La station del furgone. Vuoto: la targa non è tra i mezzi del sito.", da: "Anagrafica dei veicoli del sito (Mezzi → Elenco dei furgoni)." },
+  { k: "station", nome: "Station", testo: true, cosa: "La station del furgone. Vuoto: la targa non è nell'elenco del sito.", da: "Mezzi → Elenco dei furgoni." },
   { k: "giorniUsati", nome: "Giorni usati", cosa: "In quanti giorni del mese il furgone ha lavorato.", come: "Giorni con almeno 1 km.", da: TELEMATICA },
   { k: "km", nome: "Km totali", cosa: "I km fatti nel mese.", come: "Somma dei km di ogni giorno scaricato.", da: TELEMATICA },
   { k: "kmMedi", nome: "Km al giorno", dec: 1, cosa: "Quanti km fa in un giorno di lavoro.", come: "Km totali diviso i giorni usati. Nel totale: tutti i km diviso tutti i giorni usati.", da: TELEMATICA },
   { k: "guidaOre", nome: "Ore guida", dec: 1, cosa: "Le ore passate in movimento nel mese.", da: TELEMATICA },
   { k: "fermoMotoreAccOre", nome: "Fermo a motore acceso (h)", dec: 1, cosa: "Le ore passate fermo con il motore acceso.", da: TELEMATICA },
-  { k: "velMax", nome: "Vel. max", cosa: "La velocità più alta del mese, in km/h.", come: "La più alta tra i giorni del mese. Nel totale non si somma: è la più alta tra le targhe.", da: TELEMATICA },
-  { k: "rifornimenti", nome: "Rifornimenti", cosa: "Quanti rifornimenti ha visto la telematica nel mese. Per DER2 e GLS apre il confronto con le carte Q8.", da: TELEMATICA },
-  { k: "litri", nome: "Litri", dec: 1, cosa: "I litri dei rifornimenti visti dalla telematica.", da: TELEMATICA },
+  { k: "velMax", nome: "Velocità massima", cosa: "La velocità più alta del mese, in km/h.", come: "La più alta tra i giorni del mese. Nel totale non si somma: è la più alta tra le targhe.", da: TELEMATICA },
+  { k: "rifornimenti", nome: "Rifornimenti", cosa: "Quanti rifornimenti ha visto il GPS nel mese. Per DER2 e GLS apre il confronto con le carte Q8.", da: TELEMATICA },
+  { k: "litri", nome: "Litri", dec: 1, cosa: "I litri dei rifornimenti visti dal GPS.", da: TELEMATICA },
   { k: "litri100km", nome: "L/100 km", dec: 1, cosa: "Quanto consuma: litri ogni 100 km.", come: "Litri diviso km, per cento. C'è solo se ci sono sia litri sia km. Nel totale contano solo le targhe che li hanno tutti e due.", da: TELEMATICA },
-  { k: "pacchi", nome: "Pacchi (portale)", cosa: "Pacchi spediti nei giorni in cui l'autista del furgone (telematica) è un driver del portale Amazon con lo stesso nome.", come: "Giorni senza autista o con un nome non trovato non contano.", da: "Portale Amazon (Amazon → Rotte fatte) e telematica." },
-  { k: "pacchiKm", nome: "Pacchi a km", dec: 2, cosa: "Quanti pacchi consegna per ogni km. Più è alto, più il furgone consegna per ogni km.", come: "Pacchi (portale) diviso i km fatti nei soli giorni in cui i pacchi sono stati abbinati. Nel totale non c'è: la pagina ha quei km solo targa per targa.", da: "Portale Amazon e telematica." },
+  { k: "pacchi", nome: "Pacchi (portale)", cosa: "I pacchi dei giorni in cui l'autista del furgone è anche sul portale di Amazon con lo stesso nome.", come: "Giorni senza autista o con un nome non trovato non contano.", da: "Il portale di Amazon e il GPS." },
+  { k: "pacchiKm", nome: "Pacchi a km", dec: 2, cosa: "Quanti pacchi consegna per ogni km.", come: "Pacchi (portale) diviso i km fatti nei soli giorni in cui si sa quanti pacchi portava. Nel totale non c'è: quei km ci sono solo targa per targa.", da: "Il portale di Amazon e il GPS." },
 ];
 
 type Filtro = "tutte" | "usate" | "ferme";
-const pillola = (attivo: boolean) => `inline-flex min-h-9 shrink-0 items-center whitespace-nowrap rounded-full border px-3.5 py-1 text-sm font-semibold ${attivo ? "border-brand bg-brand text-white" : "border-[#d5dbe3] bg-surface-raised text-ink hover:border-brand hover:text-brand"}`;
+const pillola = (attivo: boolean) => `inline-flex min-h-9 shrink-0 items-center whitespace-nowrap rounded-full border px-3.5 py-1 text-sm font-semibold ${attivo ? "border-brand bg-brand-light text-brand" : "border-[#d5dbe3] bg-surface-raised text-ink hover:border-brand hover:text-brand"}`;
 /** una fila di comandi: sul telefono sta su una riga che scorre, senza far scorrere di lato la pagina */
 const FILA = "flex items-center gap-2 overflow-x-auto px-0.5 py-1 [scrollbar-width:none] max-sm:flex-nowrap sm:flex-wrap [&::-webkit-scrollbar]:hidden";
 
@@ -86,8 +86,8 @@ export function MeseClient({ mese, giorniMese, riepilogo, perGiorno, calendario,
     let restano = rifSenzaDettaglio, errori = 0;
     try {
       while (restano > 0) { setRif(`Scarico ora, luogo e coordinate dei rifornimenti: restano ${giornate(restano)}…`); const e = await aggiornaRifornimentiTelematica(mese); errori += e.errori; if (e.fatte === 0) break; restano = e.restano; }
-      setRif(restano > 0 ? `Non sono riuscito a completare: restano ${giornate(restano)}. Riprova tra un minuto.` : errori ? `Fatto, con ${errori} letture non riuscite.` : null);
-    } catch { setRif("Scarico non riuscito. Riprova tra un minuto."); }
+      setRif(restano > 0 ? `Non ho finito: restano ${giornate(restano)}. Riprova tra un minuto.` : errori ? `Fatto, ma ${errori} letture non sono riuscite.` : null);
+    } catch { setRif("Mi sono fermato prima della fine: riprova tra un minuto."); }
     router.refresh();
   };
   const mancanti = calendario.filter((g) => !g.definitivo).map((g) => g.giorno);
@@ -120,7 +120,7 @@ export function MeseClient({ mese, giorniMese, riepilogo, perGiorno, calendario,
     for (let i = 0; i < giorni.length; i++) {
       setStato({ fatti: i, totale: giorni.length, giorno: giorni[i] });
       try { const e = await scaricaGiornoTelematica(giorni[i]); if (e.errori) problemi.push(`${giorni[i].slice(8)}/${giorni[i].slice(5, 7)}: ${e.errori} letture non riuscite${e.messaggi[0] ? ` (${e.messaggi[0]})` : ""}`); }
-      catch { problemi.push(`${giorni[i].slice(8)}/${giorni[i].slice(5, 7)}: scarico non riuscito`); }
+      catch { problemi.push(`${giorni[i].slice(8)}/${giorni[i].slice(5, 7)}: non sono riuscito a scaricarlo`); }
     }
     setStato(null); setAvvisi(problemi); router.refresh();
   };
@@ -157,11 +157,11 @@ export function MeseClient({ mese, giorniMese, riepilogo, perGiorno, calendario,
           <option value={TUTTE}>Tutte le station</option>
           {stations.map((x) => <option key={x} value={x}>{x}</option>)}
         </select>
-        <a className="btn-secondary shrink-0 whitespace-nowrap" href={`/api/telematica/mese?mese=${mese}`}>Scarica Excel</a>
+        <a className="btn-secondary shrink-0 whitespace-nowrap" href={`/api/telematica/mese?mese=${mese}`}>Scarica in Excel</a>
       </div>
 
       <section className="card p-4 md:p-5" aria-label="Il mese in sintesi">
-        <h2 className="text-[17px] font-semibold leading-snug md:text-[19px]">{NomeMese} in sintesi<Guida cosa="Quattro numeri sul mese e, sotto, i km fatti giorno per giorno. Seguono la station scelta in alto; i giorni scaricati valgono per tutte le station." da="La telematica dei furgoni (portali Targa e FlottaWeb), scaricata un giorno per volta. La station di ogni targa viene dall'anagrafica dei veicoli del sito." come="Km fatti = somma dei km di tutte le targhe nei giorni scaricati. Furgoni usati = targhe con almeno un giorno da 1 km o più, sulle targhe che la telematica ha visto nel mese. Giorni scaricati = giorni scaricati a giornata finita e senza errori, sui giorni del mese. Litri = rifornimenti visti dalla telematica; i litri ogni 100 km contano solo le targhe che hanno sia litri sia km." perche="Per capire in una schermata se i furgoni hanno lavorato e se i dati del mese ci sono tutti, prima di aprire la tabella." /></h2>
+        <h2 className="text-[17px] font-semibold leading-snug md:text-[19px]">{NomeMese} in sintesi<Guida cosa="Quattro numeri sul mese e, sotto, i km fatti giorno per giorno. I giorni scaricati valgono per tutte le station." da="Il GPS dei furgoni (Targa e FlottaWeb), scaricato un giorno per volta." come="Km: somma dei giorni scaricati. Furgoni usati: quelli con almeno un giorno da 1 km, su tutti quelli visti dal GPS nel mese. Litri: i rifornimenti visti dal GPS; il consumo conta solo le targhe che hanno sia litri sia km." perche="Per capire se i furgoni hanno lavorato e se i dati del mese ci sono tutti." /></h2>
         <p className="mb-2.5 mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-muted"><span>{quale[0].toUpperCase()}{quale.slice(1)}</span><BadgeDato info={info} /></p>
 
         <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
@@ -173,7 +173,7 @@ export function MeseClient({ mese, giorniMese, riepilogo, perGiorno, calendario,
           </Numero>
           <Numero etichetta="Giorni scaricati" valore={fmt(sc.definitivi, "numero")} unita={`su ${sc.giorniMese}`} href="#scarico" onClick={apriScarico} vai="Apri i giorni" sotto={sottoGiorni} />
           <Numero etichetta="Litri riforniti" valore={s.litri ? fmt(s.litri, "numero") : null} unita="litri" href="#furgoni" onClick={apriFurgoni("usate", "litri")} vai="Chi ne ha messi di più"
-            sotto={s.litri100km !== null ? <><b className="font-semibold text-ink">{fmt(s.litri100km, "numero1")}</b> ogni 100 km</> : s.litri ? "consumo non calcolabile: mancano i km" : s.targhe ? "nessun rifornimento visto dalla telematica" : "niente di scaricato"} />
+            sotto={s.litri100km !== null ? <><b className="font-semibold text-ink">{fmt(s.litri100km, "numero1")}</b> ogni 100 km</> : s.litri ? "consumo non noto: mancano i km" : s.targhe ? "nessun rifornimento visto dal GPS" : "niente di scaricato"} />
         </div>
 
         {(rif || stato || avvisi.length > 0) && <div className="mt-3 rounded-control bg-surface-sunken px-3 py-2">{messaggi(false)}</div>}
@@ -185,7 +185,7 @@ export function MeseClient({ mese, giorniMese, riepilogo, perGiorno, calendario,
           </div>
         ) : (
           <figure className="m-0 mt-3">
-            <figcaption className="mb-2 text-sm font-semibold">Km fatti ogni giorno<Guida cosa="I km fatti da tutti i furgoni, un punto per ogni giorno del mese. Segue la station scelta in alto. Passando sopra un giorno si leggono i km e quanti furgoni sono stati usati." da="La telematica dei furgoni (portali Targa e FlottaWeb), un giorno per volta." come="Somma dei km di tutte le targhe in quel giorno. Un giorno non ancora scaricato resta vuoto, non a zero. Un giorno scaricato prima che finisse, o con errori, ha il pallino vuoto: è provvisorio. I giorni che devono ancora arrivare restano vuoti." perche="Per vedere a colpo d'occhio i giorni in cui i furgoni hanno lavorato di meno e i giorni che mancano." /></figcaption>
+            <figcaption className="mb-2 text-sm font-semibold">Km fatti ogni giorno<Guida cosa="I km fatti da tutti i furgoni, giorno per giorno. Tocca un giorno per leggere i km e quanti furgoni sono stati usati." da="Il GPS dei furgoni (Targa e FlottaWeb)." come="Somma dei km di tutte le targhe in quel giorno. Un giorno non scaricato resta vuoto, non a zero. Il pallino vuoto è un giorno provvisorio: scaricato prima di sera, o con errori." perche="Per vedere i giorni in cui i furgoni hanno lavorato di meno e i giorni che mancano." /></figcaption>
             <LineeSerie daZero altezza={170} descrizione={`Km fatti ogni giorno di ${nomeMese}, ${quale}.`}
               periodi={punti.map((p) => { const g = Number(p.giorno.slice(8)); return { chiave: p.giorno, etichetta: String(g), stretta: g === 1 || g % 5 === 0 ? String(g) : "", nome: `${giornoSettimana(p.giorno)} ${gm(p.giorno)}`, nota: p.stato === "futuro" ? "Giorno non ancora arrivato." : p.stato === "manca" ? "Giorno da scaricare." : `${p.usati === null ? "Nessun furgone visto" : `${fmt(p.usati, "numero")} furgoni usati`}${p.stato === "provvisorio" ? ". Provvisorio: da riscaricare." : "."}` }; })}
               serie={[
@@ -195,17 +195,17 @@ export function MeseClient({ mese, giorniMese, riepilogo, perGiorno, calendario,
             <VediNumeri colonne={["Giorno", "Km", "Furgoni usati", "Scarico"]}
               righe={passati.map((p) => [`${giornoSettimana(p.giorno).slice(0, 3)} ${gm(p.giorno)}`, p.km === null ? null : fmt(p.km, "numero"), p.usati === null ? null : fmt(p.usati, "numero"), STATO_GIORNO[p.stato]])}
               totale={["Totale", kmDeiGiorni === null ? null : fmt(kmDeiGiorni, "numero"), giornateUsate === null ? null : `${fmt(giornateUsate, "numero")} giornate`, ""]}
-              nota="Furgoni usati = furgoni con almeno 1 km quel giorno; nel totale sono giornate (un furgone in un giorno). I giorni provvisori contano per quello che è stato scaricato finora." />
+              nota="Furgoni usati = furgoni con almeno 1 km quel giorno; nel totale sono giornate (un furgone in un giorno). I giorni provvisori contano per quello che c'è finora." />
           </figure>
         )}
       </section>
 
       <Esplodi id="furgoni" titolo="Furgoni, targa per targa" riassunto={riepilogo.length ? <>{fmt(s.targhe, "numero")} targhe · {fmt(s.usati, "numero")} usate nel mese · {fmt(s.km, "numero")} km · {fmt(s.litri, "numero")} litri{filtro !== "tutte" && <> · in tabella solo le {filtro === "usate" ? "usate" : "mai usate"}</>}</> : "Ancora niente per questo mese."}>
         {riepilogo.length === 0 ? (
-          <p className="text-sm text-ink-muted">Per questo mese non c&apos;è ancora niente. Premi «Scarica i giorni che mancano» nella sezione dei giorni scaricati.</p>
+          <p className="text-sm text-ink-muted">Per questo mese non c&apos;è ancora niente: i giorni si scaricano qui sotto.</p>
         ) : (
           <>
-            <p className="text-sm text-ink-muted">Cosa ha fatto ogni targa nel mese: giorni usati, km, ore di guida, fermo a motore acceso, rifornimenti e consumi.<Guida cosa="Una riga per targa con i numeri del mese: giorni usati, km, ore di guida, fermo a motore acceso, velocità massima, rifornimenti e consumo. In fondo la riga dei totali delle targhe in tabella." da="La telematica dei furgoni (portali Targa e FlottaWeb), scaricata ogni notte. La station di ogni targa viene dall'anagrafica dei veicoli del sito." come="Giorni usati = giorni con almeno 1 km. Km al giorno = km totali diviso i giorni usati. Litri = quelli dei rifornimenti visti dalla telematica. L/100 km = litri diviso km, per cento: c'è solo se ci sono sia litri sia km. Velocità massima = la più alta del mese. I pulsanti scelgono quali targhe vedere: tutte, le sole usate nel mese, le mai usate. Tocca il titolo di una colonna (o «Ordina per») per ordinare." perche="Per vedere quali furgoni lavorano poco, consumano troppo o restano a lungo fermi a motore acceso. La targa apre la giornata dell'ultimo giorno usato; per DER2 e GLS i rifornimenti aprono il confronto con le carte Q8 del mese." /></p>
+            <p className="text-sm text-ink-muted">Una riga per targa. La targa apre la sua ultima giornata di lavoro.<Guida cosa="I numeri del mese di ogni targa. In fondo i totali delle targhe in tabella." da="Il GPS dei furgoni (Targa e FlottaWeb), scaricato ogni notte." come="Ogni colonna ha la sua spiegazione. Tocca il titolo di una colonna (o «Ordina per») per ordinare." perche="Per vedere quali furgoni lavorano poco, consumano troppo o restano a lungo fermi a motore acceso." /></p>
             <div className={`${FILA} mt-2`}>
               <button type="button" className={pillola(filtro === "tutte")} aria-pressed={filtro === "tutte"} onClick={() => setFiltro("tutte")}>Tutte ({fmt(s.targhe, "numero")})</button>
               <button type="button" className={pillola(filtro === "usate")} aria-pressed={filtro === "usate"} onClick={() => setFiltro("usate")}>Usate nel mese ({fmt(s.usati, "numero")})</button>
@@ -250,9 +250,9 @@ export function MeseClient({ mese, giorniMese, riepilogo, perGiorno, calendario,
                         const cella: React.ReactNode = c.k === "targa" ? "Totale" : c.k === "station" ? `${fmt(righe.length, "numero")} ${righe.length === 1 ? "targa" : "targhe"}`
                           : c.k === "giorniUsati" ? num(tot.giorni) : c.k === "km" ? num(tot.km) : c.k === "kmMedi" ? (tot.giorni ? num(tot.km / tot.giorni, 1) : "—")
                             : c.k === "guidaOre" ? num(tot.guida, 1) : c.k === "fermoMotoreAccOre" ? num(tot.fermo, 1)
-                              : c.k === "velMax" ? (tot.velMax === null ? "—" : <>{num(tot.velMax)}<span className="block text-[11px] font-normal leading-tight text-ink-muted">la più alta</span></>)
+                              : c.k === "velMax" ? (tot.velMax === null ? "—" : <>{num(tot.velMax)}<span className="block text-xs font-normal leading-tight text-ink-muted">la più alta</span></>)
                                 : c.k === "rifornimenti" ? num(tot.rifornimenti) : c.k === "litri" ? num(tot.litri, 1) : c.k === "litri100km" ? num(tot.litri100km, 1)
-                                  : c.k === "pacchi" ? num(tot.pacchi) : <span title="Servono i km dei soli giorni abbinati: la pagina li ha solo targa per targa.">—</span>;
+                                  : c.k === "pacchi" ? num(tot.pacchi) : <span title="Quei km ci sono solo targa per targa.">—</span>;
                         return <td key={c.k} className={`whitespace-nowrap px-2 py-2 ${c.testo ? "" : "text-right tabular-nums"}`}>{cella}</td>;
                       })}
                     </tr>
@@ -264,7 +264,7 @@ export function MeseClient({ mese, giorniMese, riepilogo, perGiorno, calendario,
         )}
       </Esplodi>
 
-      <Esplodi id="scarico" titolo="Giorni scaricati e scarico dai portali" riassunto={<>{sc.passati ? <>{sc.definitivi} {sc.definitivi === 1 ? "giorno scaricato" : "giorni scaricati"} su {sc.passati} già passati{daFare ? <> · <b>{daFare} da scaricare o riscaricare</b></> : " · niente da scaricare"}</> : "Il mese non è ancora cominciato."}{rifSenzaDettaglio > 0 && <> · {giornate(rifSenzaDettaglio)} senza ora e luogo</>}{spazioMb > SOGLIA_SPAZIO_MB && <> · <b>database quasi pieno</b></>}</>}>
+      <Esplodi id="scarico" titolo="Giorni scaricati, e quelli che mancano" riassunto={<>{sc.passati ? <>{sc.definitivi} {sc.definitivi === 1 ? "giorno scaricato" : "giorni scaricati"} su {sc.passati} già passati{daFare ? <> · <b>{daFare} da scaricare o da rifare</b></> : " · niente da scaricare"}</> : "Il mese non è ancora cominciato."}{rifSenzaDettaglio > 0 && <> · {giornate(rifSenzaDettaglio)} senza ora e luogo</>}{spazioMb > SOGLIA_SPAZIO_MB && <> · <b>spazio quasi finito</b></>}</>}>
         <div className={FILA}>
           <button className="btn-primary shrink-0 whitespace-nowrap" disabled={!!stato || mancanti.length === 0} onClick={() => scarica(mancanti)}>{mancanti.length ? `Scarica i ${mancanti.length} giorni che mancano` : "Mese già scaricato"}</button>
           <button className="btn-secondary shrink-0 whitespace-nowrap" disabled={!!stato || calendario.length === 0} onClick={() => scarica(calendario.map((g) => g.giorno))}>Riscarica tutto il mese</button>
@@ -277,9 +277,9 @@ export function MeseClient({ mese, giorniMese, riepilogo, perGiorno, calendario,
               className={`inline-flex h-8 w-8 items-center justify-center rounded text-xs hover:ring-2 hover:ring-brand sm:h-7 sm:w-7 ${g.definitivo ? "bg-emerald-100 text-emerald-800" : g.scaricato ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-500"}`}>{Number(g.giorno.slice(8))}</Link>
           ))}
         </div>
-        <p className="mt-2 text-xs text-ink-muted">Verde: giorno scaricato. Giallo: scaricato prima che la giornata finisse, o con errori. Grigio: da scaricare. Ogni casella apre la giornata di quel giorno.<Guida cosa="I giorni del mese, uno per casella: verdi quelli scaricati, gialli quelli scaricati a giornata non finita o con errori, grigi quelli ancora da scaricare. Ogni casella apre la giornata di quel giorno." da="I portali Targa e FlottaWeb: ogni notte il sito scarica da solo il giorno prima, il resto si scarica con i pulsanti qui sopra." come="Verde = giorno scaricato dopo la fine della giornata, senza errori. Giallo = scaricato prima che la giornata finisse, o con letture non riuscite. Grigio = nessuno scarico per quel giorno." perche="Se mancano dei giorni, i numeri del mese sono incompleti." /></p>
-        <p className="mt-1 text-xs text-ink-muted">I dati arrivano da Targa Telematics e FlottaWeb, un giorno per volta. Ogni notte il sito scarica da solo il giorno prima; il resto si scarica con i pulsanti qui sopra.</p>
-        {spazioMb > SOGLIA_SPAZIO_MB && <p className="mt-2 rounded-control bg-warn-soft px-3 py-2 text-sm text-warn">Attenzione: la telematica occupa {spazioMb.toLocaleString("it-IT")} MB su 500 disponibili nel database; il dettaglio di guide e soste si cancella da solo dopo 120 giorni, i numeri restano.</p>}
+        <p className="mt-2 text-xs text-ink-muted">Verde: scaricato. Giallo: scaricato prima di sera, o con errori. Grigio: da scaricare. Tocca una casella per aprire quel giorno.<Guida cosa="I giorni del mese, uno per casella." da="I portali Targa e FlottaWeb." perche="Se mancano dei giorni, i numeri del mese sono incompleti." /></p>
+        <p className="mt-1 text-xs text-ink-muted">Ogni notte il sito scarica da solo il giorno prima. Gli altri si scaricano con i pulsanti qui sopra.</p>
+        {spazioMb > SOGLIA_SPAZIO_MB && <p className="mt-2 rounded-control bg-warn-soft px-3 py-2 text-sm text-warn">I dati del GPS occupano {spazioMb.toLocaleString("it-IT", { useGrouping: "always" })} MB su 500: dillo al titolare. Guide e soste si cancellano da sole dopo 120 giorni, i numeri restano.</p>}
       </Esplodi>
     </div>
   );

@@ -5,7 +5,7 @@
 export const quota = (valore: number | null | undefined, base: number | null | undefined): number | null =>
   valore == null || !base ? null : (valore / base) * 100;
 
-export const fmtQuota = (q: number | null, su = "del fatturato") => (q == null ? "" : `${q.toLocaleString("it-IT", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} % ${su}`);
+export const fmtQuota = (q: number | null, su = "del fatturato") => (q == null ? "" : `${q.toLocaleString("it-IT", { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: "always" })} % ${su}`);
 
 export function Quota({ valore, base, su = "del fatturato", className = "" }: { valore: number | null | undefined; base: number | null | undefined; su?: string; className?: string }) {
   const q = quota(valore, base);

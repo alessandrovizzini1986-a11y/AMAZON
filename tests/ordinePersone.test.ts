@@ -52,7 +52,7 @@ describe("Autisti e contratti in scadenza: la risposta in testa", () => {
     expect(rispostaPersone([stationPersone("AA1", W.map((w, i) => riga(w, { rotte: i ? 100 : 0 })))]).testo).toContain("Vale solo per le settimane di cui ho le rotte previste.");
     expect(rispostaPersone([intera, stationPersone("CC3", [])])).toMatchObject({ parziale: true, testo: "nelle station che posso guardare bastano le persone di oggi: nessun rinnovo è indispensabile." });
     expect(rispostaPersone([st("AA1", 0, 2), st("CC3", null)]).testo).toBe("almeno 2 contratti di somministrati tra quelli in scadenza, nelle station che posso guardare.");
-    expect(fraseScoperte(r, 0, 1)).toBe("Nessuna settimana scoperta tra quelle che posso guardare. In 1 casella mi mancano le rotte previste.");
+    expect(fraseScoperte(r, 0, 1)).toBe("Nessuna settimana scoperta tra quelle che posso guardare. Dove c'è scritto «senza rotte previste» non lo so.");
     expect(fraseScoperte(rispostaPersone([intera]), 0, 0)).toBe("Nessuna settimana scoperta.");
     expect(fraseScoperte(rispostaPersone([]), 0, 0)).toBe("Non posso dire quali settimane sono scoperte.");
   });
@@ -149,16 +149,16 @@ describe("Dopo le buste: cosa guardare, in fila", () => {
   const presenze = (a: StatoCella, b: StatoCella) => [reg("presenze-sic", "A", { "2026-10": a }), reg("presenze-sic", "B", { "2026-10": b })];
   it("SIC e STD con il loro mese, e la spunta solo dove il sito sa che è a posto", () => {
     const d = dopoLeBuste({ gls: false, registro: [...registro, ...presenze("ok", "ok")], semafori: [sem("forfait-2026", 2), sem("assenze", 1), sem("anomalie", 0), sem("carenza", 0), sem("tracking", 0), sem("tariffe", 99)] });
-    expect(d.riassunto).toBe("SIC: novembre 2026, 2 station su 2 · STD: ottobre 2026, 1 station su 2 · 3 casi aperti");
-    expect(d.passi[0].testo).toBe("SIC: novembre 2026, 2 station su 2. STD: ottobre 2026, 1 station su 2. Manca B. Le buste di novembre 2026 dovevano già esserci.");
+    expect(d.riassunto).toBe("Dipendenti: novembre 2026, 2 station su 2 · Somministrati: ottobre 2026, 1 station su 2 · 3 casi aperti");
+    expect(d.passi[0].testo).toBe("Dipendenti: novembre 2026, 2 station su 2. Somministrati: ottobre 2026, 1 station su 2. Manca B. Le buste di novembre 2026 dovevano già esserci.");
     expect(d.passi.map((p) => p.fatto)).toEqual([false, null, false, true, null]);
     expect(d.passi[1].link.map((l) => l.href)).toEqual(["/personale-buste/archivio?mese=2026-11&gruppo=SIC&vista=persone&controllare=1#elenco", "/personale-buste/archivio?mese=2026-10&gruppo=STD&vista=persone&controllare=1#elenco"]);
   });
   it("a gennaio il registro parte da dicembre: senza ancora la prima busta non si dice «nessuna busta»", () => {
     const attesa = [reg("buste-sic", "A", { "2026-12": "atteso", "2027-01": "atteso" }), reg("buste-std", "A", { "2026-12": "atteso", "2027-01": "atteso" })];
     const d = dopoLeBuste({ gls: false, registro: attesa, semafori: null });
-    expect(d.passi[0]).toMatchObject({ fatto: null, testo: "SIC: le buste di dicembre 2026 non sono ancora arrivate. STD: le buste di dicembre 2026 non sono ancora arrivate." });
-    expect(d.riassunto).toBe("SIC: dicembre 2026 non ancora arrivata · STD: dicembre 2026 non ancora arrivata");
+    expect(d.passi[0]).toMatchObject({ fatto: null, testo: "Dipendenti: le buste di dicembre 2026 non sono ancora arrivate. Somministrati: le buste di dicembre 2026 non sono ancora arrivate." });
+    expect(d.riassunto).toBe("Dipendenti: dicembre 2026 non ancora arrivata · Somministrati: dicembre 2026 non ancora arrivata");
     const tardi = dopoLeBuste({ gls: true, registro: [reg("buste-sic", "GLS", { "2026-12": "mancante", "2027-01": "atteso" })], semafori: null });
     expect(tardi.passi[0]).toMatchObject({ fatto: false, testo: "GLS: le buste di dicembre 2026 dovevano già esserci." });
     expect(dopoLeBuste({ gls: true, registro: [{ ...reg("buste-sic", "GLS", { "2026-12": "atteso" }), mai: true }], semafori: null }).passi[0]).toMatchObject({ fatto: false, testo: "GLS: nessuna busta." });
@@ -166,13 +166,13 @@ describe("Dopo le buste: cosa guardare, in fila", () => {
   it("se la lettura delle buste è andata male non si dice che mancano", () => {
     // il primo caricamento è dentro i mesi guardati («prima»), eppure non risulta nessuna busta
     const d = dopoLeBuste({ gls: true, registro: [reg("buste-sic", "GLS", { "2025-12": "prima", "2026-01": "mancante", "2026-12": "atteso" })], semafori: null });
-    expect(d.passi[0]).toMatchObject({ fatto: null, testo: "GLS: in questo momento non riesco a leggere le buste, riprova tra poco." });
+    expect(d.passi[0]).toMatchObject({ fatto: null, testo: "GLS: non riesco a leggere le buste adesso. Ricarica la pagina." });
   });
   it("una busta che manca in un mese prima toglie la spunta, con station e mese", () => {
     const buco = [reg("buste-sic", "A", { "2026-09": "ok", "2026-10": "ok", "2026-11": "ok" }), reg("buste-sic", "B", { "2026-09": "mancante", "2026-10": "mancante", "2026-11": "ok" })];
     expect(arrivoBuste(buco, "buste-sic", () => true)).toMatchObject({ mese: "2026-11", mancano: [], inRitardo: [{ mesi: ["2026-09", "2026-10"], station: ["B"] }] });
     const d = dopoLeBuste({ gls: false, registro: [...buco, reg("buste-std", "A", { "2026-11": "ok" })], semafori: null });
-    expect(d.passi[0]).toMatchObject({ fatto: false, testo: "SIC: novembre 2026, 2 station su 2. Le buste di settembre 2026 e ottobre 2026 di B dovevano già esserci. STD: novembre 2026, 1 station su 1." });
+    expect(d.passi[0]).toMatchObject({ fatto: false, testo: "Dipendenti: novembre 2026, 2 station su 2. Le buste di settembre 2026 e ottobre 2026 di B dovevano già esserci. Somministrati: novembre 2026, 1 station su 1." });
     expect(d.riassunto).toContain("2 station su 2 (ne mancano di prima)");
     const pieno = dopoLeBuste({ gls: false, registro: [reg("buste-sic", "A", { "2026-11": "ok" }), reg("buste-std", "A", { "2026-11": "ok" })], semafori: null });
     expect(pieno.passi[0].fatto).toBe(true);

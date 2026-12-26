@@ -182,8 +182,8 @@ export function findTrackingSheet(sheets: SheetGrid[], anno: number, mese: numbe
   if (!best) {
     throw new Error(
       headerFound
-        ? `nessun foglio con i giorni di ${String(mese).padStart(2, "0")}/${anno}`
-        : 'riga di intestazione con "Tipo" non trovata',
+        ? `non trovo il foglio con i giorni di ${String(mese).padStart(2, "0")}/${anno}`
+        : "non trovo la riga dei titoli con la colonna «Tipo»",
     );
   }
   return best.ts;

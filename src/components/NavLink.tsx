@@ -33,8 +33,8 @@ export function BottomNavLink({ href, label, short, icon }: { href: string; labe
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
-      className={`flex flex-1 flex-col items-center gap-1 py-2 text-[11px] font-medium transition-colors ${
-        active ? "text-brand" : "text-ink-faint"
+      className={`flex flex-1 flex-col items-center gap-1 py-2 text-xs font-medium transition-colors ${
+        active ? "text-brand" : "text-ink-muted"
       }`}
     >
       <NavIcon name={icon} className="h-5 w-5" />
@@ -51,7 +51,7 @@ export function BottomGruppoLink({ gruppo, tutti }: { gruppo: NavGroup; tutti: N
   const voci = comeVoceMenu(gruppo).items, sola = voci.length === 1 && (voci[0].label.length <= 16 || tutti.length === 1) ? voci[0] : null;
   return (
     <Link href={destinazioneGruppo(gruppo, tutti)} aria-current={active ? "page" : undefined}
-      className={`flex flex-1 flex-col items-center gap-1 py-2 text-[11px] font-medium transition-colors ${active ? "text-brand" : "text-ink-faint"}`}>
+      className={`flex flex-1 flex-col items-center gap-1 py-2 text-xs font-medium transition-colors ${active ? "text-brand" : "text-ink-muted"}`}>
       <NavIcon name={sola?.icon ?? gruppo.icon} className="h-5 w-5" />
       <span className="text-center leading-tight">{sola ? sola.label : gruppo.label}</span>
     </Link>

@@ -19,7 +19,7 @@ export function TabellaCorta({ righe, children }: { righe: number; children: Rea
     <div className={tutte ? undefined : "tabella-corta"}>
       {children}
       <button type="button" className="btn-secondary mt-2 text-sm print:hidden" aria-expanded={tutte} onClick={() => setTutte(!tutte)}>
-        {tutte ? `Mostra solo le prime ${RIGHE_IN_VISTA}` : `Mostra tutte le ${righe.toLocaleString("it-IT")} righe`}
+        {tutte ? `Mostra solo le prime ${RIGHE_IN_VISTA}` : `Mostra tutte le ${righe.toLocaleString("it-IT", { useGrouping: "always" })} righe`}
       </button>
     </div>
   );

@@ -27,5 +27,5 @@ export function ExportCarburanteKm({ dati }: { dati: VistaCarburante }) {
       dati.settimane.flatMap((w) => Object.entries(w.perDs).map(([ds, x]) => [w.week, w.dal, w.al, ds, x.km, x.rimborso, x.q8, x.diff])));
     await scarica(wb, `Carburante_km_${dati.mese}.xlsx`);
   };
-  return <button type="button" className="btn-secondary" onClick={vai}>Scarica Excel</button>;
+  return <button type="button" className="btn-secondary" onClick={vai}>Scarica in Excel</button>;
 }

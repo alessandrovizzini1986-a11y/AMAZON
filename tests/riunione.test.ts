@@ -64,7 +64,7 @@ describe("furgoni dopo le riconsegne", () => {
     expect(proposte({ furgoni: g, teste: null })[0].testo).toBe("DER1: mancano 10 furgoni. Prenderli da DER2, che ne avrebbe 20 in più.");
   });
   it("il totale basta ma una station resta corta: la frase lo dice", () => {
-    expect(inTesto(fraseFurgoni(furgoniInsieme(f), f, null, true))).toBe("Oggi sì. Nel giorno più pieno delle prossime tre settimane ne servono 38 e ne abbiamo 60: 22 in più. Finite le riconsegne in programma ne restano 57: 19 in più. Ma ne mancano 3 a DER1.");
+    expect(inTesto(fraseFurgoni(furgoniInsieme(f), f, null, true))).toBe("Oggi sì. Nel giorno più pieno delle prossime tre settimane ne servono 38 e ne abbiamo 60: 22 in più. Finite le restituzioni in programma ne restano 57: 19 in più. Ma ne mancano 3 a DER1.");
   });
   it("manca un numero: non si inventa", () => {
     const g = furgoniRiunione([{ ds: "DER1", ho: null, servono: 5 }, flotta[1]], [], "2031-03-10");
@@ -73,7 +73,7 @@ describe("furgoni dopo le riconsegne", () => {
   });
   it("le proposte: la settimana peggiore, chi ne ha in più, gli esiti da scrivere", () => {
     const x = proposte({ furgoni: f, teste: null });
-    expect(x[0].testo).toBe("DER1: dopo le riconsegne mancano 4 furgoni nella settimana del 23 marzo. Restituirne di meno, o prenderli da DER2, che ne avrebbe 22 in più.");
+    expect(x[0].testo).toBe("DER1: dopo le restituzioni mancano 4 furgoni nella settimana del 23 marzo. Restituirne di meno, o prenderli da DER2, che ne avrebbe 22 in più.");
     expect(x[1].testo).toContain("2 furgoni che dovevano già essere restituiti");
   });
 });

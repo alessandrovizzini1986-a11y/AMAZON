@@ -4,12 +4,12 @@
  * Usato da Uso del sito e dal Registro attività, così le due pagine chiamano le operazioni allo stesso modo.
  */
 const AREE: Record<string, string> = {
-  archivio: "Archivio file", assistente: "Assistente", auth: "Accesso", carburante: "Carburante", carte: "Carte carburante",
-  compliance: "Compliance", config: "Configurazione", consuntivo: "Consuntivo contabile", controlli: "Controlli", corsi: "Corsi",
-  costi: "Costo del personale", dpi: "DPI", export: "Esportazione", fatture: "Fatture", flotta: "Flotta", forecast: "Forecast",
+  archivio: "Archivio file", assistente: "Assistente", auth: "Accesso", carburante: "Gasolio", carte: "Carte carburante",
+  compliance: "Compliance", config: "Configurazione", consuntivo: "Dati della contabilità", controlli: "Controlli", corsi: "Corsi",
+  costi: "Costo del personale", dpi: "DPI", export: "Esportazione", fatture: "Fatture", flotta: "Flotta", forecast: "Rotte previste",
   import: "Import", lavori: "Lavori del mese", officine: "Officine", orders: "Ordini", organico: "Organico", personale: "Personale", portali: "Portali",
-  presenze: "Presenze", richiesta: "Richieste di modifica", segnalibri: "Segnalibri", spedizioni: "Spedizioni GLS",
-  telefoni: "Telefoni", telematica: "Telematica", telepass: "Telepass", training: "Training", user: "Utenti", vehicle: "Mezzi",
+  presenze: "Presenze", richiesta: "Richieste di modifica", segnalibri: "Segnalibri", spedizioni: "Spedire un pacco con GLS",
+  telefoni: "Telefoni", telematica: "Telematica", telepass: "Telepass", training: "Training", user: "Utenti", vehicle: "Furgoni",
 };
 
 const PAROLE: Record<string, string> = {

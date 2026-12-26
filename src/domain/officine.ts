@@ -281,7 +281,7 @@ export function altriFiltri(f: Filtri): boolean {
  * quindi un file a metà si deve vedere: `guarda` quando i centri calano di oltre un decimo.
  */
 export function confrontoCentri(prima: number, adesso: number): { testo: string; guarda: boolean } {
-  const n = (x: number) => x.toLocaleString("it-IT", { useGrouping: true });
+  const n = (x: number) => x.toLocaleString("it-IT", { useGrouping: "always" });
   if (!prima) return { testo: `Nel file ci sono ${n(adesso)} centri. Nel sito oggi non ce n'è nessuno.`, guarda: false };
   const guarda = adesso < prima * 0.9;
   return { testo: `Prima ${n(prima)} centri, adesso ${n(adesso)}: l'elenco di prima viene sostituito per intero.${guarda ? " Sono parecchi in meno: controlla che il file sia quello completo." : ""}`, guarda };

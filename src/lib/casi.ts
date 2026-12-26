@@ -2,14 +2,15 @@ import "server-only";
 import { driverDnrInSalita } from "@/lib/costoPacco/dati";
 import { db } from "@/lib/db";
 import { ASSENZE_NON_RETRIBUITE } from "@/domain/personale/controlliBuste";
-import { avvisiDaMandare, casiNuovi, chiaveCaso, CONTROLLI_CASO, type Caso, type StatoCaso } from "@/domain/casi";
+import { avvisiDaMandare, casiNuovi, chiaveCaso, titoloAvviso, type Caso, type StatoCaso } from "@/domain/casi";
+import { meseScritto } from "@/lib/mesi";
 import { scaduta } from "@/domain/compliance/stato";
 import { datiAnomalie, datiAssenze, datiCarenza, datiForfait } from "@/lib/personale/controlliBuste";
 import { righe as righeCompliance, oggiRoma } from "@/lib/compliance/dati";
 import { rottePagateMenoCaricate, tariffeCaricate } from "@/lib/fatture/tariffeSotto";
 import { chiaveCambioTariffa, chiaveTariffa, tariffeCambiate, testoCambioTariffa } from "@/domain/fatture/tariffeSotto";
 
-const mm = (m: string) => m.split("-").reverse().join("/");
+
 const prova = async <T,>(f: () => Promise<T>, vuoto: T): Promise<T> => { try { return await f(); } catch { return vuoto; } };
 
 /** I casi che i controlli trovano oggi, con una chiave stabile. I conti li fanno le sezioni di ogni controllo. */
@@ -24,16 +25,16 @@ export async function casiAttuali(anno = Number(oggiRoma().slice(0, 4)), { soloA
     soloAnno ? [] : prova(() => tariffeCaricate(anno - 1).then(tariffeCambiate), []),
   ]);
   return [
-    ...forfait.map((x): Caso => ({ controllo: "FORFAIT", chiave: chiaveCaso.forfait(x), titolo: `${x.nome} (${x.station}), busta ${mm(x.mese)}`, href: b + "forfait" })),
+    ...forfait.map((x): Caso => ({ controllo: "FORFAIT", chiave: chiaveCaso.forfait(x), titolo: `${x.nome} (${x.station}), busta di ${meseScritto(x.mese)}`, href: b + "forfait" })),
     ...assenze.filter((x) => x.segnale).map((x): Caso => ({ controllo: "ASSENZE", chiave: chiaveCaso.assenza(x, anno), titolo: `${x.nome} (${x.station}): ${ASSENZE_NON_RETRIBUITE[x.famiglia].nome.toLowerCase()}, ${x.segnale}`, href: b + "assenze" })),
-    ...anomalie.netto.map((x): Caso => ({ controllo: "NETTO", chiave: chiaveCaso.busta(x), titolo: `${x.nome} (${x.station}), busta ${mm(x.mese)}`, href: b + "anomalie" })),
-    ...anomalie.cessati.map((x): Caso => ({ controllo: "CESSATI", chiave: chiaveCaso.busta(x), titolo: `${x.nome} (${x.station}), busta ${mm(x.mese)}`, href: b + "anomalie" })),
-    ...anomalie.trasferte.map((x): Caso => ({ controllo: "TRASFERTE", chiave: chiaveCaso.busta(x), titolo: `${x.nome} (${x.station}), busta ${mm(x.mese)}`, href: b + "anomalie" })),
+    ...anomalie.netto.map((x): Caso => ({ controllo: "NETTO", chiave: chiaveCaso.busta(x), titolo: `${x.nome} (${x.station}), busta di ${meseScritto(x.mese)}`, href: b + "anomalie" })),
+    ...anomalie.cessati.map((x): Caso => ({ controllo: "CESSATI", chiave: chiaveCaso.busta(x), titolo: `${x.nome} (${x.station}), busta di ${meseScritto(x.mese)}`, href: b + "anomalie" })),
+    ...anomalie.trasferte.map((x): Caso => ({ controllo: "TRASFERTE", chiave: chiaveCaso.busta(x), titolo: `${x.nome} (${x.station}), busta di ${meseScritto(x.mese)}`, href: b + "anomalie" })),
     ...carenza.filter((x) => x.segnale).map((x): Caso => ({ controllo: "CARENZA", chiave: chiaveCaso.carenza(x, anno), titolo: `${x.nome} (${x.station}): carenza pagata più della regola dove la riduzione è applicata`, href: b + "carenza" })),
-    ...compliance.filter((r) => scaduta(r, r.workflow, oggi)).map((r): Caso => ({ controllo: "COMPLIANCE", chiave: r.id, titolo: `${r.entita} ${r.area} · ${String(r.mese).padStart(2, "0")}/${r.anno} · ${r.folder}`, href: "/compliance" })),
-    ...(dnr?.driver ?? []).map((x): Caso => ({ controllo: "DNR", chiave: chiaveCaso.dnr(x, dnr!.fine), titolo: `${x.nome} (${x.stazione}): ${x.dnrRecenti} DNR, ${x.perMilleRecente.toLocaleString("it-IT", { maximumFractionDigits: 1 })} ogni mille`, href: "/costo-pacco/driver" })),
+    ...compliance.filter((r) => scaduta(r, r.workflow, oggi)).map((r): Caso => ({ controllo: "COMPLIANCE", chiave: r.id, titolo: `${r.entita} ${r.area} · ${meseScritto(`${r.anno}-${String(r.mese).padStart(2, "0")}`)} · ${r.folder}`, href: "/compliance" })),
+    ...(dnr?.driver ?? []).map((x): Caso => ({ controllo: "DNR", chiave: chiaveCaso.dnr(x, dnr!.fine), titolo: `${x.nome} (${x.stazione}): ${x.dnrRecenti} pacchi non ricevuti (DNR), ${x.perMilleRecente.toLocaleString("it-IT", { maximumFractionDigits: 1, useGrouping: "always" })} ogni mille`, href: "/costo-pacco/driver" })),
     // rotte pagate meno della tariffa: non dipendono dall'anno guardato, uguali nei due giri (registraCasi toglie i doppioni)
-    ...tariffe.filter((x) => x.daRecuperare > 0).map((x): Caso => ({ controllo: "TARIFFE", chiave: chiaveTariffa(x), titolo: `${x.ds}, ${x.numero}: ${x.rotte} × ${x.descrizione} a ${x.pagato.toLocaleString("it-IT", { minimumFractionDigits: 2 })} € invece di ${x.giusto.toLocaleString("it-IT", { minimumFractionDigits: 2 })} € (${x.dal.split("-").reverse().join("/")}–${x.al.split("-").reverse().join("/")})`, href: "/fatture-amazon/contestare" })),
+    ...tariffe.filter((x) => x.daRecuperare > 0).map((x): Caso => ({ controllo: "TARIFFE", chiave: chiaveTariffa(x), titolo: `${x.ds}, ${x.numero}: ${x.rotte} × ${x.descrizione} a ${x.pagato.toLocaleString("it-IT", { minimumFractionDigits: 2, useGrouping: "always" })} € invece di ${x.giusto.toLocaleString("it-IT", { minimumFractionDigits: 2, useGrouping: "always" })} € (${x.dal.split("-").reverse().join("/")}–${x.al.split("-").reverse().join("/")})`, href: "/fatture-amazon/contestare" })),
     // tariffe cambiate (aumenti attesi dall'anno nuovo): un avviso per voce e prezzo nuovo
     ...cambi.map((x): Caso => ({ controllo: "TARIFFA_NUOVA", chiave: chiaveCambioTariffa(x), titolo: testoCambioTariffa(x), href: "/fatture-amazon/tariffe" })),
   ];
@@ -60,15 +61,15 @@ export async function registraCasi(): Promise<{ nuovi: number; avvisi: number }>
   if (!daAvvisare.length) return { nuovi: nuovi.length, avvisi: 0 };
   const capi = await db.user.findMany({ where: { superAdmin: true, active: true }, select: { id: true } });
   const dati = daAvvisare.flatMap((a) => capi.map((c) => ({
-    userId: c.id, titolo: `${CONTROLLI_CASO[a.controllo]}: ${a.casi.length} ${a.casi.length === 1 ? "caso nuovo" : "casi nuovi"}`,
-    testo: a.casi.slice(0, 5).map((x) => x.titolo).join(" · ") + (a.casi.length > 5 ? ` · e altri ${a.casi.length - 5}` : ""), href: a.casi[0].href, etichetta: "Apri il controllo", creataDa: "Controlli del sito",
+    userId: c.id, titolo: titoloAvviso(a.controllo, a.casi.length),
+    testo: a.casi.slice(0, 5).map((x) => x.titolo).join(" · ") + (a.casi.length > 5 ? ` · e altri ${a.casi.length - 5}` : ""), href: a.casi[0].href, etichetta: "Vedi i casi", creataDa: "Controlli del sito",
   })));
   await db.notificaUtente.createMany({ data: dati });
   // anche sul telefono (titolare 11/12/2026: «sì» agli avvisi delle fatture da contestare sul telefono), un avviso per controllo
   const { inviaPush } = await import("@/lib/push");
   for (const a of daAvvisare) {
     await inviaPush(capi.map((c) => c.id), {
-      titolo: `${CONTROLLI_CASO[a.controllo]}: ${a.casi.length} ${a.casi.length === 1 ? "caso nuovo" : "casi nuovi"}`,
+      titolo: titoloAvviso(a.controllo, a.casi.length),
       testo: a.casi.slice(0, 3).map((x) => x.titolo).join(" · "), url: a.casi[0].href, tag: `caso-${a.controllo}`,
     }).catch(() => 0);
   }

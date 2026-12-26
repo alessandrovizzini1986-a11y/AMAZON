@@ -52,8 +52,8 @@ export default async function LezionePage({ params, searchParams }: { params: Pr
   return (
     <article className="mx-auto flex max-w-4xl flex-col gap-6">
       <PageHeader eyebrow={`${c.titolo} · lezione ${i + 1} di ${c.lezioni.length}`} title={l.titolo} subtitle={`${l.obiettivo} Circa ${l.minuti} minuti.`} />
-      {ripasso && <p className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">Stai guardando questa lezione in ripasso, come tutor: gli esercizi si correggono ma non contano come lezione superata.</p>}
-      {stato === "superata" && !c.guida && <p className="rounded-control bg-ok-soft px-4 py-3 text-sm text-ok">Lezione già superata: puoi rileggerla e rifare gli esercizi quando vuoi, l&apos;avanzamento non cambia.</p>}
+      {ripasso && <p className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">La stai guardando come tutor: gli esercizi si correggono, ma la lezione non risulta superata.</p>}
+      {stato === "superata" && !c.guida && <p className="rounded-control bg-ok-soft px-4 py-3 text-sm text-ok">Lezione già superata: puoi rileggerla e rifare gli esercizi quando vuoi, resta superata.</p>}
       {inTest ? (
         <div className="card flex flex-wrap items-center gap-3 p-4">
           <p className="mr-auto text-sm"><b>Test della lezione.</b> Il testo qui non c&apos;è: rispondi con quello che hai imparato.{stato === "aperta" ? " Se torni a rileggere, al rientro le domande cambiano." : ""}</p>
@@ -98,7 +98,7 @@ export default async function LezionePage({ params, searchParams }: { params: Pr
         </section>
       )}
       {l.approfondisci && (
-        <p className="text-sm text-ink-muted">Per approfondire: {l.approfondisci.map((a, k) => <span key={a.href}>{k > 0 && " · "}<Link className="underline" href={a.href}>{a.label}</Link></span>)}</p>
+        <p className="text-sm text-ink-muted">Se vuoi saperne di più: {l.approfondisci.map((a, k) => <span key={a.href}>{k > 0 && " · "}<Link className="underline" href={a.href}>{a.label}</Link></span>)}</p>
       )}
       </>}
       {c.guida ? <HoLetto corso={c.id} slug={l.slug} letta={stato === "superata"} dopo={dopo ? { href: `/corsi/${c.id}/${dopo.slug}`, titolo: dopo.titolo } : null} />

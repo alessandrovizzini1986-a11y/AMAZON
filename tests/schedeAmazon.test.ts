@@ -21,7 +21,7 @@ describe("schede di Amazon", () => {
     for (const p of ["/portale-amazon", "/portale-amazon/telefono", "/fatture-amazon/forecast", "/fatture-amazon/forecast/storico", "/incentivi-peak", "/qualita-amazon", "/compliance", "/compliance/riga/abc"]) expect(righe(TITOLARE, p), p).toEqual([RIGA, []]);
     for (const p of ["/fatture-amazon", "/fatture-amazon/importa", "/fatture-amazon/registro", "/fatture-amazon/registro/INV-1", "/fatture-amazon/allinea"]) expect(righe(TITOLARE, p), p).toEqual([RIGA, FATTURE]);
     for (const p of ["/fatture-amazon/fatturato", "/fatture-amazon/contestare", "/fatture-amazon/tagli", "/fatture-amazon/tariffe", "/fatture-amazon/rimborsi", "/fatture-amazon/rimborsi/consuntivo"]) expect(righe(TITOLARE, p), p).toEqual([RIGA, FATTURATO]);
-    for (const p of ["/costo-pacco", "/costo-pacco/driver", "/costo-pacco/qualita"]) expect(righe(TITOLARE, p), p).toEqual([RIGA, ["Costo di un pacco", "Driver", "Collegamento driver", "Dati del portale: tornano?"]]);
+    for (const p of ["/costo-pacco", "/costo-pacco/driver", "/costo-pacco/qualita"]) expect(righe(TITOLARE, p), p).toEqual([RIGA, ["Costo di un pacco", "Autisti", "Autisti da collegare", "Dati di Amazon: manca qualcosa?"]]);
   });
 
   it("su ogni pagina è accesa una scheda sola per riga", () => {
@@ -48,7 +48,7 @@ describe("schede di Amazon", () => {
 
   it("chi non fa il giro e non è il titolare non vede le pagine che non apre", () => {
     const u = { role: "ADMIN" as const, nascosti: SOLO_SUPER, fuoriMenu: GIRO };
-    expect(righe(u, "/costo-pacco")).toEqual([["Rotte previste", "Fatture", "Fatturato", "Costo di un pacco", "Documenti da mandare"], ["Costo di un pacco", "Dati del portale: tornano?"]]);
+    expect(righe(u, "/costo-pacco")).toEqual([["Rotte previste", "Fatture", "Fatturato", "Costo di un pacco", "Documenti da mandare"], ["Costo di un pacco", "Dati di Amazon: manca qualcosa?"]]);
   });
 
   it("lo stagista dei controlli: le fatture senza il fatturato", () => {

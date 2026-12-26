@@ -52,14 +52,14 @@ export function VehicleForm({
       </div>
       <div>
         <label className="label">Modello *</label>
-        <input className="input" name="modello" defaultValue={vehicle?.modello} required placeholder="es. Fiat Ducato L2H2" />
+        <input className="input" name="modello" defaultValue={vehicle?.modello} required placeholder="Per esempio Fiat Ducato L2H2" />
       </div>
       <div>
         <label className="label">Allestimento</label>
         <input className="input" name="allestimento" defaultValue={vehicle?.allestimento ?? ""} />
       </div>
       <div>
-        <label className="label">Tipo di mezzo (per il controllo di GLS)</label>
+        <label className="label">Tipo di mezzo (serve per GLS)</label>
         <select className="input" name="tipoMezzo" defaultValue={vehicle?.tipoMezzo ?? ""}>
           <option value="">Non so</option>
           <option value="FURGONE">Furgone</option>
@@ -71,7 +71,7 @@ export function VehicleForm({
         {vehicle?.tipoMezzoFonte && <p className="mt-1 text-xs text-ink-muted">Oggi viene da: {vehicle.tipoMezzoFonte}.</p>}
       </div>
       <div>
-        <label className="label">VIN (numero di telaio)</label>
+        <label className="label">Numero di telaio (VIN)</label>
         <input className="input font-mono" name="vin" defaultValue={vehicle?.vin ?? ""} maxLength={17} placeholder="17 caratteri" />
       </div>
       <div>
@@ -85,7 +85,7 @@ export function VehicleForm({
         <input className="input" type="date" name="immatricolazione" defaultValue={d(vehicle?.immatricolazione)} />
       </div>
       <div>
-        <label className="label">Stazione *</label>
+        <label className="label">Station *</label>
         <select className="input" name="stationId" defaultValue={vehicle?.stationId ?? lockStation ?? ""} required disabled={!!vehicle}>
           {stations
             .filter((s) => (lockStation && !vehicle ? s.id === lockStation : true))
@@ -93,9 +93,9 @@ export function VehicleForm({
         </select>
         {vehicle ? (
           <p className="mt-1 text-xs text-ink-muted">
-            {vehicle.proprieta ? "È un mezzo di proprietà: la Lista Targhe non lo tocca. Se cambia station, la cambia chi gestisce il sito."
-              : puoAggiornare ? <>La station si cambia caricando la Lista Targhe: <Link href="/vehicles/aggiorna" className="text-brand underline">Aggiorna da Lista Targhe</Link>.</>
-              : "La station si cambia caricando la Lista Targhe: la aggiorna l'ufficio."}
+            {vehicle.proprieta ? "È nostro, non a noleggio: la Lista Targhe non lo tocca. La station la cambia chi gestisce il sito."
+              : puoAggiornare ? <>La station cambia con la Lista Targhe: <Link href="/vehicles/aggiorna" className="text-brand underline">Aggiorna da Lista Targhe</Link>.</>
+              : "La station cambia con la Lista Targhe, che carica l'ufficio."}
           </p>
         ) : null}
         {vehicle && <input type="hidden" name="stationId" value={vehicle.stationId} />}
@@ -120,16 +120,16 @@ export function VehicleForm({
       </div>
       <div>
         <label className="label">Società noleggio</label>
-        <input className="input" name="leasingCompany" defaultValue={vehicle?.leasingCompany ?? ""} placeholder="es. ALD, Europcar, Hertz" />
+        <input className="input" name="leasingCompany" defaultValue={vehicle?.leasingCompany ?? ""} placeholder="Per esempio ALD, Europcar, Hertz" />
       </div>
       <div>
-        <label className="label">N. contratto (N° RA)</label>
+        <label className="label">Numero del contratto (RA)</label>
         <input className="input" name="contrattoLeasingNo" defaultValue={vehicle?.contrattoLeasingNo ?? ""} />
       </div>
       <div>
         <label className="label">Tipo contratto</label>
         <select className="input" name="tipoContratto" defaultValue={vehicle?.tipoContratto ?? ""}>
-          <option value="">— non specificato —</option>
+          <option value="">Non lo so</option>
           {Object.entries(CONTRACT_TYPE_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
       </div>
@@ -143,7 +143,7 @@ export function VehicleForm({
       </div>
       <div className="md:col-span-3">
         <label className="label">Note</label>
-        <input className="input" name="note" defaultValue={vehicle?.note ?? ""} placeholder="es. spostamenti tra stazioni, riferimenti mezzo sostituito" />
+        <input className="input" name="note" defaultValue={vehicle?.note ?? ""} placeholder="Per esempio: spostato da DVN1 a GLS il 07/04/2026" />
       </div>
       <div>
         <label className="label">Prossimo tagliando (data)</label>
@@ -166,10 +166,10 @@ export function VehicleForm({
         <input className="input" type="date" name="scadenzaAssicurazione" defaultValue={d(vehicle?.scadenzaAssicurazione)} />
       </div>
       <label className="flex items-center gap-2 text-sm md:col-span-3">
-        <input type="checkbox" name="proprieta" defaultChecked={!!vehicle?.proprieta} /> Mezzo di proprietà (non a noleggio): l&apos;aggiornamento dalla Lista Targhe non lo tocca, e per bollo, revisione e assicurazione arrivano gli avvisi 30, 14, 7 e 1 giorno prima
+        <input type="checkbox" name="proprieta" defaultChecked={!!vehicle?.proprieta} /> È nostro, non a noleggio: la Lista Targhe non lo tocca, e il sito avvisa prima che scadano bollo, revisione e assicurazione
       </label>
       <div className="md:col-span-3">
-        <button className="btn-primary">{vehicle ? "Salva modifiche" : "Aggiungi veicolo"}</button>
+        <button className="btn-primary">{vehicle ? "Salva le modifiche" : "Aggiungi il furgone"}</button>
       </div>
     </form>
   );

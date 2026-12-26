@@ -24,7 +24,6 @@ export default async function OfficinePage({ searchParams }: { searchParams: Pro
     // migrazione ServiceCenter non ancora applicata su questo database
     tableMissing = true;
   }
-  const fonte = centri[0]?.fonte ?? null;
   const caricato = centri.reduce<Date | null>((m, c) => (!m || c.createdAt > m ? c.createdAt : m), null);
 
   // la chiave cambia quando l'elenco è stato sostituito: l'anteprima del file appena salvato sparisce
@@ -35,20 +34,20 @@ export default async function OfficinePage({ searchParams }: { searchParams: Pro
       <PageHeader
         pagina="/officine"
         title="Officine"
-        subtitle={`Le officine della rete Ayvens per i veicoli commerciali.${fonte && caricato ? ` File ${fonte}, caricato il ${caricato.toLocaleDateString("it-IT", { timeZone: "Europe/Rome" })}.` : ""}`}
+        subtitle={`Le officine autorizzate da Ayvens per i furgoni, vicino a ogni station.${caricato ? ` Elenco del ${caricato.toLocaleDateString("it-IT", { timeZone: "Europe/Rome" })}.` : ""}`}
         action={carica && centri.length > 0 ? <a href="#carica" className="btn-secondary print:hidden">Carica il file nuovo</a> : undefined}
       />
       {params.ok && (
-        <p className="mb-4 rounded-control bg-ok-soft px-3 py-2 text-sm text-ok">File caricato: {params.ok} righe. L&apos;elenco è stato sostituito.</p>
+        <p className="mb-4 rounded-control bg-ok-soft px-3 py-2 text-sm text-ok">Salvato ✓ L&apos;elenco nuovo ha {params.ok} righe.</p>
       )}
       {params.error && <p className="mb-4 rounded-control bg-danger-soft px-3 py-2 text-sm text-danger">{params.error}</p>}
 
       {tableMissing ? (
-        <EmptyState message="La sezione officine non è ancora attiva su questo database (manca l'aggiornamento della struttura dati)." />
+        <EmptyState message="Questa pagina non è ancora pronta: dillo al titolare." />
       ) : centri.length === 0 ? (
         <div className="flex flex-col gap-4">
           {carica}
-          <EmptyState message={carica ? "Nessun centro caricato: scegli qui sopra il file «Lista centri autorizzati» di Ayvens." : "Nessun centro caricato."} />
+          <EmptyState message={carica ? "Ancora nessuna officina: scegli qui sopra il file «Lista centri autorizzati» di Ayvens." : "Ancora nessuna officina: il file di Ayvens lo carica l'ufficio."} />
         </div>
       ) : (
         <div className="flex flex-col gap-6">

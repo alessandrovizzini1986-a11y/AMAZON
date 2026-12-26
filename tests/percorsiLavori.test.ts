@@ -72,7 +72,9 @@ describe("il mese di GLS in fila", () => {
   it("cinque passi in fila; il payroll è facoltativo e non ferma", () => {
     const p = percorsoGls(base)!;
     expect(s(p)).toBe("zucchetti:fatto verifica:fatto mandato:fatto costi:fatto payroll:facoltativo");
-    expect([p.titolo, completato(p), daFare([p])[0].obbligatori]).toEqual(["Mese di GLS 03/2031", true, 4]);
+    expect([p.titolo, completato(p), daFare([p])[0].obbligatori]).toEqual(["GLS, marzo 2031", true, 4]);
+    // un lavoro da fare si dice con un verbo: al participio («Costi GLS salvati») chi leggeva lo credeva già fatto
+    for (const x of p.passi) expect(x.titolo).toMatch(/^(Compila|Verifica|Completa|Salva|Carica) .*marzo 2031/);
     expect(passo(p, "costi")).toMatchObject({ nota: "il 04/04/2031", href: "/costi/gls?mese=2031-03" });
   });
   it("il payroll porta dove lo dice chi legge la pagina: Consuntivo per chi lo apre, che salva Amazon e GLS insieme", () => {
@@ -81,7 +83,7 @@ describe("il mese di GLS in fila", () => {
   });
   it("costi salvati con la busta stimata e payroll arrivato dopo: il passo resta fatto e dice di salvarli di nuovo", () => {
     const di = (bustaStimata: boolean, fatto: boolean, il: string | null = "2031-04-04") => cosaResta(percorsoGls({ ...base, costi: { il, bustaStimata }, payroll: { fatto, href: "" } })!);
-    expect(di(true, true)).toEqual(["i costi GLS di 03/2031 hanno la busta stimata, e adesso il payroll c'è: vanno salvati di nuovo"]);
+    expect(di(true, true)).toEqual(["i costi GLS di marzo 2031 hanno la busta stimata: adesso le paghe ci sono, vanno salvati di nuovo"]);
     expect([di(true, false), di(false, true), di(true, true, null)]).toEqual([[], [], []]);
     expect(completato(percorsoGls({ ...base, costi: { il: "2031-04-04", bustaStimata: true }, payroll: { fatto: true, href: "" } })!)).toBe(true);
     // la fonte della busta è quella scritta al salvataggio; senza, non si dice niente
@@ -97,29 +99,29 @@ describe("il mese di GLS in fila", () => {
   it("quello che il sito non sa si dice: con il resto fatto il mese non risulta mai «tutto fatto»", () => {
     const p = percorsoGls({ ...base, zucchetti: NON_SO, verifica: NON_SO })!;
     expect(s(p)).toBe("mandato:fatto costi:fatto payroll:facoltativo");
-    expect([p.titolo, p.nonSo]).toEqual(["Mese di GLS 03/2031", "Non so dirti se lo Zucchetti è stato compilato e se le presenze sono state verificate: di 03/2031 il sito non ha traccia."]);
+    expect([p.titolo, p.nonSo]).toEqual(["GLS, marzo 2031", "Non so se lo Zucchetti è stato compilato e se le presenze sono state verificate."]);
     expect([completato(p), prossimo(p)]).toEqual([false, null]);
     expect(daFare([p])[0]).toMatchObject({ completo: false, prossimo: null, nonSo: p.nonSo });
     const q = percorsoGls({ ...base, zucchetti: NON_SO })!;
-    expect([completato(q), q.nonSo]).toEqual([false, "Non so dirti se lo Zucchetti è stato compilato: di 03/2031 il sito non ha traccia."]);
+    expect([completato(q), q.nonSo]).toEqual([false, "Non so se lo Zucchetti è stato compilato."]);
     expect(percorsoGls(base)!.nonSo).toBeUndefined();
     // la fascia lo scrive sempre e in quel caso non dice «tutto fatto»; in Da fare sta a parte dai lavori fatti
     expect(leggi("src/components/Percorso.tsx")).toMatch(/p\.nonSo \? <span>I passi che vedo sono fatti\.<\/span> : <span className="text-ok">/);
     expect(leggi("src/app/(app)/home/page.tsx")).toContain("incerti.map(");
     const frase = (incerti: string[]) => rispostaDaFare({ lavoriAperti: 0, lavoriNonLetti: false, resta: false, avvisiUrgenti: 0, incerti }).map((x) => x.testo).join("");
-    expect([frase([]), frase([p.titolo])]).toEqual(["Nessun lavoro aperto.", "Non so dirti se è tutto fatto: Mese di GLS 03/2031."]);
+    expect([frase([]), frase([p.titolo])]).toEqual(["Nessun lavoro aperto.", "Non so dirti se è tutto fatto: GLS, marzo 2031."]);
   });
   it("solo i passi delle pagine che si aprono: il titolo nomina solo quella parte, e senza passi non c'è la fascia", () => {
     const mandato = percorsoGls({ ...base, zucchetti: null, verifica: null, costi: null, payroll: null })!;
-    expect([s(mandato), mandato.titolo]).toEqual(["mandato:fatto", "Mandato GLS 03/2031"]);
-    expect(percorsoGls({ ...base, zucchetti: null, verifica: null })!.titolo).toBe("Mandato e costi GLS 03/2031");
-    expect(percorsoGls({ ...base, mandato: null, costi: null, payroll: null })!.titolo).toBe("Presenze GLS 03/2031");
+    expect([s(mandato), mandato.titolo]).toEqual(["mandato:fatto", "Mandato GLS di marzo 2031"]);
+    expect(percorsoGls({ ...base, zucchetti: null, verifica: null })!.titolo).toBe("Mandato e costi GLS di marzo 2031");
+    expect(percorsoGls({ ...base, mandato: null, costi: null, payroll: null })!.titolo).toBe("Presenze GLS di marzo 2031");
     expect(percorsoGls({ mese: "2031-03", zucchetti: null, verifica: null, mandato: null, costi: null, payroll: null })).toBeNull();
     expect(cosaResta(percorsoGls({ ...base, verifica: { fatto: true, resta: "3 righe da guardare" } })!)).toEqual(["3 righe da guardare"]);
     const t = corpo("src/lib/percorsi.ts", "percorsoGlsOra");
     for (const x of ['puoAprire(user, "/presenze/gls")', 'puoAprire(user, "/costi/gls")', "puoCaricareGls(user)", 'puoAprire(user, "/costi/gls/mandati")', "return undefined"]) expect(t).toContain(x);
   });
-  it("la fascia sta su tutte le pagine di GLS, una volta sola, e in Da fare", () => {
+  it("la fascia sta nelle pagine di GLS in cui si fa quel lavoro, una volta sola, e in Da fare", () => {
     for (const d of ["gls", "costi/gls", "presenze/gls"]) expect(leggi(`src/app/(app)/${d}/layout.tsx`).match(/<PercorsoGls \/>/g)).toHaveLength(1);
     expect(leggi("src/app/(app)/home/page.tsx")).toContain("percorsoGlsOra(user)");
   });
@@ -229,7 +231,7 @@ describe("tracking mandati a payroll e ad Adecco", () => {
     expect(s(p)).toMatch(/fine-mese:fatto invio-payroll:fatto invio-adecco:facoltativo$/);
     expect([completato(p), daFare([p])[0].obbligatori]).toEqual([true, 4]);
     // il giorno è quello di Roma
-    expect(passo(p, "invio-payroll")).toMatchObject({ titolo: "Dipendenti mandati a payroll", nota: "segnato il 01/04/2031 da Ufficio", href: "/presenze/fine-mese?mese=2031-03#invio" });
+    expect(passo(p, "invio-payroll")).toMatchObject({ titolo: "Segna quando mandi i dipendenti all'ufficio paghe", nota: "segnato il 01/04/2031 da Ufficio", href: "/presenze/fine-mese?mese=2031-03#invio" });
   });
   it("mai agli operations: né l'azione né il riquadro", () => {
     expect(can({ role: "OPERATIONS" }, "presenze.run")).toBe(false);

@@ -22,10 +22,10 @@ export async function uploadAyvensOrdersAction(formData: FormData) {
   const file = formData.get("file");
   let msg: string;
   try {
-    if (!(file instanceof File) || file.size === 0) throw new Error("Seleziona il file Excel degli ordini");
-    if (!file.name.toLowerCase().endsWith(".xlsx")) throw new Error("Serve un file .xlsx");
+    if (!(file instanceof File) || file.size === 0) throw new Error("Prima scegli il file degli ordini.");
+    if (!file.name.toLowerCase().endsWith(".xlsx")) throw new Error("Questo file non va: serve la «Lista Ordini» di Ayvens, un file .xlsx.");
     const orders = await parseAyvensOrders(Buffer.from(await file.arrayBuffer()));
-    if (orders.length === 0) throw new Error("Nessun ordine trovato nel file");
+    if (orders.length === 0) throw new Error("In questo file non trovo ordini: serve la «Lista Ordini» di Ayvens.");
 
     const existing = new Set(
       (await db.fleetOrder.findMany({ where: { fornitore: FORNITORE }, select: { refOrdine: true } })).map((o) => o.refOrdine),
@@ -48,7 +48,7 @@ export async function uploadAyvensOrdersAction(formData: FormData) {
     });
     msg = `ok=${orders.length}&nuovi=${nuovi}`;
   } catch (e) {
-    msg = `error=${encodeURIComponent(e instanceof Error ? e.message : "Caricamento non riuscito")}`;
+    msg = `error=${encodeURIComponent(e instanceof Error && e.name === "Error" ? e.message : "Qualcosa non ha funzionato: guarda se gli ordini sono aggiornati, poi riprova.")}`;
   }
   revalidatePath("/orders");
   redirect(`/orders?${msg}`);

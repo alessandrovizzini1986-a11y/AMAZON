@@ -276,7 +276,7 @@ describe("menu dopo il giro del 18/12/2026", () => {
     expect(telepass).toContain('href="/caricamenti"'); expect(telepass).toContain('href="/carburante-telepass/storico"');
     expect(readFileSync("src/app/(app)/personale-buste/page.tsx", "utf8")).toContain('href="/costi/ferie"');
   });
-  it("«Situazione per stazione»: fuori dal menu del super admin, ma si apre e si cerca; gli altri la vedono come prima", () => {
+  it("«Situazione per station»: fuori dal menu del super admin, ma si apre e si cerca; gli altri la vedono come prima", () => {
     expect(FUORI_MENU_SUPER).toEqual(["/dashboard"]);
     const titolare = { nascosti: [], fuoriMenu: FUORI_MENU_SUPER };
     expect(menuPer("ADMIN", nascostiMenu(titolare)).flatMap((g) => g.items.map((v) => v.href))).not.toContain("/dashboard");
@@ -308,7 +308,7 @@ describe("menu dopo il giro del 18/12/2026", () => {
     };
     expect(accese("/cruscotto", "home")).toEqual(["Tutta l'azienda"]);
     expect(accese("/home", "home")).toEqual(["Da fare"]);
-    expect(accese("/dashboard", "home")).toEqual(["Situazione per stazione"]);
+    expect(accese("/dashboard", "home")).toEqual(["Situazione per station"]);
     expect(accese("/panoramica/soldi", "home")).toEqual(["Tutta l'azienda"]);
     // «Bastano i furgoni?» è anche una scheda di «Tutta l'azienda», ma nel menu si accende solo lei, in Mezzi
     expect(accese("/panoramica/mezzi", "flotta")).toEqual(["Bastano i furgoni?"]);

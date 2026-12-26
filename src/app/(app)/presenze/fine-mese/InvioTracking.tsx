@@ -4,7 +4,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Guida } from "@/components/Guida";
 import { fmtDateTime } from "@/lib/format";
-import { etichettaMese } from "@/lib/mesi";
+import { etichettaMese, meseScritto } from "@/lib/mesi";
+import { erroreSalvando } from "@/lib/erroreClient";
 import { DESTINATARI, INVIO, type Destinatario, type Invii } from "@/domain/percorsi/lavori";
 import { segnaInvioTracking } from "../actions";
 import { fraseInvio } from "./sintesi";
@@ -24,18 +25,18 @@ export function InvioTracking({ mese, finito, letti, canRun }: { mese: string; f
   const segna = async (destinatario: Destinatario, segnato: boolean) => {
     setLavoro(destinatario); setErrore(null);
     try { setMio(await segnaInvioTracking({ mese, destinatario, segnato })); router.refresh(); }
-    catch { setErrore("Non sono riuscito a salvarlo: riprova."); }
+    catch (e) { setErrore(erroreSalvando(e)); }
     setLavoro(null);
   };
 
   return (
     <section id="invio" className="card flex scroll-mt-28 flex-col gap-3 p-4 text-sm md:p-5">
       <div>
-        <h2 className="text-[19px] font-semibold">I tracking di {etichettaMese(mese).toLowerCase()} sono già partiti?<Guida
-          cosa="Due spunte: i tracking completi dei dipendenti mandati a payroll e quelli dei somministrati mandati ad Adecco, con chi l'ha segnato e quando."
-          da="Quello che segna l'ufficio qui. Le righe sono le persone con le ore del mese salvate sul sito in quel momento."
-          perche="Per non chiedersi se sono già stati mandati. Il sito non manda niente e non lo può sapere da solo." /></h2>
-        <p className="text-ink-muted">Facoltativo: il sito non manda niente e nessun controllo cambia. Serve solo a ricordare che li hai mandati.</p>
+        <h2 className="text-[19px] font-semibold">I tracking di {meseScritto(mese)} sono già partiti?<Guida
+          cosa="I tracking dei dipendenti mandati all'ufficio paghe e quelli dei somministrati mandati ad Adecco, con chi l'ha segnato e quando."
+          da="Quello che segna l'ufficio qui."
+          perche="Per non chiedersi se sono già stati mandati." /></h2>
+        <p className="text-ink-muted">Se vuoi, segnalo qui. Il sito non manda niente: serve solo a ricordartelo.</p>
       </div>
       {!stato ? <p role="status" className="text-warn">Non riesco a leggere se sono già partiti: ricarica la pagina.</p>
         : !finito && DESTINATARI.every((d) => !stato[d]) ? <p>{etichettaMese(mese)} non è ancora finito: si segna quando mandi i tracking completi.</p>

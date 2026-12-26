@@ -65,10 +65,10 @@ describe("fatture", () => {
     expect(s(percorsoFatture({ importateSettimana: 12, ultima: null, inAttesa: 0 }))).toBe("importa:fatto file:fatto");
   });
   it("la frase in testa dice quante aspettano, e mai «niente da fare»", () => {
-    expect(fraseFatture({ ultimo: "INV-X-0000012", inAttesa: 3 })).toEqual({ testo: "Sul sito ci sono le fatture fino alla n. INV-X-0000012. 3 fatture arrivate dal giro aspettano: se tieni il tuo file, prendi le righe.", daPrendere: true });
-    expect(fraseFatture({ ultimo: "INV-X-0000012", inAttesa: 1 }).testo).toContain("1 fattura arrivata dal giro aspetta");
-    expect(fraseFatture({ ultimo: "INV-X-0000012", inAttesa: 0 })).toEqual({ testo: "Sul sito ci sono le fatture fino alla n. INV-X-0000012. Nessuna fattura del giro in attesa.", daPrendere: false });
-    expect(fraseFatture({ ultimo: null, inAttesa: null })).toEqual({ testo: "Non riesco a leggere se ce ne sono in attesa: riprova tra poco.", daPrendere: false });
+    expect(fraseFatture({ ultimo: "INV-X-0000012", inAttesa: 3 })).toEqual({ testo: "Nel sito ci sono le fatture fino alla INV-X-0000012. 3 sono nuove: se tieni il tuo file, copiale.", daPrendere: true });
+    expect(fraseFatture({ ultimo: "INV-X-0000012", inAttesa: 1 }).testo).toContain("Una è nuova");
+    expect(fraseFatture({ ultimo: "INV-X-0000012", inAttesa: 0 })).toEqual({ testo: "Nel sito ci sono le fatture fino alla INV-X-0000012. Dal giro del portale non ne è arrivata nessuna da copiare.", daPrendere: false });
+    expect(fraseFatture({ ultimo: null, inAttesa: null })).toEqual({ testo: "Non riesco a leggere se ce ne sono di nuove. Ricarica la pagina.", daPrendere: false });
   });
 });
 
@@ -126,7 +126,7 @@ describe("presenze", () => {
   it("undici combinazioni su quattordici non sono le ore del mese salvate", () => {
     const p = percorsoPresenze({ ...base, oreSalvate: ore(11), zucchettiSalvato: false });
     expect(prossimo(p)).toMatchObject({ id: "ore", nota: "mancano 3 su 14: DLZ2 STD, DVN1 SIC e DVN1 STD" });
-    expect(passo(p, "fine-mese")).toMatchObject({ stato: "dopo", nota: "è fatto quando premi «Salva esecuzione»" });
+    expect(passo(p, "fine-mese")).toMatchObject({ stato: "dopo", nota: "è fatto quando premi «Salva il controllo»" });
     // il controllo salvato non fa verdi le ore, e viceversa
     expect(s(percorsoPresenze({ ...base, oreSalvate: ore(11) }))).toContain("ore:ora fine-mese:fatto");
     expect(s(percorsoPresenze({ ...base, zucchettiSalvato: false }))).toContain("ore:fatto fine-mese:ora");
@@ -139,7 +139,7 @@ describe("presenze", () => {
   it("le richieste aperte non fermano, ma non spariscono", () => {
     const p = percorsoPresenze({ ...base, richiesteAperte: [{ mese: "2026-12", n: 1 }, { mese: "2026-11", n: 3 }] });
     expect(completato(p)).toBe(true);
-    expect(cosaResta(p)).toEqual(["3 richieste di 11/2026 ancora aperte nella verifica, 1 richiesta di 12/2026 ancora aperta nella verifica"]);
+    expect(cosaResta(p)).toEqual(["3 richieste di novembre 2026 ancora aperte nella verifica, 1 richiesta di dicembre 2026 ancora aperta nella verifica"]);
     expect(daFare([p])[0].resta).toHaveLength(1);
     // sul telefono la fascia sparisce solo quando non resta niente
     expect(leggi("src/components/Percorso.tsx")).toContain('aperto || resta.length ? "" : "max-sm:hidden"');
@@ -168,8 +168,8 @@ describe("Telepass", () => {
   });
   it("un'elaborazione salvata prima della fine del mese va rifatta, come dice Stato del mese", () => {
     const presto = statoElaborazione({ il: "2026-11-20T09:00:00Z" }, 2026, 11), p = percorsoTelepass({ ...base, telepass: presto, q8: presto });
-    expect(prossimo(p)).toMatchObject({ id: "telepass", nota: "elaborato il 20/11/2026, prima della fine del mese: va rifatto" });
-    expect(passo(p, "q8").nota).toMatch(/^elaborato il 20\/11\/2026, prima della fine del mese: va rifatto; sta in Soldi/);
+    expect(prossimo(p)).toMatchObject({ id: "telepass", nota: "caricato il 20/11/2026, prima della fine del mese: va rifatto" });
+    expect(passo(p, "q8").nota).toMatch(/^caricato il 20\/11\/2026, prima della fine del mese: va rifatto; sta in Soldi/);
   });
   it("sono aggiornate solo se lo sono tutte e due", () => {
     expect(passo(percorsoTelepass({ ...base, anagrafiche: { telepass: "2026-12-03", fuelcard: "2026-12-01" } }), "anagrafiche")).toMatchObject({ stato: "fatto" });
@@ -222,6 +222,17 @@ describe("passi e avvisi solo dove servono", () => {
     // l'avviso della tariffa di trasferta di GLS resta, per intero
     expect(costi).toContain('<SePagina inizia={["/costi/gls"]} allora={<Avvisi avvisi={avvisi.filter((a) => a.id === "tar-TRASFERTA_GLS")} />}');
     expect(presenze).toContain('<SePagina inizia={["/presenze/gls", "/presenze/configurazione"]} allora={null}');
+  });
+  it("i passi stanno solo dove si fa quel lavoro: sulle altre pagine venivano prima della risposta (26/12/2026)", () => {
+    const di = (f: string) => leggi(`src/app/(app)/${f}/layout.tsx`).replace(/\s+/g, " "), costi = di("costi");
+    expect(di("gls")).toContain('<SuPagine solo={["/gls/file"]}><PercorsoGls /></SuPagine>');
+    expect(di("costi/gls")).toContain('<SuPagine solo={["/costi/gls"]}><PercorsoGls /></SuPagine>');
+    expect(costi).toMatch(/<SuPagine solo=\{\["\/costi\/fine-mese"\]\}> <PrimaVolta .*? \{passiDi\("costi-fine-mese"\)\} <\/SuPagine>/);
+    expect(costi).toContain('<SuPagine solo={["/costi/consuntivo"]}>{passiDi("costi-consuntivo")}</SuPagine>');
+    expect(costi).toContain('<SuPagine solo={["/costi/meta-mese"]}><Percorso p={stimaMeta} /></SuPagine>');
+    expect(di("carburante-telepass")).toMatch(/<SuPagine solo=\{\["\/carburante-telepass\/telepass", "\/carburante-telepass\/q8"\]\}> <PrimaVolta/);
+    // gli avvisi dei costi restano su tutte le schede, e il file CDL vecchio si dice sempre: il passo che lo ripeteva non è più lì
+    expect(costi).toContain("<AvvisiCosti "); expect(costi).toContain('...(vecchia ? [{ id: "cdl-vecchia"');
   });
   it("Da fare non dice «tutto fatto» senza dire che cosa, e dice i lavori che non riesce a leggere", () => {
     const t = leggi("src/app/(app)/home/page.tsx");

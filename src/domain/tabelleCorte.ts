@@ -7,4 +7,4 @@ export const RIGHE_SOGLIA = 20, RIGHE_VISIBILI = 10;
 export const daAccorciare = (righe: number) => righe > RIGHE_SOGLIA;
 /** La prima cella di una riga di totale («Totale», «TOTALE Amazon», «La più alta»…). */
 export const eRigaTotale = (primaCella: string) => /^\s*(total[ei]\b|la più|il più|in tutto\b)/i.test(primaCella);
-export const etichettaComando = (righe: number, aperta: boolean) => (aperta ? `Mostra solo le prime ${RIGHE_VISIBILI}` : `Mostra tutte le ${righe.toLocaleString("it-IT")} righe`);
+export const etichettaComando = (righe: number, aperta: boolean) => (aperta ? `Mostra solo le prime ${RIGHE_VISIBILI}` : `Mostra tutte le ${righe.toLocaleString("it-IT", { useGrouping: "always" })} righe`);

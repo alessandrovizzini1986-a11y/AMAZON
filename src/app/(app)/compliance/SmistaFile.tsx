@@ -6,7 +6,7 @@ import { it, nomeMese } from "@/domain/compliance/scadenze";
 import { chiusa, COLORE_STATO, NOME_STATO, puoSpuntare } from "@/domain/compliance/stato";
 import { nomeEntita, percorsoFolder } from "@/domain/compliance/mail";
 import { avvisiFile, nomiStandard, proponi } from "@/domain/compliance/smista";
-import { spunta } from "./actions";
+import { spuntaRiga } from "./actions";
 import { Guida } from "@/components/Guida";
 
 type Voce = { chiave: string; file: File; entita: string; mese: string; rigaId: string; station: string; nome: string; certo: boolean; riconosciuto: boolean; scaricato: boolean };
@@ -55,12 +55,12 @@ export function SmistaFile({ righe, oggi, attesa, fai }: { righe: RigaVista[]; o
   return (
     <div className="flex flex-col gap-3">
       <section className="card flex flex-col gap-2 p-3 md:p-4">
-        <h2 className="text-base font-semibold">Dove va questo file?<Guida cosa="Un riquadro dove trascinare i documenti arrivati: per ognuno il sito dice in quale folder del portale va e con quale nome salvarlo." da="Il nome del file che trascini e i folder del registro Compliance. Il file resta sul tuo computer: il sito non lo riceve." come="Dal nome del file il sito propone azienda, mese e folder, e compone il nome standard. Puoi correggere tutto a mano." perche="Per non sbagliare folder o nome: un file messo nel posto sbagliato viene respinto." /></h2>
-        <p className="text-sm text-ink-muted">Trascina qui i documenti che ti sono arrivati. Il sito ti dice in quale folder del portale vanno e te li ridà con il nome giusto: li salvi, e quando il portale apre la cartella li riconosci a colpo d&apos;occhio. I file restano sul tuo computer: il sito non li riceve e non li conserva.</p>
+        <h2 className="text-base font-semibold">Dove va questo file?<Guida cosa="Per ogni documento, in quale cartella del portale va e con quale nome." da="Il nome del file che trascini." come="Dal nome il sito propone azienda, mese e cartella. Puoi correggere tutto a mano." perche="Un file messo nella cartella sbagliata viene respinto." /></h2>
+        <p className="text-sm text-ink-muted">Ti dico in quale cartella del portale va e te lo ridò con il nome giusto. Il file resta sul tuo computer.</p>
         <label onDragOver={(e) => { e.preventDefault(); setSopra(true); }} onDragLeave={() => setSopra(false)} onDrop={(e) => { e.preventDefault(); setSopra(false); aggiungi(e.dataTransfer.files); }}
           className={`flex min-h-[120px] cursor-pointer flex-col items-center justify-center gap-1 rounded-control border-2 border-dashed px-3 py-4 text-center text-sm ${sopra ? "border-brand bg-brand-light" : "border-[#c5ccd6] bg-surface-raised"}`}>
-          <span className="text-base font-semibold text-brand">Trascina qui i file, oppure clicca per sceglierli</span>
-          <span className="text-ink-muted">Anche più di uno insieme. Li riconosco dal nome del file.</span>
+          <span className="text-base font-semibold text-brand">Trascina qui i file, o tocca per sceglierli</span>
+          <span className="text-ink-muted">Anche più di uno insieme.</span>
           <input type="file" multiple className="sr-only" onChange={(e) => { aggiungi(e.target.files); e.target.value = ""; }} />
         </label>
       </section>
@@ -71,15 +71,15 @@ export function SmistaFile({ righe, oggi, attesa, fai }: { righe: RigaVista[]; o
         return (
           <section key={v.chiave} className="card flex flex-col gap-3 p-3 text-sm md:p-4">
             <div className="flex flex-wrap items-start justify-between gap-2">
-              <div className="min-w-0"><div className="break-all font-semibold">{v.file.name}</div><div className="text-xs text-ink-muted">{peso(v.file.size)} · {!v.riconosciuto ? "non l'ho riconosciuto dal nome: scegli tu il folder" : v.certo ? "riconosciuto dal nome del file" : "riconosciuto in parte: controlla entità e mese"}</div></div>
+              <div className="min-w-0"><div className="break-all font-semibold">{v.file.name}</div><div className="text-xs text-ink-muted">{peso(v.file.size)} · {!v.riconosciuto ? "non l'ho riconosciuto: scegli tu la cartella" : v.certo ? "riconosciuto dal nome" : "riconosciuto in parte: controlla azienda e mese"}</div></div>
               <button type="button" className="btn-secondary" onClick={() => setVoci((t) => t.filter((x) => x.chiave !== v.chiave))}>Togli</button>
             </div>
             <div className="grid gap-2 md:grid-cols-3">
               <label className="flex flex-col gap-1">Di chi è<select className="input h-11" value={v.entita} onChange={(e) => cambia(v.chiave, { entita: e.target.value })}><option value="PS">{nomeEntita("PS")}</option><option value="ADECCO">{nomeEntita("ADECCO")}</option></select></label>
-              <label className="flex flex-col gap-1">Mese di competenza<select className="input h-11" value={v.mese} onChange={(e) => cambia(v.chiave, { mese: e.target.value })}>{[...new Set([...mesi, v.mese])].sort().map((m) => <option key={m} value={m}>{nomeMese(Number(m.slice(0, 4)), Number(m.slice(5)))}</option>)}</select></label>
-              <label className="flex flex-col gap-1">Folder<select className="input h-11" value={v.rigaId} onChange={(e) => cambia(v.chiave, { rigaId: e.target.value })}><option value="">— scegli —</option>{scelte.map((x) => <option key={x.id} value={x.id}>{x.area === "Fiscale" ? "Fiscale · " : ""}{x.folder}</option>)}</select></label>
+              <label className="flex flex-col gap-1">Di quale mese<select className="input h-11" value={v.mese} onChange={(e) => cambia(v.chiave, { mese: e.target.value })}>{[...new Set([...mesi, v.mese])].sort().map((m) => <option key={m} value={m}>{nomeMese(Number(m.slice(0, 4)), Number(m.slice(5)))}</option>)}</select></label>
+              <label className="flex flex-col gap-1">Cartella<select className="input h-11" value={v.rigaId} onChange={(e) => cambia(v.chiave, { rigaId: e.target.value })}><option value="">— scegli —</option>{scelte.map((x) => <option key={x.id} value={x.id}>{x.area === "Fiscale" ? "Fiscale · " : ""}{x.folder}</option>)}</select></label>
             </div>
-            {!r && <p className="rounded-control bg-orange-50 px-3 py-2 text-orange-800">{scelte.length ? "Scegli il folder: ti dico dove va e come chiamarlo." : `Nel registro non ci sono righe di ${nomeEntita(v.entita)} per questo mese.`}</p>}
+            {!r && <p className="rounded-control bg-orange-50 px-3 py-2 text-orange-800">{scelte.length ? "Scegli la cartella: ti dico dove va e come chiamarlo." : `Di questo mese il registro non ha ancora i documenti di ${nomeEntita(v.entita)}.`}</p>}
             {r && (
               <>
                 <div className="rounded-control bg-brand-light px-3 py-3">
@@ -88,15 +88,15 @@ export function SmistaFile({ righe, oggi, attesa, fai }: { righe: RigaVista[]; o
                   <div className="mt-1 flex flex-wrap items-center gap-2 text-ink-muted"><span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${COLORE_STATO[r.stato]}`}>{NOME_STATO[r.stato]}</span><span>{r.documento} ({r.formato})</span>{r.scadenzaPortale && <span>· il portale chiude il {it(r.scadenzaPortale)}</span>}</div>
                 </div>
                 {avvisi.map((a) => <p key={a} className="rounded-control bg-orange-50 px-3 py-2 text-orange-800">{a}</p>)}
-                {chiusa(r.stato, r.workflow) && <p className="rounded-control bg-orange-50 px-3 py-2 text-orange-800">Attenzione: nel registro questa riga risulta già {NOME_STATO[r.stato].toLowerCase()}. Controlla di non caricare un doppione.</p>}
+                {chiusa(r.stato, r.workflow) && <p className="rounded-control bg-orange-50 px-3 py-2 text-orange-800">Questo documento risulta già {NOME_STATO[r.stato].toLowerCase()}: controlla di non caricarlo due volte.</p>}
                 {vuoleStation && <label className="flex flex-col gap-1 md:max-w-[220px]">Station (per il nome)<input className="input h-11 uppercase" value={v.station} maxLength={6} placeholder="es. DER1" onChange={(e) => cambia(v.chiave, { station: e.target.value })} /></label>}
-                {proposte.length > 1 && <div className="flex flex-wrap items-center gap-2"><span>Questo folder vuole più file. Questo è:</span>{proposte.map((p) => <button key={p.nome} type="button" className={v.nome === p.nome ? "btn-primary" : "btn-secondary"} onClick={() => metti(v.chiave, { nome: p.nome, scaricato: false })}>{p.nome}</button>)}</div>}
+                {proposte.length > 1 && <div className="flex flex-wrap items-center gap-2"><span>Qui vanno più file. Questo quale è?</span>{proposte.map((p) => <button key={p.nome} type="button" aria-pressed={v.nome === p.nome} className={`inline-flex min-h-[40px] items-center break-all rounded-full border px-4 font-semibold ${v.nome === p.nome ? "border-brand bg-brand-light text-brand" : "border-line bg-surface-raised text-ink"}`} onClick={() => metti(v.chiave, { nome: p.nome, scaricato: false })}>{p.nome}</button>)}</div>}
                 <label className="flex flex-col gap-1">Nome con cui salvarlo<input className="input h-11 font-mono" value={v.nome} onChange={(e) => metti(v.chiave, { nome: e.target.value.replace(/[\\/:*?"|]/g, ""), scaricato: false })} /></label>
-                {incompleto && <p className="rounded-control bg-orange-50 px-3 py-2 text-orange-800">Nel nome c&apos;è un pezzo che non posso sapere (protocollo, data di validità, station…): scrivilo tu al posto del segnaposto, poi scarica.</p>}
+                {incompleto && <p className="rounded-control bg-orange-50 px-3 py-2 text-orange-800">Nel nome manca un pezzo che non so (protocollo, data, station…): scrivilo tu, poi scarica.</p>}
                 <div className="flex flex-wrap items-center gap-2">
-                  <button type="button" className="btn-primary" disabled={incompleto || !v.nome.trim()} onClick={() => scarica(v)}>Scarica rinominato</button>
-                  {puoSpuntare(r.stato) && <button type="button" className="btn-secondary" disabled={attesa || !v.scaricato} title={v.scaricato ? undefined : "Prima scarica il file rinominato e caricalo sul portale"} onClick={() => fai(async () => { await spunta(r.id, v.nome); })}>L&apos;ho caricato sul portale: metti la spunta</button>}
-                  {v.scaricato && <span className="text-ok">✓ Scaricato. Lo trovi nella cartella Download con questo nome.</span>}
+                  <button type="button" className="btn-primary" disabled={incompleto || !v.nome.trim()} onClick={() => scarica(v)}>Scarica con questo nome</button>
+                  {puoSpuntare(r.stato) && <button type="button" className="btn-secondary" disabled={attesa || !v.scaricato} title={v.scaricato ? undefined : "Prima scarica il file e caricalo sul portale"} onClick={() => fai(() => spuntaRiga(r.id, v.nome))}>L&apos;ho caricato sul portale</button>}
+                  {v.scaricato && <span className="text-ok">✓ Scaricato: è nella cartella Download.</span>}
                 </div>
               </>
             )}

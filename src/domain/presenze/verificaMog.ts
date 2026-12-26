@@ -16,7 +16,7 @@ import type { Richiesta } from "./verifica";
 import type { Station } from "./regole";
 
 export const TIPO_MOG = "MOG";
-const h = (x: number) => x.toLocaleString("it-IT", { maximumFractionDigits: 1 });
+const h = (x: number) => x.toLocaleString("it-IT", { maximumFractionDigits: 1, useGrouping: "always" });
 const ddmm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 const giornoMese = (d: string) => String(Number(d.slice(8)));
 const elenco = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} e ${xs[xs.length - 1]}`);

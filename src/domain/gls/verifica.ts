@@ -57,17 +57,17 @@ export const isGiornalieroGls = (sheets: SheetGrid[]) => sheets.some((w) => w.na
 
 export function leggiGiornalieroGls(sheets: SheetGrid[], mese: string): GiornalieroGls {
   const ws = sheets.find((w) => w.name.trim().toLowerCase() === "presenze");
-  if (!ws) throw new Error('foglio "Presenze" non trovato nel file presenze GLS');
+  if (!ws) throw new Error('Nel file presenze di GLS non trovo il foglio «Presenze».');
   const hr = ws.rows.slice(0, 5).findIndex((r) => r.some((v) => s(v).toLowerCase() === "codice fiscale") && r.some((v) => s(v).toLowerCase() === "ore lavorate"));
-  if (hr < 0) throw new Error('nel foglio "Presenze" manca la riga delle intestazioni (Codice fiscale … Ore lavorate)');
+  if (hr < 0) throw new Error('Nel foglio «Presenze» non trovo i titoli delle colonne (Codice fiscale … Ore lavorate).');
   const h = ws.rows[hr].map((v) => s(v).toLowerCase().replace(/\s+/g, " "));
   const c = (...n: string[]) => h.findIndex((x) => n.includes(x));
   const k = { tipo: c("sic/std"), mans: c("man.", "mansione"), pct: c("pt/ft"), og: c("ore giorno"), data: c("data"), cf: c("codice fiscale"), nome: c("nome e cognome"), dec: c("ore decimale"), extra: c("ore extra"), riposo: c("check riposo"), stato: c("status"), tg: c("tipo giorno quota diurna") };
   const manca = (["data", "cf", "dec"] as const).filter((x) => k[x] < 0);
-  if (manca.length) throw new Error(`nel foglio "Presenze" mancano colonne (${manca.join(", ")})`);
+  if (manca.length) throw new Error(`Nel foglio «Presenze» mancano delle colonne (${manca.join(", ")}).`);
   // le quattro colonne orario si chiamano "ENTRATA 1, USCITA 1, ENTRATA 1, USCITA 1": valgono per posizione
   const orari = h.map((x, i) => (/^(entrata|uscita)/.test(x) ? i : -1)).filter((i) => i >= 0).slice(0, 4);
-  if (orari.length < 4) throw new Error('nel foglio "Presenze" mancano le colonne di entrata e uscita');
+  if (orari.length < 4) throw new Error('Nel foglio «Presenze» mancano le colonne di entrata e uscita.');
   const giust = h.map((x, i) => [i, COL_GIUST.find(([re]) => re.test(x))?.[1]] as const).filter((x): x is readonly [number, GiustificativoGls] => !!x[1] && x[0] > orari[3] && (k.extra < 0 || x[0] < k.extra));
   // il nome nel foglio è una formula: quando non si legge, vale quello dell'Anagrafica
   const anag = new Map<string, string>();
@@ -90,7 +90,7 @@ export function leggiGiornalieroGls(sheets: SheetGrid[], mese: string): Giornali
       checkRiposo: riposo.startsWith("#") ? "" : riposo,
     });
   }
-  if (!giorni.length) throw new Error(`nel foglio "Presenze" non ci sono righe di ${MESI_IT[Number(mese.slice(5)) - 1].toLowerCase()}`);
+  if (!giorni.length) throw new Error(`Nel foglio «Presenze» non c'è niente di ${MESI_IT[Number(mese.slice(5)) - 1].toLowerCase()}.`);
   return { mese, giorni, date: [...new Set(giorni.map((x) => x.data))].sort() };
 }
 
@@ -105,14 +105,14 @@ export const isZucchetti = (sheets: SheetGrid[]) => sheets.some((w) => rigaTesta
 
 export function leggiZucchetti(sheets: SheetGrid[]): Zucchetti {
   const ws = sheets.find((w) => rigaTestataZ(w) >= 0);
-  if (!ws) throw new Error("non è uno Zucchetti: manca il foglio con le colonne MATR e VERSO");
+  if (!ws) throw new Error("Non sembra uno Zucchetti: non trovo le colonne MATR e VERSO.");
   const hr = rigaTestataZ(ws), h = ws.rows[hr];
   const c = (n: string) => h.findIndex((v) => s(v).toUpperCase() === n);
   const k = { matr: c("MATR"), cf: c("CODICE FISCALE"), nome: c("COGNOME NOME"), pt: c("%PT"), verso: c("VERSO") };
-  if (k.cf < 0) throw new Error('nello Zucchetti manca la colonna "CODICE FISCALE"');
+  if (k.cf < 0) throw new Error('Nello Zucchetti manca la colonna «CODICE FISCALE».');
   const cols: { c: number; d: string }[] = [];
   h.forEach((v, i) => { const d = i > k.verso ? isoData(v) : null; if (d) cols.push({ c: i, d }); });
-  if (!cols.length) throw new Error("nello Zucchetti mancano le colonne dei giorni");
+  if (!cols.length) throw new Error("Nello Zucchetti mancano le colonne dei giorni.");
   const mese = cols[0].d.slice(0, 7);
   const per = new Map<string, PersonaZucchetti & { versi: Record<string, (number | null)[]> }>();
   for (let r = hr + 1; r < ws.rows.length; r++) {
@@ -143,11 +143,11 @@ export type VersoZucchetti = "E1" | "U1" | "E2" | "U2" | "TOTALE";
 export type MappaZucchetti = { foglio: string; righe: Record<string, Partial<Record<VersoZucchetti, number>>>; colonne: { d: string; c: number }[] };
 export function mappaZucchetti(sheets: SheetGrid[]): MappaZucchetti {
   const ws = sheets.find((w) => rigaTestataZ(w) >= 0);
-  if (!ws) throw new Error("non è uno Zucchetti: manca il foglio con le colonne MATR e VERSO");
+  if (!ws) throw new Error("Non sembra uno Zucchetti: non trovo le colonne MATR e VERSO.");
   const hr = rigaTestataZ(ws), h = ws.rows[hr];
   const c = (n: string) => h.findIndex((v) => s(v).toUpperCase() === n);
   const k = { cf: c("CODICE FISCALE"), verso: c("VERSO") };
-  if (k.cf < 0) throw new Error('nello Zucchetti manca la colonna "CODICE FISCALE"');
+  if (k.cf < 0) throw new Error('Nello Zucchetti manca la colonna «CODICE FISCALE».');
   const colonne: MappaZucchetti["colonne"] = [];
   h.forEach((v, i) => { const d = i > k.verso ? isoData(v) : null; if (d) colonne.push({ d, c: i }); });
   const righe: MappaZucchetti["righe"] = {};
@@ -171,9 +171,9 @@ export const isTimbrature = (sheets: SheetGrid[]) => !!foglioTv(sheets);
 /** Tutte le timbrature del mese, per codice fiscale (l'export contiene anche le station Amazon: si filtra dopo, per persona). */
 export function leggiTimbrature(sheets: SheetGrid[], mese: string): Timbrature {
   const tv = foglioTv(sheets);
-  if (!tv) throw new Error('foglio "Timbrature verticali" non trovato nell\'export delle timbrature');
+  if (!tv) throw new Error('Nel file delle timbrature non trovo il foglio «Timbrature verticali».');
   const th = tv.rows.slice(0, 15).findIndex((r) => r.some((v) => s(v).toLowerCase() === "codice") && r.some((v) => s(v).toLowerCase() === "v"));
-  if (th < 0) throw new Error('nel foglio "Timbrature verticali" manca la riga delle intestazioni (Codice, D, H, V)');
+  if (th < 0) throw new Error('Nel foglio «Timbrature verticali» non trovo i titoli delle colonne (Codice, D, H, V).');
   const h = tv.rows[th].map((v) => s(v).toLowerCase());
   const k = { nome: h.indexOf("nome"), cog: h.indexOf("cognome"), cf: h.indexOf("codice"), d: h.indexOf("d"), h: h.indexOf("h"), v: h.indexOf("v"), nota: h.indexOf("note") };
   const per = new Map<string, PersonaTimbrature>();
@@ -249,7 +249,7 @@ export const isLogGls = (sheets: SheetGrid[]) => sheets.some((w) => w.name.trim(
 export function leggiLogGls(sheets: SheetGrid[], mese: string): LogGls {
   const ws = foglioLog(sheets);
   const hr = ws ? rigaTestataLog(ws) : -1;
-  if (!ws || hr < 0) throw new Error('nel log giornaliero manca il foglio "LOG_GIORNALIERO" con le colonne DRIVER e DURATA GIRO');
+  if (!ws || hr < 0) throw new Error('Nel log giornaliero non trovo il foglio «LOG_GIORNALIERO» con le colonne DRIVER e DURATA GIRO.');
   const h = ws.rows[hr].map((v) => s(v).toUpperCase());
   const c = (n: string) => h.indexOf(n);
   const k = { data: c("DATA"), cod: c("COD"), driver: c("DRIVER"), giro: c("GIRO"), e1: c("ENTRATA 1"), u1: c("USCITA 1"), e2: c("ENTRATA 2"), u2: c("USCITA 2"), durata: c("DURATA GIRO"), ass: c("ASSENTE"), chiusa: c("AZ.CHIUSA"), note: c("NOTE") };
@@ -403,7 +403,7 @@ export function ultimoGiornoCompilatoGls(gio: GiornalieroGls, oggi: string): str
   return ultimo;
 }
 
-const n1 = (x: number) => (Math.round(x * 100) / 100).toLocaleString("it-IT", { maximumFractionDigits: 2 });
+const n1 = (x: number) => (Math.round(x * 100) / 100).toLocaleString("it-IT", { maximumFractionDigits: 2, useGrouping: "always" });
 const gg = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 const totGiust = (g: GiornoGls) => Object.values(g.giustificativi).reduce((a, x) => a + (x ?? 0), 0);
 

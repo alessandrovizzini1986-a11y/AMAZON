@@ -58,7 +58,7 @@ export default async function CorsiPage() {
             <p className="mt-1 text-sm text-ink-muted">{GIRO_SICURO.descrizione}</p>
             <p className="mt-1 text-sm text-ink-muted"><b>Per chi:</b> chi lavora in ufficio e nelle station. {nFermate} fermate, circa {GIRO_SICURO.fermate.reduce((s, f) => s + f.minuti, 0)} minuti, anche a pezzi.</p>
           </div>
-          <Link href="/corsi/sicurezza" className="btn-primary">{!letto ? "Apri la mappa" : fermateFatte === 0 ? "Parti" : fermateFatte < nFermate ? "Riparti" : "Apri la mappa"}</Link>
+          <Link href="/corsi/sicurezza" className="btn-primary">{!letto ? "Guarda le fermate" : fermateFatte === 0 ? "Comincia il giro" : fermateFatte < nFermate ? "Riprendi il giro" : "Rivedi le fermate"}</Link>
         </div>
         {letto && <>
           <div className="h-2 overflow-hidden rounded-full bg-surface-sunken" role="progressbar" aria-valuemin={0} aria-valuemax={nFermate} aria-valuenow={fermateFatte} aria-label="Fermate fatte">
@@ -101,7 +101,7 @@ export default async function CorsiPage() {
                 return (
                   <li key={l.slug} className="border-t border-line first:border-t-0">
                     {st === "chiusa"
-                      ? <div className="flex items-center gap-3 px-1 py-3" aria-disabled="true">{riga}{tutor && <Link href={`/corsi/${c.id}/${l.slug}?ripasso=1`} className="text-xs underline">apri in ripasso</Link>}</div>
+                      ? <div className="flex items-center gap-3 px-1 py-3" aria-disabled="true">{riga}{tutor && <Link href={`/corsi/${c.id}/${l.slug}?ripasso=1`} className="text-xs underline">leggila lo stesso</Link>}</div>
                       : <Link href={`/corsi/${c.id}/${l.slug}`} className="flex items-center gap-3 rounded-control px-1 py-3 hover:bg-surface">{riga}</Link>}
                   </li>
                 );
@@ -144,17 +144,17 @@ export default async function CorsiPage() {
       {tutor && (
         <details className="card group">
           <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-x-4 gap-y-1 p-4 md:px-6 [&::-webkit-details-marker]:hidden">
-            <h2 className="flex items-center gap-1 text-[19px] font-semibold">Avanzamento di tutti <Guida
+            <h2 className="flex items-center gap-1 text-[19px] font-semibold">A che punto sono gli altri <Guida
               cosa="Per ogni corso e ogni persona: quali lezioni ha superato, quali ha iniziato e quando ha lavorato l'ultima volta."
               da="Gli esercizi fatti nelle lezioni: il sito salva tentativi e lezioni superate di ogni persona."
               come="Casella verde con ✓ = lezione superata; gialla con … = iniziata ma non ancora superata; vuota = mai aperta. Il numero piccolo è quanti tentativi sono serviti. Superate = lezioni verdi sul totale del corso."
-              perche="Per chi fa da tutor: vedere chi è indietro senza chiederlo. Il percorso della stagista è in Training (tutor). È chiuso per non allungare la pagina: si apre al tocco."
+              perche="Per chi fa da tutor: vedere chi è indietro senza chiederlo. Il percorso di chi è in formazione è in Training (tutor)."
               fonte={{ href: "/training/admin", nome: "Training (tutor)" }}
             /></h2>
             <span className="whitespace-nowrap text-xs font-semibold text-brand">{tutti.length} persone · {CORSI.length} corsi · <span className="group-open:hidden">Apri</span><span className="hidden group-open:inline">Chiudi</span> <span aria-hidden className="inline-block transition-transform group-open:rotate-180">▾</span></span>
           </summary>
           <div className="overflow-x-auto border-t border-line p-4 md:p-6">
-          <p className="mb-3 text-sm text-ink-muted">Lo vede solo chi fa da tutor. Il numero piccolo è quanti tentativi sono serviti.{user.superAdmin ? " Nella colonna Accesso puoi tenere chiuso un corso a una persona finché non è il momento." : ""}</p>
+          <p className="mb-3 text-sm text-ink-muted">Il numero piccolo è quanti tentativi sono serviti.{user.superAdmin ? " Nella colonna Accesso puoi tenere chiuso un corso a una persona finché non è il momento." : ""}</p>
           <p className="mb-3 text-sm">Il giro sicuro ha la sua tabella: <Link href="/corsi/sicurezza#chi-ha-fatto-il-giro" className="font-semibold text-brand underline">Il giro sicuro: chi l&apos;ha fatto</Link>.</p>
           {CORSI.map((c) => (
             <table key={c.id} className="table-base text-sm">

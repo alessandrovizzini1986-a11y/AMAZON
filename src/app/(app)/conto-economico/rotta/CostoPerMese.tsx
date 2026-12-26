@@ -12,8 +12,8 @@ export type PeriodoBarra = {
   voci: VoceBarra[]; totale: number | null; /** quando le voci sommate non danno il totale (una voce c'è solo in alcuni mesi) */ nota?: string;
 };
 
-const eur = (x: number) => `${x.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
-const pct = (x: number, tot: number) => (tot > 0 ? `${((x / tot) * 100).toLocaleString("it-IT", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%` : "");
+const eur = (x: number) => `${x.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: "always" })} €`;
+const pct = (x: number, tot: number) => (tot > 0 ? `${((x / tot) * 100).toLocaleString("it-IT", { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: "always" })}%` : "");
 
 /**
  * «Di cosa è fatto il costo di una rotta», per la media e per ogni mese (titolare 21/12/2026: «voglio un grafico così ogni
@@ -24,7 +24,7 @@ export function CostoPerMese({ periodi, fornitori, cosa = "una rotta", per = "ro
   const [scelto, setScelto] = useState(periodi[0]?.chiave ?? "");
   const [aperta, setAperta] = useState<string | null>(null);
   const p = periodi.find((x) => x.chiave === scelto) ?? periodi[0];
-  if (!p) return <p className="text-sm text-ink-muted">Non ci sono ancora dati da disegnare.</p>;
+  if (!p) return <p className="text-sm text-ink-muted">Non c&apos;è ancora un mese con tutti i dati.</p>;
   const voci = p.voci.filter((v) => v.valore !== null && v.valore > 0) as (VoceBarra & { valore: number })[];
   const somma = voci.reduce((t, v) => t + v.valore, 0), tot = p.totale ?? somma;
   return (
@@ -33,12 +33,12 @@ export function CostoPerMese({ periodi, fornitori, cosa = "una rotta", per = "ro
         {periodi.map((x) => {
           const on = x.chiave === p.chiave;
           return <button key={x.chiave} type="button" role="tab" aria-selected={on} title={x.buono ? x.titolo : `${x.titolo}: fuori dalla media`} onClick={() => { setScelto(x.chiave); setAperta(null); }}
-            className={`inline-flex h-9 shrink-0 items-center rounded-full border px-3 text-[13px] font-semibold ${on ? "border-brand bg-brand text-white" : x.buono ? "border-[#d5dbe3] bg-surface-raised text-ink hover:border-brand hover:text-brand" : "border-dashed border-[#d5dbe3] bg-surface text-ink-muted"}`}>{x.pillola}</button>;
+            className={`inline-flex h-9 shrink-0 items-center rounded-full border px-3 text-[13px] font-semibold ${on ? "border-brand bg-brand-light text-brand" : x.buono ? "border-[#d5dbe3] bg-surface-raised text-ink hover:border-brand hover:text-brand" : "border-dashed border-[#d5dbe3] bg-surface text-ink-muted"}`}>{x.pillola}</button>;
         })}
       </div>
       <p className="mb-2 text-sm"><b>{p.titolo}</b><span className="text-ink-muted"> · {p.sotto}</span></p>
       {!p.buono || !voci.length ? (
-        <p className="rounded-control bg-warn-soft px-3 py-2 text-sm text-warn">Di questo mese il costo di {cosa} non si può dire. {p.perche ? `${p.perche} ` : ""}Il dato manca: non è zero.</p>
+        <p className="rounded-control bg-warn-soft px-3 py-2 text-sm text-warn">Di questo mese il costo di {cosa} non si può dire. {p.perche}</p>
       ) : (
         <figure className="m-0">
           <div className="flex h-9 w-full gap-[2px] overflow-hidden rounded-[5px]" role="img" aria-label={`Costo di ${cosa}, ${p.titolo}: ${voci.map((v) => `${v.nome} ${eur(v.valore)}`).join(", ")}`}>
@@ -53,13 +53,13 @@ export function CostoPerMese({ periodi, fornitori, cosa = "una rotta", per = "ro
                   {v.dentro ? <button type="button" aria-expanded={aperta === v.chiave} onClick={() => setAperta(aperta === v.chiave ? null : v.chiave)} className="flex w-full items-center justify-between gap-3 py-1.5 text-left hover:text-brand">{riga}</button> : <div className="flex items-center justify-between gap-3 py-1.5">{riga}</div>}
                   {v.dentro && aperta === v.chiave && (
                     <div className="mb-2 ml-[18px] rounded-control bg-surface px-3 py-2">
-                      {dentro.length === 0 ? <p className="text-xs text-ink-muted">Di questo mese il dettaglio non c&apos;è: la contabilità del mese non è ancora caricata e la voce è una stima (la media degli ultimi mesi che ce l&apos;hanno).</p> : (
+                      {dentro.length === 0 ? <p className="text-xs text-ink-muted">Il dettaglio di questo mese non c&apos;è: manca la contabilità e la voce è una stima (la media degli ultimi mesi che ce l&apos;hanno).</p> : (
                         <ul className="flex flex-col text-[13px]">
-                          {dentro.map((d) => <li key={d.nome} className="flex items-center justify-between gap-3 py-0.5"><span className="min-w-0 text-ink"><span className="block truncate">{d.nome}</span>{d.euro !== undefined && <span className="block text-[11px] text-ink-muted">{Math.round(d.euro).toLocaleString("it-IT", { useGrouping: "always" } as Intl.NumberFormatOptions)} € {p.chiave === "media" ? "nei mesi della media" : "nel mese"}</span>}</span><span className="shrink-0 tabular-nums"><b className="font-semibold">{eur(d.valore)}</b> <span className="text-xs text-ink-muted">{pct(d.valore, tot)}</span></span></li>)}
+                          {dentro.map((d) => <li key={d.nome} className="flex items-center justify-between gap-3 py-0.5"><span className="min-w-0 text-ink"><span className="block truncate">{d.nome}</span>{d.euro !== undefined && <span className="block text-xs text-ink-muted">{Math.round(d.euro).toLocaleString("it-IT", { useGrouping: "always" } as Intl.NumberFormatOptions)} € {p.chiave === "media" ? "nei mesi della media" : "nel mese"}</span>}</span><span className="shrink-0 tabular-nums"><b className="font-semibold">{eur(d.valore)}</b> <span className="text-xs text-ink-muted">{pct(d.valore, tot)}</span></span></li>)}
                           {Math.abs(altro) >= 0.05 && <li className="flex items-center justify-between gap-3 py-0.5 text-ink-muted"><span>Senza dettaglio (mesi stimati, arrotondamenti)</span><span className="tabular-nums">{eur(altro)}</span></li>}
                         </ul>
                       )}
-                      <p className="mt-1 text-xs text-ink-muted">{dentro.length > 0 && `A destra gli euro per ${per} e il peso sul costo di ${cosa}; sotto ogni nome gli euro spesi.`}{fornitori && <> <Link className="underline" href={fornitori}>Vedi i fornitori uno per uno</Link>.</>}</p>
+                      <p className="mt-1 text-xs text-ink-muted">{dentro.length > 0 && `A destra gli euro per ${per}; sotto ogni nome gli euro spesi.`}{fornitori && <> <Link className="underline" href={fornitori}>Vedi i fornitori uno per uno →</Link></>}</p>
                     </div>
                   )}
                 </li>

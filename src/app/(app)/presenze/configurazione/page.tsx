@@ -13,6 +13,7 @@ import {
   eliminaDispatcher, eliminaGiustificativo, salvaReferenti,
 } from "./actions";
 import { DecidiSigla } from "./DecidiSigla";
+import { TogliRiga } from "./TogliRiga";
 import { IMPOSTAZIONI_PRESENZE } from "@/components/navModel";
 import { sintesiConfigurazione } from "./sintesi";
 
@@ -54,43 +55,43 @@ export default async function ConfigurazionePresenzePage() {
       <PageHeader
         pagina="/presenze/configurazione"
         title={IMPOSTAZIONI_PRESENZE}
-        subtitle="Referenti da salutare nei messaggi Teams, dispatcher esclusi dagli alert e codici della riga RIPOSO che giustificano il giorno. Le modifiche valgono dal prossimo controllo."
+        subtitle="A chi scrivere, chi non va controllato, quali sigle giustificano la giornata."
       />
 
-      <section className="card -mt-3 p-4 md:p-5" aria-label="La configurazione in sintesi">
-        <h2 className="mb-2.5 text-[17px] font-semibold leading-snug md:text-[19px]">La configurazione in sintesi<Guida
-          cosa="Quattro numeri su quello che i controlli delle presenze usano oggi: referenti, dispatcher, addetti ai mezzi e giustificativi. Ognuno apre la sua sezione qui sotto, dove si modifica."
-          da="Gli elenchi tenuti in questa pagina dagli amministratori."
-          come="Referenti = station con un nome scritto, sulle 7 station. Dispatcher e addetti ai mezzi = persone attive dell'elenco. Giustificativi = codici attivi. Quelli disattivati restano in elenco ma i controlli non li usano."
-          perche="Per vedere in una schermata se la configurazione è completa, prima di aprire gli elenchi." /></h2>
+      <section className="card p-4 md:p-5" aria-label="Cosa usano i controlli oggi">
+        <h2 className="mb-2.5 text-[17px] font-semibold leading-snug md:text-[19px]">Cosa usano i controlli oggi<Guida
+          cosa="Quanti nomi e quante sigle usano i controlli. Tocca un numero per cambiarli."
+          da="Gli elenchi di questa pagina."
+          come="Conto solo chi è attivo. Le modifiche valgono dal prossimo controllo."
+          perche="Per vedere subito se manca qualcosa." /></h2>
         <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
           <Numero href="#referenti" porta="Apri i referenti" etichetta="Station con un referente" valore={String(s.conReferente)} unita={`su ${STATIONS.length}`}
             sotto={s.senzaReferente.length ? <>senza nome: <b className="font-semibold text-ink">{s.senzaReferente.join(", ")}</b></> : "tutte hanno un nome"} />
           <Numero href="#dispatcher" porta="Apri l'elenco" etichetta="Dispatcher attivi" valore={String(s.dispatcherAttivi)}
-            sotto={<>esclusi da ogni alert{spenti(s.dispatcherSpenti, "disattivato", "disattivati")}</>} />
+            sotto={<>non li controlliamo{spenti(s.dispatcherSpenti, "disattivato", "disattivati")}</>} />
           <Numero href="#dispatcher" porta="Apri l'elenco" etichetta="Addetti ai mezzi attivi" valore={String(s.mezziAttivi)}
             sotto={<>non si chiede «cosa ha fatto?»{spenti(s.mezziSpenti, "disattivato", "disattivati")}</>} />
-          <Numero href="#giustificativi" porta="Apri i codici" etichetta="Giustificativi attivi" valore={String(s.giustificativiAttivi)}
-            sotto={<>codici della riga RIPOSO{spenti(s.giustificativiSpenti, "disattivato", "disattivati")}</>} />
+          <Numero href="#giustificativi" porta="Apri le sigle" etichetta="Sigle che giustificano" valore={String(s.giustificativiAttivi)}
+            sotto={<>nella riga RIPOSO{spenti(s.giustificativiSpenti, "disattivata", "disattivate")}</>} />
         </div>
       </section>
 
-      <Esplodi id="referenti" titolo="Referenti Ops per station"
+      <Esplodi id="referenti" titolo="A chi scrivere, station per station"
         riassunto={s.senzaReferente.length ? <>{s.conReferente} station su {STATIONS.length} hanno un nome · mancano <b>{s.senzaReferente.join(", ")}</b></> : `Tutte le ${STATIONS.length} station hanno un nome.`}>
-        <p className="mb-3 text-sm text-ink-muted">Il messaggio inizia con &quot;Ciao &lt;nome&gt;&quot;; se il campo è vuoto, solo &quot;Ciao&quot;.<Guida cosa="Per ogni station, il nome della persona da salutare nei messaggi Teams." da="I nomi scritti in questa pagina dagli amministratori." perche="Così i messaggi dei controlli escono già con il saluto giusto." /></p>
+        <p className="mb-3 text-sm text-ink-muted">Il messaggio comincia con «Ciao» e questo nome. Se è vuoto, solo «Ciao».</p>
         <form action={salvaReferenti} className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {STATIONS.map((st) => (
             <label key={st} className="flex min-w-0 flex-col gap-1 text-xs font-semibold text-ink-muted">{st}
-              <input className="input h-10" name={st} defaultValue={ref[st] ?? ""} placeholder="es. Marco" maxLength={80} />
+              <input className="input h-10" name={st} defaultValue={ref[st] ?? ""} placeholder="il nome" maxLength={80} />
             </label>
           ))}
-          <div className="flex items-end gap-2"><button className="btn-primary h-10">Salva referenti</button> <Aiuto k="presenze.config.referenti" /></div>
+          <div className="flex items-end gap-2"><button className="btn-primary h-10">Salva i nomi</button> <Aiuto k="presenze.config.referenti" /></div>
         </form>
       </Esplodi>
 
       <Esplodi id="dispatcher" titolo="Dispatcher e addetti ai mezzi"
-        riassunto={dispatcher.length ? <>{s.dispatcherAttivi} dispatcher e {quanti(s.mezziAttivi, "addetto", "addetti")} ai mezzi, attivi{spenti(s.dispatcherSpenti + s.mezziSpenti, "disattivato", "disattivati")} · {quanti(dispatcher.length, "persona", "persone")} in elenco</> : "Elenco vuoto: nessuno è escluso dagli alert."}>
-        <p className="mb-3 text-sm text-ink-muted"><b>Dispatcher</b>: esclusi da ogni alert del controllo con Amazon (nessuna trasferta dovuta). <b>Addetto ai mezzi</b>: sposta i furgoni, quindi Amazon non lo vede in rotta per mestiere: non si chiede più «cosa ha fatto?» (+1 e H), gli altri controlli restano. Riconosciuti per nome e cognome, in qualsiasi ordine e senza accenti, in tutte le station (la station qui è solo un promemoria).<Guida cosa="Le persone che non guidano in rotta: dispatcher e addetti ai mezzi. Nei numeri contano solo quelle attive." da="L'elenco tenuto in questa pagina dagli amministratori." come="I controlli le riconoscono per nome e cognome, in qualsiasi ordine e senza accenti, in tutte le station." perche="Senza questo elenco i controlli con Amazon le segnalerebbero ogni volta per niente." /></p>
+        riassunto={dispatcher.length ? <>{s.dispatcherAttivi} dispatcher e {quanti(s.mezziAttivi, "addetto", "addetti")} ai mezzi, attivi{spenti(s.dispatcherSpenti + s.mezziSpenti, "disattivato", "disattivati")} · {quanti(dispatcher.length, "persona", "persone")} in elenco</> : "Elenco vuoto: controlliamo tutti."}>
+        <p className="mb-3 text-sm text-ink-muted"><b>Dispatcher</b>: non lo confrontiamo con Amazon. <b>Addetto ai mezzi</b>: sposta i furgoni, quindi non si chiede «cosa ha fatto?» quando non è in rotta; gli altri controlli restano.<Guida cosa="Le persone che non guidano in rotta." da="L'elenco di questa pagina." come="Il sito le riconosce per nome e cognome, in tutte le station: la station qui è solo un promemoria." perche="Senza questo elenco comparirebbero ogni volta tra gli errori, per niente." /></p>
         <form action={aggiungiDispatcher} className="mb-4 flex flex-wrap items-end gap-3">
           <input className="input h-10 w-full sm:w-48" name="cognome" placeholder="Cognome *" required minLength={2} aria-label="Cognome" />
           <input className="input h-10 w-full sm:w-48" name="nome" placeholder="Nome *" required minLength={2} aria-label="Nome" />
@@ -108,11 +109,11 @@ export default async function ConfigurazionePresenzePage() {
           <div className="overflow-x-auto">
             <table className="table-base text-sm">
               <thead><tr>
-                <ThSpiegato cosa="Il cognome, come è scritto nel tracking." come="I controlli non guardano maiuscole, accenti e ordine tra nome e cognome.">Cognome</ThSpiegato>
+                <ThSpiegato cosa="Il cognome, come è scritto nel tracking." come="Maiuscole, accenti e ordine tra nome e cognome non contano.">Cognome</ThSpiegato>
                 <ThSpiegato cosa="Il nome, come è scritto nel tracking.">Nome</ThSpiegato>
-                <ThSpiegato cosa="Dispatcher = escluso da ogni alert del controllo con Amazon. Addetto ai mezzi = non si chiede «cosa ha fatto?» quando Amazon non lo vede in rotta; gli altri controlli restano.">Ruolo</ThSpiegato>
+                <ThSpiegato cosa="Dispatcher = non lo confrontiamo con Amazon. Addetto ai mezzi = non si chiede «cosa ha fatto?» quando non è in rotta.">Ruolo</ThSpiegato>
                 <ThSpiegato cosa="La station dove lavora di solito. È solo un promemoria: la persona è riconosciuta in tutte le station.">Station</ThSpiegato>
-                <ThSpiegato cosa="Attivo = i controlli lo usano. Disattivato = resta in elenco ma i controlli lo trattano come tutti gli altri.">Stato</ThSpiegato>
+                <ThSpiegato cosa="Disattivato = resta in elenco, ma lo controlliamo come tutti gli altri.">Stato</ThSpiegato>
                 <th><span className="sr-only">Azioni</span></th>
               </tr></thead>
               <tbody>
@@ -123,7 +124,7 @@ export default async function ConfigurazionePresenzePage() {
                     <td>
                       <div className="flex gap-2">
                         <form action={attivaDispatcher.bind(null, d.id)}><button className="btn-secondary px-2 py-1 text-xs">{d.attivo ? "Disattiva" : "Riattiva"}</button></form>
-                        <form action={eliminaDispatcher.bind(null, d.id)}><button className="btn-secondary px-2 py-1 text-xs text-danger">Elimina</button></form>
+                        <TogliRiga action={eliminaDispatcher.bind(null, d.id)} />
                       </div>
                     </td>
                   </tr>
@@ -146,15 +147,15 @@ export default async function ConfigurazionePresenzePage() {
 
       <section id="sigle" className={`card scroll-mt-24 p-4 md:p-5 ${daApprovare.length ? "border-warn" : ""}`} aria-label="Sigle nuove da approvare">
         <h2 className="text-[17px] font-semibold leading-snug md:text-[19px]">Sigle nuove trovate nei tracking{daApprovare.length ? ` (${daApprovare.length} da approvare)` : ""}<Guida
-          cosa="Le sigle della riga RIPOSO che il sito non conosceva, con quello che ne ha detto chi stava facendo la verifica (l'ufficio o un operations)."
-          da="Presenze Amazon → Verifica tracking: quando il controllo trova una sigla sconosciuta in un giorno dove potrebbe spiegare un errore, chiede cosa vuol dire."
-          come="Finché non decidi il sito non la usa e la riga resta tra gli errori. «Giustifica» = la giornata non va più tra gli errori. «La conosco, ma non giustifica» = non la chiede più, l'errore resta. «Non va usata» = resta sconosciuta e chi l'ha proposta riceve il motivo."
-          perche="Una sigla nuova la decide il titolare: così nessuno può far sparire un errore scrivendo una parola a caso nel tracking." /></h2>
+          cosa="Le sigle della riga RIPOSO che il sito non conosceva, con quello che ne ha detto chi faceva la verifica."
+          da="Verifica tracking: quando una sigla sconosciuta potrebbe spiegare un errore, chiede cosa vuol dire."
+          come="Finché il titolare non decide, il sito non la usa e la riga resta tra gli errori."
+          perche="Così nessuno può far sparire un errore scrivendo una parola a caso nel tracking." /></h2>
         {daApprovare.length === 0 ? <p className="mt-1 text-sm text-ink-muted">Nessuna sigla aspetta una decisione.</p> : (
           <ul className="mt-2 flex flex-col gap-3">
             {daApprovare.map((x) => (
               <li key={x.sigla} className="rounded-control border border-line p-3">
-                <p className="text-sm"><span className="font-mono text-base font-bold">{x.sigla}</span> · {x.propostaDa} dice: «{x.significato}». {x.giustifica ? "Secondo lui chi ce l'ha ha lavorato quel giorno, ma non in rotta." : "Secondo lui non spiega una giornata senza rotta."}</p>
+                <p className="text-sm"><span className="font-mono text-base font-bold">{x.sigla}</span> · {x.propostaDa} dice: «{x.significato}». {x.giustifica ? "Chi ce l'ha ha lavorato, ma non in rotta." : "Non spiega una giornata senza rotta."}</p>
                 {esempi(x.esempi) && <p className="text-[13px] text-ink-muted">Trovata in: {esempi(x.esempi)}.</p>}
                 {user.superAdmin ? <DecidiSigla sigla={x.sigla} significato={x.significato} /> : <p className="mt-1 text-[13px] text-ink-muted">La decide il titolare.</p>}
               </li>
@@ -166,7 +167,7 @@ export default async function ConfigurazionePresenzePage() {
             {nonGiustificano.length > 0 && <>Conosciute, ma non giustificano: {nonGiustificano.map((g) => (
               <span key={g.codice} className="mr-2 inline-flex items-center gap-1"><b className="font-semibold text-ink">{g.codice}</b>{g.descrizione ? ` (${g.descrizione})` : ""}
                 {/* toglierla la fa tornare sconosciuta: alla prossima verifica viene chiesta di nuovo */}
-                <form action={eliminaGiustificativo.bind(null, g.codice)} className="inline"><button className="text-[12px] font-semibold text-danger underline" title="Toglila: torna sconosciuta e verrà chiesta di nuovo">togli</button></form>
+                <form action={eliminaGiustificativo.bind(null, g.codice)} className="inline"><button className="text-xs font-semibold text-danger underline" title="Toglila: torna sconosciuta e verrà chiesta di nuovo">togli</button></form>
               </span>
             ))}</>}
             {rifiutate.length > 0 && <>Non vanno usate: <b className="font-semibold text-ink">{rifiutate.map((g) => `${g.sigla}${g.nota ? ` (${g.nota})` : ""}`).join(", ")}</b>.</>}
@@ -174,32 +175,32 @@ export default async function ConfigurazionePresenzePage() {
         )}
       </section>
 
-      <Esplodi id="giustificativi" titolo="Giustificativi della riga RIPOSO"
-        riassunto={giustificativi.length ? <>{quanti(s.giustificativiAttivi, "codice attivo", "codici attivi")}{spenti(s.giustificativiSpenti, "disattivato", "disattivati")}</> : "Nessun codice: nessun giorno è giustificato dalla riga RIPOSO."}>
-        <p className="mb-3 text-sm text-ink-muted">Se nella riga RIPOSO (o in un commento della cella) c&apos;è uno di questi codici, il giorno non va in alert. Più sigle nella stessa cella, per esempio «P+VM», si leggono una per una: ne basta una di queste. Non sono giustificativi: {NON_GIUSTIFICATIVI.join(", ")}.<Guida cosa="I codici che, scritti nella riga RIPOSO del tracking, giustificano il giorno. Nei numeri contano solo quelli attivi." da="L'elenco tenuto in questa pagina dagli amministratori." come="Se nella riga RIPOSO o in un commento della cella c'è uno di questi codici, il giorno non va in alert." perche="Per non chiedere agli Ops conto di giorni che hanno già una spiegazione." /></p>
+      <Esplodi id="giustificativi" titolo="Sigle che giustificano la giornata"
+        riassunto={giustificativi.length ? <>{quanti(s.giustificativiAttivi, "sigla attiva", "sigle attive")}{spenti(s.giustificativiSpenti, "disattivata", "disattivate")}</> : "Nessuna sigla: la riga RIPOSO non giustifica nessun giorno."}>
+        <p className="mb-3 text-sm text-ink-muted">Se nella riga RIPOSO del tracking, o in un commento della cella, c&apos;è una di queste sigle, il giorno non è un errore. Con più sigle insieme («P+VM») ne basta una. Non giustificano mai: {NON_GIUSTIFICATIVI.join(", ")}.<Guida cosa="Le sigle che spiegano una giornata senza rotta." da="L'elenco di questa pagina." perche="Per non chiedere alle station conto di giorni che hanno già una spiegazione." /></p>
         <form action={aggiungiGiustificativo} className="mb-4 flex flex-wrap items-end gap-3">
-          <input className="input h-10 w-full uppercase sm:w-40" name="codice" placeholder="Codice *" required pattern="[A-Za-z0-9]{1,20}" title="Solo lettere e numeri, senza spazi" aria-label="Codice" />
-          <input className="input h-10 w-full sm:w-72" name="descrizione" placeholder="Descrizione" maxLength={100} aria-label="Descrizione" />
+          <input className="input h-10 w-full uppercase sm:w-40" name="codice" placeholder="Sigla *" required pattern="[A-Za-z0-9]{1,20}" title="Solo lettere e numeri, senza spazi" aria-label="Sigla" />
+          <input className="input h-10 w-full sm:w-72" name="descrizione" placeholder="Cosa vuol dire" maxLength={100} aria-label="Cosa vuol dire" />
           <span className="flex items-center gap-2"><button className="btn-primary h-10">Aggiungi</button> <Aiuto k="presenze.config.lista" /></span>
         </form>
-        {giustificativi.length === 0 ? <p className="text-sm text-ink-muted">Nessun codice in elenco.</p> : (
+        {giustificativi.length === 0 ? <p className="text-sm text-ink-muted">Nessuna sigla in elenco.</p> : (
           <TabellaCorta righe={giustificativi.length}><div className="overflow-x-auto">
             <table className="table-base text-sm" data-tabella-intera>
               <thead><tr>
-                <ThSpiegato cosa="Il codice da scrivere nella riga RIPOSO del tracking, o in un commento della cella." come="Solo lettere e numeri, senza spazi; maiuscole e minuscole sono uguali.">Codice</ThSpiegato>
-                <ThSpiegato cosa="Cosa vuol dire il codice, in parole.">Descrizione</ThSpiegato>
-                <ThSpiegato cosa="Attivo = giustifica il giorno. Disattivato = resta in elenco ma il giorno va in alert lo stesso.">Stato</ThSpiegato>
+                <ThSpiegato cosa="La sigla da scrivere nella riga RIPOSO del tracking." come="Solo lettere e numeri, senza spazi.">Sigla</ThSpiegato>
+                <th>Cosa vuol dire</th>
+                <ThSpiegato cosa="Disattivata = resta in elenco, ma non giustifica più il giorno.">Stato</ThSpiegato>
                 <th><span className="sr-only">Azioni</span></th>
               </tr></thead>
               <tbody>
                 {giustificativi.map((g) => (
                   <tr key={g.codice}>
                     <td className="font-mono font-semibold">{g.codice}</td><td>{g.descrizione}</td>
-                    <td><StatusBadge tone={g.attivo ? "ok" : "neutral"}>{g.attivo ? "attivo" : "disattivato"}</StatusBadge></td>
+                    <td><StatusBadge tone={g.attivo ? "ok" : "neutral"}>{g.attivo ? "attiva" : "disattivata"}</StatusBadge></td>
                     <td>
                       <div className="flex gap-2">
                         <form action={attivaGiustificativo.bind(null, g.codice)}><button className="btn-secondary px-2 py-1 text-xs">{g.attivo ? "Disattiva" : "Riattiva"}</button></form>
-                        <form action={eliminaGiustificativo.bind(null, g.codice)}><button className="btn-secondary px-2 py-1 text-xs text-danger">Elimina</button></form>
+                        <TogliRiga action={eliminaGiustificativo.bind(null, g.codice)} />
                       </div>
                     </td>
                   </tr>
@@ -208,8 +209,8 @@ export default async function ConfigurazionePresenzePage() {
               <tfoot>
                 <tr className="font-semibold">
                   <td>Totale</td>
-                  <td>{quanti(giustificativi.length, "codice", "codici")}</td>
-                  <td>{quanti(s.giustificativiAttivi, "attivo", "attivi")}{spenti(s.giustificativiSpenti, "disattivato", "disattivati")}</td>
+                  <td>{quanti(giustificativi.length, "sigla", "sigle")}</td>
+                  <td>{quanti(s.giustificativiAttivi, "attiva", "attive")}{spenti(s.giustificativiSpenti, "disattivata", "disattivate")}</td>
                   <td></td>
                 </tr>
               </tfoot>

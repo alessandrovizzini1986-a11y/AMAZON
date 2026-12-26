@@ -7,7 +7,7 @@ import { ricavoMese, ricaviPerDsMese, type RicaviMese } from "@/lib/fatture/rica
 import { Esplodi } from "@/components/Esplodi";
 import { CLIENTE, SENZA_FORNITORE, dettaglioFornitore, elencoFornitori, ricaviGlsMese } from "@/lib/consuntivo/fornitori";
 
-const eur = (v: number) => (Math.round(v) || 0).toLocaleString("it-IT");
+const eur = (v: number) => (Math.round(v) || 0).toLocaleString("it-IT", { useGrouping: "always" });
 const NOMI_MESI = ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"];
 const etMese = (m: string) => `${NOMI_MESI[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}`;
 const nome = (f: string) => f || SENZA_FORNITORE;
@@ -40,14 +40,14 @@ export async function Fornitori({ cerca, fornitore, cdc, mese, aperta = false, p
   const copre = anni.map((a) => `${a} fino a ${NOMI_MESI[(mesiPerAnno[a] ?? 1) - 1]}`).join(", ") || "nessun mese";
 
   return (
-    <Esplodi id="fornitori" aperto={aperta || !!cerca || fornitore != null} titolo="Costi per fornitore (consuntivo contabile)"
-      riassunto={righe.length ? <>{cerca ? <>«{cerca}»: </> : null}{nFornitori === 1 ? "1 fornitore" : `${nFornitori.toLocaleString("it-IT")} fornitori`} · consuntivo {copre}</> : cerca ? `Nessun fornitore con «${cerca}» nel nome.` : "Nessun fornitore nel consuntivo."}>
+    <Esplodi id="fornitori" aperto={aperta || !!cerca || fornitore != null} titolo="Quanto spendiamo con ogni fornitore"
+      riassunto={righe.length ? <>{cerca ? <>«{cerca}»: </> : null}{nFornitori === 1 ? "1 fornitore" : `${nFornitori.toLocaleString("it-IT", { useGrouping: "always" })} fornitori`} · {copre}</> : cerca ? `Nessun fornitore con «${cerca}» nel nome.` : "Mancano i dati della contabilità."}>
       <h3 className="mb-1 font-semibold">Fornitori, anno per anno<Guida
-        cosa="Tutti i fornitori del consuntivo contabile, con quanto sono costati in ogni anno, per Amazon e per GLS. Aprendo un fornitore si vede mese per mese e station per station."
-        da={"Il consuntivo contabile (file \"Outsourcing SOLITO\" / \"FO PER VALERIO\") che carichi in Amazon → Fatturato, fatture e rimborsi → Rimborsi → «Carica consuntivo contabile»."}
-        come={"Costo = accantonato + effettivo delle righe del fornitore, come nel Cruscotto e nel Conto economico. Sotto ogni importo, in piccolo, il peso sul fatturato dello stesso cliente e degli stessi mesi: Amazon = imponibile delle fatture (come i ricavi del Conto economico; DLZ3 con DLZ2, DVN5 e DVN6 con DVN1), GLS = ricavi del consuntivo. Se un mese non è ancora fatturato fino alla fine, la percentuale non c'è. Le righe senza fornitore sono il costo del lavoro dei dipendenti."}
+        cosa="Tutti i fornitori della contabilità, con quanto sono costati in ogni anno, per Amazon e per GLS. Aprendo un fornitore si vede mese per mese e station per station."
+        da={"I dati della contabilità (file \"Outsourcing SOLITO\" o \"FO\"), che si caricano dalla pagina dei Rimborsi."}
+        come={"Costo = accantonato + effettivo delle righe del fornitore, come in «Quanto ci resta». Sotto ogni importo, in piccolo, il peso sul fatturato dello stesso cliente e degli stessi mesi: Amazon dalle fatture (DLZ3 con DLZ2, DVN5 e DVN6 con DVN1), GLS dalla contabilità. Se un mese non è ancora tutto in fattura, la percentuale non c'è. Le righe senza fornitore sono il costo del lavoro dei dipendenti."}
         perche="Per sapere dove sta un fornitore (per esempio i bagni chimici), quanto costa e su quali station, senza aprire il file della contabilità." /></h3>
-      <p className="mb-3 text-sm text-ink-muted">Il consuntivo copre {copre}. In piccolo sotto ogni importo: % del fatturato dello stesso cliente negli stessi mesi.{puoCaricare && <> Manca un mese? <Link className="underline" href="/fatture-amazon/rimborsi/consuntivo">Carica il consuntivo contabile (file FO)</Link>.</>}</p>
+      <p className="mb-3 text-sm text-ink-muted">Dalla contabilità, {copre}. In piccolo il peso sul fatturato dello stesso cliente.{puoCaricare && <> Manca un mese? <Link className="underline" href="/fatture-amazon/rimborsi/consuntivo">Carica i dati della contabilità (file FO)</Link>.</>}</p>
       <form action="#fornitori" className="mb-3 flex flex-wrap items-center gap-2">
         {mese && <input type="hidden" name="mese" value={mese} />}
         <input className="input w-64" type="search" name="cerca" defaultValue={cerca} placeholder="Cerca un fornitore, es. Sebach" aria-label="Cerca un fornitore" />
@@ -65,13 +65,13 @@ export async function Fornitori({ cerca, fornitore, cdc, mese, aperta = false, p
         </div>
       )}
 
-      {righe.length === 0 ? <p className="text-sm text-ink-muted">Nessun fornitore {cerca ? `con «${cerca}» nel nome` : "nel consuntivo"}.</p> : (
+      {righe.length === 0 ? <p className="text-sm text-ink-muted">{cerca ? `Nessun fornitore con «${cerca}» nel nome: prova con una parola sola.` : "Mancano i dati della contabilità: da lì vengono i fornitori."}</p> : (
         <div className="overflow-x-auto"><table className="table-base text-sm">
           <thead><tr>
-            <ThSpiegato cosa="La ragione sociale come scritta nel consuntivo. Cliccala per il dettaglio mese per mese e per station." da="Consuntivo contabile, colonna fornitore.">Fornitore</ThSpiegato>
-            <ThSpiegato cosa="Per chi è il costo: Amazon (CDC 5569) o GLS (CDC 5565)." da="Consuntivo contabile, centro di costo.">Cliente</ThSpiegato>
-            <ThSpiegato cosa="Le tipologie di costo con cui il fornitore compare." da="Consuntivo contabile, colonna Tipologia Costo.">Tipologia</ThSpiegato>
-            {anni.map((a) => <ThSpiegato key={a} className="text-right" cosa={`Il costo del fornitore nel ${a}, mesi caricati (fino a ${NOMI_MESI[(mesiPerAnno[a] ?? 1) - 1]}).`} come="Accantonato + effettivo. In piccolo: % del fatturato dello stesso cliente negli stessi mesi." da="Consuntivo contabile; fatturato dalle fatture Amazon o dai ricavi GLS del consuntivo.">{a}</ThSpiegato>)}
+            <ThSpiegato cosa="Il nome come lo scrive la contabilità. Toccalo per il dettaglio mese per mese e per station." da="Contabilità, colonna fornitore.">Fornitore</ThSpiegato>
+            <ThSpiegato cosa="Per chi è il costo: Amazon o GLS." da="Contabilità, centro di costo.">Cliente</ThSpiegato>
+            <ThSpiegato cosa="Le tipologie di costo con cui il fornitore compare." da="Contabilità, colonna Tipologia Costo.">Tipologia</ThSpiegato>
+            {anni.map((a) => <ThSpiegato key={a} className="text-right" cosa={`Il costo del fornitore nel ${a}, mesi caricati (fino a ${NOMI_MESI[(mesiPerAnno[a] ?? 1) - 1]}).`} come="Accantonato + effettivo. In piccolo: % del fatturato dello stesso cliente negli stessi mesi." da="Contabilità; fatturato dalle fatture Amazon o, per GLS, dalla contabilità.">{a}</ThSpiegato>)}
           </tr></thead>
           <tbody>{righe.map((r) => {
             const sel = fornitore === r.fornitore && cdc === r.cdc;
@@ -100,11 +100,11 @@ function Dettaglio({ righe, cdc, rm, gls }: { righe: { mese: string; ds: string;
   const totale = righe.reduce((s, r) => s + r.importo, 0);
   return (
     <>
-      <p className="mb-2 text-xs text-ink-muted">Tipologia: {tipologie.join(", ")}. In piccolo sotto ogni importo: % del fatturato della stessa station nello stesso mese; nella colonna Totale, del fatturato di tutto il cliente.</p>
+      <p className="mb-2 text-xs text-ink-muted">{tipologie.join(", ")}. In piccolo il peso sul fatturato della station nello stesso mese.</p>
       <div className="overflow-x-auto"><table className="table-base text-sm">
         <thead><tr>
-          <ThSpiegato cosa="Il mese del consuntivo." da="Consuntivo contabile.">Mese</ThSpiegato>
-          {dss.map((d) => <ThSpiegato key={d || "nr"} className="text-right" cosa={d ? `Il costo del fornitore sulla station ${d}.` : "Costo del fornitore non attribuito a una station nel consuntivo."} come="Accantonato + effettivo; in piccolo la % del fatturato della station nel mese.">{d || "Non ripartito"}</ThSpiegato>)}
+          <ThSpiegato cosa="Il mese della contabilità." da="Contabilità.">Mese</ThSpiegato>
+          {dss.map((d) => <ThSpiegato key={d || "nr"} className="text-right" cosa={d ? `Il costo del fornitore sulla station ${d}.` : "Costo che la contabilità scrive senza una station."} come="Accantonato + effettivo; in piccolo la % del fatturato della station nel mese.">{d || "Senza station"}</ThSpiegato>)}
           <ThSpiegato className="text-right" cosa="Il costo del fornitore nel mese, tutte le station." come="Somma della riga; in piccolo la % del fatturato di tutto il cliente nel mese.">Totale</ThSpiegato>
         </tr></thead>
         <tbody>{mesi.map((m) => (

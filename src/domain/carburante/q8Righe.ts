@@ -206,9 +206,9 @@ const pesoJson = (x: unknown) => new TextEncoder().encode(JSON.stringify(x)).len
 export function partiDaInviare(righe: Q8TransazioneIn[], maxRighe = 1000, maxByte = 800_000): { parti: Q8TransazioneIn[][]; chiavi: string[] } {
   const chiavi = righe.map((r) => r.chiave);
   if (!righe.length) return { parti: [], chiavi };
-  const quante = righe.length.toLocaleString("it-IT");
+  const quante = righe.length.toLocaleString("it-IT", { useGrouping: "always" });
   if (righe.length > LIMITI_INVIO_Q8.transazioniFile) {
-    throw new Error(`il file ha troppe transazioni per salvarle in una volta (${quante}, al massimo ${LIMITI_INVIO_Q8.transazioniFile.toLocaleString("it-IT")})`);
+    throw new Error(`il file ha troppe transazioni per salvarle in una volta (${quante}, al massimo ${LIMITI_INVIO_Q8.transazioniFile.toLocaleString("it-IT", { useGrouping: "always" })})`);
   }
   const pesoChiavi = pesoJson(chiavi);
   if (pesoChiavi > maxByte) throw new Error(`il file ha troppe transazioni per salvarle in una volta (${quante}): l'elenco è troppo pesante`);

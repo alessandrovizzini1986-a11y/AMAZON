@@ -33,20 +33,20 @@ export default async function FatturePage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader pagina="/fatture-amazon" title="Fatture"
-        subtitle="Le fatture nuove le porta il giro del portale; a mano si caricano solo se ne manca una. Le righe restano sul sito: se ti serve il file aggiornato, scaricalo da qui sotto." />
+        subtitle="Le fatture Amazon arrivate, da scaricare in Excel." />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <p className="min-w-0 text-[17px] font-semibold [overflow-wrap:anywhere]">{frase.testo}</p>
-        {frase.daPrendere && can(user, "fatture.import") && puoAprire(user, "/fatture-amazon/importa") && <Link href="/fatture-amazon/importa" className="btn-primary h-10">Prendi le righe</Link>}
+        {frase.daPrendere && can(user, "fatture.import") && puoAprire(user, "/fatture-amazon/importa") && <Link href="/fatture-amazon/importa" className="btn-primary min-h-10">Copia le fatture nuove nel tuo file</Link>}
       </div>
       <section className="grid grid-cols-1 gap-3 md:grid-cols-2">
-        {card("Ultima fattura registrata", ultimo ?? "nessuna", "/fatture-amazon/registro", { cosa: "Il numero più alto tra le fatture Amazon che il sito conosce.", da: "il registro delle fatture (PDF importati e storico)", come: "Tra tutte le fatture con numero INV si prende quella con il progressivo più alto.", perche: "Per sapere fino a dove arrivano le fatture sul sito." })}
-        {card("Fatture nel registro / righe", `${tot.toLocaleString("it-IT")} / ${righe.toLocaleString("it-IT")}`, "/fatture-amazon/registro", { cosa: "Quante fatture Amazon e quante righe di fattura ci sono oggi sul sito.", da: "le fatture Amazon (PDF importati e storico del file AGGREGATO)", come: "Semplice conteggio di fatture e righe salvate.", perche: "Per vedere a colpo d'occhio se l'ultima importazione è entrata." })}
+        {card("Ultima fattura arrivata", ultimo ?? "—", "/fatture-amazon/registro", { cosa: "La fattura Amazon con il numero più alto.", da: "le fatture nel sito", perche: "Per sapere fino a dove arrivano." })}
+        {card("Fatture nel sito", `${tot.toLocaleString("it-IT", { useGrouping: "always" })}, con ${righe.toLocaleString("it-IT", { useGrouping: "always" })} righe`, "/fatture-amazon/registro", { cosa: "Quante fatture Amazon ci sono nel sito, e quante righe hanno.", da: "le fatture arrivate con il giro del portale, i PDF caricati a mano e lo storico", perche: "Per vedere se l'ultimo caricamento è entrato." })}
       </section>
       <section className="card flex flex-col gap-3 p-4 md:p-5">
-        <h2 className="text-[19px] font-semibold">File completo delle fatture<Guida cosa={"Il pulsante per scaricare un Excel con tutte le fatture e tutte le righe dell'anno."} da={"le fatture Amazon (PDF importati e storico del file AGGREGATO)"} perche={"Così non devi più tenere aggiornato a mano il tuo file: lo scarichi quando ti serve."} /></h2>
-        <p className="text-sm text-ink-muted">Un Excel con tutte le fatture dell&apos;anno e tutte le righe, nelle 16 colonne di fatt_AAAA: è lo stesso contenuto del tuo file, sempre aggiornato all&apos;ultima importazione. Dentro ci sono anche l&apos;elenco delle fatture e, a parte, le righe di servizi dell&apos;anno prima fatturati quest&apos;anno.</p>
+        <h2 className="text-[19px] font-semibold">Tutto l&apos;anno in un Excel<Guida cosa={"Un Excel con tutte le fatture e tutte le righe dell'anno, nelle stesse 16 colonne di fatt_2026."} da={"le fatture Amazon nel sito"} come={"In un foglio a parte ci sono le righe dei servizi dell'anno prima fatturati quest'anno."} perche={"Così non devi tenere aggiornato a mano il tuo file: lo scarichi quando ti serve."} /></h2>
+        <p className="text-sm text-ink-muted">Le stesse righe e le stesse colonne del tuo file, sempre aggiornate.</p>
         <div className="flex flex-wrap gap-3">
-          {[annoOra, annoOra - 1].map((a) => <a key={a} className={`btn ${a === annoOra ? "btn-primary" : ""}`} href={`/api/fatture/completo?anno=${a}`}>Scarica il file completo {a}</a>)}
+          {[annoOra, annoOra - 1].map((a) => <a key={a} className="btn-secondary" href={`/api/fatture/completo?anno=${a}`}>Scarica il {a} in Excel</a>)}
         </div>
       </section>
     </div>

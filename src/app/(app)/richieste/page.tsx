@@ -9,9 +9,9 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Richieste di modifica — FleetDSP" };
 
 const STATO: Record<string, { testo: string; classe: string }> = {
-  DA_APPROVARE: { testo: "Da approvare", classe: "badge-warn" },
+  DA_APPROVARE: { testo: "Aspetta il tuo sì", classe: "badge-warn" },
   NUOVA: { testo: "Nuova", classe: "badge-info" },
-  IN_LAVORO: { testo: "In lavoro", classe: "badge-warn" },
+  IN_LAVORO: { testo: "Ci si sta lavorando", classe: "badge-warn" },
   FATTA: { testo: "Fatta", classe: "badge-ok" },
   SCARTATA: { testo: "Scartata", classe: "badge-neutral" },
 };
@@ -51,19 +51,19 @@ export default async function RichiestePage() {
   return (
     <div className="flex flex-col gap-5">
       <PageHeader pagina="/richieste" title="Richieste di modifica"
-        subtitle="Quelle fatte nella chat dell'assistente (✦ Chiedi) e i messaggi di «Scrivi all'ufficio». Quelle degli altri aspettano il tuo sì; dopo, le fa la sessione di sviluppo. Qui vedi a che punto sono, la risposta e il collegamento alla modifica." />
-      {righe.length === 0 ? <p className="card p-5 text-sm text-ink-muted">Ancora nessuna richiesta. Nella chat scrivi cosa vorresti cambiare nel sito: l&apos;assistente riassume e, se confermi, la salva qui.</p> : (
+        subtitle="Le modifiche chieste sul sito e a che punto sono." />
+      {righe.length === 0 ? <p className="card p-5 text-sm text-ink-muted">Non c&apos;è ancora nessuna richiesta. Per farne una premi «Chiedi», in alto, e scrivi cosa vorresti cambiare.</p> : (
         <div className="flex flex-col gap-3">
           <p className="text-sm">
-            <b>{daDecidere}</b> da approvare · <b>{aperte.length - daDecidere}</b> nuove o in lavoro · {chiuse.length} chiuse (fatte o scartate)
+            <b>{daDecidere === 1 ? "1 aspetta" : `${daDecidere} aspettano`} il tuo sì</b> · {aperte.length - daDecidere} da fare · {chiuse.length} chiuse
             <Guida
-              cosa="Le richieste di modifica del sito: prima quelle che aspettano una tua decisione, poi quelle nuove o in lavoro. Fatte e scartate sono chiuse in fondo."
-              da="La chat dell'assistente (✦ Chiedi), dove la richiesta si salva quando confermi, e «Scrivi all'ufficio», dove ogni messaggio diventa una richiesta da approvare. Tutte dicono da quale pagina sono partite."
-              come="Ultime 200 richieste, dalla più recente. Da approvare = chieste da altri utenti; nuove e in lavoro = da fare nella sessione di sviluppo."
-              perche="Per sapere cosa aspetta te e cosa è già stato fatto, con il link alla modifica."
+              cosa="Le richieste di modifica del sito: prima quelle che aspettano il tuo sì, poi quelle da fare. Fatte e scartate sono in fondo."
+              da="Da «Chiedi», in alto, quando confermi la richiesta, e da «Scrivi all'ufficio», dove ogni messaggio diventa una richiesta che aspetta il tuo sì."
+              come="Le ultime 200, dalla più recente. Aspettano il tuo sì quelle chieste dagli altri. Le modifiche si fanno in una sessione di lavoro con Claude."
+              perche="Per sapere cosa aspetta te e cosa è già stato fatto, con la risposta."
             />
           </p>
-          {aperte.length === 0 ? <p className="card p-4 text-sm text-ink-muted">Nessuna richiesta aperta.</p> : aperte.map(scheda)}
+          {aperte.length === 0 ? <p className="card p-4 text-sm text-ink-muted">✓ Non c&apos;è nessuna richiesta aperta.</p> : aperte.map(scheda)}
           {chiuse.length > 0 && (
             <details className="flex flex-col gap-3">
               <summary className="cursor-pointer text-sm font-semibold text-brand">Fatte e scartate ({chiuse.length})</summary>

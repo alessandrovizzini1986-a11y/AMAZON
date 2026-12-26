@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Dropzone } from "@/components/Dropzone";
 import { FASI, leggiFileCensimento, type Fase } from "@/domain/telefoni/censimentoSim";
+import { erroreSalvando } from "@/lib/erroreClient";
 import { salvaCensimentoSim, segnaFaseSim } from "./actions";
 
 type Valore = string | number | boolean | Date | null | undefined;
@@ -24,17 +25,17 @@ export function CaricaCensimento() {
       const fogli = await Promise.all((await fogliDelFile(dati)).map(async (nome) => ({ nome, righe: (await matriceFoglio(dati, nome)) as Valore[][] })));
       const { risposte, problemi: p } = leggiFileCensimento(fogli);
       setProblemi(p);
-      if (!risposte.length) throw new Error("Nel file non ho trovato le schede del censimento (DER1, … GLS, Numeri in più). È il file giusto?");
+      if (!risposte.length) throw new Error("Questo file non sembra quello del censimento: non trovo le schede delle station (DER1, …, GLS, Numeri in più).");
       const r = await salvaCensimentoSim({ risposte, file: f.name.slice(0, 300) });
-      setMsg(`Letto: ${risposte.filter((x) => x.uso).length} numeri con l'uso compilato, ${r.numeri} salvati, ${r.novita} ${r.novita === 1 ? "aggiornamento nuovo" : "aggiornamenti nuovi"} rispetto al sito.`);
+      setMsg(`Salvato ✓ ${risposte.filter((x) => x.uso).length} numeri compilati, ${r.novita} novità dall'ultima volta.`);
       // il gattino del censimento (components/gattino) mangia o annusa la ciotola vuota
       if (r.gattino) window.dispatchEvent(new CustomEvent("gattino:pasto", { detail: r.gattino }));
       router.refresh();
-    } catch (e) { setErr((e as Error).message); } finally { setLavoro(false); }
+    } catch (e) { setErr(erroreSalvando(e)); } finally { setLavoro(false); }
   };
   return (
     <div className="flex flex-col gap-2">
-      <Dropzone compatta condividi={false} titolo="File del censimento compilato" tipi={["censimento-sim"]} testo="Trascina qui il file scaricato da SharePoint (anche a metà lavoro: si può ricaricare quante volte vuoi)" accept=".xlsx" lavoro={lavoro} onFiles={leggi} />
+      <Dropzone compatta condividi={false} titolo="File del censimento compilato" tipi={["censimento-sim"]} testo="Il file scaricato da SharePoint, anche a metà lavoro." accept=".xlsx" lavoro={lavoro} onFiles={leggi} />
       {msg && <p className="rounded-control bg-ok-soft px-3 py-2 text-sm text-ok">{msg}</p>}
       {err && <p role="alert" className="rounded-control bg-danger-soft px-3 py-2 text-sm text-danger">{err}</p>}
       {problemi.length > 0 && (
@@ -52,10 +53,10 @@ export function PassiChiusura({ numero, fasi }: { numero: string; fasi: Fase[] }
   const [err, setErr] = useState("");
   if (!fasi.length) return null;
   const vai = (fase: Fase) => {
-    const chiedi = fase === "RISPONDE" || fase === "RIATTIVATA" ? "Chi ce l'ha? (nome e station)" : fase === "SOSPESA" ? "Quando l'hai chiesta a Wind? (data, numero di pratica…)" : fase === "CESSATA" ? "Confermi la cessazione? Scrivi una nota (es. pratica Wind)" : null;
+    const chiedi = fase === "RISPONDE" || fase === "RIATTIVATA" ? "Chi ce l'ha? Scrivi nome e station" : fase === "SOSPESA" ? "Quando l'hai chiesta a Wind? Scrivi la data e il numero di pratica" : fase === "CESSATA" ? "Il numero si chiude e non torna più. Scrivi il numero di pratica di Wind per farlo" : null;
     const nota = chiedi ? window.prompt(chiedi, "") : undefined;
     if (chiedi && nota === null) return;
-    parti(async () => { try { setErr(""); const r = await segnaFaseSim({ numero, fase, nota: nota ?? undefined }); if (r.gattino?.mangiato) window.dispatchEvent(new CustomEvent("gattino:pasto", { detail: r.gattino })); router.refresh(); } catch (e) { setErr((e as Error).message); } });
+    parti(async () => { try { setErr(""); const r = await segnaFaseSim({ numero, fase, nota: nota ?? undefined }); if (r.gattino?.mangiato) window.dispatchEvent(new CustomEvent("gattino:pasto", { detail: r.gattino })); router.refresh(); } catch (e) { setErr(erroreSalvando(e)); } });
   };
   return (
     <span className="flex flex-wrap gap-1">

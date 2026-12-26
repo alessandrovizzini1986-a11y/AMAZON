@@ -29,22 +29,24 @@ const elenco = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")}
 const mese = (m: string) => etichettaMese(m).toLowerCase();
 const maiuscola = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-/** Da qui in giù le rotte della settimana contro il forecast sono in giallo. */
+/** Da qui in giù le rotte della settimana contro le previste sono in giallo. */
 export const SOTTO_FORECAST_PCT = -5;
 export const sottoForecast = (pct: number | null | undefined) => pct != null && pct <= SOTTO_FORECAST_PCT;
 
-export function riassuntoRotte(x: { rotte: number; forecast: number; differenzaPct: number | null }): Riassunto {
-  const testo = `${n(x.rotte)} rotte contro ${n(x.forecast)} previste negli stessi giorni, tutti i tipi insieme`;
+/** `senza` = le station di cui non c'è ancora nessuna rotta: finché ce ne sono la percentuale non si dice e la riga non si colora. */
+export function riassuntoRotte(x: { rotte: number; forecast: number; differenzaPct: number | null }, senza: readonly string[] = []): Riassunto {
+  if (senza.length) return { testo: `Per ora ${n(x.rotte)} fatte, ${n(x.forecast)} previste negli stessi giorni. Mancano le rotte di ${elenco([...senza])}.` };
+  const testo = `${n(x.rotte)} rotte fatte, ${n(x.forecast)} previste negli stessi giorni, tutti i tipi insieme`;
   return sottoForecast(x.differenzaPct)
-    ? { avviso: `Sotto il forecast del ${cifre(Math.abs(x.differenzaPct!), 1)}%.`, tono: "warn", testo: `${testo}.` }
+    ? { avviso: `${cifre(Math.abs(x.differenzaPct!), 1)}% in meno del previsto.`, tono: "warn", testo: `${testo}.` }
     : { testo: `${testo}${x.differenzaPct === null ? "" : `: ${perc(x.differenzaPct)}`}.` };
 }
 
 /** Quando cade la rotta massima: le station insieme possono avere il giorno più pieno in settimane diverse. */
-export const quandoMassima = (m: { week: number | null; parziale: boolean }): string => `${m.week === null ? "ogni station nel suo giorno più pieno" : `settimana ${m.week}`}${m.parziale ? " (forecast parziale)" : ""}`;
+export const quandoMassima = (m: { week: number | null; parziale: boolean }): string => `${m.week === null ? "ogni station nel suo giorno più pieno" : `sett. ${m.week}`}${m.parziale ? " (mancano le Next)" : ""}`;
 
 export function riassuntoCapacita(t: Pick<RigaCruscotto, "flotta" | "rottaMax" | "sic" | "std">): Riassunto {
-  const max = t.rottaMax ? `da oggi ne servono al massimo ${n(t.rottaMax.valore)} (${quandoMassima({ ...t.rottaMax, parziale: false })}${t.rottaMax.parziale ? ", forecast parziale" : ""})` : "quanti ne servono —";
+  const max = t.rottaMax ? `nel giorno più pieno ne servono ${n(t.rottaMax.valore)} (${quandoMassima({ ...t.rottaMax, parziale: false })}${t.rottaMax.parziale ? ", ma mancano le Next" : ""})` : "quanti ne servono non lo so";
   return { testo: `${n(t.flotta.totale)} furgoni, ${max}, ${n(t.sic)} dipendenti e ${n(t.std)} somministrati.` };
 }
 
@@ -54,7 +56,7 @@ export function riassuntoCapacita(t: Pick<RigaCruscotto, "flotta" | "rottaMax" |
  * più bassa di quella vera, quindi un «bastano» lì non vale; se invece supera già i furgoni, è vero lo stesso.
  */
 export function riassuntoRottaMassima(righe: Pick<RigaCruscotto, "ds" | "flotta">[], settimane: Pick<SettimanaRottaMax, "week" | "perDs">[], forecastNonLetto = false): Riassunto {
-  if (!settimane.length) return { testo: forecastNonLetto ? "Il forecast in questo momento non si legge." : "Nessun forecast caricato per queste settimane." };
+  if (!settimane.length) return { testo: forecastNonLetto ? "Non riesco a leggere le rotte previste adesso." : "Mancano le rotte previste di queste settimane." };
   const senzaFurgoni = righe.filter((r) => r.flotta.totale === null).map((r) => r.ds);
   const station = righe.filter((r) => r.flotta.totale !== null).map((r) => ({
     ds: r.ds,
@@ -67,11 +69,11 @@ export function riassuntoRottaMassima(righe: Pick<RigaCruscotto, "ds" | "flotta"
   // settimane che non si possono giudicare per nessuna station: si dicono una volta sola, non station per station
   const buie = indici.filter((i) => station.every((s) => s.esiti[i] === "nonSo")), chiare = indici.filter((i) => !buie.includes(i));
   if (!station.length) return { testo: "Non so dire se i furgoni bastano: manca il numero dei furgoni." };
-  if (!chiare.length) return { testo: "Non so dire se i furgoni bastano: nel forecast mancano le next." };
+  if (!chiare.length) return { testo: "Non so dire se i furgoni bastano: mancano le Next previste." };
   const corte = quali("corta", chiare), dubbie = quali("nonSo", chiare);
   const nonSo = [
-    ...(buie.length ? [`${buie.length === 1 ? "Della" : "Delle"} ${inSettimane(buie)} non so dirlo: nel forecast mancano le next.`] : []),
-    ...(dubbie.length ? [`Di ${elenco(dubbie.map((s) => (s.xs.length === chiare.length ? s.ds : `${s.ds} (${inSettimane(s.xs)})`)))} non so dirlo: nel forecast mancano le next.`] : []),
+    ...(buie.length ? [`${buie.length === 1 ? "Della" : "Delle"} ${inSettimane(buie)} non so dirlo: mancano le Next previste.`] : []),
+    ...(dubbie.length ? [`Di ${elenco(dubbie.map((s) => (s.xs.length === chiare.length ? s.ds : `${s.ds} (${inSettimane(s.xs)})`)))} non so dirlo: mancano le Next previste.`] : []),
     ...(senzaFurgoni.length ? [`Di ${elenco(senzaFurgoni)} non so dirlo: manca il numero dei furgoni.`] : []),
   ].join(" ");
   if (corte.length) return { avviso: `I furgoni non bastano a ${elenco(corte.map((s) => `${s.ds} (${inSettimane(s.xs)})`))}.`, tono: "danger", testo: nonSo };
@@ -81,13 +83,13 @@ export function riassuntoRottaMassima(righe: Pick<RigaCruscotto, "ds" | "flotta"
 
 /** `variazione` = mese in corso sugli stessi giorni del mese prima; `controForecast` = rotte del mese contro il forecast. */
 export function riassuntoFatturato(x: { mesePrec: string | null; meseCorr: string | null; fattPrec: number | null; fattCorr: number | null; variazione: number | null; controForecast: number | null; nonLette?: boolean }): Riassunto {
-  if (x.nonLette) return { testo: "Le fatture in questo momento non si leggono." };
+  if (x.nonLette) return { testo: "Non riesco a leggere le fatture adesso." };
   if (!x.mesePrec && !x.meseCorr) return { testo: "Nessuna fattura caricata." };
   const pezzi = [
-    ...(x.meseCorr ? [`${mese(x.meseCorr)} ${euro(x.fattCorr)} finora${x.variazione !== null && x.mesePrec ? ` (${perc(x.variazione)} su ${mese(x.mesePrec)}, stessi giorni)` : ""}`] : []),
-    ...(x.mesePrec ? [`${mese(x.mesePrec)} ${euro(x.fattPrec)}`] : []),
+    ...(x.meseCorr ? [`${mese(x.meseCorr)}: ${euro(x.fattCorr)} finora${x.variazione !== null && x.mesePrec ? ` (${perc(x.variazione)} su ${mese(x.mesePrec)}, stessi giorni)` : ""}`] : []),
+    ...(x.mesePrec ? [`${mese(x.mesePrec)}: ${euro(x.fattPrec)}`] : []),
   ];
-  return { testo: `${maiuscola(pezzi.join(", "))}.${x.meseCorr && x.controForecast !== null ? ` Rotte di ${mese(x.meseCorr)} contro il forecast: ${perc(x.controForecast)}.` : ""}` };
+  return { testo: `${maiuscola(pezzi.join(", "))}.${x.meseCorr && x.controForecast !== null ? ` Rotte di ${mese(x.meseCorr)} contro le previste: ${perc(x.controForecast)}.` : ""}` };
 }
 
 /** Un mese a cui non manca niente: è fatturato tutto e aspetta solo la prima fattura del mese dopo. */
@@ -124,7 +126,7 @@ export function fraseNonAttribuito(righe: NonAttribuitoMese[]): string | null {
     return [`${voce} ${euro(xs.reduce((t, x) => t + x.importo, 0))} (${quali})`];
   };
   const pezzi = [...di("personale"), ...di("furgoni")];
-  return pezzi.length ? `Non attribuito, fuori dal costo per rotta: ${pezzi.join("; ")}. Sono costi registrati senza una station; con il segno meno abbassano la spesa.` : null;
+  return pezzi.length ? `Costi senza una station, fuori dal costo per rotta: ${pezzi.join("; ")}. Con il segno meno abbassano la spesa.` : null;
 }
 
 export function riassuntoCosti(t: Pick<RigaCruscotto, "mezziRotta" | "carbLordo" | "carbNetto" | "persTotRotta">, mesiFuori = 0): Riassunto {
@@ -141,7 +143,7 @@ export function riassuntoPacco(x: { mese: string; costo: number | null | undefin
   const avvisi = [...(perde ? [`Ci rimettiamo ${euro(Math.abs(m), 3)} a pacco.`] : []), ...(x.fermiAl ? [`Dati del portale fermi al ${x.fermiAl.split("-").reverse().join("/")}.`] : [])];
   return {
     ...(avvisi.length ? { avviso: avvisi.join(" "), tono: perde ? "danger" as const : "warn" as const } : {}),
-    testo: `${maiuscola(aMese(x.mese))} un pacco spedito costa ${euro(x.costo, 3)} e rende ${euro(x.ricavo, 3)}${perde ? "" : `: restano ${euro(m, 3)}`}.`,
+    testo: `${maiuscola(aMese(x.mese))} un pacco affidato costa ${euro(x.costo, 3)} e rende ${euro(x.ricavo, 3)}${perde ? "" : `: restano ${euro(m, 3)}`}.`,
   };
 }
 
@@ -154,7 +156,7 @@ export function rigaDati(frasi: readonly { stato: StatoCella }[], nonLetti: read
   if (!nonLetti) return { testo: "Dati: non riesco a leggere se manca qualcosa, ricarica la pagina", tono: "warn" };
   const boh = nonLettiInParole(nonLetti), coda = boh ? `; adesso non riesco a leggere ${boh}` : "";
   const mancano = frasi.filter((f) => f.stato === "mancante").length;
-  if (mancano) return { testo: `Dati: ${mancano} ${mancano === 1 ? "manca" : "mancano"} oltre la scadenza in questi due mesi${coda}`, tono: "danger" };
+  if (mancano) return { testo: `Dati: in questi due mesi ${mancano === 1 ? "ne manca uno che doveva" : `ne mancano ${mancano} che dovevano`} già esserci${coda}`, tono: "danger" };
   if (frasi.length) return { testo: `Dati: alcuni numeri di questi due mesi sono parziali o stimati${coda}`, tono: "warn" };
-  return boh ? { testo: `Dati: non so dire se manca qualcosa, adesso non riesco a leggere ${boh}`, tono: "warn" } : { testo: "Dati Amazon di questi due mesi in regola", tono: "ok" };
+  return boh ? { testo: `Dati: non so dire se manca qualcosa, adesso non riesco a leggere ${boh}`, tono: "warn" } : { testo: "Dati Amazon di questi due mesi: a posto", tono: "ok" };
 }

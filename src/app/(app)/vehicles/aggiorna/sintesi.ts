@@ -1,3 +1,5 @@
+import { meseScritto } from "@/lib/mesi";
+
 /**
  * «Aggiorna da Lista Targhe»: a che punto è ogni file letto. Un file letto non è un file salvato (titolare 18/12/2026): la
  * Lista e le fatture cambiano il sito solo con «Applica sul sito», e la fattura Europcar serve anche al costo del mese, che si
@@ -51,13 +53,13 @@ export function puntoFatture(fatture: FileFattura[], listaApplicata: boolean): P
 
 /** Cosa dire della fattura Europcar messa tra i file della flotta: a che punto sono i canoni e il costo vero del mese. */
 export function avvisoCostoMese(f: Pick<FileFattura, "costo" | "mese" | "applicata">, listaApplicata: boolean) {
-  const canoni = f.applicata ? "I canoni sono stati applicati con la Lista Targhe."
+  const canoni = f.applicata ? "I canoni sono già sul sito."
     : listaApplicata ? "La Lista è già applicata: per i canoni di questa fattura serve una nuova «Applica sul sito»."
     : "I canoni cambiano solo quando applichi la Lista Targhe.";
-  const costo = f.costo === "nel-sito" ? `Il costo di ${f.mese ? f.mese.split("-").reverse().join("/") : "questo mese"} il sito ce l'ha già: salvalo di nuovo solo se la fattura è cambiata.`
+  const costo = f.costo === "nel-sito" ? `Il costo di ${f.mese ? meseScritto(f.mese) : "questo mese"} c'è già: salvalo di nuovo solo se la fattura è cambiata.`
     : f.costo === "non-so" ? "Non so se il costo del mese è già salvato."
     : "Il costo vero del mese non è ancora salvato.";
-  return `Fattura letta. ${canoni} ${costo}`;
+  return `${canoni} ${costo}`;
 }
 
 /**

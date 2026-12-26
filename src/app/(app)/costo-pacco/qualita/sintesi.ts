@@ -1,5 +1,5 @@
 /**
- * «Dati del portale: tornano?» (ordine del sito, P115): la risposta in testa, dai controlli che la pagina fa già
+ * «Dati di Amazon: manca qualcosa?» (ordine del sito, P115): la risposta in testa, dai controlli che la pagina fa già
  * (`controlliQualita`). Le rotte in fattura contro quelle del portale non c'entrano: si contano in modo diverso, non è un controllo.
  */
 import type { Anomalia } from "@/lib/costo-pacco/qualita";
@@ -10,12 +10,12 @@ const elencoE = (l: string[]) => (l.length < 2 ? l.join("") : `${l.slice(0, -1).
 
 /** Per tipo di controllo: il titolo nell'elenco e come si dice in una frase (uno, tanti). */
 export const NOMI_ANOMALIE: Record<string, { titolo: string; uno: string; tanti: string }> = {
-  CONSEGNATI_GT_SPEDITI: { titolo: "Consegnati più degli spediti", uno: "giorno con più consegnati che spediti", tanti: "giorni con più consegnati che spediti" },
-  PACCHI_SENZA_ROTTE: { titolo: "Pacchi senza rotte completate", uno: "giorno con pacchi e senza rotte", tanti: "giorni con pacchi e senza rotte" },
-  GIORNO_MANCANTE: { titolo: "Giorno senza dati per la station", uno: "giorno senza dati per una station", tanti: "giorni senza dati per una station" },
-  PACCHI_ROTTA_ANOMALI: { titolo: "Pacchi a rotta lontani dalla mediana (oltre ±40 %)", uno: "giorno con i pacchi a rotta lontani dal solito", tanti: "giorni con i pacchi a rotta lontani dal solito" },
-  DRIVER_NON_QUADRANO: { titolo: "Somma dei driver diversa dalla station (oltre 2 %)", uno: "giorno in cui la somma dei driver non fa il totale della station", tanti: "giorni in cui la somma dei driver non fa il totale della station" },
-  DRIVER_NON_COLLEGATI: { titolo: "Driver senza persona collegata", uno: "driver senza la persona collegata", tanti: "driver senza la persona collegata" },
+  CONSEGNATI_GT_SPEDITI: { titolo: "Più pacchi consegnati che affidati", uno: "giorno con più pacchi consegnati che affidati", tanti: "giorni con più pacchi consegnati che affidati" },
+  PACCHI_SENZA_ROTTE: { titolo: "Pacchi senza rotte", uno: "giorno con pacchi e senza rotte", tanti: "giorni con pacchi e senza rotte" },
+  GIORNO_MANCANTE: { titolo: "Giorni senza dati per una station", uno: "giorno senza dati per una station", tanti: "giorni senza dati per una station" },
+  PACCHI_ROTTA_ANOMALI: { titolo: "Pacchi a rotta lontani dal solito (oltre il 40%)", uno: "giorno con i pacchi a rotta lontani dal solito", tanti: "giorni con i pacchi a rotta lontani dal solito" },
+  DRIVER_NON_QUADRANO: { titolo: "Autisti sommati diversi dalla station (oltre il 2%)", uno: "giorno in cui gli autisti sommati non fanno il totale della station", tanti: "giorni in cui gli autisti sommati non fanno il totale della station" },
+  DRIVER_NON_COLLEGATI: { titolo: "Autisti da collegare a una persona", uno: "autista da collegare a una persona", tanti: "autisti da collegare a una persona" },
 };
 
 /** Quante cose dice una riga di controllo: quella dei driver non collegati è una sola e porta il numero dei driver. */
@@ -30,8 +30,8 @@ export function perTipo(anomalie: Anomalia[]): { codice: string; righe: Anomalia
 }
 
 /**
- * «Sì» se nessun controllo dà un errore o un avviso; i segnali che sono solo da sapere (per esempio i giorni con molte rotte
- * brevi) si dicono a parte e non fanno un «No».
+ * La domanda è «manca qualcosa?»: «No» se nessun controllo dà un errore o un avviso; i segnali che sono solo da sapere (per
+ * esempio i giorni con molte rotte brevi) si dicono a parte e non fanno un «Sì».
  */
 export function rispostaDati(anomalie: Anomalia[], dal?: string, fermiAl?: string | null): { torna: boolean; frase: string; segnali: string; prima: number } {
   // con `dal` la risposta è sulle ultime settimane: un «No» fisso per i buchi di mesi fa non direbbe niente a nessuno
@@ -41,13 +41,13 @@ export function rispostaDati(anomalie: Anomalia[], dal?: string, fermiAl?: strin
   const recenti = daAllora.filter((a) => !figlia(a)), figlie = [...new Set(daAllora.filter(figlia).map((a) => a.stazione!))].sort();
   const vecchie = perTipo(anomalie.filter((a) => !daAllora.includes(a) && !figlia(a))).filter((x) => x.conta).reduce((t, x) => t + x.quante, 0);
   const tipi = perTipo(recenti);
-  const parole = (x: { codice: string; quante: number }) => { const n = NOMI_ANOMALIE[x.codice]; return `${x.quante.toLocaleString("it-IT")} ${n ? (x.quante === 1 ? n.uno : n.tanti) : x.codice}`; };
+  const parole = (x: { codice: string; quante: number }) => { const n = NOMI_ANOMALIE[x.codice]; return `${x.quante.toLocaleString("it-IT", { useGrouping: "always" })} ${n ? (x.quante === 1 ? n.uno : n.tanti) : x.codice}`; };
   const no = tipi.filter((x) => x.conta), info = tipi.filter((x) => !x.conta), quando = dal ? "nelle ultime 4 settimane " : "";
   // dati fermi: le «ultime 4 settimane» sono quelle prima di quel giorno, e un «Sì» verde parlerebbe di giorni che non ci sono
   const fermi = fermiAl ? `I dati si fermano al ${fermiAl}: nelle 4 settimane prima ${no.length ? `qualcosa non torna, ${no.map(parole).join(", ")}` : "tornano"}.` : null;
   return {
     torna: no.length === 0 && !fermi,
-    frase: fermi ? fermi : no.length ? `No, ${quando}qualcosa non torna: ${no.map(parole).join(", ")}.` : `Sì, ${quando}i dati del portale tornano.`,
+    frase: fermi ? fermi : no.length ? `Sì, ${quando}qualcosa non torna: ${no.map(parole).join(", ")}.` : `No, ${quando}i dati di Amazon tornano.`,
     segnali: [info.length ? `Da sapere, ma non è un errore: ${info.map(parole).join(", ")}.` : "", figlie.length ? `${elencoE(figlie)} non ${figlie.length === 1 ? "ha" : "hanno"} dati tutti i giorni: ${figlie.length === 1 ? "lavora" : "lavorano"} solo in certi periodi.` : ""].filter(Boolean).join(" "),
     prima: vecchie,
   };

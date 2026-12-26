@@ -8,7 +8,7 @@ import { audit } from "@/lib/audit";
 import { cifra, decifra } from "@/lib/credenziali";
 import { riservato } from "@/lib/telematica/riservato";
 
-const NEGATO = "Gli accessi alla telematica li gestisce solo il super admin.";
+const NEGATO = "Gli accessi alla telematica li gestisce solo il titolare.";
 
 const riga = z.object({
   portale: z.string().trim().min(1).max(120), url: z.string().trim().max(500).nullable(), username: z.string().trim().max(200).nullable(),
@@ -46,11 +46,11 @@ export async function mostraPassword(input: { id: string; passwordAdmin: string 
   if (!ok || ok.role !== "ADMIN" || ok.id !== user.id) {
     await audit({ userId: user.id, action: "portali.mostra.negato", entity: "PortaleCredenziale", entityId: x.id, meta: { portale: p?.portale ?? null } });
     await new Promise((r) => setTimeout(r, 1500)); // rallenta i tentativi
-    return { errore: "Password admin sbagliata." };
+    return { errore: "La tua password non è giusta: riprova." };
   }
-  if (!p?.passwordCifrata) return { errore: "Nessuna password salvata per questo portale." };
+  if (!p?.passwordCifrata) return { errore: "Di questo portale non c'è nessuna password salvata." };
   await audit({ userId: user.id, action: "portali.mostra", entity: "PortaleCredenziale", entityId: p.id, meta: { portale: p.portale } });
-  try { return { password: decifra(p.passwordCifrata) }; } catch { return { errore: "La password non si legge: la chiave del server è cambiata. Reinseriscila." }; }
+  try { return { password: decifra(p.passwordCifrata) }; } catch { return { errore: "Questa password non si legge più: riscrivila con «Modifica»." }; }
 }
 
 export async function eliminaPortale(id: string) {

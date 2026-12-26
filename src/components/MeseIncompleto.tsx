@@ -31,7 +31,7 @@ export async function MeseIncompleto({ mesi, domini, cosa = "i numeri di questo 
         </p>
       ))}
       {nonLetti && <p className="mb-1 last:mb-0"><b>Adesso non riesco a leggere: {nonLetti}.</b> Non so dire se per questi dati manca qualcosa: riprova tra qualche minuto.</p>}
-      {registro && <p className="mt-1 text-xs text-ink-muted">Dettaglio, scadenze e chi deve dare ogni dato nel <Link className="underline" href="/caricamenti?sezione=registro#registro">registro di completezza</Link>.</p>}
+      {registro && <p className="mt-1 text-xs text-ink-muted">Dettaglio, scadenze e chi deve dare ogni dato: <Link className="underline" href="/caricamenti?sezione=registro#registro">Cosa c&apos;è e cosa manca</Link>.</p>}
     </div>
   );
 }

@@ -5,7 +5,7 @@ import { GLOSSARIO } from "../src/content/glossario";
 export function glossarioMd(oggi: string) {
   const temi = [...new Set(GLOSSARIO.map((g) => g.tema))];
   const righe = [`---`, `title: "Glossario"`, `order: 18`, `category: "Il sito"`, `updated: "${oggi}"`, `---`, ``,
-    `Le sigle e le parole che si incontrano nel sito e nei file. Nel sito, le sigle sottolineate a puntini mostrano la spiegazione al passaggio del mouse e portano qui.`, ``];
+    `Le sigle e le parole che si incontrano nel sito e nei file. Nel sito, se tocchi una sigla sottolineata a puntini arrivi qui.`, ``];
   for (const t of temi) {
     righe.push(`### ${t}`, ``, `| Sigla | Significato | In pratica |`, `|---|---|---|`);
     for (const g of GLOSSARIO.filter((x) => x.tema === t)) righe.push(`| **${g.sigla}** | ${g.nome} | ${g.spiega.replace(/\|/g, "\\|")} |`);

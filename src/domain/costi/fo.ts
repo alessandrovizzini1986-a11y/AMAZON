@@ -70,7 +70,7 @@ export function fraseZtl(ztl: ZtlSito, mese: string, altrove: boolean): string {
   if (ztl === "non-letto") return "non riesco a leggere i permessi salvati, e il foglio F.O. uscirebbe senza. Premi di nuovo «Calcola costi»";
   if (!ztl) return altrove ? "il file TARGHE_ZTL non c'è ancora" : "carica il file TARGHE_ZTL qui sotto (resta salvato)";
   const z = ztlDelMese(ztl.permessi, mese);
-  return `${z.permessi === 1 ? "1 permesso richiesto" : `${z.permessi} permessi richiesti`} nel mese = ${z.importo.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} € (${ztl.nome})`;
+  return `${z.permessi === 1 ? "1 permesso richiesto" : `${z.permessi} permessi richiesti`} nel mese = ${z.importo.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: "always" })} € (${ztl.nome})`;
 }
 
 /** Lettura del file TARGHE_ZTL (foglio con intestazione ZTL, TARGA, DATA RICHIESTA, DAL, AL, NOTE). */

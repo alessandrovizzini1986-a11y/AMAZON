@@ -12,7 +12,7 @@ type Rett = { top: number; left: number; width: number; height: number };
 type Posto = { modo: "centro" } | { modo: "alto" } | { modo: "basso" } | { modo: "libero"; top: number; left: number };
 
 const MARGINE = 8, STRETTO = 640, LARGO_SCHEDA = 400;
-const IN_BREVE: Record<Dove, string> = { SITO: "lo ritrovi sempre, anche da un altro PC", PC: "resta in questo browser: da un altro PC non c'è", CONDIVISO: "va anche sul sito per qualche settimana: gli altri PC lo trovano già pronto", TEMP: "sparisce quando chiudi la pagina", FILE: "va nella cartella Download, il sito non ne tiene copia" };
+const IN_BREVE: Record<Dove, string> = { SITO: "lo ritrovi sempre, anche da un altro PC", PC: "resta in questo browser: da un altro PC non c'è", CONDIVISO: "va sul sito per qualche settimana: gli altri lo trovano già", TEMP: "sparisce quando chiudi la pagina", FILE: "va nella cartella Download, il sito non ne tiene copia" };
 const TONO: Record<string, string> = { ok: "badge-ok", info: "badge-info", warn: "badge-warn", neutral: "badge-neutral" };
 
 /** Primo elemento visibile con quel data-tour (lo stesso nome sta su menu diversi per computer, tablet e telefono). */
@@ -203,7 +203,7 @@ export function Tour({ passi, chiave, auto, home, variante = "benvenuto" }: { pa
 
           {benvenuto && (
             <ul className="mt-3 grid gap-1 text-[13px] sm:mt-4 sm:grid-cols-3 sm:gap-2">
-              {(operations ? [["1", "Carica", "i tracking delle tue station"], ["2", "Verifica", "il sito trova gli errori"], ["3", "Correggi", "e a fine mese controlla Zucchetti"]] : novita ? [["1", "Il menu", "un gruppo per riga"], ["2", "I nomi", "dicono cosa trovi"], ["3", "La ricerca", "trova anche i nomi vecchi"]] : [["1", "La Home", "cosa c'è da fare oggi"], ["2", "Le sezioni", "cosa trovi e quando serve"], ["3", "L'aiuto", "come non sbagliare"]]).map(([n, a, b]) => (
+              {(operations ? [["1", "Carica", "i tracking delle tue station"], ["2", "Verifica", "il sito trova gli errori"], ["3", "Correggi", "e a fine mese controlla Zucchetti"]] : novita ? [["1", "Il menu", "un gruppo per riga"], ["2", "I nomi", "dicono cosa trovi"], ["3", "La ricerca", "trova anche i nomi vecchi"]] : [["1", "Da fare", "i lavori di oggi"], ["2", "Il menu", "cosa trovi e quando serve"], ["3", "L'aiuto", "come non sbagliare"]]).map(([n, a, b]) => (
                 <li key={n} className="flex items-center gap-2.5 rounded-control py-0.5 sm:flex-col sm:items-start sm:gap-1.5 sm:border sm:border-line sm:px-3 sm:py-2.5">
                   <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-light text-xs font-bold text-brand">{n}</span>
                   <span><span className="font-semibold sm:block">{a}</span><span className="text-ink-muted"><span className="sm:hidden">: </span>{b}</span></span>
@@ -264,7 +264,7 @@ export function Tour({ passi, chiave, auto, home, variante = "benvenuto" }: { pa
           {passo.tipo === "fine" && !novita && !operations && (
             <ol className="mt-3 flex flex-col gap-2 text-sm">
               {[
-                { n: 1, testo: <>Apri la prima scheda in <b>Da fare</b> e premi <b>Vai</b>.</> },
+                { n: 1, testo: <>Apri <b>Da fare</b> e tocca il primo lavoro.</> },
                 { n: 2, testo: <>Leggi <Link href="/vademecum/16-come-funziona-il-sito" className="font-semibold text-brand underline" onClick={() => segna("completato")}>Come funziona il sito</Link>: bastano 5 minuti.</> },
                 { n: 3, testo: <>Cambia la password dal <Link href="/account" className="font-semibold text-brand underline" onClick={() => segna("completato")}>tuo account</Link>.</> },
               ].map((x) => (

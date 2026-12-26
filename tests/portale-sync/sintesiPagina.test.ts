@@ -1,14 +1,25 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { daRiprovare, passiChiusi, riassuntoDati, riassuntoScadenze, rispostaGiro, ultimiGiri, ultimoFatturato, versionePreferito, vociResta } from "@/app/(app)/portale-amazon/sintesi";
+import { daRiprovare, passiChiusi, riassuntoDati, quantoDalPrevisto, riassuntoScadenze, rigaGiro, rispostaGiro, ultimiGiri, ultimoFatturato, versionePreferito, vociResta } from "@/app/(app)/portale-amazon/sintesi";
 
 describe("Dati Amazon: la risposta sul giro di oggi", () => {
   it("fatto, non finito, da fare", () => {
-    expect(rispostaGiro({ fattoAlle: "14:32", nonFinitoAlle: null, orario: "14:00" })).toBe("Sì, il giro di oggi è fatto: alle 14:32.");
+    expect(rispostaGiro({ fattoAlle: "14:32", nonFinitoAlle: null, orario: "14:00" })).toBe("Sì, è fatto: alle 14:32.");
     // un secondo giro fermato non toglie quello finito bene
     expect(rispostaGiro({ fattoAlle: "14:32", nonFinitoAlle: "16:10", orario: "14:00" })).toMatch(/^Sì/);
-    expect(rispostaGiro({ fattoAlle: null, nonFinitoAlle: "14:05", orario: "14:00" })).toMatch(/^No, il giro di oggi non è finito: quello delle 14:05/);
-    expect(rispostaGiro({ fattoAlle: null, nonFinitoAlle: null, orario: "14:00" })).toBe("No, il giro di oggi è ancora da fare: si fa alle 14:00, pochi minuti.");
+    expect(rispostaGiro({ fattoAlle: null, nonFinitoAlle: "14:05", orario: "14:00" })).toMatch(/^No, non è finito: quello delle 14:05/);
+    expect(rispostaGiro({ fattoAlle: null, nonFinitoAlle: null, orario: "14:00" })).toBe("No, è ancora da fare: dalle 14:00, pochi minuti.");
+  });
+  it("la riga in testa: fatto solo se è finito bene", () => {
+    expect(rigaGiro({ fattoAlle: "14:32", nonFinitoAlle: null, orario: "14:00" })).toBe("Giro del portale di oggi: fatto alle 14:32.");
+    expect(rigaGiro({ fattoAlle: null, nonFinitoAlle: "14:05", orario: "14:00" })).toContain("non è finito");
+    expect(rigaGiro({ fattoAlle: null, nonFinitoAlle: null, orario: "14:00" })).toContain("ancora da fare, dalle 14:00");
+  });
+  it("il numero grande delle rotte, in parole", () => {
+    expect(quantoDalPrevisto(-2.34)).toBe("2,3% in meno del previsto");
+    expect(quantoDalPrevisto(1)).toBe("1% in più del previsto");
+    expect(quantoDalPrevisto(0.04)).toBe("Come previsto");
+    expect(quantoDalPrevisto(null)).toBe("—");
   });
   it("i passi si chiudono solo a giro fatto e a chi ha già usato il preferito aggiornato", () => {
     expect(passiChiusi(true, 5, 3)).toBe(true);
@@ -22,7 +33,7 @@ describe("Dati Amazon: la risposta sul giro di oggi", () => {
     expect(vociResta({ letture: 0, inScadenza: 0 })).toEqual([]);
     expect(vociResta({ fatture: null, letture: 0, inScadenza: 0 }).map((v) => v.chiave)).toEqual(["ignoto"]);
     expect(vociResta({ fatture: 1, letture: 2, inScadenza: 3 }).map((v) => v.testo)).toEqual([
-      "1 fattura nuova da prendere in Fatture → Importa", "2 letture non riuscite: le riprova da solo il prossimo giro", "3 dati che il portale sta per cancellare e che il sito non ha: serve un altro giro"]);
+      "1 fattura nuova da prendere in Fatture → Importa", "2 letture non riuscite: le rifà il prossimo giro", "3 dati che Amazon sta per cancellare e che il sito non ha: serve un altro giro"]);
   });
   // mercoledì 23/12: la settimana in corso comincia domenica 20
   const x = { oggi: "2026-12-23", ultimoGiro: "2026-12-23", harmony: { modo: "attivo" as const, nelSito: [], fatturatoFinoAl: { DER1: "2026-12-12", DLO5: "2026-12-05", DVN1: "2026-12-12" } } };
@@ -70,9 +81,9 @@ describe("Dati Amazon: la risposta sul giro di oggi", () => {
     expect(riassuntoDati({ pacchi: "22/12/2026", rotte: "22/12/2026", fatturate: "—" })).toBe("Pacchi fino al 22/12/2026, rotte fino al 22/12/2026, rotte in fattura fino al —");
   });
   it("il riassunto delle scadenze", () => {
-    expect(riassuntoScadenze(0, 0, 0)).toBe("Nessun dato in scadenza · nessuna lettura non riuscita");
-    expect(riassuntoScadenze(2, 5, 1)).toBe("2 dati in scadenza · 5 letture non riuscite nel registro, 1 da riprovare");
-    expect(riassuntoScadenze(1, 1, 0)).toBe("1 dato in scadenza · 1 lettura non riuscita nel registro, nessuna da riprovare");
+    expect(riassuntoScadenze(0, 0, 0)).toBe("Nessun dato in scadenza · letture tutte riuscite");
+    expect(riassuntoScadenze(2, 5, 1)).toBe("2 dati in scadenza · 5 letture non riuscite, 1 da rifare");
+    expect(riassuntoScadenze(1, 1, 0)).toBe("1 dato in scadenza · 1 lettura non riuscita, nessuna da rifare");
   });
 });
 

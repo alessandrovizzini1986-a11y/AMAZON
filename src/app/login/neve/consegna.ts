@@ -303,7 +303,7 @@ export function apriGioco(o: { ridotto: boolean; chiudi: () => void }): () => vo
     fase = "clear"; faseT0 = performance.now(); pausaBtn.hidden = true; saltaBtn.hidden = true; audio.ferma();
     if (bocciata) { vite--; suono("gameover"); scuoti("colpo"); }
     else { for (let i = 0; i < 4; i++) fuochi(); suono("clear"); scuoti("clear"); }
-    annuncia(`Rientro in station. DCR ${dcrRotta.toLocaleString("it-IT")} per cento, ${fasciaDcr(dcrRotta)}. ${bocciata ? `Rotta bocciata: restano ${vite} vite.` : `Bonus ${bonus}.`}`);
+    annuncia(`Rientro in station. DCR ${dcrRotta.toLocaleString("it-IT", { useGrouping: "always" })} per cento, ${fasciaDcr(dcrRotta)}. ${bocciata ? `Rotta bocciata: restano ${vite} vite.` : `Bonus ${bonus}.`}`);
   }
   function prossimoLivello() {
     if (tut) { chiudiTutorial(); return; }
@@ -605,7 +605,7 @@ export function apriGioco(o: { ridotto: boolean; chiudi: () => void }): () => vo
     g.fillStyle = "#fff"; g.font = "bold 11px ui-monospace, monospace";
     g.fillText(`✓ ${consegnati}  ✗ ${persi}  📦 A BORDO ${aBordo()}/${caricati}`, 182, 60);
     g.fillStyle = tentati === 0 || dcr(consegnati, tentati) >= 90 ? "#3ddc84" : dcr(consegnati, tentati) >= 75 ? "#ffd34d" : "#ff6b6b";
-    g.fillText(`DCR ${tentati ? dcr(consegnati, tentati).toLocaleString("it-IT") : "100"}%`, 14, 78);
+    g.fillText(`DCR ${tentati ? dcr(consegnati, tentati).toLocaleString("it-IT", { useGrouping: "always" }) : "100"}%`, 14, 78);
     if (multe) { g.fillStyle = "#ff6b6b"; g.fillText(`📸 MULTE ${multe}`, 110, 78); }
     if (rilassatoPartita && !tut) { g.fillStyle = "#9fb3d1"; g.fillText("RITMO RILASSATO · FUORI CLASSIFICA", 14, 94); }
     // vite in alto a destra (sotto i pulsanti)
@@ -637,7 +637,7 @@ export function apriGioco(o: { ridotto: boolean; chiudi: () => void }): () => vo
       titolo("TUTORIAL COMPLETATO!", ALTO / 2 - 74, 22, "#3ddc84");
       g.fillStyle = "#fff"; g.font = "bold 13px ui-monospace, monospace"; g.textAlign = "center";
       g.fillText(`RIENTRO IN STATION ${codiceStation} · CONSEGNATI ${consegnati}/${caricati}`, WL / 2, ALTO / 2 - 48);
-      g.font = "900 24px ui-monospace, monospace"; g.fillStyle = "#3ddc84"; g.fillText(`DCR ${dcrRotta.toLocaleString("it-IT")}%`, WL / 2, ALTO / 2 - 18);
+      g.font = "900 24px ui-monospace, monospace"; g.fillStyle = "#3ddc84"; g.fillText(`DCR ${dcrRotta.toLocaleString("it-IT", { useGrouping: "always" })}%`, WL / 2, ALTO / 2 - 18);
       g.font = "bold 12px ui-monospace, monospace"; g.fillStyle = "#dbe7f5";
       g.fillText("DCR = PACCHI CONSEGNATI ÷ PACCHI CARICATI", WL / 2, ALTO / 2 + 6);
       g.fillText("NEL GIOCO VERO HAI 3 VITE: OGNI OSTACOLO NE COSTA UNA", WL / 2, ALTO / 2 + 26);
@@ -653,7 +653,7 @@ export function apriGioco(o: { ridotto: boolean; chiudi: () => void }): () => vo
       g.fillText(`MANCATI (TORNANO IN STATION) ${mancati} · DANNEGGIATI ${danneggiati}`, WL / 2, ALTO / 2 - 21);
       const f = fasciaDcr(dcrRotta);
       g.font = "900 26px ui-monospace, monospace"; g.fillStyle = f === "FANTASTIC" ? "#3ddc84" : f === "GREAT" ? "#4cc9f0" : f === "FAIR" ? "#ffd34d" : "#ff6b6b";
-      g.fillText(`DCR ${dcrRotta.toLocaleString("it-IT")}% · ${f}`, WL / 2, ALTO / 2 + 6);
+      g.fillText(`DCR ${dcrRotta.toLocaleString("it-IT", { useGrouping: "always" })}% · ${f}`, WL / 2, ALTO / 2 + 6);
       g.font = "bold 13px ui-monospace, monospace"; g.fillStyle = "#fff";
       if (bocciata) g.fillText(`Sotto il ${DCR_MINIMO}%: −1 VITA, la rotta si rifà`, WL / 2, ALTO / 2 + 34);
       else {
@@ -754,12 +754,12 @@ export function apriGioco(o: { ridotto: boolean; chiudi: () => void }): () => vo
       </ol>
       <p><b>SERIE ×1…×5</b>: ogni consegna di fila alza il moltiplicatore, che vale per <b>tutti</b> i punti. Una consegna mancata o un colpo la riportano a ×1.</p>
       <p><b>Ostacoli</b> (si saltano): cumulo di neve, buca, autovelox 📸, sbarra ZTL 📸. Se li prendi perdi una vita e un pacco si danneggia (DCR più basso); autovelox e ZTL danno anche la multa. Senza vite: GAME OVER.</p>
-      <p><b>Per strada</b>: ⭐ stelle del feedback dei clienti (punti, anche in alto: salto lungo) · ☕ caffè = punti ×2 per 5 secondi · una vita in più ogni ${PUNTI_VITA.toLocaleString("it-IT")} punti (massimo ${VITE_MAX}).</p>
+      <p><b>Per strada</b>: ⭐ stelle del feedback dei clienti (punti, anche in alto: salto lungo) · ☕ caffè = punti ×2 per 5 secondi · una vita in più ogni ${PUNTI_VITA.toLocaleString("it-IT", { useGrouping: "always" })} punti (massimo ${VITE_MAX}).</p>
       <p><b>Fine rotta</b>: 1.000 × rotta in proporzione al DCR, +1.000 con il 100%, +500 senza multe.</p>
       <p><b>Pausa</b>: P o Esc (Start sul controller).</p>
       </div><div class="ac-menu">${tastoMenu("indietro", "← INDIETRO", true)}</div>`, indietro);
   }
-  const tabellaTop = (mio: number | null) => (top.length ? top.map((r, i) => `<tr class="${mio === i + 1 ? "ac-mio" : ""}"><td>${i + 1}°</td><td>${r.sigla}</td><td>${cifre(r.punti)}</td><td>LV ${r.livello ?? 1}</td><td>DCR ${(r.dcr ?? 0).toLocaleString("it-IT")}%</td><td class="ac-quando">${quando(r.il)}</td></tr>`).join("") : `<tr><td colspan="6">Ancora nessuno: sii il primo!</td></tr>`);
+  const tabellaTop = (mio: number | null) => (top.length ? top.map((r, i) => `<tr class="${mio === i + 1 ? "ac-mio" : ""}"><td>${i + 1}°</td><td>${r.sigla}</td><td>${cifre(r.punti)}</td><td>LV ${r.livello ?? 1}</td><td>DCR ${(r.dcr ?? 0).toLocaleString("it-IT", { useGrouping: "always" })}%</td><td class="ac-quando">${quando(r.il)}</td></tr>`).join("") : `<tr><td colspan="6">Ancora nessuno: sii il primo!</td></tr>`);
   function menuClassifica(indietro: () => void) {
     schermata(`<h2 class="ac-tit">HIGH SCORES</h2><table class="ac-tab"><tbody>${tabellaTop(null)}</tbody></table>
       <p class="ac-aiuto">I 10 migliori della stagione · tuo record su questo computer: ${cifre(record)}</p>
@@ -776,7 +776,7 @@ export function apriGioco(o: { ridotto: boolean; chiudi: () => void }): () => vo
     if (nuovoRecord) { record = punti; scrivi(CHIAVE_RECORD, String(punti)); }
     schermata(`
       <h2 class="ac-tit ac-rosso">GAME OVER</h2>
-      <div class="ac-stat"><div><b>${punti}</b><span>punti</span></div><div><b>${livello}</b><span>rotta</span></div><div><b>${consegne}/${pacchi}</b><span>consegnati</span></div><div><b>${dcr(consegne, pacchi).toLocaleString("it-IT")}%</b><span>DCR · ${fasciaDcr(dcr(consegne, pacchi))}</span></div><div><b>${multe}</b><span>multe</span></div></div>
+      <div class="ac-stat"><div><b>${punti}</b><span>punti</span></div><div><b>${livello}</b><span>rotta</span></div><div><b>${consegne}/${pacchi}</b><span>consegnati</span></div><div><b>${dcr(consegne, pacchi).toLocaleString("it-IT", { useGrouping: "always" })}%</b><span>DCR · ${fasciaDcr(dcr(consegne, pacchi))}</span></div><div><b>${multe}</b><span>multe</span></div></div>
       <p class="ac-voto">Voto: <b>${v}</b>${nuovoRecord ? " · nuovo record su questo computer!" : ""}</p>
       ${v === "Top DSP" && inClassifica() ? `<p class="ac-premio">🎁 Fiocco ha guadagnato il berretto da corriere!</p>` : ""}
       <div class="ac-dopo"></div>`, intro);

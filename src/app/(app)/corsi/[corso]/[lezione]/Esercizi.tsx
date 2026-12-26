@@ -33,7 +33,7 @@ export function Esercizi({ corso, slug, esercizi, variante, conta, dopo, tentati
     try {
       const r = await consegna({ corso, slug, risposte: Object.fromEntries(esercizi.map((e) => [e.id, risposta(e)])), variante });
       setEsiti(r.esiti); setSuperata(r.superata);
-    } catch (x) { setErrore(x instanceof Error ? x.message : "Non sono riuscito a correggere: riprova."); }
+    } catch (x) { setErrore(x instanceof Error && !/server|fetch|load failed|network/i.test(x.message) ? x.message : "Non riesco a correggere adesso. Riprova: le risposte sono ancora qui."); }
     finally { setBusy(false); }
   };
   // nuovo tentativo: la lezione da superare prende la variante dai tentativi salvati; in ripasso si passa alla variante dopo
@@ -45,7 +45,7 @@ export function Esercizi({ corso, slug, esercizi, variante, conta, dopo, tentati
     <section className="card flex flex-col gap-5 p-4 md:p-6" aria-label="Esercizi">
       <div>
         <h2 className="text-[19px] font-semibold">Esercizi</h2>
-        <p className="text-sm text-ink-muted">{conta ? "Per passare alla lezione dopo servono tutte le risposte giuste nello stesso invio. Puoi riprovare quante volte vuoi: a ogni tentativo le domande cambiano." : "Qui ti alleni: l'avanzamento non cambia."}{conta && tentativi > 0 ? ` Tentativi fatti: ${tentativi}.` : ""}</p>
+        <p className="text-sm text-ink-muted">{conta ? "Per passare alla lezione dopo servono tutte le risposte giuste insieme. Puoi riprovare quante volte vuoi: ogni volta le domande cambiano." : "Qui ti alleni: la lezione resta superata."}{conta && tentativi > 0 ? ` Tentativi fatti: ${tentativi}.` : ""}</p>
       </div>
       <ol className="flex flex-col gap-5">
         {esercizi.map((e, n) => {
@@ -93,7 +93,7 @@ export function Esercizi({ corso, slug, esercizi, variante, conta, dopo, tentati
       {errore && <p className="rounded-control bg-danger-soft px-3 py-2 text-sm text-danger">{errore}</p>}
       {!esiti && (
         <div className="flex flex-wrap items-center gap-3">
-          <button type="button" className="btn-primary h-11" disabled={!completo || busy} onClick={invia}>{busy ? "Correggo…" : "Correggi"}</button>
+          <button type="button" className="btn-primary h-11" disabled={!completo || busy} onClick={invia}>{busy ? "Correggo…" : "Correggi le risposte"}</button>
           {!completo && <span className="text-sm text-ink-muted">Rispondi a tutti gli esercizi per poterli correggere (ne mancano {esercizi.filter((e) => !fatto(e)).length}).</span>}
         </div>
       )}

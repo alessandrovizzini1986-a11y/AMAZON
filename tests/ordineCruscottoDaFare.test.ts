@@ -11,14 +11,16 @@ const sett = (week: number, perDs: Record<string, number | null>, parziali: stri
 
 describe("Cruscotto: le righe chiuse", () => {
   it("rotte contro forecast: il giallo da −5% in giù resta nella riga", () => {
-    expect(riassuntoRotte({ rotte: 930, forecast: 1000, differenzaPct: -7 })).toEqual({ avviso: "Sotto il forecast del 7,0%.", tono: "warn", testo: "930 rotte contro 1.000 previste negli stessi giorni, tutti i tipi insieme." });
-    expect(riassuntoRotte({ rotte: 951, forecast: 1000, differenzaPct: -4.9 })).toEqual({ testo: "951 rotte contro 1.000 previste negli stessi giorni, tutti i tipi insieme: −4,9%." });
+    expect(riassuntoRotte({ rotte: 930, forecast: 1000, differenzaPct: -7 })).toEqual({ avviso: "7,0% in meno del previsto.", tono: "warn", testo: "930 rotte fatte, 1.000 previste negli stessi giorni, tutti i tipi insieme." });
+    expect(riassuntoRotte({ rotte: 951, forecast: 1000, differenzaPct: -4.9 })).toEqual({ testo: "951 rotte fatte, 1.000 previste negli stessi giorni, tutti i tipi insieme: −4,9%." });
+    // con le rotte di una parte delle station la percentuale non si dice e la riga non si colora
+    expect(riassuntoRotte({ rotte: 5, forecast: 39, differenzaPct: -87.2 }, ["BB2", "CC3"])).toEqual({ testo: "Per ora 5 fatte, 39 previste negli stessi giorni. Mancano le rotte di BB2 e CC3." });
     expect([sottoForecast(-5), sottoForecast(-4.9), sottoForecast(null)]).toEqual([true, false, false]);
   });
   it("capacità: quello che manca è «—», non zero", () => {
-    expect(riassuntoCapacita({ flotta: flotta(120), rottaMax: { valore: 100, week: 52, settimana: "2026-12-20", parziale: false }, sic: 80, std: 40 }).testo).toBe("120 furgoni, da oggi ne servono al massimo 100 (settimana 52), 80 dipendenti e 40 somministrati.");
-    expect(riassuntoCapacita({ flotta: flotta(120), rottaMax: { valore: 100, week: null, settimana: null, parziale: true }, sic: 80, std: 40 }).testo).toBe("120 furgoni, da oggi ne servono al massimo 100 (ogni station nel suo giorno più pieno, forecast parziale), 80 dipendenti e 40 somministrati.");
-    expect(riassuntoCapacita({ flotta: flotta(null), rottaMax: null, sic: null, std: 0 }).testo).toBe("— furgoni, quanti ne servono —, — dipendenti e 0 somministrati.");
+    expect(riassuntoCapacita({ flotta: flotta(120), rottaMax: { valore: 100, week: 52, settimana: "2026-12-20", parziale: false }, sic: 80, std: 40 }).testo).toBe("120 furgoni, nel giorno più pieno ne servono 100 (sett. 52), 80 dipendenti e 40 somministrati.");
+    expect(riassuntoCapacita({ flotta: flotta(120), rottaMax: { valore: 100, week: null, settimana: null, parziale: true }, sic: 80, std: 40 }).testo).toBe("120 furgoni, nel giorno più pieno ne servono 100 (ogni station nel suo giorno più pieno, ma mancano le Next), 80 dipendenti e 40 somministrati.");
+    expect(riassuntoCapacita({ flotta: flotta(null), rottaMax: null, sic: null, std: 0 }).testo).toBe("— furgoni, quanti ne servono non lo so, — dipendenti e 0 somministrati.");
   });
   it("rotta massima: dice dove i furgoni non bastano, e «bastano» solo se c'è tutto", () => {
     const righe = [{ ds: "AA1", flotta: flotta(50) }, { ds: "BB2", flotta: flotta(20) }];
@@ -26,33 +28,33 @@ describe("Cruscotto: le righe chiuse", () => {
     expect(riassuntoRottaMassima(righe, [sett(52, { AA1: 51, BB2: 20 }), sett(1, { AA1: 60, BB2: 21 })])).toEqual({ avviso: "I furgoni non bastano a AA1 (settimane 52 e 1) e BB2 (settimana 1).", tono: "danger", testo: "" });
     expect(riassuntoRottaMassima([{ ds: "AA1", flotta: flotta(null) }], [sett(52, { AA1: 40 })]).testo).toBe("Non so dire se i furgoni bastano: manca il numero dei furgoni.");
     expect(riassuntoRottaMassima([righe[0], { ds: "BB2", flotta: flotta(null) }], [sett(52, { AA1: 40, BB2: 10 })]).testo).toBe("Dove posso dirlo i furgoni bastano nella settimana 52. Di BB2 non so dirlo: manca il numero dei furgoni.");
-    expect(riassuntoRottaMassima(righe, []).testo).toBe("Nessun forecast caricato per queste settimane.");
-    expect(riassuntoRottaMassima(righe, [], true).testo).toBe("Il forecast in questo momento non si legge.");
+    expect(riassuntoRottaMassima(righe, []).testo).toBe("Mancano le rotte previste di queste settimane.");
+    expect(riassuntoRottaMassima(righe, [], true).testo).toBe("Non riesco a leggere le rotte previste adesso.");
   });
   it("rotta massima: una settimana con le sole same day non dice mai che i furgoni bastano", () => {
     const righe = [{ ds: "AA1", flotta: flotta(50) }, { ds: "BB2", flotta: flotta(20) }], piena = sett(52, { AA1: 45, BB2: 18 });
     // solo same day in tutte, o una station senza nessuna riga: la settimana si dice una volta sola
     for (const w of [sett(1, { AA1: 5, BB2: 3 }, ["AA1", "BB2"]), sett(1, { AA1: 5, BB2: null }, ["AA1"])]) {
-      expect(riassuntoRottaMassima(righe, [piena, w])).toEqual({ testo: "In ogni station i furgoni bastano nella settimana 52. Della settimana 1 non so dirlo: nel forecast mancano le next." });
-      expect(riassuntoRottaMassima(righe, [w])).toEqual({ testo: "Non so dire se i furgoni bastano: nel forecast mancano le next." });
+      expect(riassuntoRottaMassima(righe, [piena, w])).toEqual({ testo: "In ogni station i furgoni bastano nella settimana 52. Della settimana 1 non so dirlo: mancano le Next previste." });
+      expect(riassuntoRottaMassima(righe, [w])).toEqual({ testo: "Non so dire se i furgoni bastano: mancano le Next previste." });
     }
     // manca a una station sola
-    expect(riassuntoRottaMassima(righe, [piena, sett(1, { AA1: 40, BB2: 3 }, ["BB2"])]).testo).toBe("Dove posso dirlo i furgoni bastano nelle settimane 52 e 1. Di BB2 (settimana 1) non so dirlo: nel forecast mancano le next.");
-    expect(riassuntoRottaMassima(righe, [sett(52, { AA1: 40, BB2: null })]).testo).toBe("Dove posso dirlo i furgoni bastano nella settimana 52. Di BB2 non so dirlo: nel forecast mancano le next.");
+    expect(riassuntoRottaMassima(righe, [piena, sett(1, { AA1: 40, BB2: 3 }, ["BB2"])]).testo).toBe("Dove posso dirlo i furgoni bastano nelle settimane 52 e 1. Di BB2 (settimana 1) non so dirlo: mancano le Next previste.");
+    expect(riassuntoRottaMassima(righe, [sett(52, { AA1: 40, BB2: null })]).testo).toBe("Dove posso dirlo i furgoni bastano nella settimana 52. Di BB2 non so dirlo: mancano le Next previste.");
     // se le sole same day superano già i furgoni, il problema c'è
-    expect(riassuntoRottaMassima(righe, [piena, sett(1, { AA1: 51, BB2: 3 }, ["AA1", "BB2"])])).toEqual({ avviso: "I furgoni non bastano a AA1 (settimana 1).", tono: "danger", testo: "Di BB2 (settimana 1) non so dirlo: nel forecast mancano le next." });
+    expect(riassuntoRottaMassima(righe, [piena, sett(1, { AA1: 51, BB2: 3 }, ["AA1", "BB2"])])).toEqual({ avviso: "I furgoni non bastano a AA1 (settimana 1).", tono: "danger", testo: "Di BB2 (settimana 1) non so dirlo: mancano le Next previste." });
   });
   it("rotta massima: una station che supera in una settimana e manca nell'altra non si contraddice", () => {
     const righe = [{ ds: "AA1", flotta: flotta(50) }, { ds: "BB2", flotta: flotta(20) }], piena = sett(52, { AA1: 60, BB2: 18 });
-    expect(riassuntoRottaMassima(righe, [piena, sett(1, { AA1: null, BB2: 10 })])).toEqual({ avviso: "I furgoni non bastano a AA1 (settimana 52).", tono: "danger", testo: "Di AA1 (settimana 1) non so dirlo: nel forecast mancano le next." });
-    expect(riassuntoRottaMassima(righe, [piena, sett(1, { AA1: null, BB2: 3 }, ["BB2"])])).toEqual({ avviso: "I furgoni non bastano a AA1 (settimana 52).", tono: "danger", testo: "Della settimana 1 non so dirlo: nel forecast mancano le next." });
+    expect(riassuntoRottaMassima(righe, [piena, sett(1, { AA1: null, BB2: 10 })])).toEqual({ avviso: "I furgoni non bastano a AA1 (settimana 52).", tono: "danger", testo: "Di AA1 (settimana 1) non so dirlo: mancano le Next previste." });
+    expect(riassuntoRottaMassima(righe, [piena, sett(1, { AA1: null, BB2: 3 }, ["BB2"])])).toEqual({ avviso: "I furgoni non bastano a AA1 (settimana 52).", tono: "danger", testo: "Della settimana 1 non so dirlo: mancano le Next previste." });
   });
   it("fatturato: mese in corso, ultimo mese completo e rotte contro il forecast", () => {
     const x = { mesePrec: "2026-11", meseCorr: "2026-12", fattPrec: 200000, fattCorr: 90000, variazione: 2.5, controForecast: -3 };
-    expect(riassuntoFatturato(x).testo).toBe("Dicembre 2026 90.000 € finora (+2,5% su novembre 2026, stessi giorni), novembre 2026 200.000 €. Rotte di dicembre 2026 contro il forecast: −3,0%.");
-    expect(riassuntoFatturato({ ...x, meseCorr: null, fattCorr: null, controForecast: null }).testo).toBe("Novembre 2026 200.000 €.");
+    expect(riassuntoFatturato(x).testo).toBe("Dicembre 2026: 90.000 € finora (+2,5% su novembre 2026, stessi giorni), novembre 2026: 200.000 €. Rotte di dicembre 2026 contro le previste: −3,0%.");
+    expect(riassuntoFatturato({ ...x, meseCorr: null, fattCorr: null, controForecast: null }).testo).toBe("Novembre 2026: 200.000 €.");
     expect(riassuntoFatturato({ ...x, mesePrec: null, meseCorr: null }).testo).toBe("Nessuna fattura caricata.");
-    expect(riassuntoFatturato({ ...x, nonLette: true }).testo).toBe("Le fatture in questo momento non si leggono.");
+    expect(riassuntoFatturato({ ...x, nonLette: true }).testo).toBe("Non riesco a leggere le fatture adesso.");
   });
   it("costi per rotta: cosa resta a carico e i mesi senza personale", () => {
     const t = { mezziRotta: 30, carbLordo: 9.5, carbNetto: 0.4, persTotRotta: 150 };
@@ -71,13 +73,13 @@ describe("Cruscotto: le righe chiuse", () => {
     expect(fraseMesiFuori([{ mese: "2026-10", mancanti: ["AA1: pedaggi", ASPETTA_FATTURE] }])).toContain("ottobre (manca: pedaggi).");
     expect(fraseNonAttribuito([])).toBeNull();
     expect(fraseNonAttribuito([{ voce: "furgoni", mese: "2026-09", importo: -900 }, { voce: "personale", mese: "2026-03", importo: -700 }, { voce: "personale", mese: "2026-10", importo: 400 }]))
-      .toBe("Non attribuito, fuori dal costo per rotta: personale -300 € (marzo -700 €, ottobre 400 €); furgoni -900 € (settembre). Sono costi registrati senza una station; con il segno meno abbassano la spesa.");
+      .toBe("Costi senza una station, fuori dal costo per rotta: personale -300 € (marzo -700 €, ottobre 400 €); furgoni -900 € (settembre). Con il segno meno abbassano la spesa.");
   });
   it("costo per pacco: quanto resta, o quanto ci rimettiamo", () => {
     const x = { mese: "2026-11", costo: 1.2, ricavo: 1.3, margine: 0.1 };
-    expect(riassuntoPacco(x)).toEqual({ testo: "A novembre 2026 un pacco spedito costa 1,200 € e rende 1,300 €: restano 0,100 €." });
-    expect(riassuntoPacco({ ...x, ricavo: 1.1, margine: -0.1, fermiAl: "2026-12-01" })).toEqual({ avviso: "Ci rimettiamo 0,100 € a pacco. Dati del portale fermi al 01/12/2026.", tono: "danger", testo: "A novembre 2026 un pacco spedito costa 1,200 € e rende 1,100 €." });
-    expect(riassuntoPacco({ ...x, ricavo: null, margine: null, fermiAl: "2026-12-01" })).toMatchObject({ tono: "warn", testo: "A novembre 2026 un pacco spedito costa 1,200 € e rende —: restano —." });
+    expect(riassuntoPacco(x)).toEqual({ testo: "A novembre 2026 un pacco affidato costa 1,200 € e rende 1,300 €: restano 0,100 €." });
+    expect(riassuntoPacco({ ...x, ricavo: 1.1, margine: -0.1, fermiAl: "2026-12-01" })).toEqual({ avviso: "Ci rimettiamo 0,100 € a pacco. Dati del portale fermi al 01/12/2026.", tono: "danger", testo: "A novembre 2026 un pacco affidato costa 1,200 € e rende 1,100 €." });
+    expect(riassuntoPacco({ ...x, ricavo: null, margine: null, fermiAl: "2026-12-01" })).toMatchObject({ tono: "warn", testo: "A novembre 2026 un pacco affidato costa 1,200 € e rende —: restano —." });
   });
 });
 
@@ -112,8 +114,8 @@ describe("Da fare: carico delle settimane e tutte le sezioni", () => {
     expect(riassuntoCarico([r("2026-12-20", 1), r("2026-12-27", 1), r("2027-01-03", 1)])).toEqual({ testo: "3 scadenze; al massimo 1 in una settimana." });
   });
   it("tutte le sezioni: quante pagine e quanti gruppi", () => {
-    expect(riassuntoSezioni([{ items: [1, 2] }, { items: [3] }])).toBe("3 pagine in 2 gruppi, con una riga che dice a cosa serve ognuna.");
-    expect(riassuntoSezioni([{ items: [1] }])).toBe("Una pagina in un gruppo, con una riga che dice a cosa serve ognuna.");
+    expect(riassuntoSezioni([{ items: [1, 2] }, { items: [3] }])).toBe("3 pagine in 2 gruppi.");
+    expect(riassuntoSezioni([{ items: [1] }])).toBe("Una pagina in un gruppo.");
   });
   it("il carico tiene il suo punto (ci portano le decisioni e la panoramica delle persone), una volta sola", () => {
     const c = readFileSync("src/components/CaricoSettimane.tsx", "utf8"), h = readFileSync("src/app/(app)/home/page.tsx", "utf8");

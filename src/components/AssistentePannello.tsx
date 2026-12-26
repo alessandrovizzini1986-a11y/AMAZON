@@ -188,7 +188,7 @@ export function AssistentePannello({ aperto, chiudi, riduci, onRisposta }: { ape
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void manda(testo); } }} />
           <button type="submit" className="btn-primary" disabled={attesa || (!testo.trim() && !pronti.length)}>Invia</button>
         </div>
-        <p className="mt-1.5 text-[11px] text-ink-faint">Risponde un&apos;intelligenza artificiale (Claude): può sbagliare, apri sempre il link per controllare. I file allegati vanno ad Anthropic per la risposta.</p>
+        <p className="mt-1.5 text-xs text-ink-muted">Risponde un&apos;intelligenza artificiale (Claude) e può sbagliare: controlla dal link. I file che alleghi vanno ad Anthropic.</p>
       </form>
     </div>,
     document.body,

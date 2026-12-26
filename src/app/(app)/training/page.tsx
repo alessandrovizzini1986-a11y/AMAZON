@@ -23,12 +23,12 @@ export default async function TrainingHome({ searchParams }: { searchParams: Pro
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader pagina="/training" title={sogg.seStesso ? "Il mio training" : `Il training di ${sogg.nome}`} subtitle="Il percorso giorno per giorno: apri un giorno per vedere le attività e segnare quelle fatte." />
+      <PageHeader pagina="/training" title={sogg.seStesso ? "Il mio training" : `Il training di ${sogg.nome}`} subtitle="Cosa fare giorno per giorno: apri un giorno e segna quello che hai fatto." />
       {/* avanzamento sempre in vista sotto la barra del sito */}
       <div className="sticky top-14 z-10 -mx-4 border-b border-line bg-surface/95 px-4 py-3 backdrop-blur md:top-[68px] md:-mx-8 md:px-8">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
           <p className="text-[15px] font-semibold">{piano.titolo}{!sogg.seStesso && <span className="font-normal text-ink-muted"> · {sogg.nome}</span>}</p>
-          <p className="text-sm text-ink-muted"><span className="font-semibold text-ink">{av.fatte}/{av.totali}</span> attività · <span className="font-semibold text-ink">{av.giorniCompleti}/{av.nGiorni}</span> giorni</p>
+          <p className="text-sm text-ink-muted"><span className="font-semibold text-ink">{av.fatte} su {av.totali}</span> attività · <span className="font-semibold text-ink">{av.giorniCompleti} su {av.nGiorni}</span> giorni</p>
         </div>
         <div className="mt-2"><Barra fatte={av.fatte} totali={av.totali} label="Attività fatte sul totale" /></div>
       </div>
@@ -37,8 +37,8 @@ export default async function TrainingHome({ searchParams }: { searchParams: Pro
         <div className="flex flex-wrap items-center gap-2 text-sm">
           {stagiste.length ? stagiste.map((s) => (
             <Link key={s.id} href={`/training?u=${s.id}`} className={`rounded-control border px-3 py-2 ${s.id === sogg.id ? "border-info bg-info-soft font-semibold text-info" : "border-line bg-surface-raised"}`}>{s.nome}</Link>
-          )) : <span className="text-ink-muted">Nessun utente STAGISTA: vedi il tuo percorso di prova. Crealo in Utenti e accessi.</span>}
-          <Link href={`/training/admin${q}`} className="btn-secondary ml-auto">Pannello admin</Link>
+          )) : <span className="text-ink-muted">Non c&apos;è ancora nessuno in formazione: questo è un percorso di esempio.</span>}
+          <Link href={`/training/admin${q}`} className="btn-secondary ml-auto">Vedi chi segui</Link>
         </div>
       )}
 

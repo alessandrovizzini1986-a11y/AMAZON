@@ -9,13 +9,14 @@ import Link from "next/link";
 import { puoAprire } from "@/components/navModel";
 import { Guida } from "@/components/Guida";
 import { Esplodi } from "@/components/Esplodi";
+import { meseScritto } from "@/lib/mesi";
 import { colonnaSalvata, fraseSalvata, senzaStation } from "../sintesi";
 
 import { MARCA_SIC_MESE } from "@/domain/costi/sic";
 import { tariffeQueryStd } from "@/lib/personale/std";
 import { adeguaTariffe } from "@/domain/personale/std";
 
-const eur = (x: number) => x.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const eur = (x: number) => x.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: "always" });
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Costi a fine mese — FleetDSP" };
@@ -59,15 +60,15 @@ export default async function FineMesePage({ searchParams }: { searchParams: Pro
   return (
     <div className="flex flex-col gap-6">
       <PageHeader pagina="/costi/fine-mese" title="Costi a fine mese"
-        subtitle="Il giorno di chiusura: controlla il semaforo, premi Calcola costi, leggi i controlli rossi, salva la stima. I tracking si leggono qui nel browser da quelli caricati in Presenze Amazon." />
+        subtitle="Quanto è costato il personale nel mese: si calcola qui e si salva la stima." />
       <section className="card p-4 md:p-5">
-        <h2 className="mb-2 text-[19px] font-semibold">Stima salvata di {mese.split("-").reverse().join("/")}<Guida cosa={"Il costo del personale del mese già salvato, per station. La colonna STD è la «Stima STD» della riga di questo mese nella tabella «Mese per mese» di Costo del personale Amazon. La colonna SIC è la busta pagata il 27 di questo mese: in quella tabella sta nella riga del mese prima, dove si confronta con quella paga (con le stime salvate prima della regola nuova, che valgono per la busta del mese dopo, sta nella riga di questo mese)."} da={"le stime salvate in Costo del personale Amazon → Fine mese con «Salva stima»"} come={"Totale per station dell'ultima stima salvata del mese. STD = competenza del mese; SIC = busta pagata il 27 del mese (con le stime salvate prima della regola nuova: busta del mese dopo). La riga Totale somma le station di ogni colonna; le due colonne non si sommano tra loro, perché sono due mesi di lavoro diversi."} perche={"Per vedere il dettaglio del numero della tabella «Mese per mese» di Costo del personale Amazon senza rifare il calcolo dai tracking."} /></h2>
+        <h2 className="mb-2 text-[19px] font-semibold">La stima salvata di {meseScritto(mese)}<Guida cosa={"Il costo del personale del mese già salvato, station per station: il lavoro dei somministrati nel mese e la busta dei dipendenti pagata il 27."} da={"le stime salvate in questa pagina, l'ultima di ogni gruppo"} come={"Le due colonne non si sommano tra loro, perché sono due mesi di lavoro diversi. Nella tabella «Mese per mese» di Costo del personale Amazon la busta dei dipendenti sta nella riga del mese prima, dove si confronta con quella paga. Le stime dei dipendenti salvate con la regola vecchia valgono per la busta del mese dopo."} perche={"Per vedere la stima senza rifare il calcolo dai tracking."} /></h2>
         <p className="text-[17px] font-semibold leading-snug">{fraseSalvata(mese, colStd, colSic, salvSicNuova)}</p>
         {stationSalv.length === 0 ? !nonLetta && <p className="mt-1 text-sm text-ink-muted">{can(user, "costi.run") ? "Per farla premi «Calcola costi» qui sotto e poi salva le due stime." : "La fa chi chiude i costi del mese."}</p> : <>
-          <p className="my-2 text-xs text-ink-muted">{salvStd ? `STD salvata il ${new Date(salvStd.creataIl).toLocaleDateString("it-IT", { timeZone: "Europe/Rome" })}` : salvStd === undefined ? "STD: non riesco a leggere la stima" : "STD non salvata"} · {salvSic ? `SIC salvata il ${new Date(salvSic.creataIl).toLocaleDateString("it-IT", { timeZone: "Europe/Rome" })}${salvSicNuova ? "" : " (regola vecchia: busta del mese dopo)"}` : salvSic === undefined ? "SIC: non riesco a leggere la stima" : "SIC non salvata"}. Il dettaglio per voce è nel <Link className="underline" href={`/costi/consuntivo?mese=${mese}`}>Consuntivo</Link> quando arrivano ADIT e paga.</p>
-          <Esplodi dentro titolo="Station per station" riassunto={`${stationSalv.length} station, con il totale di ogni colonna`}>
+          <p className="my-2 text-xs text-ink-muted">{salvStd ? `Somministrati: salvata il ${new Date(salvStd.creataIl).toLocaleDateString("it-IT", { timeZone: "Europe/Rome" })}` : salvStd === undefined ? "Somministrati: non riesco a leggere la stima" : "Somministrati: non ancora salvata"} · {salvSic ? `Dipendenti: salvata il ${new Date(salvSic.creataIl).toLocaleDateString("it-IT", { timeZone: "Europe/Rome" })}${salvSicNuova ? "" : " (regola vecchia: busta del mese dopo)"}` : salvSic === undefined ? "Dipendenti: non riesco a leggere la stima" : "Dipendenti: non ancora salvata"}. Il costo vero, quando arriva, è in <Link className="underline" href={`/costi/consuntivo?mese=${mese}`}>Consuntivo</Link>.</p>
+          <Esplodi dentro titolo="Station per station" riassunto={`${stationSalv.length} station`}>
             <table className="table-base text-sm">
-              <thead><tr><th>Station</th><th className="text-right">STD €</th><th className="text-right">SIC €</th></tr></thead>
+              <thead><tr><th>Station</th><th className="text-right">Somministrati €</th><th className="text-right">Dipendenti €</th></tr></thead>
               <tbody>{stationSalv.map((st) => <tr key={st}><td>{st}</td><td className="text-right font-mono">{tStdSalv.has(st) ? eur(tStdSalv.get(st)!) : "—"}</td><td className="text-right font-mono">{tSicSalv.has(st) ? eur(tSicSalv.get(st)!) : "—"}</td></tr>)}</tbody>
               <tfoot><tr className="font-semibold"><td>Totale</td>{[colStd, colSic].map((c, i) => <td key={i} className="text-right font-mono">{c ? eur(c.totale) : "—"}{c && c.mancano.length > 0 && <> <span className="block text-xs font-normal text-warn">{senzaStation(c.mancano)}</span></>}</td>)}</tr></tfoot>
             </table>

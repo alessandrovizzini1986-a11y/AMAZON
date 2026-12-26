@@ -1,7 +1,7 @@
 import { Guida } from "@/components/Guida";
 import { confronta, fraseConfronto, SOGLIA_CONFRONTO, type RigaConfronto } from "@/domain/confrontoPrima";
 
-const n = (x: number | null, dec: number) => (x === null ? "—" : x.toLocaleString("it-IT", { maximumFractionDigits: dec, minimumFractionDigits: dec }));
+const n = (x: number | null, dec: number) => (x === null ? "—" : x.toLocaleString("it-IT", { maximumFractionDigits: dec, minimumFractionDigits: dec, useGrouping: "always" }));
 const ETICHETTA = { nuova: "nuova", sparita: "sparita", oltre: "da guardare", ok: "" } as const;
 
 /**
@@ -16,7 +16,7 @@ export function ConfrontoPrima({ titolo, prima, adesso, righe, unita = "", decim
   const [totale] = confronta([{ voce: "Totale", prima: tot("prima") || null, adesso: tot("adesso") || null }], soglia);
   return (
     <div className="rounded-control border border-line p-3">
-      <p className="text-sm font-semibold">{titolo}<Guida cosa={`Per ogni voce il valore di ${prima} e quello del file che stai caricando, con la differenza.`} da={`Il caricamento salvato prima (${prima}) e il file che hai appena trascinato, non ancora salvato.`} come={`Differenza = adesso − prima; in % sul valore di prima. Si evidenziano le voci che cambiano più del ${Math.round(soglia * 100)}% (soglia confermata dal titolare), quelle nuove e quelle sparite.`} perche="Per accorgersi prima di salvare di un file sbagliato, di un mese scambiato o di una station mancante." /></p>
+      <p className="text-sm font-semibold">{titolo}<Guida cosa={`Per ogni voce il valore di ${prima} e quello del file che stai caricando, con la differenza.`} da={`Il caricamento salvato prima (${prima}) e il file che hai appena trascinato, non ancora salvato.`} come={`Differenza = adesso − prima; in % sul valore di prima. Si evidenziano le voci che cambiano più del ${Math.round(soglia * 100)}%, quelle nuove e quelle sparite.`} perche="Per accorgersi prima di salvare di un file sbagliato, di un mese scambiato o di una station mancante." /></p>
       <p className={`mt-1 text-sm ${es.some((e) => e.segnale !== "ok") ? "text-warn" : "text-ok"}`}>{fraseConfronto(es, prima, soglia)}</p>
       {nota && <p className="mt-1 text-xs text-ink-muted">{nota}</p>}
       <div className="mt-2 overflow-x-auto">

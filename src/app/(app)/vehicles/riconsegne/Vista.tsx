@@ -24,7 +24,7 @@ import { Messaggio } from "./Messaggio";
 import { Modulo } from "./Modulo";
 import { segnaGiorno, segnaRiconsegna } from "./actions";
 
-const DA = "il piano delle riconsegne scritto da chi segue i mezzi, caricato nel sito dalla sessione di lavoro";
+const DA = "il piano delle restituzioni scritto da chi segue i furgoni";
 const furgoni = (n: number) => `${n} furgon${n === 1 ? "e" : "i"}`;
 const STATO_MEZZO: Record<string, string> = { ATTIVO: "", IN_OFFICINA: "in officina", SOSTITUTIVO: "sostitutivo", UFFICIO: "ufficio" };
 
@@ -47,15 +47,15 @@ function Riga({ r, flotta, puoAggiornare, fatto }: { r: RigaRiconsegna; flotta: 
       {r.dove && <div className="mt-1 text-sm"><b>Dove:</b> {r.dove}</div>}
       {r.nota && <div className="mt-1 text-sm text-ink-muted">{r.nota}</div>}
       {r.targhe.length > 0 && <div className="mt-1 text-sm"><b>Targhe:</b> <span className="font-mono">{r.targhe.join(" ")}</span></div>}
-      {r.esitoNota && <div className="mt-1 text-sm"><b>Nota sull&apos;esito:</b> {r.esitoNota}</div>}
+      {r.esitoNota && <div className="mt-1 text-sm"><b>Com&apos;è andata:</b> {r.esitoNota}</div>}
       <details className="mt-2">
         <summary className="cursor-pointer text-sm font-medium text-brand">Sul sito: {flotta ? furgoni(flotta.targhe.length) : "nessun furgone"} di {nomeVoce(r)} a {r.station}</summary>
         {flotta && flotta.targhe.length > 0
           ? <p className="mt-1.5 text-sm leading-relaxed"><span className="font-mono">{flotta.targhe.map((t) => `${t.targa}${STATO_MEZZO[t.stato] ? ` (${STATO_MEZZO[t.stato]})` : ""}`).join(" · ")}</span></p>
-          : <p className="mt-1.5 text-sm text-ink-muted">Il sito non vede furgoni di questo noleggiatore in questa station: o sono già usciti con l&apos;ultima Lista Targhe, o il nome nel piano è diverso da quello della scheda del mezzo.{puoAggiornare && <> Se la Lista Targhe è vecchia, caricane una nuova: <Link href="/vehicles/aggiorna" className="font-medium text-brand underline">Aggiorna da Lista Targhe</Link>.</>}</p>}
+          : <p className="mt-1.5 text-sm text-ink-muted">Qui il sito non vede furgoni di questo noleggiatore: o sono già usciti, o il noleggiatore è scritto in un altro modo.{puoAggiornare && <> Se la Lista Targhe è vecchia, <Link href="/vehicles/aggiorna" className="font-medium text-brand underline">caricane una nuova</Link>.</>}</p>}
       </details>
       <details className="mt-1">
-        <summary className="cursor-pointer text-sm font-medium text-brand">Segna l&apos;esito</summary>
+        <summary className="cursor-pointer text-sm font-medium text-brand">Scrivi com&apos;è andata</summary>
         <Modulo azione={segnaRiconsegna} fatto={fatto} className="mt-2 grid gap-2 sm:grid-cols-2">
           <input type="hidden" name="id" value={r.id} />
           <label className="text-sm">Com&apos;è andata
@@ -65,16 +65,16 @@ function Riga({ r, flotta, puoAggiornare, fatto }: { r: RigaRiconsegna; flotta: 
               <option value="PROBLEMA">C&apos;è un problema</option>
             </select>
           </label>
-          <label className="text-sm">Quanti davvero (vuoto = tutti e {r.quantita})
+          <label className="text-sm">Quanti davvero? Vuoto = tutti e {r.quantita}
             <input name="fatti" type="number" min={0} max={r.quantita} defaultValue={r.fatti ?? ""} className="input mt-1" inputMode="numeric" />
           </label>
-          <label className="text-sm sm:col-span-2">Targhe (separate da uno spazio)
+          <label className="text-sm sm:col-span-2">Targhe, con uno spazio in mezzo
             <input name="targhe" defaultValue={r.targhe.join(" ")} className="input mt-1 font-mono" autoCapitalize="characters" />
           </label>
-          <label className="text-sm sm:col-span-2">Nota (facoltativa)
+          <label className="text-sm sm:col-span-2">Nota, se serve
             <input name="nota" defaultValue={r.esitoNota ?? ""} maxLength={300} className="input mt-1" />
           </label>
-          <div className="sm:col-span-2"><button className="btn-secondary">Salva l&apos;esito</button></div>
+          <div className="sm:col-span-2"><button className="btn-secondary">Salva com&apos;è andata</button></div>
         </Modulo>
       </details>
     </li>
@@ -89,7 +89,7 @@ function Giorno({ g, flotta, nome, numero, aperto, puoAggiornare, fatto }: { puo
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <h2 className="text-lg font-bold first-letter:uppercase">{giornoLungo(g.giorno)}</h2>
         {quando(g)}
-        <span className="text-sm text-ink-muted">settimana {g.settimana}</span>
+        <span className="text-sm text-ink-muted">sett. {g.settimana}</span>
       </div>
       <p className="mt-1 text-[26px] font-bold leading-tight tabular-nums">
         {g.restituzioni > 0 ? furgoni(g.restituzioni) : "Nessuna restituzione"}
@@ -108,8 +108,8 @@ function Giorno({ g, flotta, nome, numero, aperto, puoAggiornare, fatto }: { puo
       </ul>
       <div className="mt-4"><Messaggio testo={messaggioWhatsapp(g, nome)} numero={numero} nome={nome} /></div>
       <div className="mt-3">
-        <Esplodi dentro aperto={aperto} id={`d-${g.giorno}`} titolo="Dettaglio station per station" riassunto="targhe, dove vanno portati, i furgoni che il sito vede e l'esito di ogni riga">
-          <div className="mb-3 text-sm text-ink-muted">Ogni riga è una station e un noleggiatore.<Guida cosa="le righe del piano di questo giorno, con le note di chi lo ha scritto, i furgoni di quel noleggiatore che il sito vede in quella station e l'esito segnato qui" da={`${DA}; i furgoni vengono da Mezzi → Elenco dei furgoni`} come="«Sul sito» conta i furgoni non dismessi di quel noleggiatore in quella station (per ALD lungo termine solo i contratti LT). L'esito lo segna chi apre questa pagina" perche="per controllare, quando arriva la risposta, cosa è tornato davvero e cosa no" /></div>
+        <Esplodi dentro aperto={aperto} id={`d-${g.giorno}`} titolo="Station per station" riassunto="targhe, dove portarli e com'è andata">
+          <div className="mb-3 text-sm text-ink-muted">Una riga per noleggiatore.<Guida cosa="le righe del piano di questo giorno, i furgoni che il sito vede e com'è andata" da={`${DA}; i furgoni vengono da Mezzi → Elenco dei furgoni`} come="«Sul sito» conta i furgoni di quel noleggiatore in quella station, senza i dismessi (per ALD lungo termine solo i contratti LT)" perche="per vedere cosa è tornato davvero e cosa no" /></div>
           {g.station.map((s) => (
             <div key={s.station} className="mb-3 last:mb-0">
               <h3 className="mb-1.5 text-sm font-bold">{s.station} · {furgoni(s.restituzioni + s.spostamenti)}</h3>
@@ -119,7 +119,7 @@ function Giorno({ g, flotta, nome, numero, aperto, puoAggiornare, fatto }: { puo
           {daFare && g.quando !== "futuro" && (
             <Modulo azione={segnaGiorno} fatto={fatto} className="mt-3 border-t border-line pt-3">
               <input type="hidden" name="giorno" value={g.giorno} />
-              <button className="btn-secondary">È andato tutto bene: segna restituite tutte le righe ancora da fare</button>
+              <button className="btn-secondary">Tutto bene: segna restituite tutte le righe di questo giorno ancora da fare</button>
             </Modulo>
           )}
         </Esplodi>
@@ -148,7 +148,7 @@ export function Vista({ righe: lette, flotta, nome, numero, oggi, puoAggiornare 
   if (!righe.length) return (
     <>
       <PageHeader pagina="/vehicles/riconsegne" title="Furgoni da restituire" subtitle="Il piano delle restituzioni ai noleggiatori, giorno per giorno." />
-      <div className="card p-6 text-sm text-ink-muted">Non c&apos;è nessun piano di riconsegne caricato. Quando arriva il testo con date, station e noleggiatori, mandalo alla sessione di lavoro: lo carica e lo trovi qui.</div>
+      <div className="card p-6 text-sm text-ink-muted">Ancora nessun piano. Quando arriva il testo con date, station e noleggiatori, dallo al titolare: poi lo trovi qui.</div>
     </>
   );
 
@@ -160,28 +160,28 @@ export function Vista({ righe: lette, flotta, nome, numero, oggi, puoAggiornare 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <NumeroGrande etichetta="Oggi da restituire" valore={s.oggi ? String(s.oggi.restituzioni) : "0"} unita="furgoni" href={s.oggi ? `#g-${s.oggi.giorno}` : "#giorni"} vai="Vai a oggi"
           sotto={s.oggi ? `${s.oggi.station.filter((x) => x.restituzioni > 0).length} station${s.oggi.spostamenti ? ` · più ${s.oggi.spostamenti} da spostare` : ""}` : "nessuna data del piano cade oggi"}
-          guida={<Guida cosa="i furgoni che il piano fa tornare ai noleggiatori oggi" da={DA} come="somma delle righe di oggi; gli spostamenti tra station stanno a parte" perche="è il numero da confermare a fine giornata con chi segue le riconsegne" />} />
+          guida={<Guida cosa="i furgoni che il piano fa tornare ai noleggiatori oggi" da={DA} come="somma delle righe di oggi; gli spostamenti tra station stanno a parte" perche="è il numero da confermare a fine giornata" />} />
         <NumeroGrande etichetta="Prossima data" valore={s.prossimo ? giornoCorto(s.prossimo.giorno) : null} href={s.prossimo ? `#g-${s.prossimo.giorno}` : "#giorni"} vai="Vai a quel giorno"
           sotto={s.prossimo ? `${furgoni(s.prossimo.restituzioni)} da restituire${s.prossimo.spostamenti ? ` · ${s.prossimo.spostamenti} da spostare` : ""}` : "non ci sono altre date"}
-          guida={<Guida cosa="il primo giorno dopo oggi in cui il piano prevede riconsegne" da={DA} come="la prima data futura del piano" perche="per organizzarsi il giorno prima" />} />
+          guida={<Guida cosa="il primo giorno dopo oggi con furgoni da restituire" da={DA} perche="per organizzarsi il giorno prima" />} />
         <NumeroGrande etichetta="Restituiti finora" valore={`${s.fatti}`} unita={`di ${s.restituzioni}`} href="#piano" vai="Vedi tutto il piano"
           sotto={`${s.giorni} date${s.spostamenti ? ` · a parte ${s.spostamenti} furgoni da spostare` : ""}`}
-          guida={<Guida cosa="quanti furgoni risultano restituiti sul totale del piano" da="gli esiti segnati in questa pagina" come="somma dei furgoni delle righe segnate «restituiti» (o il numero scritto, se ne sono tornati solo alcuni). Gli spostamenti non contano" perche="per sapere a che punto è il ramp down" />} />
+          guida={<Guida cosa="quanti furgoni risultano restituiti sul totale del piano" da="quello che è stato segnato in questa pagina" come="gli spostamenti non contano" perche="per sapere a che punto siamo" />} />
         <NumeroGrande etichetta="Giorni passati da confermare" valore={String(s.daChiudere.length)} href={s.daChiudere[0] ? `#g-${s.daChiudere[0].giorno}` : "#giorni"} vai={s.daChiudere.length ? "Vai al primo" : "Vedi i giorni"}
-          sotto={s.daChiudere.length ? `${furgoni(s.daChiudere.reduce((a, g) => a + g.restituzioni - g.fatti, 0))} senza conferma` : "nessuno in sospeso"}
-          guida={<Guida cosa="le date già passate che hanno ancora righe senza esito" da="gli esiti segnati in questa pagina" come="un giorno è confermato quando ogni sua riga è «restituiti» o «problema»" perche="una restituzione non confermata può voler dire un furgone ancora in casa, e quindi un canone che continua" />} />
+          sotto={s.daChiudere.length ? `${furgoni(s.daChiudere.reduce((a, g) => a + g.restituzioni - g.fatti, 0))} senza conferma` : "nessuno"}
+          guida={<Guida cosa="le date già passate in cui di qualche riga non si sa com'è andata" da="quello che è stato segnato in questa pagina" perche="un furgone non restituito continua a costare il canone" />} />
       </div>
 
       {troppi.length > 0 && (
         <div className="mt-4 rounded-control border border-warn/40 bg-warn-soft p-3 text-sm">
-          <b>Da verificare:</b> in {troppi.length === 1 ? "un caso" : `${troppi.length} casi`} il piano chiede più furgoni di quanti il sito ne vede ({troppi.map((c) => `${c.station} ${c.voce}: ${c.daFare} nel piano, ${c.sulSito} sul sito`).join("; ")}). <a className="font-semibold text-brand underline" href="#flotta">Guarda il confronto</a>.
+          <b>Da guardare:</b> in {troppi.length === 1 ? "un caso" : `${troppi.length} casi`} il piano chiede più furgoni di quanti ne vede il sito ({troppi.map((c) => `${c.station} ${c.voce}: ${c.daFare} nel piano, ${c.sulSito} sul sito`).join("; ")}). <a className="font-semibold text-brand underline" href="#flotta">Guarda il confronto</a>.
         </div>
       )}
 
       {primo && <div className="mt-4"><Giorno g={primo} flotta={perVoce} nome={nome} numero={numero} aperto={false} puoAggiornare={puoAggiornare} fatto={setRighe} /></div>}
 
       <Riquadro className="mt-4" domanda="Quanti furgoni tornano, giorno per giorno?" risposta={`In tutto ${furgoni(s.restituzioni)} in ${s.giorni} date.`}
-        guida={<Guida cosa="una barra per data: i furgoni da restituire ai noleggiatori quel giorno" da={DA} come="somma delle restituzioni del giorno; gli spostamenti tra station non sono nella barra" perche="per vedere a colpo d'occhio i giorni pesanti" />}>
+        guida={<Guida cosa="i furgoni da restituire in ogni data" da={DA} come="gli spostamenti tra station non sono nella barra" perche="per vedere i giorni pesanti" />}>
         <BarreClassifica righe={giorni.map((g) => ({ nome: giornoCorto(g.giorno), valore: g.restituzioni, href: `#g-${g.giorno}`, dopo: g.spostamenti ? `+${g.spostamenti} da spostare` : g.quando === "oggi" ? "oggi" : undefined }))} formato="numero" descrizione="Furgoni da restituire per giorno" largoNome={84} largoValore={150} />
       </Riquadro>
 
@@ -196,15 +196,15 @@ export function Vista({ righe: lette, flotta, nome, numero, oggi, puoAggiornare 
           </Esplodi>
         )}
 
-        <Esplodi id="piano" titolo="Tutto il piano: station per giorno" riassunto={`${furgoni(s.restituzioni)} da restituire${s.spostamenti ? ` e ${s.spostamenti} da spostare` : ""}, ${station.length} station`}>
-          <div className="mb-2 text-sm text-ink-muted">I furgoni di ogni station in ogni data.<Guida cosa="quanti furgoni si muovono per station e per data, restituzioni e spostamenti insieme" da={DA} come="somma delle quantità del piano; per GLS sono furgoni da portare in un'altra station, non restituzioni" perche="per vedere il carico di ogni station" /></div>
+        <Esplodi id="piano" titolo="Tutto il piano, station per station" riassunto={`${furgoni(s.restituzioni)} da restituire${s.spostamenti ? ` e ${s.spostamenti} da spostare` : ""}, ${station.length} station`}>
+          <div className="mb-2 text-sm text-ink-muted">I furgoni di ogni station in ogni data.<Guida cosa="quanti furgoni si muovono per station e per data, restituzioni e spostamenti insieme" da={DA} come="somma delle quantità del piano; per GLS sono furgoni da portare in un'altra station, non restituzioni" perche="per vedere quanto ha da fare ogni station" /></div>
           <div className="overflow-x-auto">
             <table className="table text-sm" data-tabella-intera>
               <thead><tr>
-                <ThSpiegato cosa="la station che riconsegna (o da cui partono i furgoni da spostare)" da={DA}>Station</ThSpiegato>
+                <ThSpiegato cosa="la station che li restituisce (o da cui partono quelli da spostare)" da={DA}>Station</ThSpiegato>
                 {giorni.map((g) => <th key={g.giorno} className="text-right" scope="col">{giornoCorto(g.giorno)}</th>)}
                 <ThSpiegato className="text-right" cosa="tutti i furgoni della station nel piano" come="somma delle date" da={DA}>Totale</ThSpiegato>
-                <ThSpiegato className="text-right" cosa="quanti risultano già restituiti" come="dagli esiti segnati in questa pagina; gli spostamenti non contano" da="questa pagina">Restituiti</ThSpiegato>
+                <ThSpiegato className="text-right" cosa="quanti risultano già restituiti" come="gli spostamenti non contano" da="questa pagina">Restituiti</ThSpiegato>
               </tr></thead>
               <tbody>
                 {station.map((st) => (
@@ -226,16 +226,16 @@ export function Vista({ righe: lette, flotta, nome, numero, oggi, puoAggiornare 
           </div>
         </Esplodi>
 
-        <Esplodi id="flotta" titolo="Il piano contro i furgoni del sito" riassunto={troppi.length ? `${troppi.length} ${troppi.length === 1 ? "voce" : "voci"} da verificare: il piano chiede più furgoni di quanti il sito ne vede` : "per ogni station e noleggiatore il sito vede abbastanza furgoni"}>
-          <div className="mb-2 text-sm text-ink-muted">Per station e noleggiatore.<Guida cosa="quanti furgoni chiede il piano, quanti ne restano da riconsegnare e quanti il sito ne vede oggi per quel noleggiatore in quella station" da={`${DA}; i furgoni da Mezzi → Elenco dei furgoni (ultima Lista Targhe caricata)`} come="«Restano dopo» = furgoni sul sito meno quelli ancora da riconsegnare. Rosso quando il piano ne chiede più di quanti il sito ne vede: o il piano sbaglia, o la flotta del sito non è aggiornata" perche="per accorgersi prima di un numero sbagliato nel piano, e per sapere cosa resta in station a ramp down finito" fonte={[{ href: "/vehicles", nome: "Elenco dei furgoni" }, ...(puoAggiornare ? [{ href: "/vehicles/aggiorna", nome: "Aggiorna da Lista Targhe" }] : [])]} /></div>
+        <Esplodi id="flotta" titolo="Il piano e i furgoni del sito" riassunto={troppi.length ? `${troppi.length} da guardare: il piano chiede più furgoni di quanti ne vede il sito` : "i furgoni del sito bastano per tutto il piano"}>
+          <div className="mb-2 text-sm text-ink-muted">Per station e noleggiatore.<Guida cosa="quanti furgoni chiede il piano, quanti ne restano da restituire e quanti ne vede il sito" da={`${DA}; i furgoni da Mezzi → Elenco dei furgoni (ultima Lista Targhe caricata)`} come="«Restano dopo» = furgoni sul sito meno quelli ancora da restituire. Rosso quando il piano ne chiede di più: o il piano sbaglia, o la Lista Targhe è vecchia" perche="per accorgersi prima di un numero sbagliato, e per sapere cosa resta in station alla fine" fonte={[{ href: "/vehicles", nome: "Elenco dei furgoni" }, ...(puoAggiornare ? [{ href: "/vehicles/aggiorna", nome: "Aggiorna da Lista Targhe" }] : [])]} /></div>
           <div className="overflow-x-auto">
             <table className="table text-sm" data-tabella-intera>
               <thead><tr>
                 <ThSpiegato cosa="la station" da={DA}>Station</ThSpiegato>
-                <ThSpiegato cosa="il noleggiatore, come è scritto nella scheda del mezzo" da="Mezzi → Elenco dei furgoni">Noleggiatore</ThSpiegato>
+                <ThSpiegato cosa="il noleggiatore, come è scritto nella scheda del furgone" da="Mezzi → Elenco dei furgoni">Noleggiatore</ThSpiegato>
                 <ThSpiegato className="text-right" cosa="i furgoni che il piano fa uscire, su tutte le date" come="somma delle righe" da={DA}>Nel piano</ThSpiegato>
-                <ThSpiegato className="text-right" cosa="quelli non ancora segnati come riconsegnati" come="piano meno gli esiti segnati" da="questa pagina">Ancora da fare</ThSpiegato>
-                <ThSpiegato className="text-right" cosa="i furgoni non dismessi di quel noleggiatore in quella station" come="conteggio dalla flotta del sito, sostitutivi compresi" da="Mezzi → Elenco dei furgoni">Sul sito oggi</ThSpiegato>
+                <ThSpiegato className="text-right" cosa="quelli non ancora segnati come restituiti" da="questa pagina">Ancora da fare</ThSpiegato>
+                <ThSpiegato className="text-right" cosa="i furgoni di quel noleggiatore in quella station, sostitutivi compresi e senza i dismessi" da="Mezzi → Elenco dei furgoni">Sul sito oggi</ThSpiegato>
                 <ThSpiegato className="text-right" cosa="quanti ne resterebbero in station a piano finito" come="sul sito oggi meno ancora da fare" da="questa pagina">Restano dopo</ThSpiegato>
               </tr></thead>
               <tbody>
@@ -256,7 +256,7 @@ export function Vista({ righe: lette, flotta, nome, numero, oggi, puoAggiornare 
           </div>
         </Esplodi>
       </div>
-      <p className="mt-4 text-xs text-ink-muted">Il nome nel saluto e il numero WhatsApp si cambiano in Impostazioni → Configurazione (voci «flotta.riconsegne»).</p>
+      <p className="mt-4 text-xs text-ink-muted">Il nome nel saluto e il numero WhatsApp si cambiano in Configurazione.</p>
     </>
   );
 }

@@ -38,21 +38,23 @@ const proposta = z.object({
   esempi: z.array(z.object({ station: z.string().max(8), giorno: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), cella: z.string().max(40) })).max(3),
 });
 
-/** Chi fa la verifica spiega una sigla: resta «da approvare» finché il titolare non decide. Una sigla già spiegata non si riscrive. */
-export async function proponiSigla(input: z.input<typeof proposta>): Promise<SiglaVista> {
+/** Chi fa la verifica spiega una sigla (un rifiuto con la sua ragione torna come `errore`: lanciato, il testo non arriva al browser): resta «da approvare» finché il titolare non decide. Una sigla già spiegata non si riscrive. */
+export async function proponiSigla(input: z.input<typeof proposta>): Promise<SiglaVista | { errore: string }> {
   const user = await chiVerifica();
-  const p = proposta.parse(input);
+  const letta = proposta.safeParse(input);
+  if (!letta.success) return { errore: "Scrivi cosa vuol dire la sigla, con almeno una parola." };
+  const p = letta.data;
   const s = pulisci(p.sigla);
-  if (!s || !eSigla(s)) throw new Error("Questa non sembra una sigla");
+  if (!s || !eSigla(s)) return { errore: "Questa non sembra una sigla." };
   const gia = await db.presenzeSigla.findUnique({ where: { sigla: s } });
   if (gia) return vista(gia);
   // una sigla che il sito conosce già non si propone
-  if (await db.presenzeGiustificativo.findUnique({ where: { codice: s }, select: { codice: true } })) throw new Error("Il sito conosce già questa sigla: rifai la verifica");
+  if (await db.presenzeGiustificativo.findUnique({ where: { codice: s }, select: { codice: true } })) return { errore: "Il sito conosce già questa sigla: rifai la verifica." };
   const r = await db.presenzeSigla.create({ data: { sigla: s, significato: p.significato, giustifica: p.giustifica, esempi: p.esempi, propostaDaId: user.id, propostaDa: user.name } });
   await audit({ userId: user.id, action: "presenze.sigla.proposta", entity: "PresenzeSigla", entityId: s, meta: { significato: p.significato, giustifica: p.giustifica } });
   try {
     const capi = await db.user.findMany({ where: { superAdmin: true, active: true }, select: { id: true } });
-    await db.notificaUtente.createMany({ data: capi.map((c) => ({ userId: c.id, creataDa: user.name, titolo: `Sigla nuova nei tracking da approvare: ${s}`, testo: `${user.name} dice che «${s}» vuol dire: ${p.significato}. ${p.giustifica ? "Secondo lui spiega una giornata di lavoro senza rotta." : "Secondo lui non spiega una giornata senza rotta."} Finché non decidi il sito non la usa.`, href: "/presenze/configurazione#sigle", etichetta: "Approva o rifiuta" })) });
+    await db.notificaUtente.createMany({ data: capi.map((c) => ({ userId: c.id, creataDa: user.name, titolo: `Sigla nuova nei tracking da approvare: ${s}`, testo: `${user.name} dice che «${s}» vuol dire: ${p.significato}. ${p.giustifica ? "Spiega una giornata di lavoro senza rotta." : "Non spiega una giornata senza rotta."} Finché non decidi il sito non la usa.`, href: "/presenze/configurazione#sigle", etichetta: "Approva o rifiuta" })) });
   } catch { /* l'avviso è in più: la sigla resta in elenco in Presenze Amazon → Impostazioni delle presenze */ }
   return vista(r);
 }
@@ -68,18 +70,18 @@ const decisione = z.object({
  * Il titolare decide: «giustifica» (la giornata non va più tra gli errori), «la conosco ma non giustifica» (non si chiede
  * più, l'errore resta), oppure la rifiuta con il motivo (va corretta nel file). Vale dal controllo successivo.
  */
-export async function decidiSigla(input: z.input<typeof decisione>): Promise<void> {
+export async function decidiSigla(input: z.input<typeof decisione>): Promise<{ errore?: string }> {
   const user = await requireSuperAdmin();
   const d = decisione.parse(input);
   const s = pulisci(d.sigla);
   const r = await db.presenzeSigla.findUnique({ where: { sigla: s } });
-  if (!r) throw new Error("Sigla non trovata");
+  if (!r) return { errore: "Questa sigla non c'è più: ricarica la pagina." };
   const significato = d.significato || r.significato;
   const approvata = d.esito !== "RIFIUTA";
   // nel frattempo qualcuno l'ha aggiunta a mano tra i giustificativi: «non giustifica» la spegnerebbe senza dirlo
   if (d.esito === "NON_GIUSTIFICA") {
     const gia = await db.presenzeGiustificativo.findUnique({ where: { codice: s }, select: { attivo: true, giustifica: true } });
-    if (gia?.attivo && gia.giustifica) throw new Error(`«${s}» è già tra i giustificativi attivi: toglila da lì, poi decidi`);
+    if (gia?.attivo && gia.giustifica) return { errore: `«${s}» è già tra le sigle che giustificano, qui sotto: toglila da lì, poi decidi.` };
   }
   await db.$transaction([
     db.presenzeSigla.update({ where: { sigla: s }, data: { stato: approvata ? "APPROVATA" : "RIFIUTATA", significato, giustifica: d.esito === "GIUSTIFICA", decisaDa: user.name, decisaIl: new Date(), nota: d.nota || null } }),
@@ -90,4 +92,5 @@ export async function decidiSigla(input: z.input<typeof decisione>): Promise<voi
   ]);
   await audit({ userId: user.id, action: "presenze.sigla.decisa", entity: "PresenzeSigla", entityId: s, meta: { esito: d.esito, significato, nota: d.nota ?? null } });
   revalidatePath("/presenze/configurazione");
+  return {};
 }

@@ -10,8 +10,10 @@ import type { AzioniGiro } from "./azioni";
 type Risposta = Extract<MessaggioPortale, { tipo: "risposta" }>;
 export type EsitoHarmony = { modo: string; letti: number; giorni: number; rotte: number; km: number; errori: number; fermato: Risposta["blocco"] | null };
 
+/** Perché Amazon ha fermato la lettura, in parole (va nel registro e si legge in Rotte fatte). */
+const FERMO: Record<string, string> = { login: "ha chiesto di entrare di nuovo", captcha: "ha chiesto una verifica", "403": "non lascia leggere questo dato" };
 const gg = (d: string) => d.slice(5).split("-").reverse().join("/");
-const n = (x: number) => Math.round(x).toLocaleString("it-IT");
+const n = (x: number) => Math.round(x).toLocaleString("it-IT", { useGrouping: "always" });
 
 export async function giroHarmony(
   giroId: string, stazioni: { codice: string; serviceAreaId: string }[],
@@ -23,7 +25,7 @@ export async function giroHarmony(
   if (!piano.letture.length) return esito;
   const prova = piano.modo === "prova";
   conta(piano.letture.length + 1);
-  log(`Harmony (rotte e km pagati): ${piano.letture.length} file da leggere${piano.rimandate ? `, ${piano.rimandate} al prossimo giro` : ""}${prova ? ". È una prova: leggo e mostro, non salvo." : "."}`);
+  log(`Rotte e km pagati (Harmony): ${piano.letture.length} file da leggere${piano.rimandate ? `, ${piano.rimandate} al prossimo giro` : ""}${prova ? ". È una prova: leggo e mostro, non salvo." : "."}`);
 
   // il codice dell'azienda sta nella risposta sullo stato dei fogli della settimana: resta in questa finestra
   let azienda: string | null = null;
@@ -33,14 +35,14 @@ export async function giroHarmony(
     azienda = r.status === 200 ? codiceAzienda(r.body) : null;
     if (azienda) break;
   }
-  if (!azienda) { log("Harmony: il portale non ha dato il codice dell'azienda. Le rotte e i km pagati si riprovano al prossimo giro.", "errore"); return { ...esito, errori: 1 }; }
+  if (!azienda) { log("Harmony: Amazon non mi dà i dati dell'azienda. Le rotte e i km pagati li legge il prossimo giro.", "errore"); return { ...esito, errori: 1 }; }
 
   for (const l of piano.letture) {
     const registra = (x: Omit<Parameters<typeof registraHarmonyGiro>[0], "giroId" | "stazione" | "domenica">) => registraHarmonyGiro({ giroId, stazione: l.stazione, domenica: l.domenica, ...x }).catch(() => null);
     const sbagliato = async (perche: string) => { esito.errori++; log(`Harmony · ${l.stazione} · settimana dal ${gg(l.domenica)}: ${perche}`, "errore"); await registra({ esito: "errore", errore: perche }); };
     const r = await leggi(HARMONY.zip(l.serviceAreaId, azienda, l.localDate));
-    if (r.blocco) { esito.fermato = r.blocco; await registra({ esito: "errore", errore: `Amazon ha fermato la lettura (${r.blocco})` }); break; }
-    if (!r.zip) { await sbagliato(r.errore ? r.errore.slice(0, 200) : `il portale ha risposto ${r.status}`); continue; }
+    if (r.blocco) { esito.fermato = r.blocco; await registra({ esito: "errore", errore: `Amazon ${FERMO[r.blocco] ?? "ha fermato la lettura"}` }); break; }
+    if (!r.zip) { await sbagliato(r.errore ? r.errore.slice(0, 200) : `Amazon ha risposto con un errore (${r.status})`); continue; }
     try {
       const nome = `Giro portale · ${l.stazione} · settimana dal ${l.domenica}`;
       let z: Awaited<ReturnType<typeof leggiZipHarmony>>;
@@ -64,10 +66,10 @@ export async function giroHarmony(
       esito.letti++; esito.giorni += salvati;
       const rotte = giorni.reduce((t, g) => t + g.rotte, 0), km = giorni.reduce((t, g) => t + g.km, 0);
       esito.rotte += rotte; esito.km += km;
-      log(`Harmony · ${l.stazione} · settimana dal ${gg(l.domenica)}: ${giorni.length} giorni, ${n(rotte)} rotte, ${n(km)} km${prova ? " (prova, non salvato)" : salvati < giorni.length ? ` (${giorni.length - salvati} giorni lasciati: nel sito c'è un file più recente)` : ""}`, "ok");
+      log(`Harmony · ${l.stazione} · settimana dal ${gg(l.domenica)}: ${giorni.length} giorni, ${n(rotte)} rotte, ${n(km)} km${prova ? " (prova, non salvato)" : salvati < giorni.length ? ` (${giorni.length - salvati} giorni lasciati com'erano: il sito ha già un file più nuovo)` : ""}`, "ok");
       for (const a of z.f.avvisi.slice(0, 3)) log(`  da guardare: ${a}`, "info");
     } catch (e) {
-      await sbagliato(e instanceof Error ? e.message.slice(0, 200) : "file illeggibile");
+      await sbagliato(e instanceof Error ? e.message.slice(0, 200) : "il file non si apre");
     }
   }
   return esito;

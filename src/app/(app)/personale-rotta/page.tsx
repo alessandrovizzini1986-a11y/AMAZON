@@ -10,7 +10,7 @@ import { RottaClient, type FattRotte } from "./RottaClient";
 import { compatta } from "./compatta";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Costo per rotta — FleetDSP" };
+export const metadata = { title: "Quanto costa un autista per rotta — FleetDSP" };
 
 /**
  * Fatturato e rotte fatturate per «AAAA-MM|DS» dei mesi di lavoro della pagina: imponibile (avere) delle righe di fattura
@@ -40,8 +40,8 @@ export default async function PersonaleRottaPage() {
   return (
     <div className="flex flex-col gap-5">
       <SchedeCosti />
-      <PageHeader pagina="/personale-rotta" title="Costo per rotta"
-        subtitle="Quanto ci costa ogni driver SIC per ogni rotta che fa davvero: costo pieno del mese (payroll) diviso le rotte del calendario delle buste. Le assenze non abbassano il costo quanto abbassano le rotte. La vedi solo tu." />
+      <PageHeader pagina="/personale-rotta" title="Quanto costa un autista per rotta"
+        subtitle="Quanto ci costa ogni autista dipendente per ogni rotta che fa. Solo la persona, senza furgone." />
       {/* le righe vanno al browser in forma compatta (compatta.ts): stessi dati, un sesto del peso */}
       <RottaClient compatte={compatta(d.righe)} mesi={d.mesi} mesiPayroll={d.mesiPayroll} mesiBuste={d.mesiBuste} esclusi={d.esclusi} fatt={fatt} />
     </div>

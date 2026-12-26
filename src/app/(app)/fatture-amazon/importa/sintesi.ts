@@ -1,6 +1,6 @@
 /**
  * Le frasi dell'importazione dei PDF (regola dei caricamenti, 18/12/2026: un file letto non deve sembrare caricato). Qui il
- * pulsante che salva non si chiama «Salva»: le fatture entrano nel sito con «Scarica Excel» o «Copia righe», e va detto.
+ * pulsante che salva non si chiama «Salva»: le fatture entrano nel sito con «Scarica in Excel» o «Copia le righe», e va detto.
  */
 export function fraseDaRegistrare(nuove: number, errori = 0) {
   const lette = nuove === 1
@@ -13,7 +13,7 @@ const nonLetti = (n: number) => (n === 1 ? "un file non si è potuto leggere" : 
 const maiuscola = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 export function fraseRegistrate(n: number) {
-  return n === 0 ? "Nessuna fattura registrata nel sito." : n === 1 ? "1 fattura registrata nel sito." : `${n} fatture registrate nel sito.`;
+  return n === 0 ? "Nessuna fattura salvata nel sito." : n === 1 ? "1 fattura salvata nel sito." : `${n} fatture salvate nel sito.`;
 }
 
 /** Nessuna fattura da salvare: quante il sito le aveva già e quanti file non si sono potuti leggere, senza confondere le due cose. */

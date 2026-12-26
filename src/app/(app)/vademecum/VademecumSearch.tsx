@@ -74,7 +74,7 @@ export function VademecumSearch() {
           ref={input}
           type="search"
           autoComplete="off"
-          placeholder="Cerca procedure, codici, template… (premi /)"
+          placeholder="Cerca nelle istruzioni"
           className="input h-12 pl-11 pr-12 text-[16px]"
           value={query}
           onFocus={() => { load(); setOpen(true); }}
@@ -92,11 +92,11 @@ export function VademecumSearch() {
           className="absolute inset-x-0 top-[calc(100%+6px)] z-30 max-h-[70vh] overflow-y-auto rounded-card border border-line bg-surface-raised shadow-lift"
         >
           {error ? (
-            <p className="p-4 text-sm text-danger">Indice di ricerca non disponibile. Ricarica la pagina.</p>
+            <p className="p-4 text-sm text-danger">La ricerca non si è aperta: ricarica la pagina.</p>
           ) : !index ? (
-            <p className="p-4 text-sm text-ink-muted">Caricamento…</p>
+            <p className="p-4 text-sm text-ink-muted">Cerco…</p>
           ) : hits.length === 0 ? (
-            <p className="p-4 text-sm text-ink-muted">Nessun risultato per “{query}”.</p>
+            <p className="p-4 text-sm text-ink-muted">Nelle istruzioni non trovo “{query}”. Prova con una parola sola.</p>
           ) : (
             <ul>
               {hits.map((h) => (
@@ -116,7 +116,7 @@ export function VademecumSearch() {
           )}
         </div>
       )}
-      {open && <button type="button" aria-label="Chiudi risultati" className="fixed inset-0 z-20 cursor-default" tabIndex={-1} onClick={close} />}
+      {open && <button type="button" aria-label="Chiudi i risultati" className="fixed inset-0 z-20 cursor-default" tabIndex={-1} onClick={close} />}
     </div>
   );
 }

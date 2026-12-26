@@ -2,7 +2,7 @@
 title: "Verifica presenze GLS"
 order: 19
 category: "GLS"
-updated: "2026-12-24"
+updated: "2026-12-26"
 ---
 
 Per GLS (Castel Maggiore) non ci sono i CSV di Amazon. Il controllo si fa incrociando **quattro file** nella pagina [GLS → Presenze GLS](/presenze/gls): il file presenze è quello che diventa busta paga, gli altri tre servono a capire se dice il vero.
@@ -47,10 +47,10 @@ Tre fogli contano: **Presenze** (una riga per persona e giorno: è qui che si sc
 |---|---|---|
 | **Presenze e orario di contratto** | Zucchetti | Giorno di contratto vuoto · ore sotto o sopra il contratto · part-time con ore in un giorno non suo · orario diverso · riposo da controllare |
 | **Zucchetti** | Zucchetti | Dipendente che manca nello Zucchetti o nel file presenze · percentuale part-time diversa |
-| **Log giornaliero** | Log | In giro senza ore · ore senza giro · ore nel file sopra o sotto la durata del giro · driver non riconosciuto |
+| **Log giornaliero** | Log | In giro senza ore · ore senza giro · ore nel file sopra o sotto la durata del giro · autista non riconosciuto |
 | **Badgebox (timbrature)** | Badgebox | Chi non timbra mai · giorni lavorati senza timbratura · timbrature senza ore · una sola timbratura · ore sopra o sotto il timbrato |
 
-Dopo i controlli c'è la tabella di tutte le persone (ore del file, ore timbrate, giorni senza timbratura). L'elenco delle righe si scarica in CSV dal riquadro in testa.
+Dopo i controlli c'è la tabella di tutte le persone (ore del file, ore timbrate, giorni senza timbratura). L'elenco delle righe si scarica dal riquadro in testa.
 
 Subito sotto c'è **chi timbra, sul mese intero**: chi non timbra mai, i giorni senza timbratura, chi ha più di 8 ore di scarto nel mese, le timbrature dispari e chi timbra nel gruppo GLS senza essere nel file presenze. Il pulsante scarica la tabella Excel da mandare al referente di sede. Qui le ore timbrate sono quelle scritte dall'app nel foglio «Quantità verticali», non il tempo tra entrata e uscita: i due numeri non sono uguali.
 
@@ -63,7 +63,7 @@ Subito sotto c'è **chi timbra, sul mese intero**: chi non timbra mai, i giorni 
 
 ### Come viene letto il log
 
-Il log non ha il codice fiscale: il driver si riconosce dal nome, anche se scritto invertito, con una doppia in più o tagliato. Tra due nomi quasi uguali il sito guarda **in quali giorni hanno lavorato**; se non è sicuro non indovina e mette il driver tra i «non riconosciuti».
+Il log non ha il codice fiscale: l'autista si riconosce dal nome, anche se scritto invertito, con una doppia in più o tagliato. Tra due nomi quasi uguali il sito guarda **in quali giorni hanno lavorato**; se non è sicuro non indovina e mette l'autista tra i «non riconosciuti».
 
 Le ore senza giro vengono segnalate solo per chi nel log compare almeno una volta: chi fa coordinamento o magazzino non esce mai e non è un errore. Anche i primi giorni di un nuovo assunto (affiancamento) sono normali.
 
@@ -79,7 +79,7 @@ Quando la stessa persona compare in due aree per lo stesso giorno, la cosa è qu
 
 ## Il giro del mese
 
-In testa alle pagine di GLS, e in [Da fare](/home), c'è una fascia con i passi del mese appena chiuso: Zucchetti compilato, presenze verificate, mandato con tutti i giorni, costi salvati e, facoltativo, il payroll. Ognuno vede i passi delle pagine che può aprire, e il titolo della fascia nomina solo quelli (per esempio «Mandato GLS»).
+In testa a Carica i file GLS, Costo del personale GLS e Presenze GLS, e in [Da fare](/home), c'è una riga con i passi del mese appena chiuso: Zucchetti compilato, presenze verificate, mandato con tutti i giorni, costi salvati e, facoltativo, il payroll. Ognuno vede i passi delle pagine che può aprire, e il titolo della fascia nomina solo quelli (per esempio «Mandato GLS»).
 
 | Passo | Cosa |
 |---|---|
@@ -98,7 +98,7 @@ Rotte e volumi del mandato si leggono in [Penali e mandati GLS](/costi/gls/manda
 ## Altre cose da ricordare
 
 - **Straordinario a forfait:** coordinatori e autisti GLS con il forfait non devono avere straordinari pagati in busta. Le ore possono comparire, ma non diventare soldi.
-- **Persone tra GLS e Amazon:** chi passa da una parte all'altra nel mese deve avere le ore nel tracking giusto. Se un driver del log GLS non è nelle presenze GLS, controllare i tracking delle station.
+- **Persone tra GLS e Amazon:** chi passa da una parte all'altra nel mese deve avere le ore nel tracking giusto. Se un autista del log GLS non è nelle presenze GLS, controllare i tracking delle station.
 - **Omonimi:** capita che due persone abbiano nome e cognome scambiati. In questi casi fa fede il codice fiscale del file presenze.
 
 Per imparare con esempi ed esercizi c'è il corso [Il controllo di GLS](/corsi), in sei lezioni.

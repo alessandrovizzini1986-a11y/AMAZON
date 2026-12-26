@@ -3,15 +3,10 @@
 import { useEffect } from "react";
 import { etichetteColonne } from "@/domain/tabelleMobile";
 import { quandoLibero } from "./quandoLibero";
+import { testoCella } from "./testoCella";
 import { daAccorciare, eRigaTotale, etichettaComando } from "@/domain/tabelleCorte";
 
 const STRETTO = "(max-width: 639px)";
-/** Testo dell'intestazione senza la "i" delle spiegazioni e senza le frecce dell'ordinamento. */
-const testo = (el: Element) => {
-  const c = el.cloneNode(true) as Element;
-  c.querySelectorAll('[role="tooltip"], [role="button"], button > svg, .sr-only').forEach((x) => x.remove());
-  return (c.textContent ?? "").replace(/[↑↓▲▼⇅]/g, "").replace(/\s+/g, " ").trim();
-};
 
 /** Righe sistemate per volta: tra un gruppo e l'altro il telefono torna a rispondere a tocchi e scorrimento. */
 const RIGHE_PER_VOLTA = 150;
@@ -20,7 +15,7 @@ const RIGHE_PER_VOLTA = 150;
 async function etichetta(t: HTMLTableElement, mobile: boolean, ancora: () => boolean) {
   // tabelle dentro tabelle: ognuna con le sue righe
   const dirette = <T extends Element>(sel: string) => [...t.querySelectorAll<T>(sel)].filter((x) => x.closest("table") === t);
-  const testa = dirette<HTMLTableRowElement>("thead > tr").map((tr) => [...tr.children].map((th) => ({ testo: testo(th), colSpan: (th as HTMLTableCellElement).colSpan, rowSpan: (th as HTMLTableCellElement).rowSpan })));
+  const testa = dirette<HTMLTableRowElement>("thead > tr").map((tr) => [...tr.children].map((th) => ({ testo: testoCella(th), colSpan: (th as HTMLTableCellElement).colSpan, rowSpan: (th as HTMLTableCellElement).rowSpan })));
   const et = etichetteColonne(testa);
   const ruolo = (el: Element, r: string) => { if (mobile) { if (!el.hasAttribute("role")) { el.setAttribute("role", r); el.setAttribute("data-ruolo-mobile", ""); } } else if (el.hasAttribute("data-ruolo-mobile")) { el.removeAttribute("role"); el.removeAttribute("data-ruolo-mobile"); } };
   ruolo(t, "table");

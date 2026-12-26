@@ -13,7 +13,7 @@ export type ContoDs = { ricavi: number; costi: Record<string, number>; rotte: nu
 export type Pezzo = { chiave: string; testo: string; effetto: number };
 export type Spiegazione = { prima: number; dopo: number; delta: number; pezzi: Pezzo[]; frase: string };
 
-const eur = (x: number) => `${Math.round(Math.abs(x)).toLocaleString("it-IT")} €`;
+const eur = (x: number) => `${Math.round(Math.abs(x)).toLocaleString("it-IT", { useGrouping: "always" })} €`;
 const pct = (a: number, b: number) => (a ? `${b >= a ? "+" : "−"}${Math.abs(Math.round(((b - a) / a) * 100))}%` : "");
 const margine = (c: ContoDs) => c.ricavi - Object.values(c.costi).reduce((a, x) => a + x, 0);
 
@@ -21,7 +21,7 @@ export function spiegaMargine(ds: string, prima: ContoDs, dopo: ContoDs, nomi: R
   if (!prima.rotte || !dopo.rotte) return null;
   const mP = margine(prima), mD = margine(dopo), delta = mD - mP;
   const pezzi: Pezzo[] = [];
-  pezzi.push({ chiave: "rotte", testo: `rotte ${pct(prima.rotte, dopo.rotte)}, da ${Math.round(prima.rotte).toLocaleString("it-IT")} a ${Math.round(dopo.rotte).toLocaleString("it-IT")}`, effetto: (dopo.rotte - prima.rotte) * (mP / prima.rotte) });
+  pezzi.push({ chiave: "rotte", testo: `rotte ${pct(prima.rotte, dopo.rotte)}, da ${Math.round(prima.rotte).toLocaleString("it-IT", { useGrouping: "always" })} a ${Math.round(dopo.rotte).toLocaleString("it-IT", { useGrouping: "always" })}`, effetto: (dopo.rotte - prima.rotte) * (mP / prima.rotte) });
   const rrP = prima.ricavi / prima.rotte, rrD = dopo.ricavi / dopo.rotte;
   pezzi.push({ chiave: "ricavi", testo: `ricavo per rotta ${pct(rrP, rrD)}`, effetto: dopo.rotte * (rrD - rrP) });
   for (const v of new Set([...Object.keys(prima.costi), ...Object.keys(dopo.costi)])) {

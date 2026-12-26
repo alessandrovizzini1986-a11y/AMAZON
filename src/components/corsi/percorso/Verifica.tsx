@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { DomandaVista, EsitoDomanda } from "@/domain/corsi/percorso";
+import { erroreSalvando } from "@/lib/erroreClient";
 
 type Risultato = { esiti: EsitoDomanda[]; giuste: number; su: number; superata?: boolean };
 
@@ -23,7 +24,7 @@ export function Verifica({ domande, invia, soglia, titoli, ripasso = false }: {
   const manda = async () => {
     setBusy(true); setErrore("");
     try { setRis(await invia(Object.fromEntries(domande.map((d) => [d.id, scelte[d.id] ?? null])))); window.scrollTo({ top: 0, behavior: "smooth" }); }
-    catch (e) { setErrore(e instanceof Error ? e.message : "Non sono riuscito a correggere: riprova."); }
+    catch (e) { setErrore(erroreSalvando(e)); }
     finally { setBusy(false); }
   };
   const esito = (id: string) => ris?.esiti.find((e) => e.id === id);
@@ -88,7 +89,7 @@ export function Firme({ carte, firmate, firma }: { carte: { id: string; titolo: 
   const metti = async (id: string) => {
     setBusy(id); setErrore("");
     try { const il = await firma(id); const dopo = { ...mie, [id]: il }; setMie(dopo); if (Object.keys(dopo).length === carte.length) router.refresh(); }
-    catch (e) { setErrore(e instanceof Error ? e.message : "Non sono riuscito a salvare la firma: riprova."); }
+    catch (e) { setErrore(erroreSalvando(e)); }
     finally { setBusy(null); }
   };
   const tutte = Object.keys(mie).length === carte.length;
