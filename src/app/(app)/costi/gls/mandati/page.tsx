@@ -13,6 +13,8 @@ import { apreFileGls } from "@/lib/gls/accesso";
 import { utenteCosti } from "../../dati";
 import { CaricaLog, CaricaMandato } from "./Carica";
 import { ROTTA_GLS, pulsantiGls } from "../../../schedeGls";
+import { datiPenaliGls, ritiriDaChiudere } from "@/lib/gls/penali";
+import { Penali } from "./Penali";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -25,7 +27,7 @@ const quando = (d: Date) => d.toLocaleString("it-IT", { timeZone: "Europe/Rome",
 
 export default async function MandatiGlsPage() {
   const user = await utenteCosti("costi.view");
-  const [rotte, volumi, file, log, fuori, puoFile] = await Promise.all([rotteGls(), volumiGls(), fileMandati(), statoLogMezzi(), pdaFuori(), apreFileGls(user)]);
+  const [rotte, volumi, file, log, fuori, puoFile, pen, chiudere] = await Promise.all([rotteGls(), volumiGls(), fileMandati(), statoLogMezzi(), pdaFuori(), apreFileGls(user), datiPenaliGls().catch(() => null), user.superAdmin ? ritiriDaChiudere().catch(() => null) : null]);
   // mandato e log si caricano in «Carica i file GLS» (titolare 24/12/2026); chi segue i costi ma quella pagina non la può aprire tiene qui le sue zone
   const zonaQui = !puoFile && can(user, "costi.run");
   const puoControllo = puoAprire(user, "/gls/controllo");
@@ -60,6 +62,8 @@ export default async function MandatiGlsPage() {
       {buchi.length > 0 && <p className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">Manca il mandato di <b>{buchi.map(meseScritto).join(" e di ")}</b>: senza, il costo per rotta di GLS non si calcola. {puoFile ? <>Si carica in <Link className="underline" href="/gls/file#carica">Carica i file GLS</Link>.</> : zonaQui ? "Si carica qui sotto." : "Lo carica chi segue i file di GLS."}</p>}
 
       {pulsanti.length > 0 && <div className="flex flex-wrap gap-2 text-sm">{pulsanti.map((p) => <Link key={p.href} href={p.href} className="btn-secondary">{p.nome}</Link>)}</div>}
+
+      <Penali d={pen} chiudere={chiudere} oggi={new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" })} titolare={!!user.superAdmin} />
 
       <section id="carica" className="card scroll-mt-28 p-4 md:p-5">
         <h2 className="mb-2 text-[19px] font-semibold">{zonaQui ? "Carica un mandato" : "Dove si carica il mandato"}<Guida cosa="Dove si trascina il file di testo del mandato." da="Il file «E3_AL_ggmmaa.txt» che arriva da GLS." come="Il sito legge ogni colonna dall'intestazione, rifà le somme di ogni blocco, della società, delle penali e del magazzino e le confronta con i totali scritti nel file: se una non torna, o c'è una riga che non riconosce, il file non entra. Lo stesso file non si carica due volte. Per ogni giorno vale il file con il periodo più lungo." perche="Un mandato letto male darebbe rotte sbagliate senza che nessuno se ne accorga." /></h2>

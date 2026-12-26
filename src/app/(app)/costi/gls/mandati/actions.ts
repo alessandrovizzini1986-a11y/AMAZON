@@ -1,10 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { requireUser } from "@/lib/auth";
 import { can } from "@/lib/rbac";
 import { audit } from "@/lib/audit";
 import { anteprimaMandato, importaMandato, salvaLogMezzi, type AnteprimaMandato, type EsitoImport } from "@/lib/gls/mandati";
+import { cercaPenaliGls } from "@/lib/gls/penali";
 import { targaPulita, type MezzoGiorno } from "@/domain/gls/rotte";
 
 async function chiCarica() {
@@ -31,7 +33,7 @@ export async function salvaMandato(dati: FormData): Promise<EsitoImport> {
   if (!(file instanceof File) || file.size === 0 || file.size > 8_000_000) return { esito: "ERRORE", errori: ["Il file non è arrivato, o è troppo grande per essere un mandato."] };
   const r = await importaMandato(new Uint8Array(await file.arrayBuffer()), file.name, user.name);
   await audit({ userId: user.id, action: r.esito === "OK" ? "gls.mandato.import" : r.esito === "ERRORE" ? "gls.mandato.errore" : "gls.mandato.gia", entity: "MandatoFile", meta: r.esito === "OK" ? { file: file.name, dal: r.periodoDal, al: r.periodoAl, righe: r.righe, nuovi: r.nuovi.length, sostituiti: r.sostituiti.length, saltati: r.saltati.length } : r.esito === "ERRORE" ? { file: file.name, errori: r.errori.slice(0, 5) } : { file: file.name } });
-  if (r.esito === "OK") { revalidatePath("/costi/gls/mandati"); revalidatePath("/conto-economico/rotta"); }
+  if (r.esito === "OK") { after(() => cercaPenaliGls().catch((e) => console.error("[penali GLS]", e))); revalidatePath("/costi/gls/mandati"); revalidatePath("/conto-economico/rotta"); }
   return r;
 }
 

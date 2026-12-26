@@ -17,6 +17,8 @@ import { DS_FATTURATO, dsAmazon } from "@/domain/fatture/fatturato";
 import { addGiorni, inizioSettimana } from "@/domain/forecast/settimane";
 import { prevediTipi, guardaAvantiTipi, settimanaInFattura, storicoMassime, unAnnoFa, type GiornoStorico, type TipoRotta } from "@/domain/forecast/previsioneRotte";
 import { meseSpostato } from "@/lib/mesi";
+import { datiPenaliGls } from "@/lib/gls/penali";
+import { attesoInTutto } from "@/domain/gls/penali";
 import { euroPer, furgoniRiunione, penaliPerMese, testeDs, testeInsieme, tutte, type Decisione, type Quattro, type StatoDecisione } from "@/domain/riunione";
 
 /**
@@ -168,7 +170,9 @@ async function gls(oggi: string) {
   const lun = lunedi(ultimo), mese = ultimo.slice(0, 7), dalMese = `${meseSpostato(mese, -3)}-01`;
   const settimane = [3, 2, 1, 0].map((k) => ({ dal: addGiorni(lun, -7 * k), al: addGiorni(lun, -7 * k + 5) })), mesi = [3, 2, 1, 0].map((k) => { const m = meseSpostato(mese, -k); return { dal: `${m}-01`, al: fineMese(m) }; });
   const g = (await db.glsConsegneGiorno.aggregate({ _max: { data: true } }))._max.data, meseStampe = `${(g ?? ultimo).slice(0, 7)}-01`, settStampe = addGiorni(lunedi(g ?? ultimo), -7), daStampe = settStampe < meseStampe ? settStampe : meseStampe;
-  const [tot, sanzioni, cons, rit] = await Promise.all([
+  const [stima, tot, sanzioni, cons, rit] = await Promise.all([
+    // se non si legge la riunione resta in piedi: manca solo la frase sulla stima
+    datiPenaliGls().then((x) => x.stima && { alGiorno: x.stima.alGiorno, daArrivare: attesoInTutto(x.stima) }).catch((e) => { console.error("[riunione] penali GLS", e); return undefined; }),
     totaliPerMezzo(dalMese, ultimo),
     db.mandatoSanzione.findMany({ where: { societaCod: 91, data: { gte: `${meseSpostato(mese, -5)}-01` } }, select: { data: true, causale: true, totale: true } }),
     db.$queryRaw<{ data: string; da: number; fatte: number; point: number; motivi: Record<string, number> | null }[]>`
@@ -197,7 +201,7 @@ async function gls(oggi: string) {
   };
   return {
     finoAl: d.finoAl, settimane: settimane.map((x) => periodo(x, x.dal)).filter((x): x is PeriodoGls => !!x), mesi: mesi.map((x) => periodo(x, x.dal.slice(0, 7))).filter((x): x is PeriodoGls => !!x),
-    penali: penaliPerMese(sanzioni.map((x) => ({ mese: x.data.slice(0, 7), causale: x.causale, quante: 1, euro: Number(x.totale) }))),
+    stimaPenali: stima ?? null, senzaStima: stima === undefined, penali: penaliPerMese(sanzioni.map((x) => ({ mese: x.data.slice(0, 7), causale: x.causale, quante: 1, euro: Number(x.totale) }))),
     giornata: g ? { ultimo: giornata(g, g), settimana: giornata(lunedi(g), g), prima: giornata(addGiorni(lunedi(g), -7), addGiorni(lunedi(g), -2)), mese: giornata(`${g.slice(0, 7)}-01`, g), /** la settimana dell'ultima stampa è quella di oggi, o quella prima? */ settimanaDiOggi: lunedi(g) === lunedi(oggi), unaIndietro: lunedi(g) === addGiorni(lunedi(oggi), -7) } : null,
   };
 }
@@ -209,6 +213,7 @@ async function pesanti(oggi: string) {
   const [a, pan, fab, std, g] = await Promise.all([prova("rotte e fatturato di Amazon", () => amazon(oggi)), prova("furgoni", () => datiPanoramica(oggi)), prova("persone", () => fabbisognoPersone(oggi)), prova("contratti dei somministrati", () => ultimaQueryStd()), prova("GLS", () => gls(oggi))]);
   const flotta = DS_FATTURATO.map((ds) => { const f = pan?.mezzi.flotta.find((x) => x.ds === ds); return { ds, ho: f?.disponibili ?? null, servono: f?.rottaMax ?? null }; });
   // la panoramica non lancia errori: dice da sé cosa non è riuscita a leggere
+  if (g?.senzaStima) falliti.push("stima delle penali di GLS");
   if (pan) falliti.push(...pan.falliti.filter((x) => x === LETTURE.furgoni || x === LETTURE.forecast));
   const persone = fab?.stdLetto ? { perDs: fab.ds.map((d) => ({ ds: d.ds, inForza: d.inForza.sic + d.inForza.std, settimane: testeDs(d.righe) })), tutte: testeInsieme(fab.ds.map((d) => testeDs(d.righe))), fileAl: std?.versione ?? null } : null;
   if (fab && !fab.stdLetto) falliti.push(LETTURE.std);

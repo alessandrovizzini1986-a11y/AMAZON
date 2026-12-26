@@ -5,6 +5,7 @@ import { after } from "next/server";
 import { requireSuperAdmin } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { confermaFileGls, giaCaricatiGls, requireFileGls, riceviParteGls, segnaAssentiGls } from "@/lib/gls/file";
+import { cercaPenaliGls } from "@/lib/gls/penali";
 import { registraSosteRecenti } from "@/lib/telematica/soste";
 import { giorniCaricati } from "@/lib/gls/mandati";
 import type { Verdetto } from "@/domain/gls/fileGls";
@@ -42,6 +43,8 @@ export async function caricaParteGls(dati: FormData): Promise<{ fileId: string }
     dimensione: num("dimensione"), n: num("n"), parti: num("parti"), dati: new Uint8Array(await parte.arrayBuffer()),
   }, user);
   if ("esito" in r) await audit({ userId: user.id, action: "gls.file.caricato", entity: "GlsFile", meta: { file: r.nome, esito: r.esito, tipo: r.tipo, dal: r.dal, al: r.al, righe: r.righe } });
+  // un mandato può portare le penali del mese: a risposta già data si cerca in che giorno sono successe
+  if ("esito" in r && r.tipo === "MANDATO" && (r.esito === "CARICATO" || r.esito === "SOSTITUITO")) after(() => cercaPenaliGls().catch((e) => console.error("[penali GLS]", e)));
   if ("esito" in r && r.tipo === "LOG_GIORNALIERO" && r.esito === "CARICATO") cercaSoste();
   return r;
 }

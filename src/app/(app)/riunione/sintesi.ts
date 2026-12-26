@@ -3,6 +3,7 @@
  * una fila di pezzi: il testo e, dove serve, il tono («su» verde, «giu» rosso, «forte»); la stessa fila diventa il testo da copiare.
  * Se manca un dato la frase lo dice e il confronto non si fa: mai una risposta sicura su un pezzo solo. Puro.
  */
+import { tondo } from "@/domain/gls/penali";
 import type { PeriodoAmazon, PeriodoGls } from "@/lib/riunione";
 import { elenco, giornoMese as giorno, ilGiorno, scarto, type FurgoniDs, type PenaliMese, type TesteSettimana } from "@/domain/riunione";
 
@@ -137,10 +138,11 @@ export function fraseStop(p: PeriodoGls): Pezzo[] {
   const v = p.mezzi.filter((m) => m.gruppo === "CASSONATO" || m.gruppo === "VAN").sort((a) => (a.gruppo === "CASSONATO" ? -1 : 1));
   return v.flatMap((m, i): Pezzo[] => (m.n.stopConsegne === null || m.n.stopRitiri === null ? [] : [i ? " " : "", `${UNO[m.gruppo]} fa `, forte(`${num(m.n.stopConsegne + m.n.stopRitiri, 1)} stop`), `: ${num(m.n.stopConsegne, 1)} per consegnare e ${num(m.n.stopRitiri, 1)} per ritirare.`]));
 }
-/** Le penali: GLS le scrive una volta al mese nel mandato, e non manda altro. Il giorno vero non si può sapere. */
-export function frasePenali(xs: readonly PenaliMese[], meseOra: string): Pezzo[] {
+/** Le penali: GLS le scrive una volta al mese nel mandato. Quali di oggi non si può sapere; quanto costano in media sì (`src/domain/gls/penali.ts`). */
+export function frasePenali(xs: readonly PenaliMese[], meseOra: string, stima: { alGiorno: number; daArrivare: number } | null = null): Pezzo[] {
   const di = xs.find((x) => x.mese === meseOra), u = xs[xs.length - 1];
-  const testa: Pezzo[] = ["Di oggi non si può sapere: GLS le scrive una volta al mese nel mandato, tutte insieme."];
+  const testa: Pezzo[] = ["Quelle di oggi non le so ancora: GLS le scrive nel mandato, anche due mesi dopo.",
+    ...(stima ? [" In media ci costano ", forte(`${num(tondo(stima.alGiorno))} euro al giorno`), ...(stima.daArrivare >= 1 ? [", e ne devono ancora arrivare circa ", forte(`${num(stima.daArrivare)} euro`), "."] : ["."])] as Pezzo[] : [])];
   if (!u) return [...testa, " Negli ultimi mesi non ne trovo."];
   const top = u.motivi.slice(0, 3);
   return [...testa, di ? "" : ` Quelle di ${nomeMese(meseOra)} non sono ancora arrivate.`, ` ${di ? "Questo mese" : `L'ultimo mese è ${nomeMese(u.mese)}`}: `, forte(`${num(u.quante)} penali, ${num(u.euro)} euro`), `. Le più pesanti: ${elenco(top.map((m) => `${/^(NAP|ROD) /.test(m.causale) ? m.causale : m.causale.toLowerCase()} (${num(m.euro)} euro)`))}.`];

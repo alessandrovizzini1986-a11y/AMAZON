@@ -2,7 +2,7 @@
 title: "Penali GLS: tutte le tabelle"
 order: 21
 category: "GLS"
-updated: "2026-12-10"
+updated: "2026-12-26"
 ---
 
 Pagina da consultare quando arriva un addebito o un dubbio. Per imparare le regole una alla volta, con gli esempi, c'è il corso [Penali GLS e come evitarle](/corsi).
@@ -14,6 +14,14 @@ Fonti: contratto di appalto PUD Bologna (1/1/2026) con gli allegati A, B, B bis,
 1. **Le sanzioni GLS ci arrivano pari importo** (Allegato A), ma **solo se la violazione è direttamente imputabile a noi** (contratto, art. 9).
 2. **Quello che non è registrato nel sistema GLS, per GLS non è successo**: codice giusto e ticket ServiceNow il giorno stesso.
 3. **Si contesta per iscritto**: storno su ServiceNow entro **5 giorni lavorativi** (PO.00 §9.7); verso GLS per il contratto con **raccomandata o PEC entro 30 giorni** (art. 16), altrimenti l'importo è accettato.
+
+## Quanto ci costano davvero
+
+In [Penali e mandati GLS](/costi/gls/mandati#stima) trovi:
+- **quanto costano in media le penali piccole ogni giorno**, e quante devono ancora arrivare: quelle delle consegne in ritardo arrivano due mesi dopo;
+- **quelle che non tornano con i nostri file**, con la data entro cui contestarle. Guardale appena arriva il mandato: i 30 giorni passano in fretta.
+
+La resa mancata e l'arretrato del lunedì sono fuori dal conto: GLS li calcola sul mese intero e dai file di ogni giorno non si riescono a rifare.
 
 ## Le parole di GLS
 
