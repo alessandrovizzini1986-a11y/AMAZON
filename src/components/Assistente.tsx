@@ -38,7 +38,7 @@ export function Assistente() {
     <>
       <button type="button" data-tour="chiedi" onClick={() => cambia("aperta")} aria-haspopup="dialog" aria-expanded={stato === "aperta"}
         className="flex h-9 items-center gap-1.5 rounded-full border border-[#d5dbe3] px-3 text-xs font-semibold text-ink transition-colors hover:border-brand hover:text-brand md:h-10 md:text-sm" title="Chiedi all'assistente del sito">
-        <span aria-hidden>✦</span><span>Chiedi</span>
+        <span aria-hidden>✦</span><span className="max-[359px]:sr-only">Chiedi</span>
       </button>
       {usato && <Pannello aperto={stato === "aperta"} chiudi={chiudi} riduci={riduci} onRisposta={onRisposta} />}
       {montato && stato === "ridotta" && createPortal(

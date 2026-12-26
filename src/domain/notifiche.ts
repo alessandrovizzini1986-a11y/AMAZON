@@ -1,3 +1,15 @@
+/** Le pagine in cui «un file delle rotte previste aspetta di essere salvato» sta in cima (titolare 26/12/2026: altrove solo nella campanella). */
+export const PAGINE_AVVISO_FORECAST = ["/inizio", "/home", "/fatture-amazon/forecast"];
+
+/**
+ * Un avviso sta in cima a questa pagina? Tutti sì, tranne quello del file di rotte previste non salvato, che si riconosce
+ * dall'indirizzo con l'impronta del file (`segnoFile`) e fuori dalle sue tre pagine resta solo nella campanella.
+ */
+export function staInCima(avviso: { href: string | null }, percorso: string): boolean {
+  const delForecast = /^\/fatture-amazon\/forecast\?(.*&)?file=/.test(avviso.href ?? "");
+  return !delForecast || PAGINE_AVVISO_FORECAST.includes(percorso);
+}
+
 /** Quanti avvisi personali arrivano in pagina, dal più recente. */
 export const AVVISI_IN_PAGINA = 10;
 

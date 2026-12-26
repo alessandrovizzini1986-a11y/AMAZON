@@ -122,7 +122,6 @@ export function CercaPagine({ pagine, segnaposto }: { pagine: Pagina[]; segnapos
         className="flex h-9 min-w-9 items-center justify-center gap-2 rounded-control border border-line px-2.5 text-sm text-ink-muted transition-colors hover:border-brand hover:text-ink">
         <NavIcon name="search" className="h-4 w-4" />
         <span className="hidden xl:inline">Cerca</span>
-        <kbd className="hidden font-sans text-xs text-ink-faint 2xl:inline">Ctrl K</kbd>
       </button>
       <dialog ref={ref} aria-label="Cerca" onClose={() => setAperto(false)} onClick={(e) => { if (e.target === ref.current) ref.current?.close(); }}
         className="mx-auto mt-3 w-[min(560px,calc(100vw-32px))] rounded-2xl bg-surface-raised p-3 shadow-xl backdrop:bg-black/40 md:mt-[12vh]">

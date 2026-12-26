@@ -1,6 +1,8 @@
 import { Guida } from "@/components/Guida";
 import Link from "next/link";
 import { Aggiornato } from "@/components/Aggiornato";
+import { requireUser } from "@/lib/auth";
+import { assertCan } from "@/lib/rbac";
 import { db } from "@/lib/db";
 import { PageHeader } from "@/components/ui";
 import { MESI, STATION_TELEPASS } from "@/domain/telepass/comune";
@@ -23,6 +25,7 @@ function Casella({ e, anno, mese, href }: { e: Elaborazione; anno: number; mese:
 }
 
 export default async function CarburanteTelepassPage() {
+  assertCan(await requireUser(), "telepass.view"); // il layout non basta: Next non lo riesegue passando tra le sue pagine
   const [tp, q8, imports, disp, carte] = await Promise.all([
     leggiRunTelepass(), leggiRunQ8(), ultimiImport(),
     db.telepassDispositivo.findMany({ select: { station: true, nonPiuInFile: true } }).catch(() => []),

@@ -27,7 +27,7 @@ export function passiOperations({ nome, stations }: { nome: string; stations: st
       id: "scadenze", bersaglio: "ops-scadenze", pagina: CASA_OPERATIONS, titolo: "Le scadenze, e chi te le ricorda",
       testo: [
         "Le scadenze sono due: il terzo lunedì di ogni mese, con i tracking aggiornati, e il primo del mese dopo, con il mese chiuso e controllato.",
-        "Il sito te le ricorda tre giorni prima e il giorno stesso. Premi il pulsante con la campanella: così il promemoria ti arriva anche come notifica sul telefono o sul computer.",
+        "Il sito te le ricorda tre giorni prima e il giorno stesso. Premi il pulsante con la campanella qui nel riquadro: così il promemoria ti arriva anche come notifica sul telefono o sul computer.",
       ],
       quando: "la prima volta, su ogni telefono o computer da cui vuoi essere avvisato",
     },

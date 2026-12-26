@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { COOKIE_TOLTO } from "@/domain/accesso";
 import { Neve } from "./Neve";
 import { Meteo } from "./Meteo";
 import { Cielo } from "./Cielo";
@@ -10,6 +11,9 @@ export default function LoginPage() {
   const [errore, setErrore] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  // chi era dentro e non ha più l'accesso arriva qui (vedi ./uscita/route.ts): senza una riga sembrerebbe un guasto
+  const [tolto, setTolto] = useState(false);
+  useEffect(() => { setTolto(document.cookie.split("; ").includes(`${COOKIE_TOLTO}=1`)); }, []);
 
   /**
    * L'accesso va a un indirizzo fisso (./accedi/route.ts), non a una server action: così funziona anche se questa pagina
@@ -53,6 +57,7 @@ export default function LoginPage() {
             </div>
             <p className="mt-1 text-sm text-ink-muted">Il gestionale dei furgoni</p>
           </div>
+          {tolto && !errore && <p role="status" className="mb-4 rounded-control bg-warn-soft px-3 py-2 text-sm text-warn">Il tuo accesso al sito è stato tolto. Se non te l&apos;aspettavi, chiedi a chi te l&apos;aveva dato.</p>}
           <form onSubmit={accedi} className="space-y-4">
             <div>
               <label className="label" htmlFor="email">Email</label>

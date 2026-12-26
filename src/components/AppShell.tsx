@@ -8,6 +8,7 @@ import { BottomGruppoLink } from "./NavLink";
 import { NavIcon } from "./icons";
 import { GRUPPI_DESTRA, bloccato, comeVoceMenu, menuPer, nascostiElenchi, nascostiMenu, pagineApribili, pagineCercabili, vociBarra } from "./navModel";
 import { can } from "@/lib/rbac";
+import { Campanella } from "./Campanella";
 import { CercaPagine } from "./CercaPagine";
 import { Assistente } from "./Assistente";
 import { puoUsareAssistente } from "@/domain/assistente";
@@ -56,11 +57,12 @@ export function AppShell({ user, fileGls, children }: { user: SessionUser; /** a
       <header className="sticky top-0 z-20 border-b border-line bg-surface-raised print:hidden">
         <Passa>
         <Addobbi />
-        <div className="mx-auto flex h-14 max-w-[1240px] items-center gap-6 px-4 md:h-[68px] md:gap-8 md:px-8">
+        <div className="mx-auto flex h-14 max-w-[1240px] items-center gap-3 px-4 md:h-[68px] md:gap-4 md:px-8">
           <Passa>
-          <Link href="/" className="flex items-center gap-3">
+          {/* il nome scritto sta solo dove c'è posto: menu, avvisi, «Chiedi» e «Cerca» servono di più, e senza questa regola la barra usciva dallo schermo (misurato il 26/12/2026: 402 punti su 390) */}
+          <Link href="/" aria-label="FleetDSP, pagina iniziale" className="flex items-center gap-3">
             <div className="brand-mark relative flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[15px] font-bold md:h-9 md:w-9 md:text-[17px]" data-logo-natale="piccolo">F</div>
-            <div className="text-[17px] font-bold tracking-tight md:text-lg">FleetDSP</div>
+            <div className="hidden text-[17px] font-bold tracking-tight sm:block md:hidden lg:block lg:text-lg xl:hidden">FleetDSP</div>
           </Link>
 
           <nav data-tour="menu" className="hidden flex-1 items-center gap-1 xl:flex" aria-label="Menu principale">
@@ -76,10 +78,11 @@ export function AppShell({ user, fileGls, children }: { user: SessionUser; /** a
             </Passa>
           </nav>
 
-          <div data-tour="account" className="ml-auto flex items-center gap-2 md:ml-0">
+          <div data-tour="account" className="ml-auto flex items-center gap-1.5 md:ml-0">
             <Passa>
             {/* posto dell'albero di Natale (components/natale): vuoto e nascosto fuori stagione */}
             <span data-albero-natale className="empty:hidden" />
+            <Campanella />
             {/* assistente con intelligenza artificiale: compare solo quando la chiave Anthropic è impostata sul server */}
             {!!process.env.ANTHROPIC_API_KEY && puoUsareAssistente(user.role) && <Assistente />}
             {/* gli operations hanno tre pagine in tutto: niente ricerca */}
