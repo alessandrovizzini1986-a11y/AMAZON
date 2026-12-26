@@ -148,15 +148,15 @@ export function OfficineExplorer({ centri }: { centri: Centro[] }) {
         <div className="flex flex-wrap items-center gap-3 border-t border-line pt-5">
           <div className="mr-auto">
             <div className="text-[26px] font-bold leading-tight tabular-nums">
-              {countCentri(filtered)} <span className="text-base font-semibold text-ink-muted">centri</span><Guida cosa="Quanti centri ci sono con i filtri scelti. Nell'elenco l'indirizzo apre Google Maps." da="Il file «Lista centri autorizzati» di Ayvens caricato nel sito." come="Lo stesso centro ha una riga per ogni marchio: qui si conta una volta sola, per nome, indirizzo e località." perche="Per sapere quante scelte ci sono davvero in una zona." />
+              {countCentri(filtered)} <span className="text-base font-semibold text-ink-muted">{countCentri(filtered) === 1 ? "officina o carrozzeria" : "officine e carrozzerie"}</span><Guida cosa="Quanti centri ci sono con i filtri scelti. Nell'elenco l'indirizzo apre Google Maps." da="Il file «Lista centri autorizzati» di Ayvens caricato nel sito." come="Lo stesso centro ha una riga per ogni marchio: qui si conta una volta sola, per nome, indirizzo e località." perche="Per sapere quante scelte ci sono davvero in una zona." />
             </div>
             <div className="text-[13px] text-ink-muted">
-              {filtered.length} righe, una per marchio{attivi ? ` · ${attivi} ${attivi === 1 ? "filtro" : "filtri"}` : ""}
+              {filtered.length === 1 ? "Una riga" : `${filtered.length} righe`}: una per ogni marchio che seguono{attivi ? ` · ${attivi} ${attivi === 1 ? "filtro acceso" : "filtri accesi"}` : ""}
             </div>
           </div>
           <button type="button" onClick={reset} className="btn-secondary h-11">Togli i filtri</button>
-          <a href={`${exportHref}${query ? "&" : "?"}tutto=1`} className="btn-secondary h-11">Scarica tutti i centri</a>
-          <a href={exportHref} className="btn-primary h-11 px-[18px] text-[15px]">Scarica in Excel</a> <Aiuto k="officine.excel" />
+          <a href={`${exportHref}${query ? "&" : "?"}tutto=1`} className="btn-secondary h-11">Scarica l&apos;elenco intero</a>
+          <a href={exportHref} className="btn-primary h-11 px-[18px] text-[15px]">Scarica queste in Excel</a> <Aiuto k="officine.excel" />
         </div>
       </section>
 

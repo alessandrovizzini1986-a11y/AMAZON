@@ -24,13 +24,33 @@ function riquadroDi(t: HTMLElement): HTMLElement | null {
   return null;
 }
 
+/** Un titolo sta in una riga bassa: più alto è un riquadro con dentro altro (un grafico con il suo titolo). */
+const ALTEZZA_TITOLO = 140, TITOLI = "h2, h3, h4", BLOCCHI = "table, details, .card, section";
+/**
+ * Di quale tabella è il totale: il titolo scritto sopra, o quello della sezione da aprire in cui sta. Se in mezzo c'è un'altra
+ * tabella o un altro riquadro quel titolo può non essere il suo: allora niente, meglio di un nome sbagliato.
+ */
+function titoloDi(t: HTMLElement): string | null {
+  let libero = true;
+  for (let x: Element | null = t; x && x.tagName !== "MAIN"; x = x.parentElement) {
+    if (x instanceof HTMLDetailsElement) { const s = x.querySelector(":scope > summary"); return s ? testo(s.querySelector(".font-semibold") ?? s) || null : null; }
+    for (let p = x.previousElementSibling; libero && p; p = p.previousElementSibling) {
+      if (p.matches(BLOCCHI) || p.querySelector(BLOCCHI)) { libero = false; break; }
+      const h = p.matches(TITOLI) ? p : [...p.querySelectorAll(TITOLI)].at(-1);
+      if (h && (h === p || (p as HTMLElement).offsetHeight <= ALTEZZA_TITOLO)) return testo(h) || null;
+      if (h) libero = false;
+    }
+  }
+  return null;
+}
+
 type Riga = { etichetta: string; coppie: { colonna: string; valore: string }[] };
-type Striscia = { righe: Riga[]; riga: HTMLTableRowElement };
+type Striscia = { titolo: string | null; righe: Riga[]; riga: HTMLTableRowElement };
 
 /**
  * Totale sempre visibile: mentre scorri una tabella lunga, se la sua riga «Totale» è più giù dello schermo compare in
  * basso una striscia con i valori del totale; toccandola si va alla riga. Vale per tutte le tabelle del sito con una
- * riga «Totale» in fondo (richiesta del titolare, 15/12/2026). Non cambia le tabelle. Con Amazon e GLS le righe sono due.
+ * riga «Totale» in fondo (richiesta del titolare, 15/12/2026). Accanto c'è il titolo della tabella, dove si trova. Non cambia le tabelle. Con Amazon e GLS le righe sono due.
  */
 export function TotaleVisibile() {
   const pagina = usePathname();
@@ -52,7 +72,7 @@ export function TotaleVisibile() {
         const testa = [...(t.tHead?.rows ?? [])].map((tr) => [...tr.cells].map((th) => ({ testo: testo(th), colSpan: th.colSpan, rowSpan: th.rowSpan })));
         const et = etichetteColonne(testa);
         const totali = righe.map((r) => ({ etichetta: testo(r.cells[0]), coppie: coppieTotale(et, [...r.cells].map((td) => ({ testo: testo(td), colSpan: td.colSpan }))) })).filter((x) => x.coppie.length);
-        if (totali.length) { setS({ righe: totali, riga: righe[0] }); return; }
+        if (totali.length) { setS({ titolo: titoloDi(t), righe: totali, riga: righe[0] }); return; }
       }
       setS(null);
     };
@@ -87,10 +107,10 @@ export function TotaleVisibile() {
       setS(null);
     }}
       className={`fixed left-2 right-16 bottom-[calc(72px+env(safe-area-inset-bottom))] z-[15] flex flex-col gap-1.5 overflow-auto rounded-control border border-line bg-surface-raised px-3 py-2 text-left text-xs shadow-lg md:right-auto md:bottom-3 md:left-1/2 md:max-w-[min(1100px,90vw)] md:-translate-x-1/2 print:hidden ${s.righe.length > 1 ? "max-h-40" : "max-h-24"}`}
-      aria-label={`${s.righe.map((r) => r.etichetta).join(", ")}: vai alla riga del totale`}>
+      aria-label={`${s.titolo ? `${s.titolo}. ` : ""}${s.righe.map((r) => r.etichetta).join(", ")}: vai alla riga del totale`}>
       {s.righe.map((r, k) => (
-        <span key={k} className={`flex items-start gap-x-3 ${s.righe.length > 1 ? "max-md:flex-col" : ""}`}>
-          <b className="shrink-0 text-sm">{r.etichetta}</b>
+        <span key={k} className={`flex items-start gap-x-3 ${s.righe.length > 1 || s.titolo ? "max-md:flex-col" : ""}`}>
+          <span className="flex max-w-full shrink-0 items-baseline gap-1.5"><b className="shrink-0 text-sm">{r.etichetta}</b>{k === 0 && s.titolo && <span className="min-w-0 truncate text-ink-muted md:max-w-60">· {s.titolo}</span>}</span>
           <span className="flex flex-wrap gap-x-4 gap-y-0.5">
             {r.coppie.slice(0, 12).map((c, i) => <span key={i} className="whitespace-nowrap"><span className="text-ink-muted">{c.colonna}:</span> <b className="font-mono">{c.valore}</b></span>)}
           </span>

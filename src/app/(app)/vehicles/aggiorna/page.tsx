@@ -17,7 +17,7 @@ export default async function AggiornaFlottaPage() {
   return (
     <div className="flex flex-col gap-5">
       <PageHeader pagina="/vehicles/aggiorna" title="Aggiorna da Lista Targhe"
-        subtitle="Carica la Lista Targhe: vedi cosa cambia, poi confermi." />
+        subtitle="Carica la Lista Targhe, l'Excel con tutti i furgoni: vedi cosa cambia, poi confermi." />
       <p className="text-sm"><b>{ultima ? `L'ultima Lista è del ${fmtDate(ultima)}.` : "Non so quando è stata caricata l'ultima Lista."}</b></p>
       <DueParti riconsegne={can(user, "vehicle.manage") && puoAprire(user, "/vehicles/riconsegne")} costi={user.role === "ADMIN" && puoAprire(user, "/vehicles/costi")} />
     </div>

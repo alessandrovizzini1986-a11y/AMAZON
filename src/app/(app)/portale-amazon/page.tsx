@@ -113,7 +113,7 @@ export default async function PortaleAmazonPage({ searchParams }: { searchParams
     harmonyDalGiro(oggi),
     db.portaleImport.findMany({ where: { caricatoDaId: user.id, versioneEstrattore: { startsWith: "giro:" }, nomeFile: { startsWith: "Giro portale" } }, orderBy: { creatoIl: "desc" }, take: 5, select: { avvisi: true } }),
     giroDiOggi(oggi),
-    // lo stesso elenco di Fatture → Importa, «Arrivate dal giro del portale»: qui solo quante sono, a chi le può prendere
+    // lo stesso elenco di Fatture → Importa, «Già nel sito, da copiare nel tuo Excel»: qui solo quante sono, a chi le può prendere
     can(user, "fatture.import") && puoAprire(user, "/fatture-amazon/importa") ? db.amazonInvoice.count({ where: DAL_GIRO }).catch(() => null) : Promise.resolve(undefined),
     // gli stessi dati con cui il giro decide quali settimane di Harmony chiedere
     modoHarmonySito().then((m) => nelSitoPerIlGiro(oggi, m)),
@@ -135,6 +135,7 @@ export default async function PortaleAmazonPage({ searchParams }: { searchParams
   // «lun 21/12, mar 22/12 a DER2, DLO2»: un elenco per gruppo di giorni, non uno per station
   const giorniMancanti = [...rf.stazioni.filter((x) => x.mancanti.length).reduce((m, x) => { const k = x.mancanti.map(giorno).join(", "); return m.set(k, [...(m.get(k) ?? []), x.stazione]); }, new Map<string, string[]>())]
     .map(([g, st]) => `${g} a ${st.length === rf.stazioni.length ? "tutte le station" : st.join(", ")}`).join(" · ");
+  const conMancanti = rf.stazioni.filter((x) => x.mancanti.length).map((x) => x.stazione);
   const vai = (href: string, label: string) => recap.some((r) => r.href === href) ? <Link key={href} className="underline" href={href}>{label}</Link> : null;
   const tipi: { nome: string; guida: string; da: string; a: string; righe: number; usi: (React.ReactNode | null)[] }[] = [
     { nome: nomeDato("stazione_giorno"), guida: "pacchi affidati, consegnati, non ricevuti (DNR), riportati indietro e rotte, per station", da: gg(dati.stazione.da), a: gg(dati.stazione.a), righe: dati.stazione.righe, usi: [vai("/costo-pacco", "Costo di un pacco Amazon"), vai("/presenze", "Presenze Amazon")] },
@@ -217,10 +218,10 @@ export default async function PortaleAmazonPage({ searchParams }: { searchParams
               ? <>{conRotte < rf.stazioni.length ? `Per ora ho le rotte di ${conRotte} station su ${rf.stazioni.length}` : "A qualche station manca ancora un giorno"}: <b>{n(rf.totale.tutte.rotte)}</b> fatte, <b>{n(rf.totale.tutte.forecast)}</b> previste negli stessi giorni.</>
               : <><b>{n(rf.totale.tutte.rotte)}</b> rotte fatte, <b>{n(rf.totale.tutte.forecast)}</b> previste da Amazon negli stessi giorni ({segno(rf.totale.tutte.differenza)}).{" "}
                 <span className="text-ink-muted">{CATEGORIE.map((c) => `${NOMI_CATEGORIA[c]} ${segno(rf.totale[c].differenza)} (${pct(rf.totale[c].differenzaPct)})`).join(" · ")}</span></>}</p>
-            <p className="mb-3 text-sm text-ink-muted">Settimana Amazon: {settimanaScritta(rf.settimana, rf.da, rf.a)}. Giorni contati: {rf.totale.giorni.map(giorno).join(", ")}.{giorniMancanti && <span className="text-warn"> Mancano ancora: {giorniMancanti}. Li porta il giro del portale.</span>}</p>
+            <p className="mb-3 text-sm text-ink-muted">Settimana Amazon: {settimanaScritta(rf.settimana, rf.da, rf.a)}. Giorni contati: {rf.totale.giorni.map(giorno).join(", ")}.{giorniMancanti && <span className="text-warn"> {conMancanti.length === rf.stazioni.length ? "A tutte le station" : conMancanti.length < 3 ? `A ${conMancanti.join(" e ")}` : `A ${conMancanti.length} station`} manca ancora qualche giorno: li porta il giro del portale.</span>}</p>
             <p className="mb-3 text-sm">
               {rf.totale.giorniHarmony.length === 0
-                ? <>Rotte lette dal giro del portale, quindi provvisorie. Quelle pagate da Amazon (Harmony) arrivano con il prossimo giro.</>
+                ? <>Sono provvisorie: le ha lette il giro del portale. Quelle che Amazon paga (Harmony) arrivano con il prossimo giro.</>
                 : <>Rotte pagate da Amazon (Harmony), contate come in fattura{rf.stazioni.some((x) => x.giorni.length > x.giorniHarmony.length) ? <>; dove mancano, lette dal giro del portale ({rf.stazioni.filter((x) => x.giorni.length > x.giorniHarmony.length).map((x) => `${x.stazione} ${x.giorni.filter((d) => !x.giorniHarmony.includes(d)).map(giorno).join(", ")}`).join(" · ")})</> : null}.
                   {rf.totale.eseguiteGiro !== null && rf.totale.eseguiteGiro !== rf.totale.pagateHarmony && <> Negli stessi giorni il giro del portale ne ha viste <b>{n(rf.totale.eseguiteGiro)}</b>, Amazon ne paga <b>{n(rf.totale.pagateHarmony)}</b>{rf.totale.eseguiteGiro > rf.totale.pagateHarmony ? ": quelle in più sono fatte e non (ancora) pagate. Guarda quale station qui sotto" : ""}.</>}</>}
             </p>
@@ -254,6 +255,7 @@ export default async function PortaleAmazonPage({ searchParams }: { searchParams
                     ))}
                   </tbody>
                 </table>
+                {giorniMancanti && <p className="mt-2 text-xs text-warn">Giorni che mancano ancora: {giorniMancanti}.</p>}
                 <p className="mt-2 text-xs text-ink-muted">* = alla station manca ancora qualche giorno, che resta fuori dal confronto. DLZ3 è dentro DLZ2, DVN5 e DVN6 dentro DVN1, come in fattura.</p>
               </div>
             </details>

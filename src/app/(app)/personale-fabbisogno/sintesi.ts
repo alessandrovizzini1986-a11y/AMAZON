@@ -55,8 +55,8 @@ export function rispostaPersone(xs: StationPersone[], stdLetto = true): Risposta
   const nota = senza.length ? `Di ${elenco(senza)} non so dirlo: mi mancano le rotte previste o quelle fatte.` : null;
   const poche = note.filter((x) => x.dentroErrore > 0), anche = poche.some((x) => x.rinnovi > 0) ? " anche con i rinnovi" : "";
   const errore = !poche.length ? null : poche.length === 1
-    ? `A ${poche[0].ds} il conto ne dà ${poche[0].dentroErrore} in meno${anche}, ma è dentro l'errore del conto.`
-    : `In queste station il conto ne dà qualcuna in meno${anche}, ma è dentro l'errore del conto: ${elenco(poche.map((x) => `${x.ds} (${x.dentroErrore})`))}.`;
+    ? `A ${poche[0].ds} il conto ne dà ${poche[0].dentroErrore} in meno${anche}: può essere l'errore del conto.`
+    : `Il conto ne dà qualcuna in meno${anche} a ${elenco(poche.map((x) => `${x.ds} (${x.dentroErrore})`))}: può essere l'errore del conto.`;
   const fino = limite(note), dove = senza.length ? "nelle station che posso guardare" : "", conFino = (t: string) => (fino ? `${t} ${fino}` : t);
   const comune = { nota, errore, parziale: !!fino || senza.length > 0, mancano, rinnovi };
   if (mancano > 0) {

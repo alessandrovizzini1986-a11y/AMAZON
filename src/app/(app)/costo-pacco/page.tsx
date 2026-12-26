@@ -150,8 +150,8 @@ export default async function CostoPaccoPage({ searchParams }: { searchParams: P
 
       {pacchiFermi(v.copertura.a, oggiRoma()) && (
         <details className="rounded-control bg-warn-soft px-4 py-2.5 text-sm text-warn">
-          <summary className="cursor-pointer">I pacchi arrivano fino al {v.copertura.a.split("-").reverse().join("/")}{giorniVecchi !== null ? ` e l'ultimo giro del portale è di ${quantoFa(giorniVecchi)}` : " e non risulta nessun giro del portale"}: {user.fuoriMenu?.includes("/portale-amazon") ? "serve il giro del portale, chiedilo a chi lo segue" : "fai il giro del portale"}.</summary>
-          <p className="mt-1.5">{user.fuoriMenu?.includes("/portale-amazon") ? "Il giro si fa in Rotte fatte." : <>Il giro si fa in <Link className="underline" href="/portale-amazon#giro">Rotte fatte</Link>.</>} Se passano più di 60 giorni tra due giri si perdono delle rotte.</p>
+          <summary className="cursor-pointer">I pacchi arrivano fino al {v.copertura.a.split("-").reverse().join("/")}: quelli dopo li porta il giro del portale ({giorniVecchi !== null ? `l'ultimo è di ${quantoFa(giorniVecchi)}` : "non ne risulta nessuno"}). <span className="underline">Come si fa</span></summary>
+          <p className="mt-1.5">{user.fuoriMenu?.includes("/portale-amazon") ? "Chiedi il giro a chi lo segue: si fa in Rotte fatte." : <>Il giro legge i dati dal sito di Amazon: si fa in <Link className="underline" href="/portale-amazon#giro">Rotte fatte</Link>.</>} Se passano più di 60 giorni tra due giri si perdono delle rotte.</p>
         </details>
       )}
       {v.mesiSenzaPersonale.length > 0 && (

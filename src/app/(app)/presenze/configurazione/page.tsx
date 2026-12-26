@@ -55,7 +55,7 @@ export default async function ConfigurazionePresenzePage() {
       <PageHeader
         pagina="/presenze/configurazione"
         title={IMPOSTAZIONI_PRESENZE}
-        subtitle="A chi scrivere, chi non va controllato, quali sigle giustificano la giornata."
+        subtitle="Per i controlli dei tracking: a chi scrivere, chi non si controlla, quali sigle giustificano un'assenza."
       />
 
       <section className="card p-4 md:p-5" aria-label="Cosa usano i controlli oggi">
@@ -68,11 +68,11 @@ export default async function ConfigurazionePresenzePage() {
           <Numero href="#referenti" porta="Apri i referenti" etichetta="Station con un referente" valore={String(s.conReferente)} unita={`su ${STATIONS.length}`}
             sotto={s.senzaReferente.length ? <>senza nome: <b className="font-semibold text-ink">{s.senzaReferente.join(", ")}</b></> : "tutte hanno un nome"} />
           <Numero href="#dispatcher" porta="Apri l'elenco" etichetta="Dispatcher attivi" valore={String(s.dispatcherAttivi)}
-            sotto={<>non li controlliamo{spenti(s.dispatcherSpenti, "disattivato", "disattivati")}</>} />
+            sotto={<>non li confrontiamo con Amazon{spenti(s.dispatcherSpenti, "disattivato", "disattivati")}</>} />
           <Numero href="#dispatcher" porta="Apri l'elenco" etichetta="Addetti ai mezzi attivi" valore={String(s.mezziAttivi)}
-            sotto={<>non si chiede «cosa ha fatto?»{spenti(s.mezziSpenti, "disattivato", "disattivati")}</>} />
+            sotto={<>spostano i furgoni: è normale che non siano in rotta{spenti(s.mezziSpenti, "disattivato", "disattivati")}</>} />
           <Numero href="#giustificativi" porta="Apri le sigle" etichetta="Sigle che giustificano" valore={String(s.giustificativiAttivi)}
-            sotto={<>nella riga RIPOSO{spenti(s.giustificativiSpenti, "disattivata", "disattivate")}</>} />
+            sotto={<>quelle scritte nella riga RIPOSO del tracking{spenti(s.giustificativiSpenti, "disattivata", "disattivate")}</>} />
         </div>
       </section>
 

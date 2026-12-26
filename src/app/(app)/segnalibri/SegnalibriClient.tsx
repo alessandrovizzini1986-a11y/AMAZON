@@ -67,7 +67,7 @@ function SchedaSegnalibro({ s, admin, attesa, fai, carica, dire }: { s: Scheda; 
         </details>
       )}
       <div className="flex flex-wrap items-center gap-3 text-sm text-ink-muted">
-        <a className="font-semibold text-brand underline" href={`/api/segnalibri/${s.id}`}>Scarica la pagina completa</a>
+        <a className="font-semibold text-brand underline" href={`/api/segnalibri/${s.id}`}>Scarica la pagina di questo preferito</a>
         <span>Aggiornato il {s.aggiornato}</span>
       </div>
       {admin && !mod && (

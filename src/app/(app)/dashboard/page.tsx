@@ -122,6 +122,7 @@ export default async function DashboardPage({
         pagina={scope ? undefined : "/dashboard"}
         eyebrow={scope ? `Oggi · ${scope.code} · ${scope.name}` : undefined}
         title={scope ? "Furgoni e canone della station" : "Situazione per station"}
+        subtitle="Quanti furgoni ci sono oggi, e quanto costano di noleggio al mese secondo i contratti."
         action={
           isAdmin ? (
             <div className="flex flex-wrap items-end gap-2.5">
@@ -135,11 +136,10 @@ export default async function DashboardPage({
         }
       />
 
-      <p className="mb-4 text-sm text-ink-muted"><BadgeDato info={{ stato: "definitivo", periodo: `oggi, ${new Date().toLocaleDateString("it-IT", { timeZone: "Europe/Rome" })}`, fonte: "elenco dei furgoni, aggiornato dalla Lista Targhe", nota: "Il costo vero dei furgoni, mese per mese, è in «Quanto ci resta»." }} /> I canoni di contratto dei furgoni di oggi, non il costo di un mese.</p>
       {/* KPI */}
-      <div className={`mb-6 grid grid-cols-2 gap-3 md:gap-4 ${kpiCount === 4 ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
+      <div className={`mb-3 grid grid-cols-2 gap-3 md:gap-4 ${kpiCount === 4 ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
         <Kpi k="flotta.veicoli" label="Furgoni in flotta" value={fmtNum(totVeicoli)} note="senza sostitutivi e restituiti" href={fleetHref(stationFilter)} />
-        <Kpi k="flotta.canone" label="Canone al mese" value={fmtEurInt(totCanone)} note="di tutti i furgoni" href={fleetHref(stationFilter)} />
+        <Kpi k="flotta.canone" label="Canone al mese" value={fmtEurInt(totCanone)} note="dai contratti dei furgoni di oggi" href={fleetHref(stationFilter)} />
         {scope ? (
           <Kpi k="flotta.canoneMedio"
             label="Canone medio per furgone"
@@ -150,14 +150,14 @@ export default async function DashboardPage({
         ) : (
           <>
             <Kpi k="flotta.appalto"
-              label="Appalto Amazon"
+              label="Furgoni per Amazon"
               value={fmtNum(sum(amazonRows, "veicoli"))}
               note={`${stazioni(amazonRows.length)} · ${fmtEurInt(sum(amazonRows, "canone"))} al mese${altriRows.length ? ` · ${fmtQuota(quota(sum(amazonRows, "canone"), totCanone), "del canone totale")}` : ""}`}
               href="/vehicles"
             />
             {altriRows.length > 0 && (
               <Kpi k="flotta.appalto"
-                label={`Appalto ${altriLabel}`}
+                label={`Furgoni per ${altriLabel}`}
                 value={fmtNum(sum(altriRows, "veicoli"))}
                 note={`${stazioni(altriRows.length)} · ${fmtEurInt(sum(altriRows, "canone"))} al mese · ${fmtQuota(quota(sum(altriRows, "canone"), totCanone), "del canone totale")}`}
                 href={altriRows.length === 1 ? fleetHref(altriRows[0].stationId) : "/vehicles"}
@@ -167,6 +167,7 @@ export default async function DashboardPage({
         )}
       </div>
 
+      <p className="mb-4 text-sm text-ink-muted"><BadgeDato info={{ stato: "definitivo", periodo: `oggi, ${new Date().toLocaleDateString("it-IT", { timeZone: "Europe/Rome" })}`, fonte: "elenco dei furgoni, aggiornato dalla Lista Targhe", nota: "I canoni interi dei contratti di oggi, non la spesa di un mese." }} />{isAdmin && " La spesa vera di ogni mese è in «Quanto ci resta»."}</p>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-5 lg:items-start">
         {/* grafico: canone al mese per station */}
         <section className="card p-5 md:p-[26px] lg:col-span-3">

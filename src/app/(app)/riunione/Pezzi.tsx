@@ -28,11 +28,12 @@ export function Scelta<T extends string>({ nome, voci, scelta, cambia, colonne }
   );
 }
 
+/** Il riempimento a righe di quello che è previsto: lo stesso nel grafico e nella sua legenda. */
+export const TRATTEGGIO = "repeating-linear-gradient(135deg, var(--color-brand) 0 2px, transparent 2px 7px)";
 export type Colonna = { id: string; sopra: string; sotto: string; ora: number | null; /** la parte già fatta di una colonna in corso */ fatto: number | null; prima: number | null; stato: "finita" | "in corso" | "prevista"; etichetta: string; parla: string; /** già fatto ma non finito: più chiaro */ tenue?: boolean };
 /** Il grafico che si tocca: una colonna per settimana (o mese), accanto in grigio un anno fa. Pieno = già fatto, a righe = previsto. */
 export function GraficoTocca({ colonne, scelta, tocca, nome }: { colonne: Colonna[]; scelta: string; tocca: (id: string) => void; nome: string }) {
   const max = Math.max(1, ...colonne.flatMap((c) => [c.ora ?? 0, c.prima ?? 0])), h = (v: number | null) => `${((v ?? 0) / max) * 100}%`;
-  const righe = "repeating-linear-gradient(135deg, var(--color-brand) 0 2px, transparent 2px 7px)";
   return (
     <div role="group" aria-label={nome} className="mt-2 flex items-stretch gap-0.5">
       {colonne.map((c) => {
@@ -43,7 +44,7 @@ export function GraficoTocca({ colonne, scelta, tocca, nome }: { colonne: Colonn
             <span className={`-mx-1 block whitespace-nowrap text-center text-[10.5px] leading-none tracking-tight tabular-nums sm:text-[12px] lg:text-[13px] ${su ? "font-bold" : "font-medium text-ink-muted"}`}>{c.etichetta}</span>
             <span className="mt-1 flex h-[104px] w-full items-end justify-center gap-px lg:h-[150px]">
               {c.prima !== null && <span className="block w-[38%] max-w-[22px] rounded-t-[2px]" style={{ height: h(c.prima), background: "#c5cbd3" }} />}
-              <span className={`relative block w-[52%] max-w-[34px] overflow-hidden rounded-t-[3px] ${c.stato === "finita" ? "bg-brand" : "border border-dashed border-brand border-b-0"}`} style={{ height: h(c.ora), opacity: c.tenue ? 0.55 : 1, ...(c.stato === "finita" ? {} : { backgroundImage: righe, backgroundColor: "var(--color-brand-light)" }) }}>
+              <span className={`relative block w-[52%] max-w-[34px] overflow-hidden rounded-t-[3px] ${c.stato === "finita" ? "bg-brand" : "border border-dashed border-brand border-b-0"}`} style={{ height: h(c.ora), opacity: c.tenue ? 0.55 : 1, ...(c.stato === "finita" ? {} : { backgroundImage: TRATTEGGIO, backgroundColor: "var(--color-brand-light)" }) }}>
                 {c.stato === "in corso" && c.fatto !== null && c.ora ? <span className="absolute inset-x-0 bottom-0 bg-brand" style={{ height: `${Math.min(100, (c.fatto / c.ora) * 100)}%` }} /> : null}
               </span>
             </span>

@@ -16,7 +16,7 @@ describe("rilettura finale", () => {
     expect(totaliDelleVoci(v.map((x) => ({ ...x, compGls: 0, trattGls: 0 })), "")).toEqual([{ nome: "Totale", voci: 2, competenze: 100, trattenute: 18 }]);
   });
   it("dati del portale fermi: mai il «Sì» verde sulle ultime quattro settimane", () => {
-    expect(rispostaDati([], "2026-10-24", "20/11/2026")).toMatchObject({ torna: false, frase: "I dati si fermano al 20/11/2026: nelle 4 settimane prima tornano." });
+    expect(rispostaDati([], "2026-10-24", "20/11/2026")).toMatchObject({ torna: false, frase: "Sì: mancano i giorni dopo il 20/11/2026. Nelle 4 settimane prima i dati tornano." });
     expect(rispostaDati([], "2026-10-24", null)).toMatchObject({ torna: true });
   });
   it("carburante: una lettura non riuscita non è una fattura che manca", () => {

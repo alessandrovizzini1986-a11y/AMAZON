@@ -121,13 +121,13 @@ export default async function PersonaleBustePage({ searchParams }: { searchParam
   const conRolExf = !!rolExf?.persone.some((p) => (p.station === "GLS") === gls);
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader pagina="/personale-buste" title={gls ? "Buste paga · GLS" : "Buste paga · Amazon"} subtitle="Quanto costano le persone, gli straordinari, le ferie e le multe, dalle buste paga." />
-      <div className="flex flex-col gap-2 print:hidden">
-        <div className="flex flex-wrap items-center gap-2 text-sm">
+      <PageHeader pagina="/personale-buste" title={gls ? "Buste paga · GLS" : "Buste paga · Amazon"} subtitle="Quanto costano le persone, gli straordinari, le ferie e le multe, dalle buste paga."
+        action={<div className="flex flex-wrap items-center gap-2 text-sm print:hidden max-sm:w-full">
           <Link className={pill(!gls)} aria-current={!gls ? "true" : undefined} href={`/personale-buste?scheda=${SOLO_AMAZON.includes(scheda) ? "costo" : scheda}`}>Amazon</Link>
           <Link className={pill(gls)} aria-current={gls ? "true" : undefined} href={`/personale-buste?cliente=gls&scheda=${SOLO_AMAZON.includes(scheda) ? "costo" : scheda}`}>GLS</Link>
           <a className="btn-secondary ml-auto" href={`/api/personale/buste${gls ? "?cliente=gls" : ""}`}>Scarica in Excel</a>
-        </div>
+        </div>} />
+      <div className="flex flex-col gap-2 print:hidden">
         <div className="[&>nav]:!mb-0"><Tabs etichetta="Pagine di «Costi, ferie e multe»" posto="sotto" attiva={url({ scheda })} schede={SCHEDE.filter(([id]) => !(gls && SOLO_AMAZON.includes(id))).map(([id, nome]) => ({ href: url({ scheda: id }), label: nome }))} /></div>
         {anni.length > 1 && SCHEDA_CLIENT[scheda] && <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Anno"><span className="mr-1 text-xs font-semibold text-ink-muted">Anno</span>{anni.map((a) => <Link key={a} href={url({ anno: a })} className={pill(anno === a)}>{a}</Link>)}</div>}
       </div>

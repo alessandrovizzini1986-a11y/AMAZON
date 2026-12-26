@@ -1,7 +1,7 @@
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { CONFIG_DEFAULTS, ensureConfigDefaults } from "@/lib/config";
-import { perGruppo } from "@/domain/impostazioni";
+import { cosaGruppo, perGruppo } from "@/domain/impostazioni";
 import { IMPOSTAZIONI_PRESENZE, puoAprire } from "@/components/navModel";
 import { Esplodi } from "@/components/Esplodi";
 import Link from "next/link";
@@ -49,8 +49,8 @@ export default async function ConfigPage({ searchParams }: { searchParams: Promi
       <PageHeader
         pagina="/config"
         title="Configurazione"
-        subtitle="I valori che il sito usa nei conti e negli avvisi. Quando ne salvi uno, vale da subito."
-        action={<a href="/portali" className="btn-secondary">Portali fornitori</a>}
+        subtitle="Le regole del sito: orari, limiti, chi riceve gli avvisi. Quello che salvi vale da subito, per tutti."
+        action={<a href="/portali" className="btn-secondary">Portali fornitori →</a>}
       />
       {q.salvato && <p className="mb-3 rounded border border-emerald-200 bg-emerald-50 p-2 text-sm text-emerald-800">Salvato ✓ {parole(q.salvato)}. Vale da subito.</p>}
       {q.errore && <p className="mb-3 rounded border border-red-200 bg-red-50 p-2 text-sm text-red-800">Non ho salvato{q.chiave ? `, ${parole(q.chiave)}` : ""}: {q.errore}</p>}
@@ -63,7 +63,7 @@ export default async function ConfigPage({ searchParams }: { searchParams: Promi
       /></div>
       <div className="space-y-3">
         {gruppi.map((g) => (
-          <Esplodi key={g.gruppo} titolo={g.gruppo} riassunto={g.righe.map((c) => c.nome).join(" · ")} aperto={g.righe.some((c) => c.key === toccata)}>
+          <Esplodi key={g.gruppo} titolo={g.gruppo} riassunto={cosaGruppo(g.gruppo) ?? g.righe.map((c) => c.nome).join(" · ")} aperto={g.righe.some((c) => c.key === toccata)}>
             <div className="flex flex-col divide-y divide-line">
               {g.righe.map((c) => (
                 <form key={c.key} action={updateConfigAction.bind(null, c.key)} className="flex flex-wrap items-center gap-3 py-4">

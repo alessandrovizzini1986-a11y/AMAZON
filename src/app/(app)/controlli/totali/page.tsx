@@ -27,6 +27,7 @@ export default async function TotaliPage() {
   const daGuardare = dop.filter((d) => d.stato === "guardare");
   const ecc = eccezioni(blocchi);
   const persone = ecc.reduce((a, e) => a + e.quanti, 0);
+  const personeORighe = persone === 1 ? "una persona o riga" : `${num(persone)} persone o righe`;
   const nonTornano = blocchi.flatMap((b) => b.voci.filter((v) => residuo(v, riferimentoDi(b)))).length;
   const risposta = fraseTotali(blocchi), mancano = confrontiMancanti(blocchi); // con un confronto che manca niente zeri verdi
   const diverse = rh.righe.filter((r) => r.differenza !== 0);
@@ -35,16 +36,16 @@ export default async function TotaliPage() {
   return (
     <div className="flex flex-col gap-5">
       <PageHeader pagina="/controlli/totali" title="Totali a confronto"
-        subtitle="Perché lo stesso totale cambia da una pagina all'altra, e cosa non torna." />
+        subtitle="Persone e furgoni cambiano da una pagina all'altra: qui c'è il perché, e cosa va corretto." />
       <p className={`text-base font-semibold ${risposta.tono === "ok" ? "text-ok" : risposta.tono === "danger" ? "text-danger" : ""}`}>{risposta.testo}</p>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <NumeroDettaglio etichetta="Totali confrontati" valore={blocchi.reduce((a, b) => a + b.voci.filter((v) => !v.riferimento && !v.aParte).length, 0) - mancano} href="#totali" sotto={mancano ? `a ${mancano} manca un dato` : undefined}
           guida={{ cosa: "Quanti totali delle pagine sono stati confrontati con quello di riferimento.", da: "Gli stessi dati delle pagine.", come: "Un totale per ogni pagina che conta la stessa cosa in un altro modo." }} />
         <NumeroDettaglio etichetta="Differenze da sistemare" valore={ecc.length} href="#eccezioni" tono={ecc.length ? "warn" : mancano ? undefined : "ok"} totaleRighe={ecc.length}
           anteprima={ecc.length && ecc.length <= 15 ? ecc.map((e) => [e.testo, `${e.quanti}`]) : undefined}
-          sotto={ecc.length ? `${persone} tra persone e righe` : undefined}
+          sotto={ecc.length ? `in tutto ${personeORighe}` : undefined}
           guida={{ cosa: "Differenze che non dovrebbero esserci: un codice fiscale diverso, una persona in forza senza busta, o una differenza senza spiegazione.", da: "I confronti di questa pagina.", come: "Una riga per tipo; sotto, quante persone o righe riguarda.", perche: "Una volta corrette spariscono da sole." }} />
-        <NumeroDettaglio etichetta="Totali che non tornano" valore={nonTornano} href="#totali" tono={nonTornano ? "danger" : mancano ? undefined : "ok"}
+        <NumeroDettaglio etichetta="Totali che non tornano" valore={nonTornano} sotto={nonTornano ? "la differenza non la so spiegare" : undefined} href="#totali" tono={nonTornano ? "danger" : mancano ? undefined : "ok"}
           guida={{ cosa: "Totali per cui il sito non sa spiegare tutta la differenza con il riferimento.", da: "I confronti di questa pagina.", come: "Totale della pagina meno il riferimento, meno le differenze che si spiegano." }} />
         <NumeroDettaglio etichetta="Doppioni da guardare" valore={daGuardare.length} href="#doppioni" tono={daGuardare.length ? "warn" : "ok"} totaleRighe={daGuardare.length}
           anteprima={daGuardare.length ? daGuardare.map((d) => [d.titolo, `${d.quanti}`]) : undefined}
@@ -55,7 +56,7 @@ export default async function TotaliPage() {
         {blocchi.map((b) => {
           const rif = riferimentoDi(b);
           return (
-            <Esplodi key={b.id} aperto={esitoBlocco(b).nonTornano > 0} titolo={b.titolo} riassunto={<>{rif ? <>Riferimento: <b>{num(rif.valore)}</b> {rif.etichetta} · </> : null}{fraseBlocco(b)}</>}>
+            <Esplodi key={b.id} aperto={esitoBlocco(b).nonTornano > 0} titolo={b.titolo} riassunto={<>{rif ? <>Si parte da <b>{num(rif.valore)}</b> {rif.etichetta} · </> : null}{fraseBlocco(b)}</>}>
               <p className="mb-2 text-xs text-ink-muted">Periodo: {b.periodo}<Guida cosa={`I totali di «${b.titolo}» come li mostrano le varie pagine.`} da={b.periodo} come="Ogni riga rifà il conto di quella pagina. Sotto c'è da dove viene la differenza: il riferimento, più o meno quello che la spiega." perche="Perché due numeri diversi non sembrino un errore, e perché un errore vero salti fuori." /></p>
               <div><table className="table-base text-sm">
                 <thead><tr>
@@ -85,7 +86,7 @@ export default async function TotaliPage() {
         })}
       </div>
 
-      <Esplodi id="eccezioni" titolo={`Differenze da sistemare (${ecc.length})`} riassunto={ecc.length ? `${persone.toLocaleString("it-IT", { useGrouping: "always" })} tra persone e righe` : mancano ? "nessuna, tra i totali che si sono potuti confrontare" : "nessuna: tutte le differenze hanno una ragione"}>
+      <Esplodi id="eccezioni" titolo={`Differenze da sistemare (${ecc.length})`} riassunto={ecc.length ? personeORighe : mancano ? "nessuna, tra i totali che si sono potuti confrontare" : "nessuna: tutte le differenze hanno una ragione"}>
         <p className="flex items-center text-sm text-ink-muted">Come si legge<Guida cosa="Le differenze che non dovrebbero esserci, con chi c'è dentro." da="I confronti di questa pagina." come="Le persone si riconoscono dal codice fiscale. Due codici quasi uguali nella stessa station, o con lo stesso nome, sono probabilmente la stessa persona." perche="Il sito propone, la correzione la fai tu sul file." /></p>
         {ecc.length === 0 ? <p className="mt-2 text-sm text-ok">{mancano ? "Nessuna, tra i totali che si sono potuti confrontare." : "✓ Tutte le differenze tra i totali hanno una ragione."}</p> : (
           <div className="mt-2"><table className="table-base text-sm">

@@ -104,7 +104,7 @@ describe("la pagina «In breve» con il widget", () => {
     expect(widget).toContain("Ann. = tagliate la mattina da Amazon.");
     expect(pagina).toContain("Next = rotte del giorno dopo"); // le definizioni lunghe stanno nella «i» del riquadro
     // con le rotte di una parte delle station il numero grande e la percentuale del totale non si mostrano
-    expect(widget).toContain('{aMeta ? "—" : num(t.next)}'); expect(widget).toContain('{aMeta ? "—" : pct(t.pct)}');
+    expect(widget).toContain("intero = !aMeta && t.next !== null"); expect(widget).toContain("{intero && <span"); expect(widget).toContain('{aMeta ? "—" : pct(t.pct)}');
     expect(widget).toContain("sr-only"); // il semaforo non è solo un colore
   });
 });

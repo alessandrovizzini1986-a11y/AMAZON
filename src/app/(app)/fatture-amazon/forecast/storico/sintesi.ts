@@ -8,10 +8,11 @@ const n1 = (x: number) => x.toLocaleString("it-IT", { minimumFractionDigits: 1, 
  */
 export function fraseErrore(dueSettimane: number | null, settimanaStessa: number | null, station: string | null): string {
   const dove = station ? ` per ${station}` : "";
-  const stessa = settimanaStessa === null ? "" : ` Nella settimana stessa ${n1(settimanaStessa)}%.`;
-  if (dueSettimane !== null) return `Due settimane prima Amazon${dove} sbaglia in media ${n1(dueSettimane)}%, in più o in meno.${stessa}`;
+  // l'unità si dice qui: con «rotte previste» nel titolo la percentuale sembrava un errore sul numero di rotte
+  const unita = " È l'errore in euro, non sul numero di rotte.";
+  if (dueSettimane !== null) return `Amazon${dove} sbaglia in media ${n1(dueSettimane)}% due settimane prima${settimanaStessa === null ? "" : ` e ${n1(settimanaStessa)}% nella settimana stessa`}, in più o in meno.${unita}`;
   return settimanaStessa !== null
-    ? `Nella settimana stessa Amazon${dove} sbaglia in media ${n1(settimanaStessa)}%, in più o in meno. Due settimane prima non si può ancora dire: servono più file.`
+    ? `Nella settimana stessa Amazon${dove} sbaglia in media ${n1(settimanaStessa)}%, in più o in meno.${unita} Due settimane prima non si può ancora dire: servono più file.`
     : `Di quanto sbaglia Amazon${dove} non si può ancora dire: servono settimane già in fattura con le loro rotte previste.`;
 }
 

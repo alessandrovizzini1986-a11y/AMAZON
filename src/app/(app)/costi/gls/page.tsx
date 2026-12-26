@@ -55,7 +55,7 @@ export default async function CostiGlsPage({ searchParams }: { searchParams: Pro
   return (
     <div className="flex flex-col gap-6">
       <PageHeader pagina="/costi/gls" title="Costo del personale GLS"
-        subtitle="Quanto costa il personale di GLS, mese per mese." />
+        subtitle="Qui si calcola e si salva il costo di un mese, partendo dai file delle presenze." />
       <p className={`flex flex-wrap items-center gap-x-3 gap-y-1 rounded-control px-4 py-3 text-[17px] font-semibold ${stato.salvati ? "bg-ok-soft text-ok" : "bg-warn-soft text-warn"}`}>
         <span className="min-w-0">{stato.frase}</span>
         {stato.salvati && puoAprire(user, "/conto-economico") && <Link href={`/conto-economico?mese=${mese}`} className="text-sm underline">Quanto ci resta →</Link>}

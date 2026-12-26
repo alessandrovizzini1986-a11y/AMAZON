@@ -100,7 +100,7 @@ export default async function IncentiviPeakPage({ searchParams }: { searchParams
           <Numero href="#stress" etichetta="Stima a fine stagione" valore={eur(k.stagione)}
             sotto={<>{stagMeno && stagPiu ? <>tra <b>{eur(stagMeno.totale)}</b> e <b>{eur(stagPiu.totale)}</b> con il 10% di rotte in meno o in più · </> : null}{eur(k.stima)} su rotte non ancora in fattura</>} />
           <Numero href="#verifica" etichetta="Da contestare" valore={k.righeDaContestare ? eur(k.daContestare) : "niente"} tono={k.righeDaContestare ? "text-danger" : "text-ok"}
-            sotto={<>{scadenza}{k.righeScadute ? ` · scaduti ${eur(k.scaduti)} (${k.righeScadute})` : ""}</>} />
+            sotto={<>{scadenza}{k.righeScadute ? ` · per ${eur(k.scaduti)} il tempo è già scaduto` : ""}</>} />
         </div>
         <a href="#verifica" className="mt-2 block rounded-control py-1 text-sm text-ink-muted hover:bg-surface-sunken">
           Fatture incentivo: <b className={k.fattureMancanti ? "text-danger" : "text-ink"}>{k.fattureMancanti ? (k.fattureMancanti === 1 ? "1 mancante" : `${k.fattureMancanti} mancanti`) : "nessuna mancante"}</b> · {k.inAttesa} in attesa{k.provvisorie ? ` · ${k.provvisorie} con rotte provvisorie` : ""}

@@ -77,8 +77,8 @@ export function ConsuntivoClient({ dopo }: { /** le pagine che usano questo file
   const mesi = [...new Set(righe.map((r) => r.mese))].sort((a, b) => a - b);
   return (
     <div className="flex flex-col gap-5">
-      <Dropzone riservato titolo="Consuntivo contabile" tipi={["consuntivo"]} aiuto="consuntivo.file" accept=".xlsx,.xlsm" lavoro={lavoro} onFiles={carica}
-        testo={<>Il file della contabilità: <b>Outsourcing SOLITO del mese di …</b> o <b>MM_AA_FO_PER_VALERIO</b>. Il sito tiene solo le somme per mese, station, tipo di costo e fornitore: niente note, niente nomi.</>} />
+      <Dropzone riservato titolo="Consuntivo contabile" scritta="Trascina qui il file della contabilità (FO)" tipi={["consuntivo"]} aiuto="consuntivo.file" accept=".xlsx,.xlsm" lavoro={lavoro} onFiles={carica}
+        testo={<>Arriva ogni mese e si chiama <b>Outsourcing SOLITO del mese di …</b> o <b>MM_AA_FO_PER_VALERIO</b>. Il sito tiene solo le somme: niente note, niente nomi.</>} />
       {msg && <p className="rounded-control bg-danger-soft px-4 py-3 text-sm text-danger">{msg}</p>}
       {fatto && (
         <div role="status" className="rounded-control bg-ok-soft px-4 py-3 text-sm text-ok">

@@ -156,7 +156,7 @@ export function PortaliClient({ portali, superAdmin, spedizioni }: { portali: Po
               <td><Mostra p={p} /></td>
               <td><Telefono p={p} /></td>
               <td className="max-w-72 text-xs">{p.note}{p.portale === PORTALE_GLS && spedizioni && <span className="block text-ink-muted">Si usa e si cambia anche da <Link className="text-brand underline" href="/spedizioni-gls">Spedire un pacco con GLS</Link>.</span>}</td>
-              <td><span className="flex flex-wrap gap-2"><button type="button" className="btn-secondary" onClick={() => modifica(p)}>Modifica</button><button type="button" className="btn-secondary" onClick={(e) => { if (inModifica === p.portale) svuota(); const rimetti = nascondi(e.currentTarget); conAnnulla({ testo: `${p.portale} eliminato`, ripristina: rimetti, esegui: () => eliminaPortale(p.id), dopo: () => router.refresh() }); }}>Elimina</button></span></td>
+              <td><span className="flex flex-wrap gap-2"><button type="button" className="btn-secondary" onClick={() => modifica(p)}>Modifica</button><button type="button" className="inline-flex min-h-[44px] items-center px-2 text-ink-muted underline hover:text-danger" onClick={(e) => { if (inModifica === p.portale) svuota(); const rimetti = nascondi(e.currentTarget); conAnnulla({ testo: `${p.portale} eliminato`, ripristina: rimetti, esegui: () => eliminaPortale(p.id), dopo: () => router.refresh() }); }}>Elimina</button></span></td>
             </tr>))}</tbody>
         </table></div>
         <p className="mt-2 text-xs text-ink-muted">La password si nasconde da sola dopo 30 secondi. Chi l&apos;ha guardata resta scritto in «Chi ha fatto cosa».</p>

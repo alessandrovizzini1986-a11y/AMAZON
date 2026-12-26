@@ -360,9 +360,18 @@ body {
     background: var(--color-surface-raised); box-shadow: 1px 0 0 var(--color-line);
   }
   .overflow-x-auto > table thead th:first-child { background: #f9fafb; }
-  [data-scorre="destra"] {
+  [data-scorre="destra"], [data-scorre="tutti"] {
     -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
     mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+  }
+  /* a sinistra solo le file di schede: in una tabella lì c'è la prima colonna, che resta ferma */
+  [data-scorre="tutti"]:not(:has(> table)) {
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 28px calc(100% - 28px), transparent);
+    mask-image: linear-gradient(to right, transparent, #000 28px calc(100% - 28px), transparent);
+  }
+  [data-scorre="sinistra"]:not(:has(> table)) {
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 28px);
+    mask-image: linear-gradient(to right, transparent, #000 28px);
   }
 }
 

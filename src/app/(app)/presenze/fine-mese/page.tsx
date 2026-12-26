@@ -35,7 +35,7 @@ export default async function FineMesePage({ searchParams }: { searchParams: Pro
       <PageHeader
         pagina="/presenze/fine-mese" poi="passo 3"
         title="Fine mese"
-        subtitle="Le ore del tracking tornano con Zucchetti?"
+        subtitle="Le ore scritte dalle station (tracking) sono le stesse di Zucchetti, da cui si fanno le buste?"
       />
       <FineMeseClient key={mese} mese={mese} referenti={cfg.referenti} runs={runs} ore={ore} invii={invii} canRun={can(user, "presenze.run")} costi={can(user, "costi.run") && puoAprire(user, "/costi/fine-mese")} />
     </div>

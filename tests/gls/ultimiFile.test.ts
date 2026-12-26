@@ -193,12 +193,12 @@ describe("la risposta in testa alla Verifica GLS", () => {
 describe("Costi GLS: il mese è già salvato?", () => {
   const salvati = { il: "2026-12-05T09:12:00.000Z", da: "Utente di prova", nota: "payroll 11/2026" };
   it("dice quando, da chi e da dove viene la busta, senza nessun importo", () => {
-    expect(fraseCostiGls({ mese: "2026-11", salvati, contabilita: false })).toEqual({ salvati: true, frase: "Sì, i costi di GLS di novembre 2026 sono già salvati: il 05/12/2026 alle 10:12 da Utente di prova, con la busta vera." });
+    expect(fraseCostiGls({ mese: "2026-11", salvati, contabilita: false })).toEqual({ salvati: true, frase: "✓ I costi di GLS di novembre 2026 sono salvati: il 05/12/2026 alle 10:12 da Utente di prova, con la busta vera." });
     expect(fraseCostiGls({ mese: "2026-11", salvati: { ...salvati, nota: "stima busta dalle presenze" }, contabilita: true }).frase).toMatch(/con la busta stimata\. In «Quanto ci resta» per questo mese vale comunque la contabilità\.$/);
     expect(fraseCostiGls({ mese: "2026-11", salvati, contabilita: false }).frase).not.toContain("€");
   });
   it("non salvato e lettura non riuscita sono due frasi diverse", () => {
-    expect(fraseCostiGls({ mese: "2026-12", salvati: null, contabilita: false })).toEqual({ salvati: false, frase: "No, i costi di GLS di dicembre 2026 non sono ancora salvati." });
+    expect(fraseCostiGls({ mese: "2026-12", salvati: null, contabilita: false })).toEqual({ salvati: false, frase: "I costi di GLS di dicembre 2026 non sono ancora salvati." });
     expect(fraseCostiGls({ mese: "2026-12", salvati: undefined, contabilita: false }).salvati).toBeNull();
   });
   it("la pagina legge l'ultima versione salvata e dopo il salvataggio si aggiorna; i file non «restano in questo browser»", () => {

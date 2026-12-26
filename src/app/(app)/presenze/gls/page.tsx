@@ -14,7 +14,7 @@ export default async function VerificaGlsPage() {
       <PageHeader
         pagina="/presenze/gls"
         title="Presenze GLS"
-        subtitle="Le presenze tornano con chi era in giro, chi era malato e chi ha timbrato?"
+        subtitle="Le ore scritte nel file delle presenze tornano con chi era in giro, in malattia, o ha timbrato?"
       />
       <VerificaGlsClient puoCompilare={can(user, "presenze.run")} puoFile={await apreFileGls(user)} />
     </div>

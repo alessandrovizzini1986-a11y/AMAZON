@@ -150,7 +150,7 @@ export default async function InizioPage({ searchParams }: { searchParams: Promi
       <header className="mb-5">
         <h1 className="text-[32px] font-bold leading-tight tracking-[-0.02em] md:text-[40px]">Come va?</h1>
         <p className="mt-1 max-w-3xl text-[15px] text-ink-muted" id="settimana">
-          {vedeRotte ? "Le rotte di oggi sono provvisorie, quelle della settimana sono i giorni già chiusi." : "I furgoni che abbiamo oggi e quelli che servono."}
+          {vedeRotte ? `Quante rotte (i giri di consegna) facciamo, e se bastano i furgoni${vedePersone ? " e le persone" : ""}.` : "I furgoni che abbiamo oggi e quelli che servono."}
         </p>
         {nonLetti.length > 0 && <p className="mt-2 rounded-control border border-warn bg-warn-soft px-3 py-2 text-sm">Adesso non riesco a leggere: {nonLetti.join(", ")}. Ricarica la pagina. Dove vedi «—» il numero manca, non è zero.</p>}
       </header>
@@ -195,7 +195,7 @@ export default async function InizioPage({ searchParams }: { searchParams: Promi
                 </>
               )}
             </div>
-            <p className="mt-3 text-[13px] font-semibold text-ink-muted">{s.inCorso ? "Questa settimana" : "L'ultima settimana completa"}, {periodo}{dove}{!scelta && lette > 0 && !tutteLette ? `, per ora solo ${lette} station su ${d.ds.length}` : ""}{tipo ? <>, le {cheRotte}{rTipo && rTipo.giorni.length ? <> (<span className="tabular-nums">{fmt(rTipo.rotte, Number.isInteger(rTipo.rotte) ? "numero" : "numero1")}</span>)</> : null}</> : null}:</p>
+            <p className="mt-3 text-[13px] font-semibold text-ink-muted">{s.inCorso ? "Questa settimana" : "L'ultima settimana completa"}, {periodo}{dove}{!scelta && lette > 0 && !tutteLette ? `, per ora solo in ${lette} station su ${d.ds.length}` : ""}{tipo ? <>, le {cheRotte}{rTipo && rTipo.giorni.length ? <> (<span className="tabular-nums">{fmt(rTipo.rotte, Number.isInteger(rTipo.rotte) ? "numero" : "numero1")}</span>)</> : null}</> : null}:</p>
             <ul className="flex flex-col">
               {/* settimana non finita: si confronta fino allo stesso giorno, e lo si dice */}
               {tipo && (!rTipo || !rTipo.giorni.length) && <Frase>Di questa settimana non so ancora dividere le rotte per tipo.</Frase>}

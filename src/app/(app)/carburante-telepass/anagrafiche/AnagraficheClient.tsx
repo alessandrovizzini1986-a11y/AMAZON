@@ -11,7 +11,6 @@ import { leggiFile, PAGINA } from "@/lib/telepass/riconosci";
 import { aggiornaCarta, aggiornaDispositivo, importaCarte, importaDispositivi, mostraPinCarta, type RisultatoImport } from "../actions";
 import { Dropzone } from "@/components/Dropzone";
 import { Aiuto } from "@/components/Aiuto";
-import { nomeVoce } from "@/components/navModel";
 import { erroreSalvando } from "@/lib/erroreClient";
 import { NonAncoraSalvato, useDaConfermare } from "@/components/InVista";
 
@@ -56,7 +55,7 @@ export function AnagraficheClient({ canEdit, puoPin, dispositivi, carte, imports
           const righe = leggiCensimento(f.sheets);
           out.push({ tipo: "CENSIMENTO", nome: f.nome, hash: f.hash, righe, conteggi: confrontaImport(carte, righe, "pan", ["numeroCarta", "identificativo", "targa", "bloccata", "dataBlocco", "centroCosto", "appalto", "ds"]) });
         } else {
-          err.push(<>{f.nome} è un {PAGINA[f.tipo].descr}: va nella pagina <Link className="font-semibold underline" href={PAGINA[f.tipo].href}>{nomeVoce(PAGINA[f.tipo].href)}</Link>.</>);
+          err.push(<>{f.nome} è un {PAGINA[f.tipo].descr}: va nella pagina <Link className="font-semibold underline" href={PAGINA[f.tipo].href}>{PAGINA[f.tipo].nome}</Link>.</>);
         }
       } catch (e) {
         err.push(e instanceof Error ? e.message : String(e));

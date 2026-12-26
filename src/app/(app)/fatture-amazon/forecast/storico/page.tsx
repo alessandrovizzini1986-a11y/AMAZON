@@ -29,7 +29,7 @@ export default async function StoricoForecastPage({ searchParams }: { searchPara
   return (
     <div className="flex flex-col gap-6">
       <PageHeader pagina="/fatture-amazon/forecast/storico" title="Quanto sono giuste le rotte previste"
-        subtitle="Di quanto sbagliano le rotte previste da Amazon, e quanti furgoni servono nelle prossime settimane." />
+        subtitle="Di quanto sbaglia Amazon quando ci dice le rotte. In fondo, quanti furgoni servono nelle prossime settimane." />
       <SchedeForecast attiva="storico" />
       {d.punti.length === 0 ? <p className="card p-5 text-sm text-ink-muted">Ancora nessun file con le rotte previste: si carica in <Link className="underline" href="/fatture-amazon/forecast">Rotte previste</Link>.</p> : <StoricoClient oggi={d.oggi} n={n} settimanaCorrente={d.settimanaCorrente} versioneInUso={d.versioneInUso} precisione={d.precisione} flotta={d.flotta} daOggi={d.daOggi} servono={d.servono} stations={d.stations} punti={comprimi(recenti)} reale={reale} primaSettimana={primaSettimana} completo={recenti.length === d.punti.length} />}
     </div>

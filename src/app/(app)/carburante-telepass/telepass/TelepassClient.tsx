@@ -24,11 +24,12 @@ import { Storico } from "../Storico";
 import { Spiega } from "@/components/Spiega";
 import { Aiuto } from "@/components/Aiuto";
 import { useAvvisoUscita } from "@/components/Percorso";
-import { nomeVoce } from "@/components/navModel";
 import { erroreLeggendo, erroreSalvando } from "@/lib/erroreClient";
 import { etichettaMese } from "@/lib/mesi";
 
 const ELENCO = "/carburante-telepass/anagrafiche";
+/** Il titolo di quella pagina: `nomeVoce` dà il nome della sezione. */
+const NOME_ELENCO = "Fuel card e Telepass";
 const eur = (x: number) => x.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: "always" });
 
 export function TelepassClient({ mappa, runs, canRun, ztl: ztlSalvato, rmpp: rmppSalvato }: { mappa: Record<string, string>; runs: RunRiga[]; canRun: boolean; ztl: ZtlSalvato | null; /** null = il sito non è riuscito a leggere i file RMPP salvati */ rmpp: RmppSalvato[] | null }) {
@@ -84,7 +85,7 @@ export function TelepassClient({ mappa, runs, canRun, ztl: ztlSalvato, rmpp: rmp
     try {
       const f = await leggiFile(files[0]);
       if (f.tipo !== "TELEPASS") {
-        setErrore(<>{f.nome} è un {PAGINA[f.tipo].descr}: va nella pagina <Link className="font-semibold underline" href={PAGINA[f.tipo].href}>{nomeVoce(PAGINA[f.tipo].href)}</Link>.</>);
+        setErrore(<>{f.nome} è un {PAGINA[f.tipo].descr}: va nella pagina <Link className="font-semibold underline" href={PAGINA[f.tipo].href}>{PAGINA[f.tipo].nome}</Link>.</>);
         return;
       }
       await new Promise((r) => setTimeout(r, 0));
@@ -122,7 +123,7 @@ export function TelepassClient({ mappa, runs, canRun, ztl: ztlSalvato, rmpp: rmp
   return (
     <div className="flex flex-col gap-6">
       {nMappa === 0 && (
-        <p className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">L&apos;elenco dei Telepass è vuoto. Caricalo prima in <Link className="font-semibold underline" href={ELENCO}>{nomeVoce(ELENCO)}</Link>, se no il sito non sa di quale station è ogni passaggio.</p>
+        <p className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">L&apos;elenco dei Telepass è vuoto. Caricalo prima in <Link className="font-semibold underline" href={ELENCO}>{NOME_ELENCO}</Link>, se no il sito non sa di quale station è ogni passaggio.</p>
       )}
       {canRun && (
         <Dropzone titolo="Trascina qui il CSV Telepass" tipi={["telepass"]} aiuto="telepass.elabora" accept=".csv" lavoro={lavoro} onFiles={carica}
@@ -152,8 +153,8 @@ export function TelepassClient({ mappa, runs, canRun, ztl: ztlSalvato, rmpp: rmp
 
           {(e.nonMappati.length > 0 || e.ricondotti.length > 0 || e.fuoriMese > 0) && (
             <section className="card border-warn p-4 md:p-5">
-              <h2 className="mb-1 text-[19px] font-semibold">Da guardare prima di salvare<Guida cosa={"I Telepass del file di cui il sito non sa bene la station, con il numero di passaggi."} da={`il file Telepass del mese, confrontato con l'elenco dei Telepass in ${nomeVoce(ELENCO)}`} perche={"Finché restano, quei pedaggi non sono sulla station giusta."} /></h2>
-              <p className="mb-3 text-sm text-ink-muted">Correggi la station in <Link className="font-semibold text-brand" href={ELENCO}>{nomeVoce(ELENCO)}</Link>, poi trascina di nuovo qui il file.</p>
+              <h2 className="mb-1 text-[19px] font-semibold">Da guardare prima di salvare<Guida cosa={"I Telepass del file di cui il sito non sa bene la station, con il numero di passaggi."} da={`il file Telepass del mese, confrontato con l'elenco dei Telepass in ${NOME_ELENCO}`} perche={"Finché restano, quei pedaggi non sono sulla station giusta."} /></h2>
+              <p className="mb-3 text-sm text-ink-muted">Correggi la station in <Link className="font-semibold text-brand" href={ELENCO}>{NOME_ELENCO}</Link>, poi trascina di nuovo qui il file.</p>
               <table className="table-base text-sm">
                 <thead><tr><th>Cosa</th><th>Telepass</th><th>Passaggi</th><th>Nota</th></tr></thead>
                 <tbody>{e.anomalie.map((a, i) => <tr key={i}><td>{a.tipo}</td><td className="font-mono">{a.chiave}</td><td>{a.n}</td><td className="text-ink-muted">{a.nota}{e.ricondotti.find((r) => r.codice === a.chiave) ? ` · ${eur(e.ricondotti.find((r) => r.codice === a.chiave)!.importo)} €` : ""}</td></tr>)}</tbody>
@@ -163,7 +164,7 @@ export function TelepassClient({ mappa, runs, canRun, ztl: ztlSalvato, rmpp: rmp
 
           <section className="card p-4 md:p-5">
             <div className="mb-3 flex flex-wrap items-center gap-2">
-              <h2 className="mr-auto text-[19px] font-semibold">Quanto ha speso ogni station, settimana per settimana<Guida cosa={"La spesa Telepass del mese per station e per settimana."} da={`il file Telepass del mese; di quale station è ogni Telepass lo dice ${nomeVoce(ELENCO)}`} come={"Somma degli importi. Le settimane sono quelle di Excel, che iniziano la domenica."} perche={"Sono gli stessi numeri dell'Excel e quelli che il sito usa come costo dei pedaggi."} /></h2>
+              <h2 className="mr-auto text-[19px] font-semibold">Quanto ha speso ogni station, settimana per settimana<Guida cosa={"La spesa Telepass del mese per station e per settimana."} da={`il file Telepass del mese; di quale station è ogni Telepass lo dice ${NOME_ELENCO}`} come={"Somma degli importi. Le settimane sono quelle di Excel, che iniziano la domenica."} perche={"Sono gli stessi numeri dell'Excel e quelli che il sito usa come costo dei pedaggi."} /></h2>
               {canRun && <button type="button" className="btn-primary h-10" disabled={salvata || salvando} onClick={salva}>{salvata ? "Salvato ✓" : salvando ? "Salvo…" : `Salva il Telepass di ${MESI[e.mese].toLowerCase()}`}</button>}
               <button type="button" className="btn-secondary h-10" disabled={lavoro} onClick={genera}>Scarica in Excel</button> <Aiuto k="telepass.excel" />
             </div>

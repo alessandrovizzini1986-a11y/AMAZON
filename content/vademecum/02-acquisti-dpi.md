@@ -52,7 +52,7 @@ In **Persone → [Divise e DPI](/divise-dpi)** il sito tiene le giacenze di ogni
 | Aggiornare | Ogni mese si scarica l'Excel da Microsoft Forms e lo si trascina nella pagina. Si può ricaricare lo stesso file: i form già salvati non si duplicano. |
 | Ordini | **Nuovo ordine**: si incolla la tabella dell'ordine (Articolo, Taglia, Qtà, Codice, Categoria, Prezzo) copiata da Excel o dalla mail. Lo stato passa da Richiesto a Confermato ad Arrivato. |
 | In arrivo | I pezzi degli ordini non ancora arrivati compaiono in blu accanto alla giacenza. Un ordine segnato **Arrivato** si somma alla giacenza finché la station non compila un form con data successiva. |
-| Da guardare nei form | Station senza form da più di 35 giorni, divise identiche per tre form di fila, lo stesso numero su tutte le taglie, divise passate a zero di colpo, due form lo stesso giorno. |
+| Conteggi da chiarire | Station senza form da più di 35 giorni, divise identiche per tre form di fila, lo stesso numero su tutte le taglie, divise passate a zero di colpo, due form lo stesso giorno. |
 | Prima di una scorta | Il riquadro «La scorta dell'ultimo ordine grande» confronta i pezzi ordinati con quelli ancora in giacenza: si ordina solo quello che è davvero uscito. |
 
 Regola: **prima di ordinare si guarda la pagina**, e se il form della station è vecchio lo si fa rifare.

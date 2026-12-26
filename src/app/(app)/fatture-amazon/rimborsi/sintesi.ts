@@ -49,10 +49,15 @@ export function fonteInParole(nota: string): string {
   return testo ? `${testo[0].toUpperCase()}${testo.slice(1)}${testo.endsWith(".") ? "" : "."}` : "";
 }
 
-/** Sotto il «—» di una voce che non si può ancora giudicare: perché, e il conto fatto finora. Il numero in grande sembrerebbe una risposta. */
-export function finora(r: RecapVoce, x: RispostaVoce): string {
+/** Nessuna voce si può ancora giudicare, e il perché è lo stesso per tutte: si dice una volta sola, nella frase in testa. null = i perché sono diversi. */
+export const percheUguale = (rs: RispostaVoce[]): string | null => (rs.length > 1 && rs.every((r) => r.stato === "non-si-sa" && !r.nonLetto && r.testo === rs[0].testo) ? rs[0].testo : null);
+
+/** Sotto il «—» di una voce che non si può ancora giudicare: perché (se non è già `detto` in testa) e il conto fatto finora. Il numero in grande sembrerebbe una risposta. */
+export function finora(r: RecapVoce, x: RispostaVoce, detto = false): string {
   const d = r.totale.differenza;
-  return x.nonLetto || d === null ? x.testo : `${x.testo} Finora: ${Math.abs(d) < 0.5 ? "in pari" : `${eur(d)} in ${d < 0 ? "meno" : "più"}`}${r.parziale ? `, senza ${elenco(r.parziale.mancano)}` : ""}.`;
+  if (x.nonLetto || d === null) return x.testo;
+  const conto = Math.abs(d) < 0.5 ? "Finora siamo in pari" : `Finora Amazon ci ha ridato ${eur(d)} in ${d < 0 ? "meno" : "più"} di quanto ${r.voce === "TRAINING" ? "ci aspettiamo" : "abbiamo speso"}`;
+  return `${detto ? "" : `${x.testo} `}${conto}${r.parziale ? `, senza contare ${elenco(r.parziale.mancano)}` : ""}.`;
 }
 
 export type RispostaVoce = { voce: VoceRimborso; stato: "si" | "no" | "non-si-sa" | "niente"; testo: string; /** le station rimborsate meno del costo: solo quando la risposta è certa */ sotto: { ds: string; manca: number }[]; /** cosa non si è riusciti a leggere: la risposta non c'è per questo */ nonLetto?: string };
@@ -128,6 +133,8 @@ export function fraseRimborsi(risposte: RispostaVoce[], recap: RecapVoce[], mese
   if (no.length) return `No: ${quando} mancano ${elenco(no.map(manca))}.${parziali}${boh.length ? ` Di ${nomi(boh)} non si può ancora dire.` : ""}`;
   const nonLetti = [...new Set(boh.map((r) => r.nonLetto).filter((x): x is string => !!x))];
   if (boh.length === risposte.length && nonLetti.length) return `Non si può ancora dire: non riesco a leggere ${elenco(nonLetti)}. Ricarica la pagina.`;
+  const uguale = percheUguale(risposte);
+  if (uguale) return uguale.replace(": ", `: ${quando} `).replace(/ del mese(?! dopo)/, "");
   if (boh.length === risposte.length) return `Non si può ancora dire: ${quando} le fatture o i costi non ci sono ancora tutti.`;
   if (boh.length) return si.length ? `Non si può ancora dire per tutto: ${quando} torna il rimborso di ${nomi(si)}, di ${nomi(boh)} non si sa ancora.${parziali}` : `Non si può ancora dire: ${quando} di ${nomi(boh)} non si sa ancora, il resto non ha spese.`;
   if (!si.length) return `Niente da rimborsare ${quando}: nessuna spesa e nessun rimborso.`;

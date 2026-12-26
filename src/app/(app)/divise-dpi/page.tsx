@@ -28,7 +28,7 @@ export default async function DiviseDpiPage() {
   return (
     <div className="flex flex-col gap-5">
       <PageHeader pagina="/divise-dpi" title="Divise e DPI"
-        subtitle="Quante scarpe, guanti e divise ha ogni station, e cosa sta arrivando." />
+        subtitle="Quante divise e quante protezioni (DPI: scarpe, guanti, gilet) ha ogni station, e cosa sta arrivando." />
       <DpiClient inventari={inventari} ordini={ordini} oggi={new Date().toISOString().slice(0, 10)} />
     </div>
   );

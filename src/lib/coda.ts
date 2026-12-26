@@ -39,8 +39,8 @@ const OPZIONI_SEMAFORO: Record<string, (s: Semaforo) => Opzione[]> = {
     { etichetta: "Lascia così (pagati per scelta)", conseguenza: "segna i casi gestiti con il motivo: escono dal conto e non tornano" },
   ],
   assenze: (s) => [
-    { etichetta: "Chiedi la trattenuta all'ufficio paghe", conseguenza: `${s.impattoEuro ? `≈ ${eur(s.impattoEuro)} ` : ""}trattenuti nella prossima busta`, href: s.href },
-    { etichetta: "Verifica in calendario prima", conseguenza: "se l'assenza era giustificata segni il caso gestito con la nota" },
+    { etichetta: "Chiedi la trattenuta all'ufficio paghe", conseguenza: `${s.impattoEuro ? `circa ${eur(s.impattoEuro)} ` : ""}trattenuti nella prossima busta`, href: s.href },
+    { etichetta: "Verifica in calendario prima", conseguenza: "se l'assenza era giustificata segna il caso come gestito e scrivi il motivo" },
   ],
   notti: (s) => [
     { etichetta: "Guarda le notti e giustificale o conferma", conseguenza: "le confermate restano nel registro del furgone e della persona", href: s.href },

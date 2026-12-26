@@ -116,8 +116,12 @@ describe("Fine mese dell'ufficio: prima di premere", () => {
   it("controllo salvato e ore salvate sono due cose, e si dicono tutte e due", () => {
     const f = (ultimo: string | null | undefined, salvate: typeof tutte | null) => fraseStatoMese({ nomeMese: "novembre 2026", ultimo, ore: salvate && statoOreSalvate(salvate, ST) });
     expect(f(null, [])).toBe("Novembre 2026 non è ancora stato controllato.");
-    expect(f("2/12/2026", tutte)).toBe("Novembre 2026: l'ultimo controllo salvato è del 2/12/2026. Le ore del mese per Buste paga sono salvate per tutte le station (4 su 4).");
-    expect(f(null, tutte.slice(1))).toBe("Per novembre 2026 non c'è ancora un controllo salvato. Ore del mese salvate per Buste paga: 3 su 4. Manca DER1 SIC.");
+    expect(f("2/12/2026", tutte)).toBe("Novembre 2026: l'ultimo controllo salvato è del 2/12/2026. Le ore per Buste paga sono salvate per tutte le station.");
+    // com'era andato quel controllo: solo le righe trovate e quante restano, mai «tornava tutto»
+    const con = (nAlert: number, aperti: number) => fraseStatoMese({ nomeMese: "novembre 2026", ultimo: "2/12/2026", trovate: { nAlert, aperti }, ore: null });
+    expect(con(60, 3)).toBe("Novembre 2026: l'ultimo controllo salvato è del 2/12/2026 e aveva trovato 60 righe da guardare, 3 ancora aperte.");
+    expect(con(60, 0)).toContain("60 righe da guardare, tutte chiuse."); expect(con(0, 0)).toContain("non aveva trovato righe da guardare.");
+    expect(f(null, tutte.slice(1))).toBe("Per novembre 2026 non c'è ancora un controllo salvato. Le ore per Buste paga non sono salvate per tutti: manca DER1 dipendenti.");
     expect(f("2/12/2026", [])).toContain("non sono salvate per nessuna station");
     // quello che non si sa non si dice
     expect(f(null, null)).toBe("Per novembre 2026 non c'è ancora un controllo salvato.");

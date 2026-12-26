@@ -82,7 +82,7 @@ export default async function QualitaAmazonPage({ searchParams }: { searchParams
           come="Numeri e giudizi sono di Amazon: il sito non li ricalcola. La freccia dice se il punteggio è salito o sceso dalla settimana prima."
           perche="Da questi voti dipendono premi e rischi del contratto." /></h2>
         <p className="text-[17px] font-semibold">{!conPunteggio.length ? "Per questa settimana i voti non ci sono ancora." : peggiori.length ? <span className="text-warn">{peggiori.length === 1 ? "Una station è" : `${peggiori.length} station sono`} sotto «Great»: {peggiori.map((r) => `${r.st} (${r.ora!.giudizio})`).join(", ")}.</span> : <>{conPunteggio.length === righe.length ? "Tutte le station sono" : conPunteggio.length === 1 ? "L'unica station con il voto è" : `Le ${conPunteggio.length} station con il voto sono`} almeno «Great».</>}</p>
-        <p className="mb-3 text-xs text-ink-muted">Fantastic = ottimo, Great = buono, Fair = così così, Poor = scarso.</p>
+        <p className="mb-3 text-xs text-ink-muted">Fantastic = ottimo, Great = buono, Fair = così così, Poor = scarso.{righe.some((r) => r.ora?.punteggio === 0 && (r.ora.qualita.valore ?? 0) > 0) && <> Lo 0 non è un errore del sito: l&apos;ha scritto Amazon, e il perché è nel PDF della station sul portale.</>}</p>
         <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
           {righe.map(({ st, ora, prima: p }) => (
             <li key={st}>
@@ -94,7 +94,6 @@ export default async function QualitaAmazonPage({ searchParams }: { searchParams
             </li>
           ))}
         </ul>
-        {righe.some((r) => r.ora?.punteggio === 0 && (r.ora.qualita.valore ?? 0) > 0) && <p className="mt-2 text-xs text-ink-muted">Il punteggio 0 è quello scritto da Amazon: il perché è nel PDF della station sul portale, il sito non lo sa.</p>}
       </section>
 
       <section id="andamento" className="card scroll-mt-20 p-4 md:p-5">

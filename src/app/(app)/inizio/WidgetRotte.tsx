@@ -46,6 +46,7 @@ export function WidgetRotte({ oggi, settimana, guida, vai, giro }: {
   const piu = v.righe.length > 1;
   // con le rotte di una parte sola delle station il numero grande e la percentuale del totale farebbero credere a un crollo
   const aMeta = piu && v.mancano.length > 0;
+  const intero = !aMeta && t.next !== null;
   const pill = (on: boolean) => `inline-flex h-9 items-center rounded-full px-4 text-sm font-semibold ${on ? "bg-brand-light text-brand" : "text-ink hover:text-brand"}`;
   // sul telefono otto colonne devono stare in 330 punti: celle strette, niente a capo
   const cella = "whitespace-nowrap px-[3px] py-2 text-right tabular-nums sm:px-2.5";
@@ -58,21 +59,23 @@ export function WidgetRotte({ oggi, settimana, guida, vai, giro }: {
           <button type="button" role="tab" aria-selected={!eOggi} onClick={() => setChi("settimana")} className={pill(!eOggi)}>Settimana</button>
         </div>
       </div>
-      {!oggi && <p className="mt-2 text-[13px] text-ink-muted">Le rotte di oggi non ci sono ancora{giro ? <>. <Link href={giro} className="font-semibold text-brand hover:underline">Fai il giro del portale <span aria-hidden>→</span></Link></> : ": arrivano con il giro del portale."}</p>}
+      {!oggi && <p className="mt-2 text-[13px] text-ink-muted">Le rotte di oggi non ci sono ancora{giro ? <>. <Link href={giro} className="font-semibold text-brand hover:underline">Scaricale da Amazon con il giro del portale <span aria-hidden>→</span></Link></> : ": si scaricano da Amazon con il giro del portale."}</p>}
 
       <p className="mt-3">
-        <span className="text-[44px] font-bold leading-none tabular-nums tracking-[-0.02em] text-ink md:text-[52px]">{aMeta ? "—" : num(t.next)}</span>
-        <span className="ml-2 text-sm font-semibold text-ink-muted">rotte Next{piu ? "" : ` a ${t.ds}`} · {v.giorno ? (eOggi ? giorno(v.giorno) : v.giorniChiusi === 1 ? giorno(v.giorno) : `fino a ${giorno(v.giorno)}`) : "settimana appena cominciata"}</span>
+        {/* senza il numero di tutte parla la frase sotto: un trattino così grande sembrava una pagina rotta */}
+        {intero && <span className="mr-2 text-[44px] font-bold leading-none tabular-nums tracking-[-0.02em] text-ink md:text-[52px]">{num(t.next)}</span>}
+        <span className="text-sm font-semibold text-ink-muted">{intero ? "rotte" : "Rotte"} Next{piu ? "" : ` a ${t.ds}`} · {v.giorno ? (eOggi ? giorno(v.giorno) : v.giorniChiusi === 1 ? giorno(v.giorno) : `fino a ${giorno(v.giorno)}`) : "settimana appena cominciata"}</span>
       </p>
       <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[17px] leading-snug" data-risposta>
-        {v.mancano.length > 0 && t.differenza !== null && t.previste !== null
-          ? <span><b>Non lo so ancora:</b> ho le rotte di {v.righe.length - v.mancano.length} station su {v.righe.length}. Lì sono {num(t.next)}, {t.differenza === 0 ? "quante ne aveva previste Amazon" : <><b>{num(Math.abs(t.differenza))} in {t.differenza < 0 ? "meno" : "più"}</b> delle {num(t.previste)} previste</>}. Mancano {v.mancano.join(", ")}.</span>
+        {t.totale === null ? <span><b>Non lo so ancora:</b> i numeri non sono ancora arrivati.</span>
+          : v.mancano.length > 0 && t.differenza !== null && t.previste !== null
+          ? <span><b>Non lo so ancora:</b> ho le rotte Next di {v.righe.length - v.mancano.length} station su {v.righe.length}. Lì sono {num(t.next)}, {t.differenza === 0 ? "quante ne aveva previste Amazon" : <><b>{num(Math.abs(t.differenza))} in {t.differenza < 0 ? "meno" : "più"}</b> delle {num(t.previste)} previste</>}. Mancano {v.mancano.join(", ")}.</span>
           : t.differenza === null || t.previste === null ? <span>Non so dire se sono poche: mi mancano le rotte previste da Amazon.</span>
           : t.differenza === 0 ? <span><b>No.</b> Sono tante quante ne aveva previste Amazon ({num(t.previste)}).</span>
           : <span><b>{t.differenza < 0 ? "Sì." : "No."}</b> <b className={t.differenza < 0 ? "text-danger" : "text-ok"}>{num(Math.abs(t.differenza))} in {t.differenza < 0 ? "meno" : "più"}</b> delle {num(t.previste)} previste da Amazon <span className="text-ink-muted">({pct(t.pct)})</span>.</span>}
         <Semaforo colore={t.colore} conParola />
       </p>
-      <p className="mt-1.5 text-sm tabular-nums text-ink">{aMeta && "Finora: "}Same day <b>{num(t.same)}</b> · SWA/Micro <b>{num(t.swa)}</b>{t.altre ? <> · Altre <b>{num(t.altre)}</b></> : null} · Totale <b>{num(t.totale)}</b></p>
+      {t.totale !== null && <p className="mt-1.5 text-sm tabular-nums text-ink">{aMeta && "Finora: "}Same day <b>{num(t.same)}</b> · SWA/Micro <b>{num(t.swa)}</b>{t.altre ? <> · Altre <b>{num(t.altre)}</b></> : null} · Totale <b>{num(t.totale)}</b></p>}
       <p className="mt-0.5 text-[13px] text-ink-muted">
         {eOggi ? <>{v.alle ? `Giro del portale delle ${ora(v.alle)}` : "Dal giro del portale"}: numeri provvisori, cambiano durante la giornata.{v.daAssegnare ? <> {v.daAssegnare === 1 ? "Una rotta è in programma ma non ha" : <><b className="text-ink">{num(v.daAssegnare)}</b> rotte sono in programma ma non hanno</>} ancora l&apos;autista sul portale.</> : null}</>
           : <>{v.giorniChiusi ? `${v.giorniChiusi === 1 ? "Un giorno chiuso" : `${v.giorniChiusi} giorni chiusi`} su 7.` : "Nessun giorno chiuso."}{v.indietro?.length ? ` Di ${v.indietro.join(", ")} manca qualche giorno: resta fuori anche dalle previste.` : ""} {t.annullate === null ? "Quante ne ha tagliate la mattina non lo so ancora." : t.annullate === 0 ? "La mattina Amazon non ne ha tagliata nessuna." : <>La mattina Amazon ne ha tagliate <b className="text-ink">{num(t.annullate)}</b>.</>}</>}

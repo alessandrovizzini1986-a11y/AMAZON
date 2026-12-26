@@ -67,8 +67,8 @@ export function SintesiAreaC({ mesi, targhe, scarico, puoCaricare }: { mesi: Mes
           {anno ? <span className="text-sm"><b>{eur(totAnno.euro)} €</b> <Quota valore={totAnno.euro} base={fatturato(delAnno)} su="del fatturato DLO4" /></span> : null}
           <span className="text-xs text-ink-muted">{ultimo && anno ? <>{pl(delAnno.length, "mese salvato", "mesi salvati")}, fino a {nomeMese(ultimo.mese).toLowerCase()}</> : "Non c'è ancora nessun accesso salvato: arrivano con il file di Telepass."}</span>
         </Numero>
-        <Numero href="#controllo" etichetta="Targhe da sistemare" valore={scarico ? num(scarico.daSistemare) : null} unita={scarico ? "su Telepass" : undefined}>
-          <span className="text-xs text-ink-muted">{scarico ? <>{pl(scarico.aPosto, "mezzo", "mezzi")} in flotta a posto · file del {giorno(scarico.il)}</> : "Manca il file Area C di Telepass."}</span>
+        <Numero href="#controllo" etichetta="Targhe da sistemare su Telepass" valore={scarico ? num(scarico.daSistemare) : null}>
+          <span className="text-xs text-ink-muted">{scarico ? <>{pl(scarico.aPosto, "targa", "targhe")} a posto · file del {giorno(scarico.il)}</> : "Manca il file Area C di Telepass."}</span>
         </Numero>
         <Numero href="#targhe" etichetta="La targa che entra di più" valore={prima ? prima.targa : null}>
           {prima ? <span className="text-xs text-ink-muted">{pl(prima.accessi, "accesso", "accessi")} in tutti i mesi salvati · {eur(prima.euro)} €</span> : null}
@@ -82,7 +82,7 @@ export function SintesiAreaC({ mesi, targhe, scarico, puoCaricare }: { mesi: Mes
           <p className="mt-2 text-xs text-ink-muted">Dove manca la colonna manca il file Telepass del mese: non vuol dire zero. <a className="text-brand underline" href="#mesi">Tutti i mesi ↓</a></p>
         </figure>
       )}
-      {puoCaricare && <p className="mt-2 text-xs text-ink-muted">Hai un file Area C nuovo? <a className="text-brand underline" href="#carica">Caricalo in fondo ↓</a></p>}
+      {puoCaricare && <p className="mt-2 text-xs text-ink-muted">Quali targhe hanno l&apos;Area C lo dice un file a parte. <a className="text-brand underline" href="#carica">Caricalo in fondo ↓</a></p>}
     </section>
   );
 }

@@ -7,9 +7,9 @@ import { addGiorni } from "@/domain/forecast/settimane";
 import { Esplodi } from "@/components/Esplodi";
 import { useAvvisoUscita } from "@/components/Percorso";
 import { Guida } from "@/components/Guida";
-import { Cella, Detto, GraficoTocca, Nota, Primo, Scelta, Sezione, Th, Voce, type Colonna } from "./Pezzi";
+import { Cella, Detto, GraficoTocca, Nota, Primo, Scelta, Sezione, Th, TRATTEGGIO, Voce, type Colonna } from "./Pezzi";
 import { AvevamoDeciso, Decidiamo, type Bozza } from "./Decisioni";
-import { NOME_MEZZO, diMezzo, differenza, euroCorto, euroVoce, fiducia, fraseFurgoni, fraseGiornata, fraseGls, frasePenali, frasePersone, fraseStop, frasiAmazon, giorniPrima, giorno, inTesto, incompleto, primaDi, maiuscola, nomeGls, nomeMese, nomePeriodo, num, percento, riga, spiegaCausale, tra, type Pezzo } from "./sintesi";
+import { NOME_MEZZO, diMezzo, differenza, euroCorto, euroVoce, fiducia, fraseFurgoni, fraseGiornata, fraseGls, frasePenali, frasePersone, fraseStop, frasiAmazon, giorniPrima, giorno, inTesto, incompleto, primaDi, maiuscola, senzaVoto, nomeGls, nomeMese, nomePeriodo, num, percento, riga, spiegaCausale, tra, type Pezzo } from "./sintesi";
 
 /**
  * La riunione di ogni settimana (titolare 24/12/2026, disegno 3 «un grafico che si tocca», scelto su tre provati con quindici domande
@@ -27,7 +27,7 @@ const STATO = { finita: "finita", "in corso": "in corso", prevista: "prevista" }
 /** `mancano`: il periodo è finito ma non ho le rotte di tutte le station (quali lo dice la frase sotto). */
 function Stato({ s, mese, mancano = false }: { s: PeriodoAmazon["stato"]; mese?: boolean; mancano?: boolean }) {
   const t = mese ? { finita: "finito", "in corso": "in corso", prevista: "previsto" }[s] : STATO[s];
-  return <span className={`shrink-0 rounded-full border-[1.5px] px-2.5 py-0.5 text-[12px] font-bold ${mancano ? "border-warn bg-warn-soft text-warn" : s === "finita" ? "border-brand bg-brand text-white" : "border-dashed border-brand text-brand"}`}>{t}{mancano ? ", mancano rotte" : ""}</span>;
+  return <span className={`shrink-0 rounded-full border-[1.5px] px-2.5 py-0.5 text-[12px] font-bold ${mancano ? "border-warn bg-warn-soft text-warn" : s === "finita" ? "border-brand bg-brand text-white" : "border-dashed border-brand text-brand"}`}>{mancano ? "mancano dei dati" : t}</span>;
 }
 
 export function Riunione({ dati, cliente, ds: dsIniziale }: { dati: DatiRiunione; cliente: "AMAZON" | "GLS"; ds: string | null }) {
@@ -44,7 +44,7 @@ export function Riunione({ dati, cliente, ds: dsIniziale }: { dati: DatiRiunione
   return (
     <div className="mx-auto max-w-[1240px]">
       <header className="flex items-center justify-between gap-3">
-        <div><h1 className="text-[22px] font-semibold leading-tight lg:text-[26px]">Numeri per la riunione</h1><p className="text-[13px] text-ink-muted">{new Date(`${dati.oggi}T12:00:00Z`).toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" })}</p></div>
+        <div><h1 className="text-[22px] font-semibold leading-tight lg:text-[26px]">Numeri per la riunione</h1><p className="text-[13px] text-ink-muted">{new Date(`${dati.oggi}T12:00:00Z`).toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" })}: com&apos;è andata, cosa ci aspetta, cosa decidiamo</p></div>
         <Copia testo={testo} />
       </header>
       <div role="tablist" aria-label="Appalto" className="mt-2 grid grid-cols-2 border-b border-line lg:max-w-[320px]">
@@ -101,7 +101,7 @@ function Amazon({ dati, ds, setDs, bozza, setBozza }: { dati: DatiRiunione; ds: 
               <Scelta nome="Cosa guardare" voci={MISURE} scelta={misura} cambia={setMisura} colonne="1fr 1.1fr 0.8fr" />
               <Scelta nome="Settimana o mese" voci={[{ id: "settimana", nome: "Settimana" }, { id: "mese", nome: "Mese" }]} scelta={passo} cambia={setPasso} colonne="1.35fr 1fr" />
             </div>
-            <p className="mt-2 px-1 text-[12.5px] leading-tight text-ink-muted">Tocca {passo === "settimana" ? "una settimana" : "un mese"}. <span className="mx-0.5 inline-block h-[11px] w-2 rounded-[2px] bg-brand align-[-1px]" /> fatte, a righe previste <span className="mx-0.5 inline-block h-[11px] w-2 rounded-[2px] align-[-1px]" style={{ background: "#c5cbd3" }} /> un anno fa{misura === "euro" ? ", in migliaia di euro" : ""}</p>
+            <p className="mt-2 px-1 text-[12.5px] leading-tight text-ink-muted">Tocca {passo === "settimana" ? "una settimana" : "un mese"}. <span className="mx-0.5 inline-block h-[11px] w-2 rounded-[2px] bg-brand align-[-1px]" /> fatte <span className="mx-0.5 inline-block h-[11px] w-2 rounded-[2px] border border-brand align-[-1px]" style={{ backgroundImage: TRATTEGGIO }} /> previste <span className="mx-0.5 inline-block h-[11px] w-2 rounded-[2px] align-[-1px]" style={{ background: "#c5cbd3" }} /> un anno fa{misura === "euro" ? ", in migliaia di euro" : ""}</p>
             <GraficoTocca nome={`${MISURE.find((m) => m.id === misura)!.nome} ${passo === "settimana" ? "settimana per settimana" : "mese per mese"}`} colonne={colonne} scelta={p.chiave} tocca={scegli} />
           </div>
           <div ref={risposta} className="rounded-b-card border-2 border-brand bg-surface-raised p-3 lg:p-4" aria-live="polite">
@@ -112,9 +112,9 @@ function Amazon({ dati, ds, setDs, bozza, setBozza }: { dati: DatiRiunione; ds: 
               <thead><tr><Th primo /><Th>Rotte totali</Th><Th>Rotte massime</Th><Th>Euro</Th></tr></thead>
               <tbody className="divide-y divide-line">
                 <tr className="bg-brand-light"><Primo><b className="font-semibold">{f ? "Fatto" : p.stato === "in corso" ? "Chiude a" : "Previsto"}</b></Primo><Cella grande v={num(p.rotte.ora)} /><Cella grande v={num(p.massime.ora)} /><Cella grande v={euroCorto(p.euro.ora)} /></tr>
-                {(p.rotte.previste !== null || p.massime.previste !== null) && <tr><Primo>{f ? "Amazon diceva" : "Amazon dice"}</Primo><Cella v={num(p.rotte.previste)} d={differenza(p.rotte.ora, p.rotte.previste)} nota={percento(p.rotte.ora, p.rotte.previste)} /><Cella v={num(p.massime.previste)} d={f && p.massime.vere ? differenza(p.massime.ora, p.massime.previste) : null} /><Cella v="—" nota="solo rotte" /></tr>}
-                <tr><Primo>{passo === "mese" ? "Mese prima" : "Settimana prima"}</Primo><Cella v={num(p.rotte.prima)} d={differenza(p.rotte.ora, p.rotte.prima)} /><Cella v={num(p.massime.prima)} d={differenza(p.massime.ora, p.massime.prima)} /><Cella v={euroCorto(p.euro.prima)} d={differenza(p.euro.ora, p.euro.prima, { euro: true })} /></tr>
-                <tr><Primo>Un anno fa</Primo><Cella v={num(p.rotte.annoFa)} d={differenza(p.rotte.ora, p.rotte.annoFa)} /><Cella v={num(p.massime.annoFa)} d={differenza(p.massime.ora, p.massime.annoFa)} /><Cella v={euroCorto(p.euro.annoFa)} d={differenza(p.euro.ora, p.euro.annoFa, { euro: true })} /></tr>
+                {(p.rotte.previste !== null || p.massime.previste !== null) && <tr><Primo>{f ? "Amazon diceva" : "Amazon dice"}</Primo><Cella v={num(p.rotte.previste)} d={differenza(p.rotte.ora, p.rotte.previste)} nota={percento(p.rotte.ora, p.rotte.previste)} /><Cella v={num(p.massime.previste)} d={f && p.massime.vere ? senzaVoto(differenza(p.massime.ora, p.massime.previste)) : null} /><Cella v="—" nota="solo rotte" /></tr>}
+                <tr><Primo>{passo === "mese" ? "Mese prima" : "Settimana prima"}</Primo><Cella v={num(p.rotte.prima)} d={differenza(p.rotte.ora, p.rotte.prima)} /><Cella v={num(p.massime.prima)} d={senzaVoto(differenza(p.massime.ora, p.massime.prima))} /><Cella v={euroCorto(p.euro.prima)} d={differenza(p.euro.ora, p.euro.prima, { euro: true })} /></tr>
+                <tr><Primo>Un anno fa</Primo><Cella v={num(p.rotte.annoFa)} d={differenza(p.rotte.ora, p.rotte.annoFa)} /><Cella v={num(p.massime.annoFa)} d={senzaVoto(differenza(p.massime.ora, p.massime.annoFa))} /><Cella v={euroCorto(p.euro.annoFa)} d={differenza(p.euro.ora, p.euro.annoFa, { euro: true })} /></tr>
               </tbody></table></div>}
             {!conf && p.tipi && <div className="mt-3"><h3 className="text-[14px] font-semibold">Tipo per tipo</h3><table className="mt-0.5 w-full table-fixed border-collapse" {...senzaTabelle}>
               <colgroup><col style={{ width: "28%" }} /><col /><col /><col /></colgroup><thead><tr><Th primo /><Th>Rotte</Th><Th>{f ? "Erano previste" : "Amazon dice"}</Th><Th>Un anno fa</Th></tr></thead>
@@ -143,14 +143,14 @@ function StationPerStation({ dati, chiave, mese, titolo, ds, setDs }: { dati: Da
     <Sezione id="station" guida={<Guida cosa="La stessa settimana (o lo stesso mese) per ogni station: rotte, previste, un anno fa e rotte massime." da="Fatture Amazon, Harmony e giro del portale per le rotte fatte; il forecast di Amazon per quelle previste." come="Le rotte massime sono il giorno più pieno di ogni station; il totale le somma." perche="Per vedere chi tira su e chi tira giù." />} titolo={`Station per station, ${titolo}`}>
       <div className="mt-2"><table className="w-full table-fixed border-collapse" {...senzaTabelle}>
         <colgroup><col style={{ width: "15%" }} /><col style={{ width: "17%" }} /><col /><col /><col /></colgroup>
-        <thead><tr><Th primo>Station</Th><Th>{f ? "Rotte fatte" : "Rotte"}</Th><Th>{f ? "Erano previste" : "Amazon dice"}</Th><Th>Un anno fa</Th><Th>Rotte massime</Th></tr></thead>
+        <thead><tr><Th primo>Station</Th><Th>{f ? "Rotte fatte" : "Rotte"}</Th><Th>{f ? "Erano previste" : "Amazon dice"}</Th><Th>Un anno fa</Th><Th>Rotte massime, e su un anno fa</Th></tr></thead>
         <tbody className="divide-y divide-line">{righe.map(({ ds: s, p }) => (
           <tr key={s} className={ds === s ? "bg-brand-light" : ""}><th scope="row" className="p-0 text-left"><button type="button" onClick={() => setDs(ds === s ? null : s)} className="min-h-[44px] w-full pl-2 text-left text-[14px] font-bold text-brand">{s}</button></th>
-            <Cella v={num(p.rotte.ora)} nota={col(p) ? "incompleto" : undefined} /><Cella v={num(p.rotte.previste)} d={col(p) ? null : differenza(p.rotte.ora, p.rotte.previste)} /><Cella v={num(p.rotte.annoFa)} d={col(p) ? null : differenza(p.rotte.ora, p.rotte.annoFa)} /><Cella v={num(p.massime.ora)} d={differenza(p.massime.ora, p.massime.annoFa)} /></tr>))}
+            <Cella v={num(p.rotte.ora)} nota={col(p) ? "incompleto" : undefined} /><Cella v={num(p.rotte.previste)} d={col(p) ? null : differenza(p.rotte.ora, p.rotte.previste)} /><Cella v={num(p.rotte.annoFa)} d={col(p) ? null : differenza(p.rotte.ora, p.rotte.annoFa)} /><Cella v={num(p.massime.ora)} d={senzaVoto(differenza(p.massime.ora, p.massime.annoFa))} /></tr>))}
         </tbody>
-        <tfoot><tr className="border-t-2 border-brand"><Primo><b>Tutte</b></Primo><Cella v={num(t.rotte.ora)} nota={col(t) ? "incompleto" : undefined} /><Cella v={num(t.rotte.previste)} d={col(t) ? null : differenza(t.rotte.ora, t.rotte.previste)} /><Cella v={num(t.rotte.annoFa)} d={col(t) ? null : differenza(t.rotte.ora, t.rotte.annoFa)} /><Cella v={num(t.massime.ora)} d={differenza(t.massime.ora, t.massime.annoFa)} /></tr></tfoot>
+        <tfoot><tr className="border-t-2 border-brand"><Primo><b>Tutte</b></Primo><Cella v={num(t.rotte.ora)} nota={col(t) ? "incompleto" : undefined} /><Cella v={num(t.rotte.previste)} d={col(t) ? null : differenza(t.rotte.ora, t.rotte.previste)} /><Cella v={num(t.rotte.annoFa)} d={col(t) ? null : differenza(t.rotte.ora, t.rotte.annoFa)} /><Cella v={num(t.massime.ora)} d={senzaVoto(differenza(t.massime.ora, t.massime.annoFa))} /></tr></tfoot>
       </table></div>
-      <Nota>Tocca una station per vedere solo lei. Sotto le rotte massime c&apos;è la differenza da un anno fa.</Nota>
+      <Nota>Tocca una station per vedere solo lei. Rotte massime = i furgoni che servono nel giorno più pieno: in più o in meno di un anno fa.</Nota>
     </Sezione>
   );
 }

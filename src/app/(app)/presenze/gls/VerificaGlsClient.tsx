@@ -336,7 +336,7 @@ export function VerificaGlsClient({ puoCompilare = false, puoFile = false }: { /
           {([["presenze", "File presenze", "obbligatorio"], ["zucchetti", "Zucchetti", "orario di contratto"], ["log", "Log giornaliero", "chi è uscito in giro"], ["timbrature", NOME_BADGEBOX, "chi timbra e quanto"]] as const).map(([k, t, d]) => (
             <div key={k} className="card min-w-0 p-3">
               <div className="text-xs text-ink-muted">{t} · {d}</div>
-              <div className={`mt-1 text-sm font-semibold ${f[k] ? "text-green-700" : "text-ink-muted"}`}>{f[k] ? "c'è" : "manca"}</div>
+              <div className={`mt-1 text-sm font-semibold ${f[k] ? "text-green-700" : "text-ink-muted"}`}>{f[k] ? "c'è" : apertura === "cerco" ? "lo cerco…" : k === "presenze" ? "manca" : "non c'è, ma non è obbligatorio"}</div>
               {f[k] && <div className="truncate text-xs text-ink-muted" title={f[k]!.nome}>{f[k]!.nome}</div>}
               {f[k]?.chi && <div className="truncate text-xs text-ink-muted">caricato {f[k]!.chi}</div>}
             </div>

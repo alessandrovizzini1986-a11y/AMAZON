@@ -20,9 +20,9 @@ export default async function PresenzeLayout({ children }: { children: React.Rea
     <div>
       {/* le presenze di GLS stanno nel gruppo GLS del menu: lì la riga di schede è quella di GLS */}
       <SePagina inizia={["/presenze/gls"]} allora={gls.length >= 2 ? <Tabs etichetta="Pagine di GLS" schede={gls} /> : presenze} altrimenti={presenze} />
-      {/* i passi sono quelli dei tracking di Amazon: nelle presenze di GLS e nelle impostazioni non c'entrano */}
-      <SePagina inizia={["/presenze/gls", "/presenze/configurazione"]} allora={null} altrimenti={<>
-        <PrimaVolta id="presenze" passi={["In Archivio file carichi i tracking di ogni station, dipendenti e somministrati, e a fine mese i file di Zucchetti.", "In Verifica tracking premi «Fai la verifica», mandi le richieste alle station e segni le risposte.", "A mese finito, in Fine mese fai il controllo con Zucchetti e premi «Salva il controllo»."]} />
+      {/* i passi sono quelli dei tracking di Amazon: nelle presenze di GLS, nelle impostazioni e nel controllo settimanale (che non è un passo) non c'entrano */}
+      <SePagina inizia={["/presenze/gls", "/presenze/configurazione", "/presenze/settimanale"]} allora={null} altrimenti={<>
+        <PrimaVolta id="presenze" passi={["In Archivio file carichi i tracking, i fogli delle ore delle station: uno per i dipendenti e uno per i somministrati. A fine mese anche i file di Zucchetti.", "In Verifica tracking premi «Fai la verifica», mandi le richieste alle station e segni le risposte.", "A mese finito, in Fine mese fai il controllo con Zucchetti e premi «Salva il controllo»."]} />
         {percorso && <Percorso p={percorso} />}
       </>} />
       {children}

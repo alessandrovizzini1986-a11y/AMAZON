@@ -36,11 +36,11 @@ export const MINUTI_PRIMA_DEL_PROMEMORIA = 30;
 /** Il segno che tiene insieme avviso e file: sta nell'indirizzo dell'avviso, così lo stesso file non si ricorda due volte alla stessa persona. */
 export const segnoFile = (hash: string) => `file=${hash}`;
 
-/** Titolo e testo dell'avviso. `tuo` = lo legge chi ha trascinato il file; gli altri (il titolare) leggono chi è stato. */
+/** Titolo e testo dell'avviso. Il titolo si può cambiare: a non ripetersi ci pensa `segnoFile`. Il nome del file sta nel testo, perché in testa a ogni pagina sembrava un errore. `tuo` = lo legge chi ha trascinato il file; gli altri (il titolare) leggono chi è stato. */
 export function avvisoNonSalvato(f: { nome: string; da: string }, tuo: boolean, quando: string): { titolo: string; testo: string } {
   return {
-    titolo: `Forecast letto ma non salvato: ${f.nome}`,
-    testo: `${tuo ? "Hai trascinato" : `${f.da} ha trascinato`} ${f.nome} il ${quando}, ma nessuno ha premuto «Conferma e salva»: il sito usa ancora il forecast di prima. `
-      + "Riaprilo: vedi il confronto con il forecast in uso e lo salvi con un tocco. Se non serviva, non fare niente.",
+    titolo: "Un file delle rotte previste aspetta di essere salvato",
+    testo: `${tuo ? "Hai trascinato" : `${f.da} ha trascinato`} ${f.nome} il ${quando}, ma nessuno ha premuto «Conferma e salva»: il sito usa ancora le rotte previste di prima. `
+      + "Aprilo, guarda cosa cambia e salvalo. Se non serviva, premi «Ho letto».",
   };
 }

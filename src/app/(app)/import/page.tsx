@@ -31,12 +31,11 @@ export default async function ImportPage() {
       <PageHeader
         pagina="/import"
         title="Import iniziale"
-        subtitle="Scarica il modello, riempilo, caricalo: vedi l'anteprima prima di salvare."
+        subtitle="Per caricare in una volta sola tanti furgoni, utenti o contratti da un Excel."
       />
-      <div className="mb-5 flex flex-col gap-1 rounded-control bg-surface-sunken px-4 py-3 text-sm">
-        <p><b>I mezzi e i canoni di ogni mese</b> non si caricano da qui: arrivano dalla Lista Targhe e dalle fatture dei noleggiatori, in {puoAprire(user, "/vehicles/aggiorna") ? <Link className="font-semibold text-brand underline" href="/vehicles/aggiorna">Aggiorna da Lista Targhe</Link> : "Aggiorna da Lista Targhe"}.</p>
-        <p><b>Un utente nuovo</b> si crea in <Link className="font-semibold text-brand underline" href="/users">Utenti e accessi</Link>.</p>
-      </div>
+      <p className="mb-5 rounded-control bg-surface-sunken px-4 py-3 text-sm">
+        <b>Ogni mese questa pagina non serve.</b> I furgoni e i canoni si aggiornano in {puoAprire(user, "/vehicles/aggiorna") ? <Link className="font-semibold text-brand underline" href="/vehicles/aggiorna">Aggiorna da Lista Targhe</Link> : "Aggiorna da Lista Targhe"}, un utente nuovo si crea in <Link className="font-semibold text-brand underline" href="/users">Utenti e accessi</Link>.
+      </p>
       <ImportWizard specs={specs} />
 
       <section className="card p-5 mt-6">

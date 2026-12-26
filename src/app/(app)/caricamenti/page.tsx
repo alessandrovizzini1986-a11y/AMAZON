@@ -85,13 +85,13 @@ export default async function CaricamentiPage({ searchParams }: { searchParams: 
             <span className="text-xs text-ink-muted">{sr.ciechi ? <>{sr.datiCiechi.slice(0, 2).join(", ")}{eAltri(sr.datiCiechi.length - 2)}</> : nonLetti ? "non li ho potuti contare tutti" : "✓ c'è tutto quello che doveva già esserci"}</span>
           </Numero>
           <Numero href="/caricamenti?sezione=registro#registro-tabelle" etichetta="Dati a posto" valore={sr.inRegola}>
-            <span className="text-xs text-ink-muted">su {sr.righe.toLocaleString("it-IT", { useGrouping: "always" })}: un dato per una station</span>
+            <span className="text-xs text-ink-muted">su {sr.righe.toLocaleString("it-IT", { useGrouping: "always" })}: uno per ogni dato e station</span>
           </Numero>
           <Numero href="/caricamenti?sezione=registro#registro-tabelle" etichetta={`Da aspettare, ${meseLungo(corrente)}`} valore={sr.attesi}>
-            <span className="text-xs text-ink-muted">non è ancora ora{sr.utili ? <>, ma <b className="text-warn">{sr.utili} {sr.utili === 1 ? "serve" : "servono"} già</b> (tracking)</> : null}</span>
+            <span className="text-xs text-ink-muted">non è ancora ora{sr.utili ? <>, ma <b className="text-warn">{sr.utili} tracking {sr.utili === 1 ? "serve" : "servono"} già</b></> : null}</span>
           </Numero>
           <Numero href={`/caricamenti?sezione=file&stato=${sf.indietro || !sf.mai ? "indietro" : "mai"}#elenco`} etichetta="File da caricare" valore={sf.indietro} tono={sf.indietro ? "text-warn" : ""}>
-            <span className="text-xs text-ink-muted">{sf.mai ? <>{pl(sf.mai, "mai caricato", "mai caricati")} · </> : null}{sf.dubbio ? <>{pl(sf.dubbio, "non controllato", "non controllati")} · </> : null}{sf.ok} a posto su {sf.conScadenza}</span>
+            <span className="text-xs text-ink-muted">{sf.mai ? <>{pl(sf.mai, "mai caricato", "mai caricati")} · </> : null}{sf.dubbio ? <>{pl(sf.dubbio, "non controllato", "non controllati")} · </> : null}{sf.ok} file a posto su {sf.conScadenza}</span>
           </Numero>
         </div>
         <figure className="m-0">

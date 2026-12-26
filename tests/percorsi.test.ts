@@ -60,13 +60,13 @@ describe("fatture", () => {
     expect(p.passi.map((x) => x.id)).toEqual(["importa", "file"]);
     const q = percorsoFatture({ importateSettimana: 12, ultima: "2026-12-14", inAttesa: 1 });
     expect(s(q)).toBe("importa:fatto file:facoltativo"); expect(completato(q)).toBe(true);
-    expect(cosaResta(q)).toEqual(["1 fattura da prendere per il tuo file"]);
+    expect(cosaResta(q)).toEqual(["1 fattura da copiare nel tuo Excel"]);
     expect(passo(q, "importa").nota).toBe("ultima fattura del 14/12/2026");
     expect(s(percorsoFatture({ importateSettimana: 12, ultima: null, inAttesa: 0 }))).toBe("importa:fatto file:fatto");
   });
   it("la frase in testa dice quante aspettano, e mai «niente da fare»", () => {
-    expect(fraseFatture({ ultimo: "INV-X-0000012", inAttesa: 3 })).toEqual({ testo: "Nel sito ci sono le fatture fino alla INV-X-0000012. 3 sono nuove: se tieni il tuo file, copiale.", daPrendere: true });
-    expect(fraseFatture({ ultimo: "INV-X-0000012", inAttesa: 1 }).testo).toContain("Una è nuova");
+    expect(fraseFatture({ ultimo: "INV-X-0000012", inAttesa: 3 })).toEqual({ testo: "Nel sito ci sono le fatture fino alla INV-X-0000012. Se tieni anche il tuo Excel, ne hai 3 da copiare lì.", daPrendere: true });
+    expect(fraseFatture({ ultimo: "INV-X-0000012", inAttesa: 1 }).testo).toContain("ne hai una da copiare lì");
     expect(fraseFatture({ ultimo: "INV-X-0000012", inAttesa: 0 })).toEqual({ testo: "Nel sito ci sono le fatture fino alla INV-X-0000012. Dal giro del portale non ne è arrivata nessuna da copiare.", daPrendere: false });
     expect(fraseFatture({ ultimo: null, inAttesa: null })).toEqual({ testo: "Non riesco a leggere se ce ne sono di nuove. Ricarica la pagina.", daPrendere: false });
   });
@@ -125,15 +125,15 @@ describe("presenze", () => {
   });
   it("undici combinazioni su quattordici non sono le ore del mese salvate", () => {
     const p = percorsoPresenze({ ...base, oreSalvate: ore(11), zucchettiSalvato: false });
-    expect(prossimo(p)).toMatchObject({ id: "ore", nota: "mancano 3 su 14: DLZ2 STD, DVN1 SIC e DVN1 STD" });
+    expect(prossimo(p)).toMatchObject({ id: "ore", nota: "mancano 3 su 14: DLZ2 somministrati, DVN1 dipendenti e DVN1 somministrati" });
     expect(passo(p, "fine-mese")).toMatchObject({ stato: "dopo", nota: "è fatto quando premi «Salva il controllo»" });
     // il controllo salvato non fa verdi le ore, e viceversa
     expect(s(percorsoPresenze({ ...base, oreSalvate: ore(11) }))).toContain("ore:ora fine-mese:fatto");
     expect(s(percorsoPresenze({ ...base, zucchettiSalvato: false }))).toContain("ore:fatto fine-mese:ora");
   });
   it("i file: dice quali tracking mancano, i primi tre se sono tanti", () => {
-    expect(prossimo(percorsoPresenze({ ...base, file: tutti.slice(1) }))).toMatchObject({ id: "archivio", nota: "manca 1 su 14: DER1 SIC", href: "/presenze/archivio?mese=2026-11" });
-    expect(prossimo(percorsoPresenze({ ...base, file: tutti.slice(0, 2) }))!.nota).toBe("mancano 12 su 14: DER2 SIC, DER2 STD, DLO2 SIC e altri 9");
+    expect(prossimo(percorsoPresenze({ ...base, file: tutti.slice(1) }))).toMatchObject({ id: "archivio", nota: "manca 1 su 14: DER1 dipendenti", href: "/presenze/archivio?mese=2026-11" });
+    expect(prossimo(percorsoPresenze({ ...base, file: tutti.slice(0, 2) }))!.nota).toBe("mancano 12 su 14: DER2 dipendenti, DER2 somministrati, DLO2 dipendenti e altri 9");
     expect(prossimo(percorsoPresenze({ ...base, file: [] }))!.nota).toBe("mancano 14 su 14");
   });
   it("le richieste aperte non fermano, ma non spariscono", () => {
@@ -142,7 +142,7 @@ describe("presenze", () => {
     expect(cosaResta(p)).toEqual(["3 richieste di novembre 2026 ancora aperte nella verifica, 1 richiesta di dicembre 2026 ancora aperta nella verifica"]);
     expect(daFare([p])[0].resta).toHaveLength(1);
     // sul telefono la fascia sparisce solo quando non resta niente
-    expect(leggi("src/components/Percorso.tsx")).toContain('aperto || resta.length ? "" : "max-sm:hidden"');
+    expect(leggi("src/components/Percorso.tsx")).toContain('p.nonSo || resta.length ? "border-line bg-surface" : `border-ok/30 bg-ok-soft ${piu && aperto ? "" : "max-sm:hidden"}`');
   });
   it("file e verifica: il mese scorso finché il suo Fine mese non è salvato tutto, poi quello in corso", () => {
     const m = { meseScorso: "2026-11", meseInCorso: "2026-12" };
@@ -221,7 +221,7 @@ describe("passi e avvisi solo dove servono", () => {
     expect(costi).toContain('<SePagina inizia={["/costi/gls", "/costi/ferie"]} allora={null}');
     // l'avviso della tariffa di trasferta di GLS resta, per intero
     expect(costi).toContain('<SePagina inizia={["/costi/gls"]} allora={<Avvisi avvisi={avvisi.filter((a) => a.id === "tar-TRASFERTA_GLS")} />}');
-    expect(presenze).toContain('<SePagina inizia={["/presenze/gls", "/presenze/configurazione"]} allora={null}');
+    expect(presenze).toContain('<SePagina inizia={["/presenze/gls", "/presenze/configurazione", "/presenze/settimanale"]} allora={null}');
   });
   it("i passi stanno solo dove si fa quel lavoro: sulle altre pagine venivano prima della risposta (26/12/2026)", () => {
     const di = (f: string) => leggi(`src/app/(app)/${f}/layout.tsx`).replace(/\s+/g, " "), costi = di("costi");

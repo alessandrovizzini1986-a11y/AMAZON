@@ -35,7 +35,7 @@ export default async function SosteGiroPage({ searchParams }: { searchParams: Pr
   const prima = meseSpostato(mese, -1), offriPrima = frase.startsWith("Non so dirlo") && !!d.primoMese && prima >= d.primoMese;
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader pagina="/telematica/soste" title="Soste del giro" subtitle="Chi durante il giro si ferma vicino a casa sua, e chi sta fermo a lungo altrove." />
+      <PageHeader pagina="/telematica/soste" title="Soste del giro" subtitle={`${amazon.length ? "Furgoni" : "Solo furgoni di GLS"}: chi nel giro si ferma vicino a casa, o a lungo altrove.`} />
       <SelettoreMese value={mese} href="/telematica/soste" da={d.primoMese ?? "2026-08"} mesiAvanti={0} ricorda={false} />
       <div className="flex flex-col gap-1.5">
         <p className="text-[19px] font-bold leading-snug md:text-[22px]">{frase}</p>

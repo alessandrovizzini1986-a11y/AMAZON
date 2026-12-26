@@ -226,7 +226,7 @@ export function ArchivioClient({ mese, registrati, canRun, portale }: { mese: st
           <Numero etichetta="Giorni senza i pacchi di Amazon" href="#cosa-manca" onClick={apri("cosa-manca")} porta="Vedi giorno per giorno"
             valore={pronto && cominciato ? fmt(sg.senzaDati, "numero") : null} unita={`su ${fmt(sg.caselle, "numero")}`} tono={sg.senzaDati ? "text-danger" : "text-ok"}
             sotto={!cominciato ? "il mese non è ancora cominciato" : !pronto ? "sto leggendo i file…" : sg.senzaDati
-              ? <>{conBuchi.slice(0, 3).map((s) => `${s.st} (${s.senzaDati.length})`).join(", ")}{conBuchi.length > 3 ? ` e altre ${conBuchi.length - 3}` : ""} · li porta il giro del portale</>
+              ? <>{STATIONS.length} station × {passati} {passati === 1 ? "giorno" : "giorni"} · mancano a {conBuchi.slice(0, 3).map((s) => `${s.st} (${s.senzaDati.length})`).join(", ")}{conBuchi.length > 3 ? ` e altre ${conBuchi.length - 3}` : ""}</>
               : <>{STATIONS.length} station × {passati} {passati === 1 ? "giorno" : "giorni"}: ci sono tutti</>} />
           <Numero etichetta="File in tutto" href="#file" onClick={apri("file")} porta="Apri l'elenco"
             valore={controllato ? fmt(sa.file, "numero") : null}

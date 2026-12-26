@@ -18,7 +18,7 @@ export default async function CompliancePage() {
   const [nome, ...resto] = user.name.split(" ");
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader pagina="/compliance" title="Documenti da mandare" subtitle="I documenti da caricare sul portale Compliance Tool: quali, chi li dà, entro quando. Qui si segna soltanto." />
+      <PageHeader pagina="/compliance" title="Documenti da mandare" subtitle="Quali documenti, chi li dà, entro quando. Si caricano sul portale Compliance Tool: qui si segna soltanto." />
       <ComplianceClient righe={r} oggi={oggiRoma()} admin={admin} io={{ id: user.id, nome, cognome: resto.join(" ") }}
         template={template.map((t) => ({ id: t.id, entita: t.entita, area: t.area, folder: t.folder, documento: t.documento, formato: t.formato, nomeFileStandard: t.nomeFileStandard, regolaScadenza: t.regolaScadenza, mesiAttivi: t.mesiAttivi, owner: t.owner, ownerEmail: t.ownerEmail, usato: t.usato }))} />
     </div>

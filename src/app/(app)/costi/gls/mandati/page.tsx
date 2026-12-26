@@ -45,13 +45,13 @@ export default async function MandatiGlsPage() {
   return (
     <div className="flex flex-col gap-5">
       <PageHeader pagina="/costi/gls/mandati" title="Penali e mandati GLS"
-        subtitle="Le penali, le rotte e i pacchi di GLS, mese per mese." />
+        subtitle="Penali, rotte e pacchi di ogni mese, dal mandato: il file con cui GLS conta il nostro lavoro." />
 
       {rotte.length === 0 ? (
         <p className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">Ancora nessun mandato{puoFile ? <>: si carica in <Link className="underline" href="/gls/file#carica">Carica i file GLS</Link></> : ""}. Senza, non so le rotte né le penali di GLS.</p>
       ) : (
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <a href="#mesi" className="card flex flex-col gap-0.5 p-4 hover:border-brand"><span className="text-sm font-semibold text-ink-muted">{mesePenali ? `Penali di ${meseScritto(mesePenali)}` : "Penali"}</span><span className="text-[26px] font-bold leading-tight">{penali ? n(penali.nSanzioni) : "—"}<span aria-hidden className="ml-1 text-sm font-normal text-ink-muted">›</span></span><span className="text-xs text-ink-muted">{penali ? (penali.nSanzioni ? `per ${penali.sanzioni.toLocaleString("it-IT", { maximumFractionDigits: 2, useGrouping: "always" })} €` : "nessuna nel mandato del mese") : "non c'è ancora un mese intero"}</span></a>
+          <a href="#mesi" className="card flex flex-col gap-0.5 p-4 hover:border-brand"><span className="text-sm font-semibold text-ink-muted">{mesePenali ? `Penali di ${meseScritto(mesePenali)}` : "Penali"}</span><span className="text-[26px] font-bold leading-tight">{penali ? n(penali.nSanzioni) : "—"}<span aria-hidden className="ml-1 text-sm font-normal text-ink-muted">›</span></span><span className="text-xs text-ink-muted">{penali ? (penali.nSanzioni ? `${penali.sanzioni < 0 ? "GLS ci toglie" : "per"} ${Math.abs(penali.sanzioni).toLocaleString("it-IT", { maximumFractionDigits: 2, useGrouping: "always" })} €` : "nessuna nel mandato del mese") : "non c'è ancora un mese intero"}</span></a>
           <a href="#mesi" className="card flex flex-col gap-0.5 p-4 hover:border-brand"><span className="text-sm font-semibold text-ink-muted">Mandati fino al</span><span className="text-[26px] font-bold leading-tight">{it(ultimo)}<span aria-hidden className="ml-1 text-sm font-normal text-ink-muted">›</span></span><span className="text-xs text-ink-muted">{mesi.length === 1 ? "un mese caricato" : `${mesi.length} mesi caricati`}, da {meseScritto(mesi[0])}</span></a>
           <a href="#mesi" className="card flex flex-col gap-0.5 p-4 hover:border-brand"><span className="text-sm font-semibold text-ink-muted">Rotte di {meseScritto(ultimoMese.mese)}</span><span className="text-[26px] font-bold leading-tight">{n(ultimoMese.rotte)}<span aria-hidden className="ml-1 text-sm font-normal text-ink-muted">›</span></span><span className="text-xs text-ink-muted">{meseIntero(ultimoMese.mese, ultimoMese.ultimo, ultimo) ? "mese intero" : `fino al ${it(ultimoMese.ultimo)}: il mese non è finito`}</span></a>
           <a href="#mesi" className={`card flex flex-col gap-0.5 p-4 hover:border-brand ${buchi.length ? "border-danger" : ""}`}><span className="text-sm font-semibold text-ink-muted">Mesi che mancano</span><span className={`text-[26px] font-bold leading-tight ${buchi.length ? "text-danger" : ""}`}>{buchi.length}<span aria-hidden className="ml-1 text-sm font-normal text-ink-muted">›</span></span><span className="text-xs text-ink-muted">{buchi.length ? buchi.map(meseScritto).join(", ") : "ci sono tutti, dal primo all'ultimo"}</span></a>
@@ -65,7 +65,7 @@ export default async function MandatiGlsPage() {
         <h2 className="mb-2 text-[19px] font-semibold">{zonaQui ? "Carica un mandato" : "Dove si carica il mandato"}<Guida cosa="Dove si trascina il file di testo del mandato." da="Il file «E3_AL_ggmmaa.txt» che arriva da GLS." come="Il sito legge ogni colonna dall'intestazione, rifà le somme di ogni blocco, della società, delle penali e del magazzino e le confronta con i totali scritti nel file: se una non torna, o c'è una riga che non riconosce, il file non entra. Lo stesso file non si carica due volte. Per ogni giorno vale il file con il periodo più lungo." perche="Un mandato letto male darebbe rotte sbagliate senza che nessuno se ne accorga." /></h2>
         {zonaQui ? <CaricaMandato /> : (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <p className="min-w-0 text-sm">Con gli altri file del giorno, in «Carica i file GLS».{!puoFile && " Lo fa chi segue quella pagina."} Per ora i mandati arrivano al <b>{it(ultimo || null)}</b> e i furgoni al <b>{it(log.al)}</b>.</p>
+            <p className="min-w-0 text-sm">Con gli altri file del giorno, in «Carica i file GLS».{!puoFile && " Lo fa chi segue quella pagina."} Per ora i mandati arrivano al <b>{it(ultimo || null)}</b> e il log dei furgoni al <b>{it(log.al)}</b>.</p>
             {puoFile && <Link href="/gls/file#carica" className="btn-secondary">Carica i file GLS →</Link>}
           </div>
         )}
@@ -78,6 +78,7 @@ export default async function MandatiGlsPage() {
           <table className="table-base text-sm" data-tabella-intera>
             <thead><tr>
               <th>Mese</th>
+              <ThSpiegato className="text-right" cosa="Le penali scritte nel mandato del mese, in euro. Con il meno perché GLS le toglie da quello che ci paga." da="Mandato, tabella delle sanzioni.">Penali €</ThSpiegato>
               <ThSpiegato className="text-right" cosa="Giorni del mese con almeno una rotta." da="Mandato.">Giorni</ThSpiegato>
               <ThSpiegato className="text-right" cosa="Le rotte del mese." come="Righe del mandato con GG maggiore di zero, della nostra società." da="Mandato.">Rotte</ThSpiegato>
               <ThSpiegato className="text-right" cosa="Rotte fatte con un furgone elettrico." come="Il palmare quel giorno è uscito con una targa che nella scheda del mezzo è elettrica." da="Log dei furgoni e scheda del mezzo.">Elettriche</ThSpiegato>
@@ -85,23 +86,23 @@ export default async function MandatiGlsPage() {
               <ThSpiegato className="text-right" cosa="Pacchi affidati in consegna." come="Somma di tutte le righe del mese con un palmare, anche dei terzi: lo stesso numero di «Com'è andata GLS»." da="Mandato, colonna Cons. Affid.">Pacchi affidati</ThSpiegato>
               <ThSpiegato className="text-right" cosa="Quanti pacchi sono stati consegnati, su quelli affidati." come="(A mano + GLS Point) ÷ affidati.">Consegnati</ThSpiegato>
               <ThSpiegato className="text-right" cosa="Ritiri fatti sul totale dei ritiri." come="Fatti ÷ (fatti + non fatti).">Ritiri fatti</ThSpiegato>
-              <ThSpiegato className="text-right" cosa="Le penali scritte nel mandato del mese, in euro." da="Mandato, tabella delle sanzioni.">Penali €</ThSpiegato>
             </tr></thead>
             <tbody>
               {rotte.map((r) => { const v = vol.get(r.mese), intero = meseIntero(r.mese, r.ultimo, ultimo), nota = divisioneNota(r); return (
                 <tr key={r.mese}>
                   <td className="whitespace-nowrap">{puoControllo ? <Link href={`/gls/controllo?mese=${r.mese}`} className="underline" title="Giorno per giorno, in «Com'è andata GLS»">{etichettaMese(r.mese)}</Link> : etichettaMese(r.mese)}{!intero && <span className="badge-neutral ml-1">fino al {it(r.ultimo).slice(0, 5)}</span>}</td>
+                  <td className="text-right font-mono">{v ? n(Math.round(v.sanzioni)) : "—"}</td>
                   <td className="text-right font-mono">{r.giorni}</td><td className="text-right font-mono font-semibold">{n(r.rotte)}</td>
                   <td className="text-right font-mono">{nota ? n(r.elettriche) : "—"}</td><td className="text-right font-mono">{nota ? n(r.senzaTarga) : "—"}</td>
                   <td className="text-right font-mono">{n(v?.affidate)}</td><td className="text-right font-mono">{v ? pct(v.consegnate, v.affidate) : "—"}</td>
-                  <td className="text-right font-mono">{v ? pct(v.ritiriFatti, v.ritiriFatti + v.ritiriNonFatti) : "—"}</td><td className="text-right font-mono">{v ? n(Math.round(v.sanzioni)) : "—"}</td>
+                  <td className="text-right font-mono">{v ? pct(v.ritiriFatti, v.ritiriFatti + v.ritiriNonFatti) : "—"}</td>
                 </tr>
               ); })}
             </tbody>
             <tfoot><tr className="font-semibold">
-              <td>Totale ({rotte.length} mesi)</td><td className="text-right font-mono">{tot.giorni}</td><td className="text-right font-mono">{n(tot.rotte)}</td>
+              <td>Totale ({rotte.length === 1 ? "un mese" : `${rotte.length} mesi`})</td><td className="text-right font-mono">{n(Math.round(totV.sanz))}</td><td className="text-right font-mono">{tot.giorni}</td><td className="text-right font-mono">{n(tot.rotte)}</td>
               <td className="text-right font-mono">{n(rotte.filter(divisioneNota).reduce((s, r) => s + r.elettriche, 0))}</td><td className="text-right font-mono">{n(rotte.filter(divisioneNota).reduce((s, r) => s + r.senzaTarga, 0))}</td>
-              <td className="text-right font-mono">{n(totV.aff)}</td><td className="text-right font-mono">{pct(totV.cons, totV.aff)}</td><td className="text-right font-mono">{pct(totV.rf, totV.rf + totV.rn)}</td><td className="text-right font-mono">{n(Math.round(totV.sanz))}</td>
+              <td className="text-right font-mono">{n(totV.aff)}</td><td className="text-right font-mono">{pct(totV.cons, totV.aff)}</td><td className="text-right font-mono">{pct(totV.rf, totV.rf + totV.rn)}</td>
             </tr></tfoot>
           </table>
         </section>

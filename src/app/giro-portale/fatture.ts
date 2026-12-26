@@ -1,7 +1,7 @@
 // Passo «fatture» del giro: elenco delle fatture sul portale, PDF delle sole fatture che il sito non ha, lettura nel browser
 // con lo stesso lettore di Fatture → Importa, registrazione "da incollare in fatt_2026". Il PDF va anche nell'archivio condiviso
 // del sito, nella stessa sezione dei PDF trascinati a mano (titolare 16/12/2026: «si autocarica i pdf?»): così si ritrova e,
-// se il sito non è riuscito a leggerlo, si ricarica da «Dall'archivio» senza riscaricarlo dal portale.
+// se il sito non è riuscito a leggerlo, si ricarica da «File già caricati» senza riscaricarlo dal portale.
 import { COMBINAZIONI, elencoDaRighe } from "@/lib/portale-sync/fatture";
 import { FATTURE, type MessaggioPortale, type Richiesta } from "@/lib/portale-sync/giro";
 import { parseInvoice } from "@/domain/fatture/parser";

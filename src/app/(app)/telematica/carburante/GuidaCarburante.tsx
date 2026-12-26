@@ -47,14 +47,14 @@ function passi(t: typeof TOLLERANZE, nascosti: readonly string[]): Passo[] {
       ],
     },
     {
-      id: "azioni", bersaglio: "azioni", titolo: "Guardare e chiudere una riga",
+      id: "azioni", bersaglio: "azioni", titolo: "Guardare e chiudere un rifornimento",
       seVuoto: "Con questi filtri ora l'elenco è vuoto: i pulsanti compaiono accanto a ogni riga.",
       testo: [
         giornataOk
           ? <><b>Apri la giornata</b> porta alla Giornata di consegna di quel furgone: vedi il percorso, le soste e dove ha fatto gasolio.</>
           : <>La <b>Giornata di consegna</b> mostrerebbe il percorso del furgone, ma non è tra le pagine che puoi aprire.</>,
-        <>Quando hai capito il perché (furgone sostitutivo, sensore guasto, tanica…), premi <b>Chiudi con un motivo</b>. La riga sparisce e non conta più; se con dati nuovi peggiora, torna da sola.</>,
-        <>Con <b>Mostra le righe chiuse</b> le rivedi, con chi le ha chiuse e quando.</>,
+        <>Quando hai capito il perché (furgone sostitutivo, sensore guasto, tanica…), premi <b>Chiudi con un motivo</b>. Sparisce e non conta più; se con dati nuovi peggiora, torna da solo.</>,
+        <>Con <b>Mostra quelli già chiusi</b> li rivedi, con chi li ha chiusi e quando.</>,
       ],
     },
     {

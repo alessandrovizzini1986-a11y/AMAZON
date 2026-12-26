@@ -47,7 +47,7 @@ export async function ricordaForecastNonSalvati(subito?: { userId: string; hash:
     const nuovi = utenti.filter((u) => !gia.has(u));
     if (!nuovi.length) continue;
     const quando = quandoRoma(f.quando);
-    await db.notificaUtente.createMany({ data: nuovi.map((userId) => ({ userId, ...avvisoNonSalvato(f, userId === f.daId, quando), href, etichetta: "Riaprilo e salvalo", creataDa: "Controllo dei caricamenti" })) });
+    await db.notificaUtente.createMany({ data: nuovi.map((userId) => ({ userId, ...avvisoNonSalvato(f, userId === f.daId, quando), href, etichetta: "Apri il file", creataDa: "Controllo dei caricamenti" })) });
     const { inviaPush } = await import("@/lib/push");
     await Promise.all(nuovi.map((userId) => { const a = avvisoNonSalvato(f, userId === f.daId, quando); return inviaPush([userId], { titolo: a.titolo, testo: a.testo, url: href, tag: `forecast-${f.hash.slice(0, 12)}` }).catch(() => 0); }));
     mandati += nuovi.length;

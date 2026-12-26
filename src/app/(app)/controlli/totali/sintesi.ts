@@ -30,7 +30,7 @@ export function fraseTotali(blocchi: Blocco[]): { testo: string; tono: "ok" | "w
   const manca = [mancano ? `a ${mancano} ${mancano === 1 ? "totale" : "totali"} manca un dato` : "", assenti.length ? `non si confrontano ${assenti.join(" e ")} perché manca il file` : ""].filter(Boolean).join(", e ");
   if (non) return { testo: `No: ${non} ${non === 1 ? "totale non torna" : "totali non tornano"}${ecc ? ` e ${ecc === 1 ? "c'è" : "ci sono"} ${daSistemare}` : ""}.${manca ? ` In più ${manca}.` : ""}`, tono: "danger" };
   if (manca) return { testo: `Non so dirlo per tutti: ${manca}. ${somma((x) => x.confrontati) > mancano ? `Gli altri tornano${daSistemare ? `, con ${daSistemare}` : ""}.` : ""}`.trim(), tono: "warn" };
-  return daSistemare ? { testo: `Quasi: i totali tornano, ma ${ecc} ${ecc === 1 ? "differenza è" : "differenze sono"} da sistemare.`, tono: "warn" } : { testo: "Sì, i totali tornano tutti.", tono: "ok" };
+  return daSistemare ? { testo: `Quasi: ogni differenza ha una spiegazione, ma ${ecc === 1 ? "una va sistemata" : `${ecc} vanno sistemate`}.`, tono: "warn" } : { testo: "Sì, i totali tornano tutti.", tono: "ok" };
 }
 
 /** Il riassunto di «Rotte: Harmony contro fattura»: quanti confronti (settimana e station) e quanti con una differenza. */

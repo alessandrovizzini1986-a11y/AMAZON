@@ -63,7 +63,7 @@ export async function rottePagateMenoIn(numeri: string[]): Promise<{ casi: numbe
 
 /**
  * Le fatture scaricate dal giro del portale e non ancora date per fatt_2026: fatture e righe (stesse colonne di Importa),
- * e le segna esportate. Le chiama il riquadro «Arrivate dal giro del portale» con «Scarica in Excel» o «Copia le righe».
+ * e le segna esportate. Le chiama il riquadro «Già nel sito, da copiare nel tuo Excel» con «Scarica in Excel» o «Copia le righe».
  */
 export async function esportaDalGiro(input: { numeri: string[]; precompila: boolean }): Promise<{ fatture: FatturaExcel[]; righe: RigaFatt[] }> {
   const user = await requireUser();

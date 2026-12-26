@@ -51,8 +51,8 @@ export default async function RichiestePage() {
   return (
     <div className="flex flex-col gap-5">
       <PageHeader pagina="/richieste" title="Richieste di modifica"
-        subtitle="Le modifiche chieste sul sito e a che punto sono." />
-      {righe.length === 0 ? <p className="card p-5 text-sm text-ink-muted">Non c&apos;è ancora nessuna richiesta. Per farne una premi «Chiedi», in alto, e scrivi cosa vorresti cambiare.</p> : (
+        subtitle="Le modifiche chieste sul sito e a che punto sono. Per farne una premi «Chiedi», in alto." />
+      {righe.length === 0 ? <p className="card p-5 text-sm text-ink-muted">Non c&apos;è ancora nessuna richiesta.</p> : (
         <div className="flex flex-col gap-3">
           <p className="text-sm">
             <b>{daDecidere === 1 ? "1 aspetta" : `${daDecidere} aspettano`} il tuo sì</b> · {aperte.length - daDecidere} da fare · {chiuse.length} chiuse

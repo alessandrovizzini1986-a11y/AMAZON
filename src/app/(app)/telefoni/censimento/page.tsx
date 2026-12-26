@@ -19,6 +19,7 @@ import { PausaFerie, ProvaGattinoPannello } from "@/components/gattino/Prova";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Censimento SIM — FleetDSP" };
 
+const num = (n: number) => n.toLocaleString("it-IT", { useGrouping: "always" });
 const it = (d: string) => d.slice(0, 10).split("-").reverse().join("/");
 const DA = "Il file del censimento compilato dalle station e le SIM del sito.";
 const VISTE = { chiusura: "SIM senza padrone, per ora", ferme: "Ferme: da decidere", spostate: "Cambiano station", conflitti: "Le vogliono in due", doppioni: "Più SIM alla stessa persona", fuori: "Trovate ma non nel sito" } as const;
@@ -47,6 +48,7 @@ export default async function CensimentoPage({ searchParams }: { searchParams: P
   const tot = q.schede.reduce((a, s) => ({ n: a.n + s.numeri, c: a.c + s.compilati }), { n: 0, c: 0 });
   const giorni = Math.ceil((Date.parse(q.giro.scadenza + "T23:59:59Z") - Date.now()) / 864e5);
   const passi = passiCensimento(q);
+  const daSentire = q.candidate.filter((n) => n.stato === "DA_COMPILARE").length;
   const link = (v: keyof typeof VISTE) => `/telefoni/censimento?vista=${v}#elenco`;
   // le liste lunghe si aprono a richiesta: prima le prime RIGHE
   const RIGHE = 60, tutte = p.tutte === "1";
@@ -63,14 +65,14 @@ export default async function CensimentoPage({ searchParams }: { searchParams: P
       <section className="space-y-3">
         <h2 className="text-[19px] font-semibold">In sintesi<Guida cosa="A che punto è il censimento e cosa ne esce." da={DA} come="Compilato = numero con l'Uso scelto. Un numero è di una station se lei dice che è suo. Si rifà ogni 6 mesi." perche="Paghiamo circa mille SIM: ognuna deve avere un padrone, oppure si chiude dopo i controlli." /></h2>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <NumeroDettaglio etichetta="Compilati" valore={`${tot.c} su ${tot.n}`} href="#avanzamento" tono={tot.c === tot.n && tot.n ? "ok" : undefined} sotto={`${pct(tot.c, tot.n)} · ${giorni > 0 ? `mancano ${giorni} giorni` : "scadenza passata"}`}
+          <NumeroDettaglio etichetta="SIM con una risposta" valore={`${num(tot.c)} su ${num(tot.n)}`} href="#avanzamento" tono={tot.c === tot.n && tot.n ? "ok" : undefined} sotto={`${pct(tot.c, tot.n)} · ${giorni > 0 ? giorni === 1 ? "manca un giorno" : `mancano ${giorni} giorni` : "scadenza passata"}`}
             anteprima={q.schede.map((s) => [s.scheda, `${s.compilati} su ${s.numeri}`])} guida={{ cosa: "Numeri con l'Uso compilato, su tutti quelli del file.", da: DA, come: "Conta i numeri con una risposta caricata.", perche: "Finché una scheda non è completa nessun numero si può sospendere." }} />
-          <NumeroDettaglio etichetta="SIM senza padrone, per ora" valore={q.candidate.length} href={link("chiusura")} attivo={vista === "chiusura"} tono={q.candidate.length ? "warn" : undefined}
+          <NumeroDettaglio etichetta="SIM senza padrone" valore={passi.senzaPadrone === null || passi.provvisorio ? "—" : num(passi.senzaPadrone)} href={link("chiusura")} attivo={vista === "chiusura"} tono={passi.senzaPadrone && !passi.provvisorio ? "warn" : undefined}
             anteprima={q.candidate.slice(0, 5).map((n) => [n.numero, n.fase ? FASI[n.fase] : n.stato === "DA_COMPILARE" ? "da compilare" : USI[n.uso!]])} totaleRighe={q.candidate.length}
-            sotto={<>Nessun numero si chiude per una risposta sola{q.tutteComplete ? "" : ". Mancano ancora delle schede"} · <Link className="underline" href={link("ferme")}>{q.ferme.length} ferme da decidere</Link></>} guida={{ cosa: "SIM che paghiamo e che per ora nessuna station dice sue.", da: DA, come: "SIM Wind senza risposta o con «Non trovata» / «Non è nostra» da tutti.", perche: "Sono quelle da cercare, prima di pensare a sospenderle." }} />
+            sotto={<>{passi.provvisorio ? <>Si saprà quando le station avranno finito. Per ora {num(q.candidate.length)}, di cui {num(daSentire)} ancora senza risposta. </> : passi.senzaPadrone === null ? "Si saprà dopo le prime risposte. " : null}<Link className="underline" href={link("ferme")}>{q.ferme.length ? `${q.ferme.length === 1 ? "Una ferma" : `${num(q.ferme.length)} ferme`} in un cassetto, da decidere` : "Nessuna ferma in un cassetto"}</Link></>} guida={{ cosa: "SIM che paghiamo e che per ora nessuna station dice sue.", da: DA, come: "SIM Wind senza risposta o con «Non trovata» / «Non è nostra» da tutti.", perche: "Sono quelle da cercare. Nessun numero si chiude per una risposta sola." }} />
           <NumeroDettaglio etichetta="Cambiano station" valore={q.spostate.length} href={link("spostate")} attivo={vista === "spostate"}
             anteprima={q.spostate.slice(0, 5).map((n) => [n.numero, `${n.station ?? "?"} → ${n.nuovaStation}`])} totaleRighe={q.spostate.length}
-            sotto={<Link className="underline" href={link("conflitti")}>{q.conflitti.length === 1 ? "1 la vogliono in due" : `${q.conflitti.length} le vogliono in due`}</Link>} guida={{ cosa: "Numeri che una station dice suoi, ma sul sito sono di un'altra.", da: DA, come: "Station che ha scelto Assegnato, Rotazione o Ufficio diversa da quella del sito.", perche: "Il numero era nella station sbagliata: si corregge, non si chiude." }} />
+            sotto={<Link className="underline" href={link("conflitti")}>{q.conflitti.length ? `${q.conflitti.length === 1 ? "Una chiesta" : `${num(q.conflitti.length)} chieste`} da due station` : "Nessuna chiesta da due station"}</Link>} guida={{ cosa: "Numeri che una station dice suoi, ma sul sito sono di un'altra.", da: DA, come: "Station che ha scelto Assegnato, Rotazione o Ufficio diversa da quella del sito.", perche: "Il numero era nella station sbagliata: si corregge, non si chiude." }} />
           <NumeroDettaglio etichetta="Più SIM alla stessa persona" valore={q.doppioni.length} href={link("doppioni")} attivo={vista === "doppioni"}
             anteprima={q.doppioni.slice(0, 5).map((d) => [d[0].assegnatoA ?? "", `${d.length} SIM`])} totaleRighe={q.doppioni.length}
             sotto={`${q.fuoriElenco.length} trovate ma non nel sito`} guida={{ cosa: "Persone con più di una SIM assegnata.", da: DA, come: "Stesso nome in «Assegnato a» su più numeri con uso Assegnato.", perche: "Una SIM di troppo è un costo: va ripresa." }} />
@@ -80,7 +82,7 @@ export default async function CensimentoPage({ searchParams }: { searchParams: P
       <section id="passi" className="card space-y-3 p-4 md:p-5">
         <h2 className="text-[19px] font-semibold">Il censimento, passo per passo<Guida cosa="I cinque passi del censimento, e a che punto siamo." da="Le SIM del sito e il file compilato caricato qui." come="Il file ha una scheda per station con i numeri già scritti, «Senza station», «Numeri in più» e «Avanzamento»; si scrive solo nelle celle gialle. I primi due passi il sito non li può controllare: per questo non hanno la spunta." perche="Un file solo: ogni station trova anche i suoi numeri finiti nella scheda sbagliata." /></h2>
         <ol className="space-y-3 text-sm">
-          <Passo n={1} titolo="Trova chi compila in ogni station">Chiedilo agli operations. Come fare è nella lezione <Link className="text-brand underline" href="/corsi/censimento-sim/chi-compila">Primo passo: chi se ne occupa</Link>.</Passo>
+          <Passo n={1} titolo="Trova chi compila in ogni station">Chiedilo a chi segue le station (gli operations). Come fare è nella lezione <Link className="text-brand underline" href="/corsi/censimento-sim/chi-compila">Primo passo: chi se ne occupa</Link>.</Passo>
           <Passo n={2} titolo="Scarica il file e mettilo su SharePoint">
             <a className="btn-primary my-1 inline-flex" href="/api/telefoni/censimento-sim">Scarica il file del censimento</a>
             <span className="block">Scaricalo una volta sola, all&apos;inizio. Condividilo solo con chi compila, con il permesso di modifica.</span>
@@ -92,8 +94,8 @@ export default async function CensimentoPage({ searchParams }: { searchParams: P
           <Passo n={4} fatto={passi.schede.finite} titolo="Fai completare tutte le schede" stato={<Link href="#avanzamento" className={`${passi.schede.finite ? "badge-ok" : "badge-warn"} hover:underline`}>{passi.schede.tutte ? `${passi.schede.complete} complete su ${passi.schede.tutte}` : "—"}</Link>}>
             {passi.schede.finite ? "Sono tutte compilate." : "Qui sotto vedi chi sollecitare. Finché manca una scheda nessun numero si può sospendere."}
           </Passo>
-          <Passo n={5} titolo="Cerca il padrone delle SIM rimaste" stato={<Link href={link("chiusura")} className={`${passi.senzaPadrone === 0 && !passi.provvisorio ? "badge-ok" : "badge-neutral"} hover:underline`}>{passi.senzaPadrone === null ? "—" : `${passi.senzaPadrone} SIM senza padrone${passi.provvisorio ? ", provvisorio" : ""}`}</Link>}>
-            {passi.senzaPadrone === null ? "Si vede dopo il primo file caricato." : passi.provvisorio ? "Il numero scende man mano che le station finiscono le loro schede." : "Prima l'elenco a tutti, poi la prova: i passi sono accanto a ogni numero."}
+          <Passo n={5} titolo="Cerca il padrone delle SIM rimaste" stato={<Link href={link("chiusura")} className={`${passi.senzaPadrone === 0 && !passi.provvisorio ? "badge-ok" : "badge-neutral"} hover:underline`}>{passi.senzaPadrone === null ? "—" : passi.provvisorio ? "non ancora" : `${num(passi.senzaPadrone)} SIM senza padrone`}</Link>}>
+            {passi.senzaPadrone === null ? "Si vede dopo il primo file caricato." : passi.provvisorio ? `Per ora ${q.candidate.length === 1 ? "è una" : `sono ${num(q.candidate.length)}`}: il numero scende man mano che le station finiscono le loro schede.` : "Prima l'elenco a tutti, poi la prova: i passi sono accanto a ogni numero."}
           </Passo>
         </ol>
         <p className="text-xs text-ink-muted">Tutto il lavoro spiegato con calma è nel corso <Link className="text-brand underline" href="/corsi/censimento-sim/a-cosa-serve">Censimento delle SIM</Link>.</p>

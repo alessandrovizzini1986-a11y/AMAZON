@@ -13,7 +13,7 @@ export const NOMI_ANOMALIE: Record<string, { titolo: string; uno: string; tanti:
   CONSEGNATI_GT_SPEDITI: { titolo: "Più pacchi consegnati che affidati", uno: "giorno con più pacchi consegnati che affidati", tanti: "giorni con più pacchi consegnati che affidati" },
   PACCHI_SENZA_ROTTE: { titolo: "Pacchi senza rotte", uno: "giorno con pacchi e senza rotte", tanti: "giorni con pacchi e senza rotte" },
   GIORNO_MANCANTE: { titolo: "Giorni senza dati per una station", uno: "giorno senza dati per una station", tanti: "giorni senza dati per una station" },
-  PACCHI_ROTTA_ANOMALI: { titolo: "Pacchi a rotta lontani dal solito (oltre il 40%)", uno: "giorno con i pacchi a rotta lontani dal solito", tanti: "giorni con i pacchi a rotta lontani dal solito" },
+  PACCHI_ROTTA_ANOMALI: { titolo: "Pacchi per rotta lontani dal solito (oltre il 40%)", uno: "giorno con molti più o molti meno pacchi per rotta", tanti: "giorni con molti più o molti meno pacchi per rotta" },
   DRIVER_NON_QUADRANO: { titolo: "Autisti sommati diversi dalla station (oltre il 2%)", uno: "giorno in cui gli autisti sommati non fanno il totale della station", tanti: "giorni in cui gli autisti sommati non fanno il totale della station" },
   DRIVER_NON_COLLEGATI: { titolo: "Autisti da collegare a una persona", uno: "autista da collegare a una persona", tanti: "autisti da collegare a una persona" },
 };
@@ -33,7 +33,7 @@ export function perTipo(anomalie: Anomalia[]): { codice: string; righe: Anomalia
  * La domanda è «manca qualcosa?»: «No» se nessun controllo dà un errore o un avviso; i segnali che sono solo da sapere (per
  * esempio i giorni con molte rotte brevi) si dicono a parte e non fanno un «Sì».
  */
-export function rispostaDati(anomalie: Anomalia[], dal?: string, fermiAl?: string | null): { torna: boolean; frase: string; segnali: string; prima: number } {
+export function rispostaDati(anomalie: Anomalia[], dal?: string, fermiAl?: string | null): { torna: boolean; frase: string; /** cosa non torna, una voce per riga: tutto dentro la frase era un muro di numeri */ cosa: string[]; segnali: string; prima: number } {
   // con `dal` la risposta è sulle ultime settimane: un «No» fisso per i buchi di mesi fa non direbbe niente a nessuno
   const daAllora = dal ? anomalie.filter((a) => !a.data || a.data >= dal) : anomalie;
   // DVN5, DVN6 e DLZ3 lavorano solo in certi periodi: un giorno senza i loro dati non è un buco, si dice e basta
@@ -44,10 +44,11 @@ export function rispostaDati(anomalie: Anomalia[], dal?: string, fermiAl?: strin
   const parole = (x: { codice: string; quante: number }) => { const n = NOMI_ANOMALIE[x.codice]; return `${x.quante.toLocaleString("it-IT", { useGrouping: "always" })} ${n ? (x.quante === 1 ? n.uno : n.tanti) : x.codice}`; };
   const no = tipi.filter((x) => x.conta), info = tipi.filter((x) => !x.conta), quando = dal ? "nelle ultime 4 settimane " : "";
   // dati fermi: le «ultime 4 settimane» sono quelle prima di quel giorno, e un «Sì» verde parlerebbe di giorni che non ci sono
-  const fermi = fermiAl ? `I dati si fermano al ${fermiAl}: nelle 4 settimane prima ${no.length ? `qualcosa non torna, ${no.map(parole).join(", ")}` : "tornano"}.` : null;
+  const fermi = fermiAl ? `Sì: mancano i giorni dopo il ${fermiAl}. Nelle 4 settimane prima ${no.length ? "qualcosa non torna:" : "i dati tornano."}` : null;
   return {
     torna: no.length === 0 && !fermi,
-    frase: fermi ? fermi : no.length ? `Sì, ${quando}qualcosa non torna: ${no.map(parole).join(", ")}.` : `No, ${quando}i dati di Amazon tornano.`,
+    frase: fermi ? fermi : no.length ? `Sì, ${quando}qualcosa non torna:` : `No, ${quando}i dati di Amazon tornano.`,
+    cosa: no.map(parole),
     segnali: [info.length ? `Da sapere, ma non è un errore: ${info.map(parole).join(", ")}.` : "", figlie.length ? `${elencoE(figlie)} non ${figlie.length === 1 ? "ha" : "hanno"} dati tutti i giorni: ${figlie.length === 1 ? "lavora" : "lavorano"} solo in certi periodi.` : ""].filter(Boolean).join(" "),
     prima: vecchie,
   };

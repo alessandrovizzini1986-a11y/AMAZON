@@ -38,7 +38,7 @@ export default async function ParametriPage({ searchParams }: { searchParams: Pr
 
       <section id="tariffe" data-scheda="tariffe" className="card p-4 md:p-5">
         <h2 className="mb-3 text-[19px] font-semibold">Tariffe trasferta<Guida cosa={"Quanto vale un giorno di trasferta, con la data da cui vale ogni importo."} da={"valori inseriti a mano in questa pagina"} come={"Il calcolo di fine mese prende, per ogni giorno, la tariffa valida a quella data. Contano le ore ordinarie, straordinarie, supplementari e di Accordo; la domenica è feriale + extra."} perche={"Le tariffe cambiano a date fisse: qui vedi quella di oggi e il prossimo cambio."} /></h2>
-        <p className="mb-3 text-sm text-ink-muted">Spetta nei giorni con più di 4 ore lavorate. Ti avviso 60, 30 e 7 giorni prima di ogni cambio.</p>
+        <p className="mb-3 text-sm text-ink-muted">La somma al giorno che spetta a chi lavora più di 4 ore. Ti avviso 60, 30 e 7 giorni prima di ogni cambio.</p>
         <div className="grid gap-4 md:grid-cols-2">
           {voci.map((v) => {
             const pc = prossimoCambio(tar, v, oggi);

@@ -32,7 +32,7 @@ export const EVENTO_GUIDA = "carburante:apri-guida";
 export const EVENTO_DATI = "carburante:apri-dati";
 
 /** nome del pannello con i file che servono: pulsante, titolo e rimandi usano lo stesso testo */
-export const NOME_PANNELLO = "Cosa serve";
+export const NOME_PANNELLO = "Quali file servono";
 
 export const MOTIVI_GIUSTIFICA = ["Furgone sostitutivo", "Sensore guasto", "Errore importazione", "Pagata con altra carta", "Tanica o attrezzatura", "Altro"] as const;
 export type MotivoGiustifica = (typeof MOTIVI_GIUSTIFICA)[number];

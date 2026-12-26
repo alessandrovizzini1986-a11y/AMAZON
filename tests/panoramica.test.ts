@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { contaLivelli, costiDaDisegnare, corto, fraseAzienda, meseDaRiga, mesePieno, partiCosto, posto, postoScritto, salute, tacche, ultimiPieni, variazionePct, versoRotta } from "@/domain/panoramica";
+import { contaLivelli, costiDaDisegnare, corto, fraseAzienda, stimaDetta, meseDaRiga, mesePieno, partiCosto, posto, postoScritto, salute, tacche, ultimiPieni, variazionePct, versoRotta } from "@/domain/panoramica";
 import { rigaConto, type Fonte, type VoceCosto } from "@/domain/conto/economico";
 import { GRUPPI, PANORAMICA_DI, SEZIONI, SOLO_SUPER, comeVoceMenu, destinazioneGruppo, gruppoAttivo, menuPer, panoramicaDi, schedeSezione, vociBarra } from "@/components/navModel";
 
@@ -75,13 +75,18 @@ describe("panoramiche: regole", () => {
     expect(salute({ rossi: 0, gialli: 0, senzaDato: true })).toBe("nd");
     expect(contaLivelli([{ livello: "rosso" }, { livello: "ok" }, { livello: "ok" }, { livello: "nd" }])).toEqual({ ok: 2, guarda: 0, rosso: 1, nd: 1 });
   });
+  it("le stime si dicono in parole, e sono quelle che scrive il Conto economico", () => {
+    const dati = readFileSync("src/lib/conto/dati.ts", "utf8");
+    for (const [scritta, detta] of [["mezzi (canoni, senza danni e multe)", "furgoni (dai canoni, senza danni e multe)"], ["parcheggi (Parametri)", "parcheggi"], ["altri costi (media dei mesi con la contabilità)", "altri costi (media dei mesi prima)"]]) { expect(dati).toContain(scritta); expect(stimaDetta(scritta)).toBe(detta); }
+    expect(stimaDetta("personale")).toBe("personale");
+  });
   it("la frase dell'azienda dice solo quello che c'è", () => {
-    expect(fraseAzienda({ meseNome: "ottobre", marginePct: 15.5, rottePct: -3.6, rossi: 7, puntiCiechi: 24 })).toBe("Margine Amazon di ottobre: 15,5% dei ricavi. Le rotte di questa settimana sono meno del previsto (−3,6%, tutti i tipi insieme). 7 controlli da sistemare. Mancano 24 dati che dovevano già esserci.");
-    expect(fraseAzienda({ meseNome: "novembre", marginePct: 27.3, stima: true, rottePct: null, rossi: 0, puntiCiechi: 0 })).toBe("Margine Amazon di novembre: 27,3% dei ricavi (è una stima: alcuni costi non sono definitivi). Nessun controllo da sistemare.");
+    expect(fraseAzienda({ meseNome: "ottobre", marginePct: 15.5, rottePct: -3.6, rossi: 7, puntiCiechi: 24 })).toBe("Amazon, ottobre: ci è rimasto 15,5% dei ricavi. Le rotte di questa settimana sono meno del previsto (−3,6%, tutti i tipi insieme). 7 controlli da sistemare. Mancano 24 dati che dovevano già esserci.");
+    expect(fraseAzienda({ meseNome: "novembre", marginePct: 27.3, stima: true, rottePct: null, rossi: 0, puntiCiechi: 0 })).toBe("Amazon, novembre: ci è rimasto 27,3% dei ricavi (una stima: qualche costo non è definitivo). Nessun controllo da sistemare.");
     // con le rotte di una parte sola delle station la percentuale non si dice
     expect(fraseAzienda({ meseNome: null, marginePct: null, rottePct: -87.2, station: { lette: 1, su: 7 }, rossi: null, puntiCiechi: 0 })).toBe("Le rotte della settimana non ci sono ancora per tutte le station.");
     // senza i controlli (non disponibili) la frase non dice «nessun controllo da sistemare»
-    expect(fraseAzienda({ meseNome: "ottobre", marginePct: 10, rottePct: null, rossi: null, puntiCiechi: 0 })).toBe("Margine Amazon di ottobre: 10% dei ricavi.");
+    expect(fraseAzienda({ meseNome: "ottobre", marginePct: 10, rottePct: null, rossi: null, puntiCiechi: 0 })).toBe("Amazon, ottobre: ci è rimasto 10% dei ricavi.");
     expect(fraseAzienda({ meseNome: null, marginePct: null, rottePct: null, rossi: null, puntiCiechi: 0 })).toBe("");
     expect(fraseAzienda({ meseNome: null, marginePct: null, rottePct: null, rossi: 0, puntiCiechi: 0 })).toBe("Nessun controllo da sistemare.");
     expect(fraseAzienda({ meseNome: "ottobre", marginePct: null, rottePct: 2, rossi: 1, puntiCiechi: 1 })).toBe("Le rotte di questa settimana sono più del previsto (+2%, tutti i tipi insieme). 1 controllo da sistemare. Manca un dato che doveva già esserci.");

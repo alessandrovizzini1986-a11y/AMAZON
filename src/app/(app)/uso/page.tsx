@@ -80,7 +80,7 @@ export default async function UsoPage({ searchParams }: { searchParams: Promise<
       <div className="card overflow-x-auto p-0">
         <table className="w-full text-sm">
           <thead><tr className="text-left text-slate-500">
-            <th className="px-3 py-2">Voce</th><th className="px-2 py-2">Menu</th><th className="px-2 py-2 text-right">Giorni d&apos;uso</th><th className="px-2 py-2 text-right">Visite</th><th className="px-2 py-2 text-right">Minuti</th><th className="px-2 py-2">Chi</th><th className="px-2 py-2">Ultima volta</th><th className="px-2 py-2">Giudizio</th>
+            <th className="px-3 py-2">Voce</th><th className="px-2 py-2">Menu</th><th className="px-2 py-2 text-right">Giorni d&apos;uso</th><th className="px-2 py-2 text-right">Visite</th><th className="px-2 py-2 text-right">Minuti in tutto</th><th className="px-2 py-2">Chi</th><th className="px-2 py-2">Ultima volta</th><th className="px-2 py-2">Giudizio</th>
           </tr></thead>
           <tbody>
             {tutte.map((v) => { const g = giudizio_(v.s); return (
@@ -97,7 +97,7 @@ export default async function UsoPage({ searchParams }: { searchParams: Promise<
             ); })}
           </tbody>
           <tfoot><tr className="border-t border-slate-200 font-semibold">
-            <td className="px-3 py-1.5">Totale</td><td className="px-2 py-1.5">{quante(tutte.length, "pagina", "pagine")}</td>
+            <td className="px-3 py-1.5">Totale</td><td className="px-2 py-1.5">{quante(tutte.length, "pagina", "pagine")}{altre.length > 0 && <span className="block text-xs font-normal text-slate-600">{altre.length} fuori dal menu</span>}</td>
             {/* giorni e persone contati una volta sola: chi apre dieci pagine in un giorno vale un giorno e una persona */}
             <td className="px-2 py-1.5 text-right tabular-nums">{new Set(tutte.flatMap((v) => [...(v.s?.giorni ?? [])])).size}</td>
             <td className="px-2 py-1.5 text-right tabular-nums">{sommaDi(tutte, (v) => v.s?.visite)}</td>

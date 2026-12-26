@@ -42,10 +42,11 @@ export default async function QualitaPage() {
       {testa}
       <section className="card p-4 md:p-5">
         <p className={`text-lg font-semibold ${risposta.torna ? "text-ok" : "text-warn"}`}>{risposta.frase}</p>
+        {risposta.cosa.length > 0 && <ul className="mt-1 list-disc pl-5 text-sm">{risposta.cosa.map((x) => <li key={x}>{x}</li>)}</ul>}
         {risposta.segnali && <p className="mt-1 text-sm text-ink-muted">{risposta.segnali}</p>}
         {risposta.prima > 0 && <p className="mt-1 text-sm text-ink-muted">Nei mesi prima {risposta.prima === 1 ? "c'è un caso che non torna" : `ci sono ${risposta.prima.toLocaleString("it-IT", { useGrouping: "always" })} casi che non tornano`}: li trovi qui sotto.</p>}
-        <p className="mt-1 text-sm">I pacchi arrivano fino al <b>{it(cop.a)}</b>. Ultimo giro del portale: {quantoFa(giorniDa)}.</p>
-        {vecchi && <p className="mt-3 rounded-control border border-warn bg-warn-soft px-3 py-2 text-sm"><b>I dati sono vecchi.</b> {vecchi === "pacchi" ? `I pacchi si fermano al ${it(cop.a)} anche se il giro è stato fatto: rifai il giro del portale` : "Serve il giro del portale"}{user.fuoriMenu?.includes("/portale-amazon") ? " (chiedilo a chi lo segue)" : <> (<Link className="underline" href="/portale-amazon#giro">Rotte fatte</Link>)</>}. Dopo circa 92 giorni Amazon cancella le rotte e non si recuperano più.</p>}
+        {!vecchi && <p className="mt-1 text-sm">I pacchi arrivano fino al <b>{it(cop.a)}</b>. Ultimo giro del portale: {quantoFa(giorniDa)}.</p>}
+        {vecchi && <p className="mt-3 rounded-control border border-warn bg-warn-soft px-3 py-2 text-sm">{vecchi === "pacchi" ? "Il giro del portale è stato fatto ma questi pacchi non sono arrivati: va rifatto" : <>I giorni nuovi li porta il giro del portale ({giorniDa === null ? "non ne risulta nessuno" : `l'ultimo: ${quantoFa(giorniDa)}`})</>}. {user.fuoriMenu?.includes("/portale-amazon") ? "Chiedilo a chi lo segue." : <Link className="font-semibold underline" href="/portale-amazon#giro">Fai il giro del portale →</Link>} Dopo circa 92 giorni Amazon cancella le rotte e non si recuperano più.</p>}
       </section>
 
       <section className="card p-4 md:p-5">

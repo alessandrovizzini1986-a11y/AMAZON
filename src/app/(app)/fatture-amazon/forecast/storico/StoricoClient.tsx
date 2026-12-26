@@ -226,10 +226,10 @@ export function StoricoClient(p0: Props) {
       <p className="text-base font-semibold">{fraseErrore(prec(2)?.errore ?? null, prec(0)?.errore ?? null, ds === "TUTTE" ? null : ds)}</p>
 
       <section className="grid grid-cols-1 gap-3 md:grid-cols-4" aria-label="Sintesi">
+        {kpi("Errore nella settimana stessa", prec(0) ? `${it(prec(0)!.errore, 1)} %` : "—", prec(0) ? `${prec(0)!.settimane} settimane chiuse · ${ds === "TUTTE" ? "tutte le station" : ds}` : "non si può ancora dire", { href: "#precisione", anteprima: precDs(0) }, "forecast.errore0")}
+        {kpi("Errore due settimane prima", prec(2) ? `${it(prec(2)!.errore, 1)} %` : "—", prec(2) ? `${prec(2)!.settimane} settimane chiuse` : "non si può ancora dire: servono più file", { href: "#precisione", anteprima: precDs(2) }, "forecast.errore2")}
+        {kpi(`${misura === "picco" ? "Giorno più pieno (rotta massima)" : misura === "rotte" ? "Rotte previste" : "Fatturato previsto"}, ${wk(S)} – ${wk(addGiorni(S, 14))}`, misura === "picco" ? `${it(totUltimo)} rotte` : fmtM(totUltimo, misura), d === null ? "—" : `${d >= 0 ? "+" : ""}${it(d, 1)} % sul file di prima`, { href: "#settimana-versione", anteprima: prossime.map((w): [string, string] => [wk(w), ultimo(w) ? fmtM(ultimo(w)!.v, misura) : "—"]) }, "forecast.previsto")}
         {kpi("File di Amazon in uso", p.versioneInUso.nd?.split(" · ")[0] ?? "—", `${p.versioneInUso.nd?.split(" · ")[1] ?? "Next day: manca"} · ${p.versioneInUso.sd?.split(" · ")[1] ?? "Same day: manca"}`, { href: "#settimana-versione" }, "forecast.versione")}
-        {kpi(`${misura === "picco" ? "Giorno più pieno (rotta massima)" : "Previsto"}, ${wk(S)} – ${wk(addGiorni(S, 14))}`, misura === "picco" ? `${it(totUltimo)} rotte` : fmtM(totUltimo, misura), d === null ? "—" : `${d >= 0 ? "+" : ""}${it(d, 1)} % sul file di prima`, { href: "#settimana-versione", anteprima: prossime.map((w): [string, string] => [wk(w), ultimo(w) ? fmtM(ultimo(w)!.v, misura) : "—"]) }, "forecast.previsto")}
-        {kpi("Errore medio nella settimana stessa", prec(0) ? `${it(prec(0)!.errore, 1)} %` : "—", prec(0) ? `${prec(0)!.settimane} settimane chiuse · ${ds === "TUTTE" ? "tutte le station" : ds}` : "non si può ancora dire", { href: "#precisione", anteprima: precDs(0) }, "forecast.errore0")}
-        {kpi("Errore medio due settimane prima", prec(2) ? `${it(prec(2)!.errore, 1)} %` : "—", prec(2) ? `${prec(2)!.settimane} settimane chiuse` : "non si può ancora dire: servono più file", { href: "#precisione", anteprima: precDs(2) }, "forecast.errore2")}
       </section>
 
       <section className="card flex flex-wrap items-end gap-4 p-4" aria-label="Filtri">

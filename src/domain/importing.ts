@@ -27,8 +27,8 @@ export type EntitySpec = {
 export const IMPORT_SPECS: Record<string, EntitySpec> = {
   vehicles: {
     entity: "vehicles",
-    label: "Veicoli",
-    description: "Anagrafica flotta: un veicolo per riga, targa univoca tra i mezzi attivi.",
+    label: "Furgoni",
+    description: "Un furgone per riga. La stessa targa non può comparire due volte tra i furgoni in uso.",
     fields: [
       { key: "targa", label: "Targa", required: true, type: "string", aliases: ["plate", "targa veicolo"] },
       { key: "modello", label: "Modello", required: true, type: "string", aliases: ["model", "veicolo"] },
@@ -54,8 +54,8 @@ export const IMPORT_SPECS: Record<string, EntitySpec> = {
   },
   drivers: {
     entity: "drivers",
-    label: "Driver / Utenti",
-    description: "Utenti del gestionale. La password iniziale viene generata e comunicata a parte.",
+    label: "Utenti del sito",
+    description: "Le persone che entrano nel sito, una per riga. La password iniziale compare qui dopo il salvataggio.",
     fields: [
       { key: "email", label: "Email", required: true, type: "string" },
       { key: "firstName", label: "Nome", required: true, type: "string", aliases: ["name", "nome"] },
@@ -68,8 +68,8 @@ export const IMPORT_SPECS: Record<string, EntitySpec> = {
   },
   leases: {
     entity: "leases",
-    label: "Contratti leasing / canoni",
-    description: "Aggiorna canone e società di leasing dei veicoli esistenti (match per targa).",
+    label: "Contratti e canoni",
+    description: "Cambia il canone e il noleggiatore dei furgoni che il sito ha già, targa per targa.",
     fields: [
       { key: "targa", label: "Targa", required: true, type: "string" },
       { key: "canoneMese", label: "Canone €/mese", required: true, type: "decimal", aliases: ["canone", "tariffa"] },

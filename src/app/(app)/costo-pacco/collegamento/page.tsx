@@ -30,7 +30,7 @@ export default async function CollegamentoPage({ searchParams }: { searchParams:
 
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader pagina="/costo-pacco/collegamento" title="Autisti da collegare" subtitle="Chi è, nel sito, ogni autista di Amazon. Qui sistemi quelli che il sito non ha riconosciuto." />
+      <PageHeader pagina="/costo-pacco/collegamento" title="Autisti da collegare" subtitle="Di' chi sono gli autisti di Amazon che il sito non ha riconosciuto: senza, non sa quanto costano." />
       <section className="card p-4 md:p-5">
         <h2 className="mb-2 text-[19px] font-semibold">{liberi.length ? `${int(liberi.length)} ${liberi.length === 1 ? "autista" : "autisti"} da collegare` : "Tutti gli autisti sono collegati"}<Guida cosa="Quanti autisti di Amazon il sito ha riconosciuto e quanti no." da="Il portale Amazon, i cedolini dei dipendenti e il file dei somministrati." come="Il sito collega da solo chi ha lo stesso nome di una sola persona, in qualsiasi ordine e senza accenti. Gli altri si collegano a mano." perche="Senza collegamento non si sa quanto costa un suo pacco." /></h2>
         <p className="text-sm">{int(trasp.length - liberi.length)} su {int(trasp.length)} sono già collegati.{liberi.length > 0 && <> Agli altri vanno {int(pacchiLiberi)} pacchi, il {pacchiTot ? ((pacchiLiberi / pacchiTot) * 100).toLocaleString("it-IT", { maximumFractionDigits: 1, useGrouping: "always" }) : 0}% del totale.</>}</p>
@@ -40,7 +40,7 @@ export default async function CollegamentoPage({ searchParams }: { searchParams:
         <h2 className="mb-3 text-[19px] font-semibold">{tutti ? "Tutti gli autisti" : "Chi sono?"}<Guida cosa="Gli autisti di Amazon, da chi ha più pacchi." da="Il portale Amazon e le persone del sito." come="Scrivi il nome, scegli la persona dall'elenco e premi Salva: nel campo resta il suo codice. Per scollegare svuota il campo e salva." perche="Serve a mettere il costo della persona accanto ai suoi pacchi." /></h2>
         <datalist id="persone">{opzioni.map((p) => <option key={p.chiave} value={p.chiave}>{`${p.nome}${p.station ? ` · ${p.station}` : ""}`}</option>)}</datalist>
         <TabellaCorta righe={elenco.length}><div className="overflow-x-auto"><table className="table-base text-sm" data-tabella-intera>
-          <thead><tr><ThSpiegato cosa="Nome e codice dell'autista come li scrive Amazon." da="Il portale Amazon.">Autista</ThSpiegato><ThSpiegato cosa="Le station dove ha consegnato." come="Come nel portale, con DLZ3, DVN5 e DVN6 a parte." da="Il portale Amazon.">Station</ThSpiegato><ThSpiegato cosa="L'ultimo giorno in cui ha avuto pacchi." da="Il portale Amazon.">Ultimo giorno</ThSpiegato><ThSpiegato className="text-right" cosa="Pacchi affidati in tutto." come="Somma di tutti i giorni nel sito." da="Il portale Amazon.">Pacchi</ThSpiegato><ThSpiegato cosa="La persona del sito: SIC è un dipendente, STD un somministrato." come="Scegli dall'elenco e salva. Per scollegare svuota il campo e salva." da="Cedolini e file dei somministrati.">Persona</ThSpiegato><th><span className="sr-only">Azione</span></th></tr></thead>
+          <thead><tr><ThSpiegato cosa="Nome e codice dell'autista come li scrive Amazon." da="Il portale Amazon.">Autista</ThSpiegato><ThSpiegato cosa="Le station dove ha consegnato." come="Come nel portale, con DLZ3, DVN5 e DVN6 a parte." da="Il portale Amazon.">Station</ThSpiegato><ThSpiegato cosa="L'ultimo giorno in cui ha avuto pacchi." da="Il portale Amazon.">Ultimo giorno</ThSpiegato><ThSpiegato className="text-right" cosa="Pacchi affidati in tutto." come="Somma di tutti i giorni nel sito." da="Il portale Amazon.">Pacchi</ThSpiegato><ThSpiegato cosa="La persona del sito: SIC è un dipendente, STD un somministrato." come="Scegli dall'elenco e salva. Per scollegare svuota il campo e salva." da="Cedolini e file dei somministrati.">Chi è nel sito</ThSpiegato><th><span className="sr-only">Azione</span></th></tr></thead>
           <tbody>{elenco.map((t) => (
             <tr key={t.transporterId}>
               <td>{t.nomeAmazon}<div className="text-xs text-ink-muted">{t.transporterId}</div></td>
@@ -57,7 +57,7 @@ export default async function CollegamentoPage({ searchParams }: { searchParams:
               </td>
             </tr>
           ))}</tbody>
-          {elenco.length > 0 && <tfoot><tr className="font-semibold"><td>Totale</td><td></td><td>{int(elenco.length)} {elenco.length === 1 ? "autista" : "autisti"}</td><td className="text-right font-mono">{int(sommaDi(elenco, (t) => pp.get(t.transporterId)))}</td><td></td><td></td></tr></tfoot>}
+          {elenco.length > 0 && <tfoot><tr className="font-semibold"><td>Totale<span data-quota className="block text-xs font-normal text-ink-muted">{int(elenco.length)} {elenco.length === 1 ? "autista" : "autisti"}</span></td><td></td><td></td><td className="text-right font-mono">{int(sommaDi(elenco, (t) => pp.get(t.transporterId)))}</td><td></td><td></td></tr></tfoot>}
         </table></div></TabellaCorta>
       </section>
     </div>

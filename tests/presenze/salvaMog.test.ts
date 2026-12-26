@@ -102,7 +102,7 @@ describe("il controllo settimanale è solo un dettaglio", () => {
   const sett = leggi("src/app/(app)/presenze/settimanale/SettimanaleClient.tsx");
   it("niente salvataggio, niente messaggi alle station; la strada è la Verifica dello stesso mese", () => {
     expect(sett).not.toMatch(/salvaEsecuzione|CopiaMessaggio|Salva esecuzione|messaggioSettimanale|useAvvisoUscita/);
-    expect(sett).toContain("Le richieste alle station si segnano nella Verifica");
+    expect(sett).toContain("Le richieste alle station si segnano in <Link");
     expect(sett).toContain("href={PASSO.verifica(p.a.slice(0, 7)).href}");
     expect(leggi("src/app/(app)/presenze/BloccoMog.tsx")).not.toMatch(/Copia riga|const teams/);
   });

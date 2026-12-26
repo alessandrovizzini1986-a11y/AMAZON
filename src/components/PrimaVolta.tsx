@@ -12,7 +12,7 @@ export function PrimaVolta({ id, passi }: { id: string; passi: string[] }) {
   return (
     <details aria-label="Prima volta qui?" className="mb-3 rounded-control border border-info/30 bg-info-soft px-4 py-2 text-sm text-ink print:hidden">
       <summary className="flex min-h-[32px] cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1">
-        <span><b className="font-semibold">Prima volta qui?</b> <span className="text-brand underline">Leggi i {passi.length} passi</span></span>
+        <span><b className="font-semibold">Prima volta qui?</b> <span className="text-brand underline">Leggi come funziona</span></span>
         <button type="button" className="ml-auto text-xs font-semibold text-ink-muted underline" onClick={(e) => { e.preventDefault(); chiudi(); }}>Non mostrarlo più</button>
       </summary>
       <ol className="mt-2 list-decimal pb-1 pl-5">{passi.map((p) => <li key={p}>{p}</li>)}</ol>

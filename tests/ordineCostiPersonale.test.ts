@@ -58,10 +58,10 @@ describe("Costi a fine mese: quanto fa la stima salvata", () => {
   const tutte = new Map(["DER1", "DER2", "DLO2", "DLO4", "DLO5", "DLZ2", "DVN1"].map((s) => [s, 1000] as [string, number]));
   const senza = new Map([...tutte].filter(([s]) => s !== "DLZ2"));
   it("due numeri separati, mai uno solo: sono due mesi di lavoro diversi", () => {
-    expect(fraseSalvata("2026-11", colonnaSalvata(tutte), colonnaSalvata(tutte), true)).toBe("Somministrati di novembre 2026: 7.000 €. Busta dei dipendenti pagata il 27 novembre: 7.000 €.");
+    expect(fraseSalvata("2026-11", colonnaSalvata(tutte), colonnaSalvata(tutte), true)).toBe("Somministrati di novembre 2026: 7.000 €. Dipendenti, busta del 27 novembre: 7.000 €.");
   });
   it("con la regola vecchia la busta è quella del mese dopo", () => {
-    expect(fraseSalvata("2026-10", null, colonnaSalvata(tutte), false)).toBe("Somministrati: per ottobre 2026 non trovo una stima salvata. Busta dei dipendenti pagata il 27 novembre: 7.000 € (stima salvata con la regola vecchia).");
+    expect(fraseSalvata("2026-10", null, colonnaSalvata(tutte), false)).toBe("Somministrati: per ottobre 2026 non trovo una stima salvata. Dipendenti, busta del 27 novembre: 7.000 €.");
   });
   it("una station che manca si dice accanto al totale", () => {
     expect(colonnaSalvata(senza)).toEqual({ totale: 6000, mancano: ["DLZ2"] });
@@ -70,7 +70,7 @@ describe("Costi a fine mese: quanto fa la stima salvata", () => {
   });
   it("una stima non letta non è una stima che non c'è", () => {
     expect(fraseSalvata("2026-11", undefined, undefined, false)).toBe("Non riesco a leggere le stime salvate di novembre 2026. Ricarica la pagina tra poco.");
-    expect(fraseSalvata("2026-11", undefined, colonnaSalvata(tutte), true)).toBe("Somministrati: non riesco a leggere la stima di novembre 2026. Ricarica la pagina tra poco. Busta dei dipendenti pagata il 27 novembre: 7.000 €.");
+    expect(fraseSalvata("2026-11", undefined, colonnaSalvata(tutte), true)).toBe("Somministrati: non riesco a leggere la stima di novembre 2026. Ricarica la pagina tra poco. Dipendenti, busta del 27 novembre: 7.000 €.");
     expect(fraseSalvata("2026-11", null, undefined, false)).toBe("Somministrati: per novembre 2026 non trovo una stima salvata. Dipendenti: non riesco a leggere la stima di novembre 2026. Ricarica la pagina tra poco.");
   });
 });
@@ -85,7 +85,7 @@ describe("Costo della malattia", () => {
   });
   it("dice che ci sono anche gli infortuni e gli oneri, e di chi è il numero", () => {
     const x = { costo: 12345.6, carenza: 60, lordo: 100, mesi: ["2026-11"], station: "", filtrate: null };
-    expect(fraseMalattia(x)).toBe("La malattia e gli infortuni dei dipendenti sono costati 12.346 €, con oneri, nelle paghe di novembre 2026. Più della metà viene dai primi tre giorni di ogni malattia, che paga l'azienda.");
+    expect(fraseMalattia(x)).toBe("La malattia e gli infortuni dei dipendenti sono costati 12.346 €, con oneri, nelle paghe di novembre 2026. Più della metà (60%, al lordo) viene dai primi tre giorni di ogni malattia, che paga l'azienda.");
     expect(fraseMalattia({ ...x, carenza: 50, station: "DER2" })).toBe("La malattia e gli infortuni dei dipendenti di DER2 sono costati 12.346 €, con oneri, nelle paghe di novembre 2026.");
     expect(fraseMalattia({ ...x, carenza: 0, filtrate: 3 })).toContain("delle 3 persone in elenco");
     expect(fraseMalattia({ ...x, filtrate: 0 })).toBe("Con questi filtri non c'è nessuna persona.");

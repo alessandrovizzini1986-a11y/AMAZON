@@ -34,7 +34,7 @@ export default async function PanoramicaPage({ searchParams }: { searchParams: P
   const ciechi = (area: string) => d.controlli.ciechiPerArea?.[area] ?? 0;
   const statoPer = (rossi: number, gialli: number): { salute: Salute; testo: string } => { const sl = salute({ rossi, gialli, senzaDato: !liv }); return { salute: sl, testo: sl === "nd" ? "dato mancante" : sl === "ok" ? "a posto" : [rossi ? `${rossi} da sistemare` : "", gialli ? `${gialli} da guardare` : ""].filter(Boolean).join(" · ") }; };
   const salutePer = (nomi: string[], area: string) => { const g = perGruppo(nomi); return statoPer(g.rossi, g.gialli + ciechi(area)); };
-  const conDato = d.persone.mancano.filter((m) => m.mancano !== null), mancanoTot = conDato.reduce((a, m) => a + (m.mancano ?? 0), 0);
+  const conDato = d.persone.mancano.filter((m) => m.mancano !== null), mancanoTot = conDato.reduce((a, m) => a + (m.mancano ?? 0), 0), rinnovi = conDato.reduce((a, m) => a + m.rinnovi, 0);
   const furgoni = d.mezzi.totale.disponibili;
   // scorecard: l'ultima settimana con un giudizio, e quante station sono Great o meglio (giudizi di Amazon)
   const qualitaSett = d.qualita?.settimanaGiudizi ?? null;
@@ -58,7 +58,8 @@ export default async function PanoramicaPage({ searchParams }: { searchParams: P
       titolo: "Persone", href: "/panoramica/persone", salute: salutePer(["Persone", "Buste paga"], "Persone"), domanda: "Ho le persone che servono?",
       righe: [
         { nome: "Persone su Amazon, oggi", valore: num(d.persone.inForza) },
-        { nome: "Mancano per le rotte previste", valore: conDato.length ? num(mancanoTot) : null },
+        // «ne mancano 0» faceva credere a posto anche chi bastava solo rinnovando i contratti
+        rinnovi && !mancanoTot && conDato.length ? { nome: "Contratti da rinnovare, almeno", valore: num(rinnovi) } : { nome: `Mancano per le rotte previste${conDato.length && conDato.length < d.persone.mancano.length ? ` (${conDato.length} station su ${d.persone.mancano.length})` : ""}`, valore: conDato.length ? num(mancanoTot) : null },
       ],
       grafico: <Scintilla valori={d.persone.inBusta.map((m) => (m.sic === null || m.std === null ? null : m.sic + m.std))} colore={COLORI.acqua} />,
     },
@@ -73,7 +74,7 @@ export default async function PanoramicaPage({ searchParams }: { searchParams: P
       titolo: "Rotte e qualità", href: "/panoramica/amazon", salute: saluteQualita, domanda: "Come mi giudica Amazon?",
       righe: [
         { nome: "Rotte fatte contro previste", valore: rotte.valore },
-        { nome: `Station Great o meglio${qualitaSett ? `, sett. ${qualitaSett.replace(/^\d{4}-W?/, "")}` : ""}`, valore: qualitaSett ? `${qualitaAlte} su ${qualitaTutte}` : null },
+        { nome: `Station con un buon voto (Great o meglio)${qualitaSett ? `, sett. ${qualitaSett.replace(/^\d{4}-W?/, "")}` : ""}`, valore: qualitaSett ? `${qualitaAlte} su ${qualitaTutte}` : null },
       ],
     },
     {

@@ -38,8 +38,8 @@ const GUIDA_STATO: Record<EsitoFile["stato"], string> = {
   errore: "File che non si sono potuti leggere.",
 };
 
-export function ImportaClient({ ultimo, prossimo, note, macro }: {
-  ultimo: string | null; prossimo: number | null; note: string[]; macro: Record<string, { macroarea: string; microarea: string }>;
+export function ImportaClient({ ultimo, note, macro }: {
+  ultimo: string | null; note: string[]; macro: Record<string, { macroarea: string; microarea: string }>;
 }) {
   const router = useRouter();
   const [lavoro, setLavoro] = useState(false);
@@ -159,7 +159,7 @@ export function ImportaClient({ ultimo, prossimo, note, macro }: {
   return (
     <div className="flex flex-col gap-6">
       <p className="rounded-control border border-line bg-surface-raised px-4 py-3 text-sm">
-        Ultima fattura nel sito: <b className="font-mono">{ultimo ?? "nessuna"}</b>{prossimo !== null && <> · la prossima è la <b className="font-mono">{prossimo}</b></>}
+        {ultimo ? <>Ultima fattura nel sito: <b className="font-mono">{ultimo}</b>. Se ne hai una più nuova, trascina qui il PDF.</> : "Non vedo ancora fatture nel sito: trascina qui i PDF."}
       </p>
       <Dropzone titolo="Trascina qui i PDF delle fatture" tipi={["fatture"]} aiuto="fatture.importa" accept=".pdf,.zip" multiple lavoro={lavoro} onFiles={carica}
         testo={<>Solo se una fattura non è arrivata dal giro del portale, o se Amazon l&apos;ha rivista. Anche 80 PDF insieme, o uno zip.</>} />
@@ -172,7 +172,7 @@ export function ImportaClient({ ultimo, prossimo, note, macro }: {
             {daSalvare ? <p className="mb-3 text-sm font-semibold text-warn">{fraseDaRegistrare(nuove.length, quanti("errore"))}</p>
               : !nuove.length && <p className="mb-3 text-sm text-ink-muted">{fraseNienteDaRegistrare(quanti("già presente"), quanti("errore"))}</p>}
             <div className="flex flex-wrap items-center gap-2">
-              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={precompila} onChange={(e) => setPrecompila(e.target.checked)} /> Riempi anche MICROAREA e MACROAREA</label>
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={precompila} onChange={(e) => setPrecompila(e.target.checked)} /> Riempi anche le colonne MICROAREA e MACROAREA</label>
               <button type="button" className="btn-primary h-10" disabled={lavoro || !righe.length} onClick={excel}>Scarica in Excel</button> <Aiuto k="fatture.excel" />
               <button type="button" className="btn-secondary h-10" disabled={lavoro || !righe.length} onClick={copia}>Copia le righe</button> <Aiuto k="fatture.copia" />
               {daSalvare && <button type="button" className="btn-secondary h-10" disabled={lavoro} onClick={() => { setEsiti([]); setMsg(null); setMeno(null); setErrore(null); }}>Togli i file letti</button>}

@@ -93,6 +93,12 @@ export function partiCosto(m: MeseConto): { voce: VoceCosto; valore: number; quo
 
 export const NOME_VOCE: Record<VoceCosto, string> = { personale: "Personale", mezzi: "Furgoni", carburante: "Carburante", pedaggi: "Pedaggi", parcheggi: "Parcheggi", altri: "Altri costi" };
 
+/** Le stime del Conto economico come si dicono a voce: «mezzi (canoni, senza danni e multe)», «parcheggi (Parametri)» non dicevano niente a chi legge. */
+export const stimaDetta = (s: string) => s.replace(/^mezzi \(canoni, senza danni e multe\)/, "furgoni (dai canoni, senza danni e multe)").replace(/^parcheggi \(Parametri\)/, "parcheggi").replace(/^altri costi \(media dei mesi con la contabilità\)/, "altri costi (media dei mesi prima)");
+
+/** Le voci della pagella di Amazon in parole; la sigla si scrive accanto, perché è quella che si trova sul portale. */
+export const VOCE_PAGELLA: Record<string, string> = { dcr: "Pacchi consegnati", dnr: "Pacchi non ricevuti", dsc: "Riuscita della consegna", cdf: "Giudizi dei clienti", ce: "Reclami dei clienti", pod: "Foto della consegna", cc: "Cliente contattato", dvic: "Controllo giornaliero del furgone", vsa: "Verifica di sicurezza del furgone" };
+
 export type Salute = "ok" | "guarda" | "rosso" | "nd";
 /** Lo stato di un'area in una parola: rosso se c'è qualcosa di grave, giallo se c'è da guardare, verde altrimenti. */
 export const salute = (x: { rossi: number; gialli: number; senzaDato?: boolean }): Salute => (x.senzaDato ? "nd" : x.rossi > 0 ? "rosso" : x.gialli > 0 ? "guarda" : "ok");
@@ -110,7 +116,7 @@ export function contaLivelli(s: { livello: "ok" | "guarda" | "rosso" | "nd" }[])
  */
 export function fraseAzienda(x: { meseNome: string | null; marginePct: number | null; stima?: boolean; rottePct: number | null; /** di quante station ci sono le rotte, e su quante */ station?: { lette: number; su: number }; /** null = i controlli non sono disponibili: la frase non ne parla */ rossi: number | null; puntiCiechi: number }): string {
   const pezzi: string[] = [], p = (n: number) => `${Math.abs(n).toLocaleString("it-IT", { maximumFractionDigits: 1, useGrouping: "always" })}%`;
-  if (x.meseNome && x.marginePct !== null) pezzi.push(`Margine Amazon di ${x.meseNome}: ${x.marginePct < 0 ? "−" : ""}${p(x.marginePct)} dei ricavi${x.stima ? " (è una stima: alcuni costi non sono definitivi)" : ""}`);
+  if (x.meseNome && x.marginePct !== null) pezzi.push(`Amazon, ${x.meseNome}: ${x.marginePct < 0 ? "abbiamo perso" : "ci è rimasto"} ${p(x.marginePct)} dei ricavi${x.stima ? " (una stima: qualche costo non è definitivo)" : ""}`);
   if (x.station && x.station.lette > 0 && x.station.lette < x.station.su) pezzi.push("Le rotte della settimana non ci sono ancora per tutte le station");
   else if (x.rottePct !== null) pezzi.push(x.rottePct === 0 ? "Questa settimana le rotte sono quelle previste" : `Le rotte di questa settimana sono ${x.rottePct > 0 ? "più" : "meno"} del previsto (${x.rottePct > 0 ? "+" : "−"}${p(x.rottePct)}, tutti i tipi insieme)`);
   if (x.rossi !== null) pezzi.push(x.rossi > 0 ? `${x.rossi} ${x.rossi === 1 ? "controllo" : "controlli"} da sistemare` : "Nessun controllo da sistemare");

@@ -5,9 +5,9 @@ import { fraseErrore, riassuntoFurgoni } from "@/app/(app)/fatture-amazon/foreca
 const P = { settimane: 13, ultima: "sett. 12" };
 describe("Storico forecast: la frase in testa", () => {
   it("dice i due errori che la pagina mostra, e quello che manca senza percentuale", () => {
-    expect(fraseErrore(4.12, 2.9, null)).toBe("Due settimane prima Amazon sbaglia in media 4,1%, in più o in meno. Nella settimana stessa 2,9%.");
-    expect(fraseErrore(6, null, "DER1")).toBe("Due settimane prima Amazon per DER1 sbaglia in media 6,0%, in più o in meno.");
-    expect(fraseErrore(null, 2.9, null)).toMatch(/2,9%, in più o in meno\. Due settimane prima non si può ancora dire: servono più file\.$/);
+    expect(fraseErrore(4.12, 2.9, null)).toBe("Amazon sbaglia in media 4,1% due settimane prima e 2,9% nella settimana stessa, in più o in meno. È l'errore in euro, non sul numero di rotte.");
+    expect(fraseErrore(6, null, "DER1")).toBe("Amazon per DER1 sbaglia in media 6,0% due settimane prima, in più o in meno. È l'errore in euro, non sul numero di rotte.");
+    expect(fraseErrore(null, 2.9, null)).toMatch(/2,9%, in più o in meno\. .*Due settimane prima non si può ancora dire: servono più file\.$/);
     expect(fraseErrore(null, null, null)).not.toMatch(/%/);
   });
   it("i furgoni: dove mancano, e le station senza forecast non contano come a posto", () => {

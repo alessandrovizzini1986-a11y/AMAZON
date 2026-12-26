@@ -29,7 +29,7 @@ export default async function GiriPage() {
   const novita = passiNovita({ nome, superAdmin: !!user.superAdmin, pagine, solleciti: false }).length;
   const giri = [
     { titolo: "Il giro di benvenuto", href: "/home?tour=1", pulsante: "Fai il giro di benvenuto", tappe: tour, cosa: "Da fare, il menu gruppo per gruppo, il «?» e la «i» accanto ai numeri, il tuo account." },
-    { titolo: "Novità del sito", href: "/home?novita=1", pulsante: "Guarda le novità", tappe: novita, cosa: "Cosa è cambiato a dicembre 2026: il menu con i nomi nuovi, il giro di Amazon, i caricamenti e i controlli." },
+    { titolo: "Novità del sito", href: "/home?novita=1", pulsante: "Guarda le novità", tappe: novita, cosa: "Cosa è cambiato a dicembre 2026: il menu con i nomi nuovi, il giro del portale di Amazon, i caricamenti e i controlli." },
   ];
   return (
     <div className="flex flex-col gap-5">

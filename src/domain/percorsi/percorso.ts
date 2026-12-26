@@ -49,8 +49,9 @@ const ggmm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
 const giornoRoma = (il: string) => it(new Date(il).toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" }));
 const elenco = (xs: readonly string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} e ${xs[xs.length - 1]}`);
 const giorniTra = (da: string, a: string) => Math.round((Date.parse(a) - Date.parse(da)) / 864e5);
-/** «mancano 3 su 14: DER1 SIC, DLO4 SIC e DLO4 STD»; se sono tante, le prime tre e quante altre. */
-function mancanoSu(mancano: readonly string[], su: number): string | undefined {
+/** «mancano 3 su 14: DER1 dipendenti, DLO4 dipendenti e DLO4 somministrati»; se sono tante, le prime tre e quante altre. */
+function mancanoSu(chiavi: readonly string[], su: number): string | undefined {
+  const mancano = chiavi.map((k) => k.replace(/ SIC$/, " dipendenti").replace(/ STD$/, " somministrati"));
   const n = mancano.length;
   if (!n) return undefined;
   const quali = n === su ? "" : n > 4 ? `: ${mancano.slice(0, 3).join(", ")} e altri ${n - 3}` : `: ${elenco(mancano)}`;
@@ -190,15 +191,15 @@ export function percorsoConsuntivo(x: { mese: string; aditMese: boolean; reportO
 
 /**
  * Fatture Amazon della settimana: le porta il giro del portale, a mano si caricano solo quelle che mancano. Le righe restano
- * sul sito; prenderle per il proprio file è facoltativo, e il sito sa quante aspettano ancora (`inAttesa`).
+ * sul sito; copiarle nel proprio Excel è facoltativo, e il sito sa quante aspettano ancora (`inAttesa`).
  */
 export function percorsoFatture(x: { importateSettimana: number; ultima: string | null; inAttesa: number }): Percorso {
   const n = x.inAttesa;
   return {
     id: "fatture-lunedi", titolo: "Fatture della settimana",
     passi: stati([
-      { id: "importa", titolo: "Prendi le fatture nuove", href: "/fatture-amazon/importa", fatto: x.importateSettimana > 0, nota: x.ultima ? `ultima fattura del ${it(x.ultima)}` : undefined },
-      { id: "file", titolo: "Prendi le righe per il tuo file", href: "/fatture-amazon/importa", fatto: n === 0, facoltativo: true, resta: n ? `${n} ${n === 1 ? "fattura" : "fatture"} da prendere per il tuo file` : undefined },
+      { id: "importa", titolo: "Porta sul sito le fatture nuove", href: "/fatture-amazon/importa", fatto: x.importateSettimana > 0, nota: x.ultima ? `ultima fattura del ${it(x.ultima)}` : undefined },
+      { id: "file", titolo: "Copia le righe nel tuo Excel", href: "/fatture-amazon/importa", fatto: n === 0, facoltativo: true, resta: n ? `${n} ${n === 1 ? "fattura" : "fatture"} da copiare nel tuo Excel` : undefined },
     ]),
   };
 }

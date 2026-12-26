@@ -35,7 +35,7 @@ function Scheda({ titolo, p, perTipi, sotto, unita = "rotte" }: { titolo: string
     <div className="rounded-control border border-line p-3">
       <div className="text-[13px] font-semibold text-ink-muted">{titolo}</div>
       <div className="mt-1 text-2xl font-bold tabular-nums">{s.totale === null ? "—" : <>≈ {num(s.totale)} <span className="text-sm font-normal text-ink-muted">{unita}</span></>}</div>
-      {s.da !== null && s.a !== null && <div className="text-sm tabular-nums">tra {num(s.da)} e {num(s.a)} <span className="text-xs text-ink-muted">(8 volte su 10)</span></div>}
+      {s.da !== null && s.a !== null && <div className="text-sm tabular-nums">tra {num(s.da)} e {num(s.a)} <span className="text-xs text-ink-muted">(ci sta 8 volte su 10)</span></div>}
       <div className="mt-1 text-sm text-ink-muted">{sotto} Previste da Amazon: <b className="tabular-nums text-ink">{num(s.forecast)}</b>{scarto !== null && Math.abs(scarto) >= 0.05 ? <> (la mia stima è {Math.abs(scarto).toLocaleString("it-IT", { maximumFractionDigits: 1, useGrouping: "always" })}% {scarto > 0 ? "in più" : "in meno"})</> : null}.</div>
       {perTipi && perTipi.tipi.length > 1 && s.totale !== null && (
         <div className="mt-2 grid grid-cols-[1fr_auto_auto] gap-x-4 gap-y-0.5 border-t border-line pt-2 text-sm tabular-nums" role="table" aria-label="Tipo per tipo">
@@ -229,16 +229,21 @@ export async function RottePrevisione({ vista, ds, tipo, rotte, misura, furgoni 
       risposta={<>Per {chiNodo}.{massima ? (una ? "" : " Il totale somma il giorno più pieno di ogni station.") : ` Ho le rotte effettive fino a ${st.rotteFinoAl ? giornoLungo(st.rotteFinoAl) : "—"}.`}</>}
       guida={<Guida cosa="Le rotte previste da Amazon, le rotte effettive (quelle fatte davvero) e la stima del sito per la settimana in corso e per la prossima." da={FONTE} come={`${massima ? "La rotta massima è il giorno più pieno della settimana: le rotte che occupano un furgone nello stesso momento (next day senza cargo bike, SWA/Micro e il giro same day più grande). " : ""}La stima parte dalle rotte previste da Amazon e le corregge con quante, in passato, sono poi state fatte davvero. Il metodo è quello che ha sbagliato meno sulle settimane passate. La fascia «tra… e…» è dove sono cadute 8 settimane su 10.`} perche="Per organizzare persone e furgoni sul numero che farai davvero, non su quello promesso." />}
       approfondisci={[{ href: "/portale-amazon#rotte-forecast", testo: "Rotte fatte contro previste, giorno per giorno" }, { href: "/fatture-amazon/forecast", testo: "Rotte previste" }, ...(massima ? [{ href: "/cruscotto", testo: "Furgoni che servono e furgoni che ho" }] : [])]}>
+      {/* prima i numeri, poi i comandi: cinque file di pulsanti nascondevano la risposta */}
+      {!avanti && <div className="mb-3 grid gap-3 md:grid-cols-2">
+        <Scheda titolo={massima ? `Giorno più pieno (rotta massima) di questa settimana (${sett(C.settimana.domenica)})` : `Questa settimana (${sett(chiusura.settimana.domenica)}) finirà a`} p={C} perTipi={massima ? undefined : chiusura} unita={massima ? "furgoni" : "rotte"} sotto={massima ? <>Dalle rotte previste: la fattura di questa settimana non c&apos;è ancora.</> : <>Fatte finora <b className="tabular-nums text-ink">{num(chiusura.settimana.fatte)}</b>; negli altri giorni ne aspetto <b className="tabular-nums text-ink">{num(chiusura.settimana.previste)}</b>.</>} />
+        <Scheda titolo={`${massima ? "Giorno più pieno (rotta massima) della settimana prossima" : "La settimana prossima"} (${sett(dopo.settimana.domenica)}, da ${giornoLungo(dopo.settimana.domenica)})`} p={D} perTipi={massima ? undefined : dopo} unita={massima ? "furgoni" : "rotte"} sotto={null} />
+      </div>}
       <div className="mb-3 flex flex-col gap-2 print:hidden">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <div className="flex gap-1" role="group" aria-label="Che cosa guardare">
             <Link href={link(vistaOra, una, barre, uno, false)} className={chip(!massima)} title="Le rotte di tutta la settimana: servono per il personale">Rotte<span className="hidden sm:inline">&nbsp;della settimana</span></Link>
-            <Link href={link(ytd ? "ytd" : "avanti", una, false, uno, true)} className={chip(massima)} title="Serve per i furgoni">Giorno più pieno (rotta massima)</Link>
+            <Link href={link(ytd ? "ytd" : "avanti", una, false, uno, true)} className={chip(massima)} title="Serve per i furgoni">Giorno più pieno</Link>
           </div>
           <div className="-mx-1 flex max-w-full gap-1 overflow-x-auto px-1 pb-1 sm:pb-0" role="group" aria-label="Periodo">
             {!massima && <Link href={link("3s", una)} className={chip(!ytd && !avanti)}>Ultime 3 settimane</Link>}
             <Link href={link("ytd", una)} className={chip(ytd)}>Da inizio anno</Link>
-            <Link href={link("avanti", una)} className={chip(avanti)}>Avanti</Link>
+            <Link href={link("avanti", una)} className={chip(avanti)}>Prossime settimane</Link>
           </div>
         </div>
         {/* sul telefono le station stanno su una riga sola che scorre di lato: il grafico resta in alto */}
@@ -261,11 +266,6 @@ export async function RottePrevisione({ vista, ds, tipo, rotte, misura, furgoni 
           </div>
         </details>
       </div>
-
-      {!avanti && <div className="mb-3 grid gap-3 md:grid-cols-2">
-        <Scheda titolo={massima ? `Giorno più pieno (rotta massima) di questa settimana (${sett(C.settimana.domenica)})` : `Questa settimana (${sett(chiusura.settimana.domenica)}) chiude a`} p={C} perTipi={massima ? undefined : chiusura} unita={massima ? "furgoni" : "rotte"} sotto={massima ? <>Dalle rotte previste: la fattura di questa settimana non c&apos;è ancora.</> : <>Finora <b className="tabular-nums text-ink">{num(chiusura.settimana.fatte)}</b>, nei giorni che mancano <b className="tabular-nums text-ink">{num(chiusura.settimana.previste)}</b>.</>} />
-        <Scheda titolo={`${massima ? "Giorno più pieno (rotta massima) della settimana prossima" : "La settimana prossima"} (${sett(dopo.settimana.domenica)}, da ${giornoLungo(dopo.settimana.domenica)})`} p={D} perTipi={massima ? undefined : dopo} unita={massima ? "furgoni" : "rotte"} sotto={null} />
-      </div>}
 
       {avanti ? <Avanti dati={datiAvanti(st, scelte, tipi, massime)} tipi={tipi} massima={massima} una={una} linkDs={(d) => link("avanti", d)} furgoni={furgoni} /> : (<>
       {!barre ? (

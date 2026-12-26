@@ -29,7 +29,7 @@ export async function AssentiOggi() {
       {a.fresco && <p className="mt-1 text-sm" data-risposta>{fraseAssenti(a.assenti.length, a.finoAl, oggi)}</p>}
       {!a.fresco && <p className="mt-1 rounded-control border border-warn/40 bg-warn-soft p-2 text-sm">I certificati arrivano al {it(a.finoAl)}: i numeri qui sotto sono incompleti. <Link className="font-semibold text-brand underline" href="/personale-assenze/certificati#carica">Carica il file nuovo</Link></p>}
       <ul className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-4">
-        {st.map((x) => <li key={x.s} className="flex items-baseline gap-2"><b className="w-11">{x.s}</b><span className="text-[17px] font-bold tabular-nums">{x.n}</span>{x.r > 0 && <span className="text-xs text-ink-muted">{x.r} rientr{x.r === 1 ? "a" : "ano"} entro 3 giorni</span>}</li>)}
+        {st.map((x) => <li key={x.s} className="flex items-baseline gap-2"><b className="w-11">{x.s}</b><span className="text-[17px] font-bold tabular-nums">{x.n || a.giorni === 0 ? x.n : "—"}</span>{x.r > 0 && <span className="text-xs text-ink-muted">{x.r} rientr{x.r === 1 ? "a" : "ano"} entro 3 giorni</span>}</li>)}
       </ul>
       <p className="mt-2 text-sm"><Link className="font-semibold text-brand underline" href="/personale-assenze/certificati#oggi">Vedi chi sono e fino a quando</Link></p>
     </section>

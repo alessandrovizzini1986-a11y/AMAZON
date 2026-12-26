@@ -156,17 +156,17 @@ export default async function CruscottoPage() {
   const dominiAvviso: IdDominio[] = ["fatturato", "portale", "presenze-sic", "presenze-std", "carburante", "consuntivo"];
   const registro = await registroCompletezza().catch(() => null);
   const frasiDati = registro ? mesiAvviso.flatMap((m) => fraseMese(registro.righe, m, dominiAvviso)) : [];
-  const dati = rigaDati(frasiDati, registro ? registro.nonLetti : null);
+  const dati = rigaDati(frasiDati, registro ? registro.nonLetti : null, mesiAvviso.map((m) => nomeMese(m)).join(" e "));
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader pagina="/cruscotto" poi={`Cruscotto · ${oggi}`} title="Le station una accanto all'altra, e cosa è cambiato"
-        subtitle="Furgoni, persone, fatturato e costi. Importi IVA esclusa." />
+        subtitle="Prima i totali di Amazon, più sotto ogni station e le novità. Importi IVA esclusa." />
       <p className="text-xs text-ink-muted">Conti delle {new Date(c.calcolatoAlle).toLocaleTimeString("it-IT", { timeZone: "Europe/Rome", hour: "2-digit", minute: "2-digit" })}. La “i” accanto a un numero dice da dove viene.</p>
       <NonLetti nomi={c.falliti} />
       {/* prima i numeri, poi gli avvisi (titolare 17/12/2026): quattro numeri che portano alla loro sezione qui sotto */}
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <NumeroGrande etichetta={c.meseCorr ? `Fatturato di ${nomeMese(c.meseCorr)}, finora` : "Fatturato del mese"} valore={t.fattCorr === null ? null : eur(t.fattCorr)}
+        <NumeroGrande etichetta={c.meseCorr ? `Fatturato di ${nomeMese(c.meseCorr)}, l'ultimo in fattura` : "Fatturato del mese"} valore={t.fattCorr === null ? null : eur(t.fattCorr)}
           info={t.fattCorr === null ? { stato: "mancante", nota: nonLetto(LETTURE.fatture) ? "Non riesco a leggere le fatture adesso." : "Nessuna fattura del mese in corso." } : { stato: "parziale", periodo: corrFino, fonte: "fatture Amazon" }}
           variazione={<Variazione pct={dCorr} rispetto={`su ${nomeMese(c.mesePrec)}, stessi giorni`} />} href="#fat" vai="Vedi fatturato e rotte"
           guida={<Guida cosa="L'imponibile delle fatture Amazon del mese in corso, fino all'ultimo giorno fatturato." da="Fatturato" come="Somma delle righe di fattura del mese; il confronto è con gli stessi giorni del mese prima." perche="Dice a che punto è il mese. Station per station è nella tabella più sotto." />} />
@@ -174,11 +174,11 @@ export default async function CruscottoPage() {
           info={rvfTot && rvfTot.tutte.forecast > 0 ? { stato: "parziale", periodo: `${ggmm(rvfTot.giorni[0])}–${ggmm(rvfTot.giorni.at(-1) ?? null)}`, fonte: "giro del portale, Harmony e rotte previste" } : { stato: "mancante", nota: "Nessun giorno chiuso con le rotte." }}
           sotto={rvfTot && rvfTot.tutte.forecast > 0 ? (rvfSenza.length ? <>Per ora {num(rvfTot.tutte.rotte)} su {num(rvfTot.tutte.forecast)} previste, in {DS_FATTURATO.length - rvfSenza.length} station su {DS_FATTURATO.length}</> : <span className={sottoForecast(rvfTot.tutte.differenzaPct) ? "font-semibold text-warn" : ""}>{num(rvfTot.tutte.rotte)} fatte, {num(rvfTot.tutte.forecast)} previste negli stessi giorni, tutti i tipi insieme</span>) : undefined} href={rvfTot && rvfTot.tutte.forecast > 0 ? "#rvf" : "/portale-amazon#forecast"} vai="Vedi le rotte della settimana"
           guida={<Guida cosa="Le rotte fatte nella settimana Amazon in corso contro quelle previste, negli stessi giorni. Finché manca una station la percentuale non si mostra." da="Rotte fatte" come="Solo i giorni chiusi con le rotte scaricate; dove c'è Harmony valgono le rotte pagate." perche="È il primo segnale di una settimana sopra o sotto il previsto." />} />
-        <NumeroGrande etichetta="Furgoni che avanzano nel giorno più pieno (rotta massima)" valore={t.furgoniLiberi === null ? null : num(t.furgoniLiberi)}
+        <NumeroGrande etichetta="Furgoni che avanzano nel giorno più pieno" valore={t.furgoniLiberi === null ? null : num(t.furgoniLiberi)}
           info={t.furgoniLiberi === null ? { stato: "mancante", nota: nonLetto(LETTURE.furgoni) ? "Non riesco a leggere l'elenco dei furgoni adesso." : nonLetto(LETTURE.forecast) ? "Non riesco a leggere le rotte previste adesso." : t.rottaMax?.parziale ? "Mancano le Next previste dei prossimi giorni." : "Mancano le rotte previste delle prossime settimane." } : { stato: "stima", periodo: "da oggi, prossime settimane", fonte: "rotte previste ed elenco dei furgoni" }}
           sotto={<>Oggi ne possono uscire {num(t.flotta.totale)}{t.rottaMax && !t.rottaMax.parziale ? <>, nel giorno più pieno ne servono {num(t.rottaMax.valore)}</> : null}</>} href="#cap" vai="Vedi furgoni e persone"
           guida={<Guida cosa="Quanti furgoni avanzano, sommando le station, nel giorno più pieno di ognuna, da oggi e per le prossime settimane." da="Forecast ed elenco dei furgoni" come={`Furgoni che possono uscire meno quelli che servono, station per station, poi sommati: ogni station deve avere i suoi furgoni nel suo giorno più pieno. I giorni già passati non contano. ${SPIEGA_DISPONIBILI}`} perche="Dice se servono altri furgoni, o se se ne possono restituire." />} />
-        <NumeroGrande etichetta="Personale per rotta" valore={t.persTotRotta === null ? null : eur(t.persTotRotta, 2)}
+        <NumeroGrande etichetta="Costo del personale per rotta" valore={t.persTotRotta === null ? null : eur(t.persTotRotta, 2)}
           info={t.persTotRotta === null ? { stato: "mancante", nota: nonLetto(LETTURE.conto) || nonLetto(LETTURE.fatture) ? "Non riesco a leggerlo adesso." : "Serve almeno un mese con tutte le fatture e tutte le voci di costo." } : { stato: statoFonti(c.fontiPersonale), periodo: mesiPers, fonte: c.fontiPersonale.join(", ") }}
           sotto={t.persTotRotta !== null && t.fattRottaPers ? <>{num((t.persTotRotta / t.fattRottaPers) * 100, 1)}% del fatturato per rotta degli stessi mesi</> : undefined} href="#cos" vai="Vedi i costi per rotta"
           guida={<Guida cosa="Quanto costa il personale (SIC e STD) per ogni rotta fatturata, nei mesi pieni dell'anno." da="Conto economico e fatture Amazon" come="Costo del personale dei mesi contati ÷ rotte fatturate degli stessi mesi. I mesi sono quelli di «Quanto costa una rotta»: fatture complete e nessuna voce di costo che manca; la percentuale è sul fatturato per rotta degli stessi mesi." perche="Il personale è la voce più grande: qui si vede quanto pesa." />} />

@@ -138,7 +138,7 @@ export function FineMeseClient({ mese: meseChiesto, referenti, runs, ore, invii,
   // cambiando mese il risultato di prima si toglie: altrimenti si leggerebbe, e si salverebbe, sotto il mese sbagliato
   const cambiaMese = (m: string) => { if (lavoro) return; setMese(m); setEsito(null); setStations([]); setErrori([]); setSalvata(null); setOreSalvate(null); setMogIn(null); };
   const salvato = runs ? ultimoSalvato(runs, mese) : undefined;
-  const prima = fraseStatoMese({ nomeMese: meseScritto(mese), ultimo: salvato ? giornoIt(salvato) : salvato, ore: ore && mese >= ore.da ? ore.perMese[mese] ?? statoOreSalvate([], STATIONS) : null });
+  const prima = fraseStatoMese({ nomeMese: meseScritto(mese), ultimo: salvato ? giornoIt(salvato) : salvato, trovate: runs?.find((r) => r.eseguitoIl === salvato), ore: ore && mese >= ore.da ? ore.perMese[mese] ?? statoOreSalvate([], STATIONS) : null });
   const tutte = esito ? fraseTutte(stations, nomeMese(esito.anno, esito.mese), "in tutte le station") : null;
   const tornano = stations.filter((x) => x.torna).map((x) => x.station), altre = stations.filter((x) => !x.torna);
   const personeDelta = esito ? new Set(esito.delta.map((d) => `${d.station}|${d.matricola}`)).size : 0;
@@ -150,7 +150,7 @@ export function FineMeseClient({ mese: meseChiesto, referenti, runs, ore, invii,
         {!esito && prima && <p className="text-[17px] font-semibold leading-snug">{prima}</p>}
         <div className="flex flex-wrap items-end gap-3">
           <SelettoreMese value={mese} onChange={cambiaMese} />
-          <div className="text-xs text-ink-muted">Servono, per ogni station, i due tracking e il file di Zucchetti del mese.</div>
+          <div className="text-xs text-ink-muted">Servono, per ogni station, i due tracking (dipendenti e somministrati) e il file di Zucchetti.</div>
           <button type="button" className="btn-primary ml-auto h-11" onClick={esegui} disabled={lavoro || !mese}>{lavoro ? "Controllo in corso…" : "Fai il controllo"}</button> <Aiuto k="presenze.finemese.esegui" />
         </div>
         {stato && <p className="text-sm text-ink-muted">{stato}</p>}

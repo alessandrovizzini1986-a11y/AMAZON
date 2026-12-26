@@ -27,7 +27,7 @@ export default async function TrainingAdmin({ searchParams }: { searchParams: Pr
 
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader pagina="/training/admin" title={`Percorso di ${sogg.nome}`} subtitle={sogg.seStesso ? "Non c'è ancora nessuno in formazione: questo è un percorso di esempio." : `${av.fatte} attività fatte su ${av.totali}, ${av.giorniCompleti} giorni finiti su ${av.nGiorni}`} />
+      <PageHeader pagina="/training/admin" title={sogg.seStesso ? "Percorso di esempio" : `Percorso di ${sogg.nome}`} subtitle={sogg.seStesso ? "Adesso nessuno è in formazione: qui vedi com'è fatto il percorso di una persona nuova." : `${av.fatte} attività fatte su ${av.totali}, ${av.giorniCompleti} giorni finiti su ${av.nGiorni}`} />
       <div className="flex flex-wrap items-center gap-2 text-sm">
         {stagiste.map((s) => <Link key={s.id} href={`/training/admin?u=${s.id}`} className={`rounded-control border px-3 py-2 ${s.id === sogg.id ? "border-info bg-info-soft font-semibold text-info" : "border-line bg-surface-raised"}`}>{s.nome}</Link>)}
         <Link href={`/training${q}`} className="btn-secondary">Vedi il percorso</Link>
@@ -35,9 +35,9 @@ export default async function TrainingAdmin({ searchParams }: { searchParams: Pr
       </div>
       <div className="max-w-xl"><Barra fatte={av.fatte} totali={av.totali} /></div>
 
-      <SchedePagina schede={[{ id: "validare", label: `Aspettano il tuo sì (${daValidare.length})` }, { id: "giorni", label: "Giorno per giorno" }]} />
+      <SchedePagina schede={[{ id: "validare", label: `Da approvare (${daValidare.length})` }, { id: "giorni", label: "Giorno per giorno" }]} />
       <section data-scheda="validare" className="card p-4 md:p-5">
-        <h2 className="font-semibold">Aspettano il tuo sì ({daValidare.length})</h2>
+        <h2 className="font-semibold">Quello che ha fatto e aspetta la tua approvazione</h2>
         {daValidare.length ? (
           <ul className="mt-2 flex flex-col divide-y divide-line">
             {daValidare.map(({ g, a }) => (
@@ -47,7 +47,7 @@ export default async function TrainingAdmin({ searchParams }: { searchParams: Pr
               </li>
             ))}
           </ul>
-        ) : <p className="mt-1 text-sm text-ink-muted">✓ Niente aspetta il tuo sì.</p>}
+        ) : <p className="mt-1 text-sm text-ink-muted">✓ Niente da approvare.</p>}
       </section>
 
       <section data-scheda="validare" className="card p-4 md:p-5">
@@ -69,7 +69,7 @@ export default async function TrainingAdmin({ searchParams }: { searchParams: Pr
             </div>
             <div className="overflow-x-auto">
               <table className="table-base">
-                <thead><tr><th>Attività</th><th>Tipo</th><th>Fatto</th><th>Il tuo sì</th></tr></thead>
+                <thead><tr><th>Attività</th><th>Tipo</th><th>Fatto</th><th>Approvata</th></tr></thead>
                 <tbody>
                   {att.map((x) => {
                     const s = stato.get(x.id);

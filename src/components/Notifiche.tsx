@@ -17,7 +17,7 @@ const lungo = (testo: string) => testo.includes("\n") || testo.length > 60;
  * 20/12/2026 anche sul computer (titolare: «troppa roba tutta insieme… ordine ed essenzialità»: tre avvisi in fila
  * spingevano la pagina fuori dallo schermo): titolo, l'inizio del testo, quanti altri ce ne sono e «Ho letto»;
  * toccando il titolo si aprono tutti per intero. Dal 26/12/2026 sul telefono il titolo sta su due righe e accanto c'è cosa fare
- * («Riaprilo e salvalo»): «Ho letto» sta nell'avviso aperto, o nella riga se non c'è altro da fare.
+ * («Apri il file»): «Ho letto» sta nell'avviso aperto, o nella riga se non c'è altro da fare.
  * Arrivano dal più recente, pochi alla volta: `totale` è quanti sono davvero i non letti, compresi i più vecchi che qui non
  * ci sono ancora (compaiono man mano che si chiudono gli altri).
  */

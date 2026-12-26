@@ -243,14 +243,14 @@ describe("la frase in testa", () => {
   });
   it("di ieri non si sa: si dice perché, e si risponde per l'ultimo giorno buono", () => {
     const x = { ...base, oggi: "2031-03-06" };
-    expect(fraseSoste(x)).toBe("Martedì 04/03 nessuno si è fermato vicino a casa, nelle 12 uscite di cui so chi guidava e dove abita. Di ieri non so dirlo: manca il log di GLS di ieri, e senza non so chi guidava.");
+    expect(fraseSoste(x)).toBe("Martedì 04/03 nessuno si è fermato vicino a casa, nelle 12 uscite di cui so chi guidava e dove abita. Di ieri non so dirlo: manca il log dei giri di GLS di ieri, e senza non so chi guidava.");
     expect(fraseSoste({ ...x, giorni: [giorno({}), giorno({ giorno: "2031-03-05", viste: 0, daGuardare: 0, conCasa: 0 })] })).toContain("Di ieri non so dirlo: manca la telematica di ieri.");
     expect(fraseSoste({ ...x, scaricati: ["2031-03-05"], giorni: [giorno({}), giorno({ giorno: "2031-03-05", conCasa: 0 })] })).toContain("Di ieri non so dirlo: il log di ieri è arrivato, ma le soste non le ho ancora cercate.");
     // domenica o festa: niente da spiegare
     expect(fraseSoste({ ...x, ieriLavorativo: false })).not.toContain("Di ieri");
   });
   it("niente da guardare in tutto il mese: «Non so dirlo» con il motivo, mai zero", () => {
-    expect(fraseSoste({ ...base, giorni: [] })).toBe("Non so dirlo: manca il log di GLS di marzo 2031, e senza non so chi guidava.");
+    expect(fraseSoste({ ...base, giorni: [] })).toBe("Non so dirlo: manca il log dei giri di GLS di marzo 2031, e senza non so chi guidava.");
     expect(fraseSoste({ ...base, giorni: [giorno({ viste: 0, daGuardare: 0, conCasa: 0 })] })).toContain("il GPS non ne ha vista nessuna");
     expect(fraseSoste({ ...base, giorni: [giorno({ note: 0, ignoti: 0, daGuardare: 0, conCasa: 0 })] })).toContain("ma non so ancora chi guidava");
     expect(fraseSoste({ ...base, giorni: [giorno({ daGuardare: 0, conCasa: 0 })] })).toContain("non so chi guidava, o non so dove abita");

@@ -23,7 +23,7 @@ export function AvevamoDeciso({ xs, oggi }: { xs: Decisione[] | null; oggi: stri
   const { segna, aspetta, errore } = useSegna();
   if (xs === null) return null; // la lettura non è riuscita: lo dice già l'avviso in testa
   const vecchie = daRileggere(xs, oggi), nuove = diQuestaSettimana(xs, oggi).length;
-  if (!vecchie.length) return <p className="mt-2.5 text-[13.5px] text-ink-muted"><b className="font-semibold text-ink">Avevamo deciso:</b> niente di scritto{nuove ? " le altre volte" : ""}. <a href="#decidiamo" className="font-semibold text-brand underline">{nuove ? `${nuove === 1 ? "Una decisione" : `${nuove} decisioni`} di questa settimana` : "Si comincia oggi"}</a></p>;
+  if (!vecchie.length) return <p className="mt-2.5 text-[13.5px] text-ink-muted">{nuove ? "Questa settimana avete già deciso qualcosa: " : "Nessuna decisione da rileggere. "}<a href="#decidiamo" className="font-semibold text-brand underline">{nuove ? (nuove === 1 ? "rileggi la decisione" : `rileggi le ${nuove} decisioni`) : "Scrivi cosa decidete oggi"}</a></p>;
   return (
     <div className="mt-2.5 rounded-r-card border-l-[3px] border-warn bg-warn-soft px-3 py-2">
       <p className="text-[14px] font-semibold">Avevamo deciso: è stato fatto?</p>
