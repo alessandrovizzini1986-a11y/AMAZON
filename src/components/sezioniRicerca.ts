@@ -1,0 +1,62 @@
+/**
+ * I punti dentro le pagine che la gente cerca per nome («tredicesima», «sigle», «bollo»): la ricerca li propone come le pagine e
+ * apre proprio lì (`TabelleMobile` apre anche la sezione chiusa). Si vedono solo a chi apre la pagina che li contiene.
+ * Un test controlla che ogni indirizzo e ogni ancora esistano. Le sezioni riservate al titolare in pagine aperte ad altri non vanno qui.
+ * `dentro` = la pagina che li contiene, quando non è quella dell'indirizzo (i capitoli delle istruzioni).
+ */
+export type SezioneRicerca = { href: string; label: string; parole: string; dentro?: string };
+
+export const SEZIONI_RICERCA: SezioneRicerca[] = [
+  { href: "/inizio#andamento", label: "Come stanno andando le rotte, settimana per settimana", parole: "andamento grafico rotte anno fa anno scorso confronto settimane" },
+  { href: "/riunione#furgoni", label: "Furgoni che servono e furgoni che ho", parole: "quanti furgoni servono bastano mancano avanzano prossima settimana" },
+  { href: "/riunione#persone", label: "Persone che servono e persone che ho", parole: "teste autisti quante persone servono mancano avanzano prossima settimana" },
+  { href: "/riunione#gls", label: "GLS per la riunione", parole: "gls riunione stop ritiri spedizioni medie per rotta" },
+  { href: "/riunione#decidiamo", label: "Decisioni della riunione", parole: "decisioni prese deciso riunione cosa avevamo deciso" },
+  { href: "/account#notifiche", label: "Ricevere gli avvisi su questo telefono", parole: "notifiche push telefono cellulare avvisi attivare ricevere campanella suoneria" },
+  { href: "/fatture-amazon/forecast/storico#furgoni", label: "Furgoni necessari nelle prossime settimane", parole: "rotta massima furgoni necessari servono" },
+  { href: "/portale-amazon#giro", label: "Fare il giro del portale", parole: "giro delle 14 scaricare dati amazon preferito logistics aggiornare rotte pacchi" },
+  { href: "/portale-amazon#harmony", label: "Rotte e km pagati (Harmony)", parole: "harmony zip esportazione settimanale worksheet km pagati" },
+  { href: "/incentivi-peak#per-ds", label: "Premi di Natale, station per station", parole: "incentivo per station pagato ancora da incassare" },
+  { href: "/fatture-amazon/fatturato#fatture", label: "Le fatture di un importo", parole: "elenco fatture mese importo" },
+  { href: "/gls/file#manca", label: "File GLS che mancano", parole: "gls quali file mancano giorni consegne ritiri pannello" },
+  { href: "/costi/gls/mandati#furgoni", label: "Log giornaliero GLS e rotte elettriche", parole: "log furgoni elettrici elettriche palmare" },
+  { href: "/conto-economico#perche", label: "Perché il guadagno sale o scende", parole: "perche margine sceso salito guadagno calato" },
+  { href: "/conto-economico/rotta#voci", label: "Di cosa è fatto il costo di una rotta", parole: "composizione costo rotta voci personale furgoni gasolio" },
+  { href: "/costi/consuntivo#fornitori", label: "Quanto spendiamo con ogni fornitore", parole: "fornitore fornitori spesa bagni chimici azienda ditta quanto paghiamo speso" },
+  { href: "/costi/consuntivo#mog", label: "Ore garantite non lavorate (MOG)", parole: "mog monte ore garantito integrazione adecco addebito" },
+  { href: "/costi/parametri#tariffe", label: "Tariffe orarie dei somministrati", parole: "tariffa oraria costo ora somministrati agenzia" },
+  { href: "/costi/parametri#festivi", label: "Festivi e patroni", parole: "festivo festivi festa patrono calendario" },
+  { href: "/carburante-telepass/area-c#mesi", label: "Accessi Area C, mese per mese", parole: "ingressi milano area c quanti accessi" },
+  { href: "/personale-assenze/certificati#oggi", label: "Chi è in malattia oggi", parole: "malato malati assente assenti mutua chi manca oggi casa" },
+  { href: "/personale-buste#rol-exf", label: "ROL ed ex festività da far fare entro marzo", parole: "rol ex festivita scadono marzo smaltire" },
+  { href: "/personale-buste#std", label: "Somministrati: contratti e scadenze", parole: "somministrati interinali adecco contratto scadenza rinnovo agenzia query std" },
+  { href: "/personale-buste#adecco", label: "Ore pagate da Adecco contro il tracking", parole: "adecco ore pagate differenza report ore lavorate" },
+  { href: "/presenze/archivio#csv-amazon", label: "Scarica i pacchi per driver (CSV Amazon)", parole: "csv addetti alla consegna scaricare pacchi autista" },
+  { href: "/presenze/fine-mese#invio", label: "Segna i tracking come mandati", parole: "mandare tracking inviare adecco payroll" },
+  { href: "/presenze/configurazione#giustificativi", label: "Sigle delle assenze nel tracking", parole: "sigla sigle giustificativo ferie malattia riposo codice tracking" },
+  { href: "/presenze/configurazione#referenti", label: "Referenti Ops per station", parole: "referente operation supervisor responsabile station" },
+  { href: "/presenze/gls#badgebox", label: "Chi timbra e chi no (GLS)", parole: "badge badgebox timbratura timbrature timbra cartellino" },
+  { href: "/divise-dpi#ordini", label: "Ordini di divise e DPI", parole: "ordine divise scarpe giacche arrivati" },
+  { href: "/divise-dpi#giacenze", label: "Cosa c'è in magazzino, station per station", parole: "giacenza magazzino divise scarpe quante restano" },
+  { href: "/vehicles#scadenze", label: "Bollo, revisione e assicurazione in scadenza", parole: "bollo revisione assicurazione tagliando scadenza scaduto" },
+  { href: "/vehicles/aggiorna#fattura-mese", label: "Carica la fattura Europcar del mese", parole: "europcar fattura noleggio caricare file" },
+  { href: "/telematica/mese#scarico", label: "Scarica i dati GPS dei giorni che mancano", parole: "scaricare gps telematica giorni mancanti portale targa flottaweb" },
+  { href: "/caricamenti#punti-ciechi", label: "Quali dati mancano", parole: "dati mancanti cosa manca buco file in ritardo registro completezza" },
+  { href: "/caricamenti#qualsiasi", label: "Non so dove va un file: trascinalo qui", parole: "non so dove metto caricare allegato mail file excel" },
+  { href: "/users#crea", label: "Crea un utente", parole: "nuovo collega dare accesso utente creare account password" },
+  // i capitoli delle istruzioni
+  { href: "/vademecum/16-come-funziona-il-sito", label: "Come funziona il sito", parole: "come si usa il sito cellulare telefono computer istruzioni manuale uso primo giorno", dentro: "/vademecum" },
+  { href: "/vademecum/03-multe-flusso", label: "Multe: cosa fare quando ne arriva una", parole: "multa verbale autovelox chi paga a chi scrivere furgone gestione multe", dentro: "/vademecum" },
+  { href: "/vademecum/04-multe-albero-template", label: "Multe: le mail già pronte", parole: "multa mail modello testo scrivere noleggiatore ricorso", dentro: "/vademecum" },
+  { href: "/vademecum/05-multe-foglio-2026", label: "Multe: come si compila il foglio", parole: "multa foglio excel compilare", dentro: "/vademecum" },
+  { href: "/vademecum/01-accessi-contatti", label: "Accessi e contatti", parole: "contatti rubrica a chi scrivere chi chiamare referente numero email", dentro: "/vademecum" },
+  { href: "/vademecum/02-acquisti-dpi", label: "Come si ordinano divise e DPI", parole: "acquisto ordine scarpe divise come si ordina", dentro: "/vademecum" },
+  { href: "/vademecum/09-errori-tipici", label: "Errori tipici da non fare", parole: "errori comuni sbagli attenzione", dentro: "/vademecum" },
+  { href: "/vademecum/11-lista-attivita", label: "Tutte le attività, mese per mese", parole: "attività lavori scadenze cosa si fa ogni mese calendario", dentro: "/vademecum" },
+  { href: "/vademecum/12-regole-contrattuali", label: "Regole del contratto per i controlli", parole: "contratto ccnl regole riposo ore massime straordinario", dentro: "/vademecum" },
+  { href: "/vademecum/13-presenze", label: "Come si controllano le presenze Amazon", parole: "presenze tracking come si fa", dentro: "/vademecum" },
+  { href: "/vademecum/14-telepass-carburante", label: "Come si lavorano Telepass e gasolio", parole: "telepass gasolio come si fa tessera persa", dentro: "/vademecum" },
+  { href: "/vademecum/17-gestione-mezzi", label: "Come si gestiscono i furgoni e i noleggiatori", parole: "furgone noleggio guasto incidente sinistro sostitutivo come si fa", dentro: "/vademecum" },
+  { href: "/vademecum/19-verifica-gls", label: "Come si controllano le presenze GLS", parole: "gls presenze come si fa", dentro: "/vademecum" },
+  { href: "/vademecum/21-penali-gls", label: "Tutte le penali di GLS", parole: "penale penali sanzione codici gls quanto costa", dentro: "/vademecum" },
+];
