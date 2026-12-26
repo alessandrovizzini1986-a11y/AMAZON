@@ -1,11 +1,15 @@
 import Link from "next/link";
+import { requireUser } from "@/lib/auth";
+import { assertCan } from "@/lib/rbac";
 import { PageHeader } from "@/components/ui";
 import { CATEGORIES, getDoc, getPages, renderMarkdown } from "@/lib/vademecum";
 import { VademecumContent } from "./VademecumContent";
 
 export const metadata = { title: "Istruzioni — FleetDSP" };
 
-export default function VademecumIndexPage() {
+export default async function VademecumIndexPage() {
+  // il layout non basta: passando da una pagina all'altra della cartella Next non lo riesegue
+  assertCan(await requireUser(), "vademecum.view");
   const intro = getDoc("index");
   const pages = getPages();
 

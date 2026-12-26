@@ -1,6 +1,6 @@
 import fs from "node:fs/promises";
 import { NextResponse } from "next/server";
-import { getSession } from "@/lib/auth";
+import { getSession, sessioneTolta } from "@/lib/auth";
 import { can } from "@/lib/rbac";
 import { imagePath } from "@/lib/vademecum";
 
@@ -12,7 +12,7 @@ const TYPES: Record<string, string> = { png: "image/png", jpg: "image/jpeg", jpe
  */
 export async function GET(_req: Request, { params }: { params: Promise<{ name: string }> }) {
   const user = await getSession();
-  if (!user || !can(user, "vademecum.view")) return new NextResponse("Non autorizzato", { status: 403 });
+  if (!user || !can(user, "vademecum.view") || (await sessioneTolta(user))) return new NextResponse("Non autorizzato", { status: 403 });
   const { name } = await params;
   const file = imagePath(name);
   if (!file) return new NextResponse("Non trovata", { status: 404 });

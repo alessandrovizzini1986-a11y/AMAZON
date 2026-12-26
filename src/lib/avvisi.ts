@@ -14,6 +14,15 @@ export type Avviso = { id: number; testo: string; tipo: TipoAvviso; durata: numb
 export const EV_AVVISO = "fleet:avviso";
 export const EV_PRONTO = "fleet:pronto";
 export const EV_NON_LETTI = "fleet:non-letti";
+/** la campanella in alto chiede alla fascia degli avvisi di aprirsi (o richiudersi) */
+export const EV_APRI_AVVISI = "fleet:apri-avvisi";
+/** la fascia dice alla campanella se è aperta */
+export const EV_AVVISI_APERTI = "fleet:avvisi-aperti";
+
+/** Quanti avvisi personali non letti: lo dice la fascia, lo leggono la campanella e il titolo della scheda. Resta scritto per chi si accende dopo. */
+let nonLettiOra = 0;
+export const nonLettiAdesso = () => nonLettiOra;
+export function diNonLetti(n: number) { nonLettiOra = n; if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent<number>(EV_NON_LETTI, { detail: n })); }
 
 let prossimo = 1;
 const manda = (a: Avviso) => { if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent<Avviso>(EV_AVVISO, { detail: a })); };

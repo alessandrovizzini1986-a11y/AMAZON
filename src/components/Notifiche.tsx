@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
-import { EV_NON_LETTI } from "@/lib/avvisi";
-import { contoAvvisi } from "@/domain/notifiche";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { usePathname } from "next/navigation";
+import { EV_APRI_AVVISI, EV_AVVISI_APERTI, diNonLetti } from "@/lib/avvisi";
+import { contoAvvisi, staInCima } from "@/domain/notifiche";
 import Link from "next/link";
 import { segnaLetta } from "@/app/(app)/notifiche/actions";
 
@@ -20,6 +21,7 @@ const lungo = (testo: string) => testo.includes("\n") || testo.length > 60;
  * («Apri il file»): «Ho letto» sta nell'avviso aperto, o nella riga se non c'è altro da fare.
  * Arrivano dal più recente, pochi alla volta: `totale` è quanti sono davvero i non letti, compresi i più vecchi che qui non
  * ci sono ancora (compaiono man mano che si chiudono gli altri).
+ * Un avviso che non sta in cima a questa pagina (`staInCima`) si conta lo stesso e si legge aprendo la campanella in alto.
  */
 export function Notifiche({ notifiche, totale }: { notifiche: Notifica[]; totale: number }) {
   const [chiuse, setChiuse] = useState<string[]>([]);
@@ -28,14 +30,24 @@ export function Notifiche({ notifiche, totale }: { notifiche: Notifica[]; totale
   const [, avvia] = useTransition();
   const aperte = notifiche.filter((n) => !chiuse.includes(n.id));
   const { nonLetti, piuVecchi } = contoAvvisi(notifiche, chiuse, totale);
-  useEffect(() => { window.dispatchEvent(new CustomEvent(EV_NON_LETTI, { detail: nonLetti })); }, [nonLetti]);
-  if (!aperte.length) return null;
+  const percorso = usePathname();
+  const riquadro = useRef<HTMLDivElement>(null);
+  const inCima = aperte.filter((n) => staInCima(n, percorso));
+  useEffect(() => { diNonLetti(nonLetti); }, [nonLetti]);
+  useEffect(() => { window.dispatchEvent(new CustomEvent(EV_AVVISI_APERTI, { detail: aperto })); }, [aperto]);
+  useEffect(() => { setAperto(false); }, [percorso]);
+  useEffect(() => {
+    const apri = () => { const giu = window.scrollY > 80; setAperto((x) => !x || giu); window.scrollTo({ top: 0 }); requestAnimationFrame(() => riquadro.current?.focus({ preventScroll: true })); };
+    window.addEventListener(EV_APRI_AVVISI, apri);
+    return () => window.removeEventListener(EV_APRI_AVVISI, apri);
+  }, []);
+  if (!aperte.length || (!aperto && !inCima.length)) return null;
   const chiudi = (id: string) => { setChiuse((x) => [...x, id]); avvia(() => { void segnaLetta(id); }); };
-  const prima = aperte[0], altri = nonLetti - 1;
+  const prima = inCima[0], altri = nonLetti - 1;
   return (
-    <div className="mb-4 print:hidden sm:mb-6" role="region" aria-label="Avvisi per te">
+    <div ref={riquadro} tabIndex={-1} className="mb-4 outline-none print:hidden sm:mb-6" role="region" aria-label="Avvisi per te">
       {/* una riga */}
-      {!aperto && (
+      {!aperto && prima && (
         <div className="flex items-center gap-2 rounded-control border border-brand bg-brand-light pl-3 pr-1">
           <button type="button" aria-expanded={false} onClick={() => setAperto(true)} className="flex min-h-[44px] min-w-0 flex-1 items-center gap-1.5 text-left">
             <span className="text-sm font-semibold text-brand max-sm:line-clamp-2 sm:shrink-0 sm:truncate">{prima.titolo}</span>

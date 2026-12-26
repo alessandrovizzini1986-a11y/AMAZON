@@ -1,5 +1,7 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
+import { requireUser } from "@/lib/auth";
+import { assertCan } from "@/lib/rbac";
 import { PageHeader } from "@/components/ui";
 import { getDoc, getPages, renderMarkdown } from "@/lib/vademecum";
 import { VademecumContent } from "../VademecumContent";
@@ -19,6 +21,7 @@ function fmtUpdated(iso: string): string {
 }
 
 export default async function VademecumPage({ params }: { params: Promise<{ slug: string }> }) {
+  assertCan(await requireUser(), "vademecum.view"); // il layout non basta, vedi ../page.tsx
   const { slug } = await params;
   const doc = slug === "index" ? null : getDoc(slug);
   if (!doc) notFound();

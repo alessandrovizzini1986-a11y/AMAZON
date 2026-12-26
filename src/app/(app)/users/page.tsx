@@ -97,7 +97,7 @@ export default async function UsersPage({
                   <div className="flex flex-wrap gap-2">
                     <form action={toggleUserActiveAction.bind(null, u.id)}>
                       {u.active
-                        ? <BottoneConferma className="btn-secondary py-1 px-2 text-xs" domanda={`${u.firstName} ${u.lastName} non potrà più entrare nel sito, finché non gli ridai l'accesso. Lo faccio?`}>Togli l&apos;accesso</BottoneConferma>
+                        ? <BottoneConferma className="btn-secondary py-1 px-2 text-xs" domanda={`${u.firstName} ${u.lastName} non potrà più entrare nel sito, finché non gli ridai l'accesso. Se è dentro adesso, esce subito. Lo faccio?`}>Togli l&apos;accesso</BottoneConferma>
                         : <button className="btn-secondary py-1 px-2 text-xs">Ridai l&apos;accesso</button>}
                     </form>
                     <form action={resetUserPasswordAction.bind(null, u.id)}>

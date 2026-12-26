@@ -110,7 +110,7 @@ export function GruppoMenu({ gruppi, etichetta, tutti, allineaDestra = false }: 
   // acceso è il gruppo che contiene la voce accesa: aprendolo la si trova
   const attivo = tutti.find((g) => g.items.some((v) => v.href === corrente?.href)) ?? gruppoAttivo(pathname, tutti);
   const on = !!attivo && gruppi.some((g) => g.id === attivo.id);
-  const stile = `whitespace-nowrap rounded-control px-2.5 py-2.5 text-[15px] transition-colors ${on ? "bg-brand-light font-semibold text-brand" : "font-medium text-[#3c4a5c] hover:bg-surface hover:text-ink"}`;
+  const stile = `whitespace-nowrap rounded-control px-2 py-2.5 text-[15px] transition-colors ${on ? "bg-brand-light font-semibold text-brand" : "font-medium text-[#3c4a5c] hover:bg-surface hover:text-ink"}`;
   if (gruppi.length === 1 && gruppi[0].items.length === 1) {
     const v = gruppi[0].items[0];
     return <Link href={v.href} aria-current={on ? "page" : undefined} className={stile}>{v.label}</Link>;

@@ -6,6 +6,7 @@ import bcrypt from "bcryptjs";
 import { redirect } from "next/navigation";
 import { db } from "./db";
 import type { Role } from "@prisma/client";
+import { accessoTolto, COOKIE_TOLTO, PAGINA_USCITA } from "@/domain/accesso";
 import { bloccato, FUORI_MENU_SUPER, SOLO_SUPER } from "@/components/navModel";
 import { soloCompliance } from "@/domain/compliance/stato";
 import { CASA_OPERATIONS, soloOperations } from "@/domain/presenze/operations";
@@ -42,6 +43,7 @@ export type SessionUser = {
 const PAGINA_ACCOUNT = "/account";
 
 export async function createSession(user: SessionUser) {
+  (await cookies()).delete(COOKIE_TOLTO);
   const token = await new SignJWT(user)
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
@@ -58,6 +60,12 @@ export async function createSession(user: SessionUser) {
 
 export async function destroySession() {
   (await cookies()).delete(COOKIE);
+}
+
+/** Fuori chi non ha più l'accesso: via il cookie, e un segno perché la pagina di accesso dica il motivo. */
+export async function togliSessione() {
+  await destroySession();
+  (await cookies()).set(COOKIE_TOLTO, "1", { sameSite: "lax", secure: process.env.NODE_ENV === "production", maxAge: 3600, path: "/" });
 }
 
 /**
@@ -93,10 +101,20 @@ export async function getSession(): Promise<SessionUser | null> {
   }
 }
 
-/** Da usare nelle pagine/azioni protette: redirect a /login se non autenticato. */
+/** Quello che di un utente può cambiare mentre è dentro. `null` = l'utenza non c'è più; `undefined` = non si è riusciti a leggere. */
 const permessiFreschi = cache(async (id: string) => {
-  try { return await db.user.findUnique({ where: { id }, select: { superAdmin: true, menuNascosti: true, stazioni: true, deveCambiarePassword: true } }); } catch { return null; }
+  try { return await db.user.findUnique({ where: { id }, select: { active: true, superAdmin: true, menuNascosti: true, stazioni: true, deveCambiarePassword: true } }); } catch { return undefined; }
 });
+
+/** Un modulo o una chiamata possono cancellare il cookie qui; una pagina no, e passa da PAGINA_USCITA. */
+async function mandaFuori(): Promise<never> {
+  let uscito = false;
+  try { await togliSessione(); uscito = true; } catch { /* siamo dentro una pagina */ }
+  redirect(uscito ? "/login" : PAGINA_USCITA);
+}
+
+/** L'accesso di questa sessione è stato tolto dopo che era entrata? */
+export const sessioneTolta = async (session: SessionUser): Promise<boolean> => accessoTolto(await permessiFreschi(session.id));
 
 /**
  * «Carica i file GLS» la apre il titolare e chi è in AppConfig `gls.file.utenti` (la pagina si protegge da sola: `requireFileGls`).
@@ -113,10 +131,12 @@ const fuoriFileGls = cache(async (id: string): Promise<boolean> => { try { retur
 const PAGINE_GIRO = ["/portale-amazon", "/incentivi-peak", "/qualita-amazon", "/caricamenti"];
 const fuoriGiro = cache(async (id: string): Promise<boolean> => { try { return !(await getConfigStringArray("portale.utenti")).includes(id); } catch { return false; } });
 
+/** Da usare nelle pagine/azioni protette: redirect a /login se non autenticato, e fuori subito chi non ha più l'accesso. */
 export async function requireUser(): Promise<SessionUser> {
   const session = await getSession();
   if (!session) redirect("/login");
   const f = await permessiFreschi(session.id);
+  if (accessoTolto(f)) await mandaFuori();
   const vedeForecast = !f?.superAdmin && session.role !== "OPERATIONS" && can({ role: session.role }, "forecast.view");
   const fuori = [...(vedeForecast && (await fuoriFileGls(session.id)) ? ["/gls/file"] : []), ...(vedeForecast && (await fuoriGiro(session.id)) ? PAGINE_GIRO : [])];
   // il super admin non ha voci nascoste (apre tutto); alcune però non gli si mostrano nel menu: FUORI_MENU_SUPER.
