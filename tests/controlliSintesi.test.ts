@@ -44,7 +44,7 @@ describe("Totali a confronto: i totali tornano?", () => {
 
 describe("Anomalie per rotta: la risposta in testa", () => {
   it("sì, no, e «non so dirlo» senza un mese completo (mai zero)", () => {
-    expect(fraseAnomalie({ mese: "ottobre 2026", quante: 2, giudicate: 7, nonGiudicate: 0 })).toBe("Sì: a ottobre 2026 ci sono 2 numeri fuori dal solito.");
+    expect(fraseAnomalie({ mese: "ottobre 2026", quante: 2, giudicate: 7, nonGiudicate: 0 })).toBe("A ottobre 2026 ci sono 2 numeri fuori dal solito.");
     expect(fraseAnomalie({ mese: "agosto 2026", quante: 0, giudicate: 7, nonGiudicate: 0 })).toBe("No: ad agosto 2026 non c'è niente fuori dal solito.");
     expect(fraseAnomalie({ mese: "agosto 2026", quante: 0, giudicate: 6, nonGiudicate: 1 })).toBe("No: tra le 6 station con i dati completi, ad agosto 2026 non c'è niente fuori dal solito. Di una station non lo so: i dati non sono completi.");
     expect(fraseAnomalie(null)).toMatch(/^Non so dirlo/);

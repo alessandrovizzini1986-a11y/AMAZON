@@ -57,16 +57,16 @@ describe("Telepass e carburante: lo stato del mese", () => {
   const il = (g: string) => ({ il: `${g}T09:00:00.000Z` });
   const base = { anno: 2026, mese: 11, telepass: il("2026-12-05"), q8: il("2026-12-07"), anomalie: 0 };
   it("sì, no e anomalie", () => {
-    expect(fraseMese({ ...base, q8: "DA_FARE" })).toBe("No, novembre 2026 non è ancora completo: Telepass fatto il 05/12/2026, Q8 da fare.");
-    expect(fraseMese(base)).toBe("Sì, novembre 2026 è fatto: Telepass fatto il 05/12/2026, Q8 fatto il 07/12/2026.");
+    expect(fraseMese({ ...base, q8: "DA_FARE" })).toBe("No, novembre 2026 non è ancora completo: Telepass fatto il 05/12/2026, gasolio da fare.");
+    expect(fraseMese(base)).toBe("Sì, novembre 2026 è fatto: Telepass fatto il 05/12/2026, gasolio fatto il 07/12/2026.");
     expect(fraseMese({ ...base, anomalie: 4 })).toContain("ma restano 4 cose da sistemare");
   });
   it("se la lettura non riesce non risponde «no»", () => {
-    expect(fraseMese({ ...base, telepass: "NON_LETTA", q8: "NON_LETTA" })).toBe("Non te lo so dire: non riesco a leggere Telepass e Q8. Riprova tra poco.");
-    expect(fraseMese({ ...base, q8: "NON_LETTA" })).toContain("non riesco a leggere Q8.");
+    expect(fraseMese({ ...base, telepass: "NON_LETTA", q8: "NON_LETTA" })).toBe("Non te lo so dire: non riesco a leggere Telepass e gasolio. Riprova tra poco.");
+    expect(fraseMese({ ...base, q8: "NON_LETTA" })).toContain("non riesco a leggere gasolio.");
   });
   it("un'elaborazione fatta prima della fine del mese non è un «sì»", () => {
-    expect(fraseMese({ ...base, telepass: il("2026-11-20") })).toBe("No, novembre 2026 non è ancora completo: Telepass fatto il 20/11/2026, prima della fine del mese (va rifatto con il file intero), Q8 fatto il 07/12/2026.");
+    expect(fraseMese({ ...base, telepass: il("2026-11-20") })).toBe("No, novembre 2026 non è ancora completo: Telepass fatto il 20/11/2026, prima della fine del mese (va rifatto con il file intero), gasolio fatto il 07/12/2026.");
     // le 23:30 UTC del 30 novembre a Roma sono già il 1° dicembre
     expect(statoElaborazione({ il: "2026-11-30T23:30:00.000Z" }, 2026, 11)).toEqual({ stato: "FATTO", il: "01/12/2026" });
     expect(statoElaborazione(il("2027-01-04"), 2026, 12)).toMatchObject({ stato: "FATTO" });
