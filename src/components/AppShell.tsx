@@ -41,8 +41,7 @@ export function AppShell({ user, fileGls, children }: { user: SessionUser; /** a
   const operativi = gruppi.filter((g) => !GRUPPI_DESTRA.includes(g.id)), destra = gruppi.filter((g) => GRUPPI_DESTRA.includes(g.id));
   const pagine = pagineCercabili(user.role, nascostiElenchi(user));
   // le persone si cercano solo per il super admin (scelta del titolare): il testo della casella lo dice
-  const sim = can(user, "telefoni.view") && !bloccato("/telefoni", user.nascosti ?? []);
-  const segnaposto = `Cerca pagine, station, targhe${sim ? ", numeri SIM" : ""}${user.superAdmin ? ", persone" : ""}…`;
+  const segnaposto = `Cosa cerchi? Una pagina, una targa${user.superAdmin ? ", una persona" : ""}…`;
   const { barra } = vociBarra(user.role, 4, nelMenu);
   const gruppiBarra = gruppi.filter((g) => barra.some((b) => b.gruppo === g.id));
   // tablet: i primi 4 gruppi in vista, gli altri (e la gestione) in "Altro"

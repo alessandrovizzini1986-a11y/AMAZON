@@ -6,7 +6,7 @@
 import type { Role } from "@prisma/client";
 import { can, type Action } from "@/lib/rbac";
 import type { IconName } from "./icons";
-import { PAROLE_RICERCA } from "./paroleRicerca";
+import { PAROLE_RICERCA, SINONIMI } from "./paroleRicerca";
 
 export type NavItem = { href: string; label: string; short?: string; icon: IconName; descr?: string; /** sezione: vedi SEZIONI */ sez?: string; /** una sezione disegnata come voce sola: gli indirizzi delle sue schede in quel gruppo */ contiene?: string[]; /** altre parole con cui si cerca la pagina (nomi dei file, modi di dire): non si vedono */ parole?: string; /** il nome che la voce aveva prima: nella ricerca vale come il titolo, non si vede */ prima?: string };
 export type NavGroup = { id: string; label: string; icon: IconName; descr?: string; items: NavItem[] };
@@ -481,7 +481,7 @@ export function pagineCercabili(role: Role, nascosti: string[] = []): Pagina[] {
   const interne = PAGINE_INTERNE.filter((p) => viste.has(p.voce) && !nascosti.includes(p.href) && !bloccato(p.href, nascosti) && can({ role }, p.perm) && !(p.href === "/training" && tutor)).map(({ perm: _p, voce, ...p }) => ({
     ...p, icon: voci.find((v) => v.href === voce)!.icon, gruppo: voci.find((v) => v.href === voce)!.gruppo,
   }));
-  return [...voci, ...interne, { href: "/account", label: "Il mio account", icon: "user", descr: "nome, password e dati di accesso", gruppo: "Account" }];
+  return [...voci, ...interne, { href: "/account", label: "Il mio account e la password", prima: "Il mio account", icon: "user", descr: "cambia la password, ricevi gli avvisi sul telefono", gruppo: "Account" }];
 }
 
 /**
@@ -494,7 +494,9 @@ export const pagineApribili = (user: { role: Role; nascosti?: string[]; fuoriMen
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 /** Parole che non dicono cosa si cerca («dov'è la busta di ottobre»): si tolgono, se resta qualcosa. */
-const VUOTE = new Set("a ad al alla alle ai agli allo che chi ci con come cosa da dal dalla dei del della delle dello degli di dove dov e ed ho il in io la le lo gli i l un una uno mi mio mia nel nella per piu quale quali quanto quanti quante quanta questo questa se si sono su sul sulla sta stanno vedo vedere trovo trovare voglio devo dobbiamo abbiamo ho hai serve metto mettere gennaio febbraio marzo aprile maggio giugno luglio agosto settembre ottobre novembre dicembre".split(" "));
+const VUOTE = new Set("a ad al alla alle ai agli allo che chi ci con come cosa da dal dalla dei del della delle dello degli di dove dov e ed ho il in io la le lo gli i l un una uno mi mio mia nel nella per piu quale quali quanto quanti quante quanta questo questa se si sono su sul sulla sta stanno vedo vedere trovo trovare voglio devo dobbiamo abbiamo ho hai serve servono metto mettere non ma cui quello quella quelle quelli cose stato stata stati essere puo posso possono fa fare faccio far ancora gia tutto tutta tutti tutte proprio sito qui gennaio febbraio marzo aprile maggio giugno luglio agosto settembre ottobre novembre dicembre".split(" "));
+/** Parole che dicono quando o quante volte: aiutano a scegliere, ma se una pagina non le ha non vuol dire che non c'entra. */
+const DEBOLI = new Set("mese mesi mensile anno annuale giorno giorni giornaliero settimana settimanale oggi ieri domani adesso ora lunedi martedi mercoledi giovedi venerdi sabato domenica mattina sera 2024 2025 2026 2027 2028 azienda elenco lista totale totali file foglio excel numero".split(" "));
 /** La parola senza la vocale finale, da cinque lettere in su: «fattura» trova anche «fatture», «busta» anche «buste». */
 const radice = (w: string) => (w.length >= 5 ? w.replace(/[aeio]$/, "") : w);
 const comincia = (testo: string, w: string) => testo.split(/[^a-z0-9]+/).some((t) => t.startsWith(w));
@@ -507,26 +509,68 @@ const comincia = (testo: string, w: string) => testo.split(/[^a-z0-9]+/).some((t
  * dalla parola più rara: servono quando non c'è altro, e chi le mostra deve dirlo (un nome e cognome non deve aprire una pagina).
  */
 export function cercaPagine(q: string, pagine: Pagina[], max = 8, somiglianti = false): Pagina[] {
-  const tutte = norm(q).split(/[^a-z0-9]+/).filter(Boolean), piene = tutte.filter((w) => !VUOTE.has(w)), parole = piene.length ? piene : tutte;
+  const cercate = paroleCercate(q), forti = cercate.filter((w) => !DEBOLI.has(w));
+  // «ieri», «mese», «2026» contano solo per scegliere tra le pagine che hanno il resto
+  const parole = forti.length ? forti : cercate, deboli = forti.length ? cercate.filter((w) => DEBOLI.has(w)) : [];
   if (!parole.length || (somiglianti && parole.length < 2)) return [];
   const intera = norm(q).trim().replace(/\s+/g, " ");
   const voti = pagine.map((p, i) => {
-    const titolo = norm(`${p.label} ${p.prima ?? ""}`), comuni = norm(PAROLE_RICERCA[p.href] ?? ""), altre = `${norm(`${p.short ?? ""} ${p.parole ?? ""}`)} ${comuni}`, tutto = `${titolo} ${altre} ${norm(p.descr ?? "")} ${norm(p.gruppo)}`;
+    const testi = testiDi(p), { titolo, comuni, altre } = testi;
+    // una pagina che ha solo una parte delle parole deve averle nel nome o tra le sue parole: nella riga che la spiega ci sta di tutto
+    const tutto = somiglianti ? `${titolo} ${altre}` : testi.tutto;
     const trovate: string[] = []; let s = 0;
     for (const w of parole) {
       const r = radice(w);
-      if (!comincia(tutto, r)) continue;
+      if (!comincia(tutto, r)) {
+        // non c'è la parola, ma ce n'è una che vuol dire lo stesso: vale, un po' meno
+        const uguali = sinonimiDi(w).filter((x) => comincia(tutto, x));
+        if (!uguali.length) continue;
+        trovate.push(w); s += uguali.some((x) => comincia(titolo, x)) ? 1.6 : uguali.some((x) => comincia(altre, x)) ? 1.2 : 0.7;
+        continue;
+      }
       trovate.push(w);
       s += comincia(titolo, w) ? 3 : comincia(titolo, r) ? 2.6 : comincia(altre, r) ? 2 : 1;
       s += (titolo.startsWith(w) || norm(p.prima ?? "").startsWith(w) ? 0.5 : titolo.startsWith(r) ? 0.3 : 0) + (comuni.split(" ").includes(w) ? 0.3 : 0);
     }
+    if (trovate.length) for (const w of deboli) if (comincia(testi.tutto, radice(w))) s += comincia(titolo, radice(w)) ? 1 : 0.6;
     if (intera.length > 5 && tutto.includes(intera)) s += 2; // proprio quelle parole, in fila
     if ([p.label, ...(p.prima ?? "").split(" / ")].some((x) => norm(x) === intera)) s += 2; // è proprio il suo nome, di adesso o di prima
     return { p, s, trovate, i };
   });
-  const rara = (w: string) => 1 / voti.filter((x) => x.trovate.includes(w)).length, peso = (x: (typeof voti)[number]) => (somiglianti ? Math.max(...x.trovate.map(rara)) : 0);
+  const rara = (w: string) => 1 / voti.filter((x) => x.trovate.includes(w)).length;
+  // con le somiglianti conta quanto pesano, insieme, le parole trovate: una parola rara dice di più di una che sta dappertutto
+  const peso = (x: (typeof voti)[number]) => (somiglianti ? x.trovate.reduce((a, w) => a + Math.sqrt(rara(w)), 0) : 0);
   return voti.filter((x) => (somiglianti ? x.trovate.length > 0 && x.trovate.length < parole.length : x.trovate.length === parole.length))
     .sort((a, b) => peso(b) - peso(a) || b.s - a.s || a.i - b.i).slice(0, max).map((x) => x.p);
+}
+
+/** Le parole che contano in quello che si è scritto: senza articoli e parole di passaggio, se resta qualcosa. */
+function paroleCercate(q: string): string[] {
+  const tutte = norm(q).split(/[^a-z0-9]+/).filter(Boolean), piene = tutte.filter((w) => !VUOTE.has(w));
+  return piene.length ? piene : tutte;
+}
+const testiDi = (p: Pagina) => {
+  const titolo = norm(`${p.label} ${p.prima ?? ""}`), comuni = norm(PAROLE_RICERCA[p.href] ?? ""), altre = `${norm(`${p.short ?? ""} ${p.parole ?? ""}`)} ${comuni}`;
+  return { titolo, comuni, altre, tutto: `${titolo} ${altre} ${norm(p.descr ?? "")} ${norm(p.gruppo)}` };
+};
+/** Due forme della stessa parola: «importa» e «importare», «carica» e «caricamento» hanno lo stesso inizio, lungo quasi quanto la più corta. */
+function stessa(a: string, b: string): boolean {
+  const x = radice(a), y = radice(b), corta = Math.min(x.length, y.length);
+  if (x === y) return true;
+  let n = 0; while (n < corta && x[n] === y[n]) n++;
+  return n >= Math.max(5, corta - 1);
+}
+/** Le altre parole per dire la stessa cosa (radici), secondo `SINONIMI`. */
+const sinonimiDi = (w: string) => SINONIMI.filter((g) => g.some((x) => stessa(x, w))).flat().map(radice).filter((x) => x !== radice(w));
+/** La pagina di un punto: «/vehicles#scadenze» sta in «/vehicles». */
+export const puntoDentro = (href: string) => href.split("#")[0];
+/** Le parole cercate e tutte le parole che nel sito esistono, con quante pagine le usano: serve a correggere gli errori di battitura. */
+export function paroleTutte(q: string, pagine: Pagina[]): { parole: string[]; vocabolario: Map<string, number> } {
+  const vocabolario = new Map<string, number>();
+  const metti = (testo: string) => { for (const w of new Set(testo.split(/[^a-z0-9]+/))) if (w) vocabolario.set(w, (vocabolario.get(w) ?? 0) + 1); };
+  for (const p of pagine) metti(testiDi(p).tutto);
+  metti(SINONIMI.flat().join(" "));
+  return { parole: paroleCercate(q), vocabolario };
 }
 
 /**

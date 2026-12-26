@@ -233,7 +233,7 @@ export function Tour({ passi, chiave, auto, home, variante = "benvenuto" }: { pa
             <ol className="mt-3 flex flex-col gap-2 text-sm">
               {[
                 { n: 1, testo: <>Apri il menu e leggi le righe sotto i nomi: bastano due minuti.</> },
-                { n: 2, testo: <>Se una pagina non è più dov&apos;era, <b>cercala</b>: sul telefono nella casella in cima al Menu, sul computer con la lente. Il nome di prima vale ancora.</> },
+                { n: 2, testo: <>Se una pagina non è più dov&apos;era, <b>cercala</b>: tocca la lente in alto. Il nome di prima vale ancora.</> },
                 { n: 3, testo: <>Se un numero ti sembra strano, apri la sua <b>i</b>: dice cosa conta e da dove viene.</> },
               ].map((x) => (
                 <li key={x.n} className="flex items-start gap-2.5 rounded-control border border-line px-3 py-2.5">

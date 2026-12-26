@@ -45,7 +45,7 @@ export function passiNovita({ nome, superAdmin, pagine, solleciti }: Chi): Passo
       testo: [
         "Sul telefono tocca «Menu»: ogni riga è un gruppo, la tocchi e si aprono le sue voci, spiegate una per una. Sul computer i gruppi sono in alto.",
         ...(nomi.length ? [`Alcuni nomi sono cambiati: ${nomi.join(", ")}.`] : []),
-        "Se cerchi una pagina con il nome vecchio, la ricerca la trova lo stesso: sul telefono è la casella in cima al Menu, sul computer la lente in alto.",
+        "Se cerchi una pagina con il nome vecchio, la ricerca la trova lo stesso: è la lente in alto, anche sul telefono.",
       ],
     },
     spostate.length > 0 && {
@@ -98,8 +98,8 @@ export function passiNovita({ nome, superAdmin, pagine, solleciti }: Chi): Passo
     },
     {
       id: "novita-cerca", bersaglio: "cerca", facoltativo: true, titolo: "Cerca tutto da qui",
-      testo: ["Sul telefono tocca «Menu» e scrivi nella casella in alto; sul computer usa la lente (o Ctrl K).",
-        `Trovi pagine, station e targhe${vede("/telefoni") ? ", e anche i numeri delle SIM" : ""}${superAdmin ? ". Le persone dell'archivio buste le trovi solo tu" : ""}. Scrivi come parli: «gasolio», «busta paga», «giacche».`],
+      testo: ["È la lente in alto, anche sul telefono. Sul computer si apre pure con Ctrl K.",
+        `Trovi pagine, station e targhe${vede("/telefoni") ? ", e anche i numeri delle SIM" : ""}${superAdmin ? ". Le persone dell'archivio buste le trovi solo tu" : ""}. Scrivi come parli, anche con qualche errore: «gasolio», «busta paga», «furgoni da ridare».`],
       quando: "Quando sai cosa cerchi ma non dove sta.",
     },
     {

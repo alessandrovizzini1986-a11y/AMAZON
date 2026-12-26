@@ -5,14 +5,15 @@ import { db } from "@/lib/db";
 import { can } from "@/lib/rbac";
 import type { SessionUser } from "@/lib/auth";
 import { bloccato } from "@/components/navModel";
-import { normalizza, paroleNome, pezzoNumero, pezzoTarga, type Risultato } from "@/domain/cerca";
+import { nomeDitta, normalizza, paroleNome, pezzoFattura, pezzoNumero, pezzoTarga, type Risultato } from "@/domain/cerca";
+import { riservato } from "@/lib/telematica/riservato";
 import { STATUS_LABELS } from "@/app/(app)/vehicles/VehicleForm";
 
 const MESI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
 const meseLeggibile = (m: string) => `${MESI[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
 
 /**
- * Station, targhe, numeri SIM e persone che combaciano con `q`, con i permessi di chi cerca: decide il menu (voci nascoste comprese).
+ * Station, targhe, numeri SIM, fatture, fornitori, portali e persone che combaciano con `q`, con i permessi di chi cerca: decide il menu (voci nascoste comprese).
  * Poche righe per tipo, scelte dal database: al sito arrivano solo i risultati.
  * Persone: solo il super admin (scelta del titolare), dall'archivio buste: nome, gruppo, station e ultima busta, nient'altro.
  */
@@ -29,11 +30,17 @@ export async function cercaGlobale(user: SessionUser, q: string): Promise<Risult
   const numero = vediSim ? pezzoNumero(q) : null;
   const parole = user.superAdmin && puo("/personale-buste/archivio") ? paroleNome(q) : [];
 
+  // fatture Amazon per numero: chi apre il registro; chi ha una station vede solo le sue (la pagina controlla di nuovo)
+  const fattura = user.role === "ADMIN" && can(user, "fatture.registro") && puo("/fatture-amazon/registro") ? pezzoFattura(q) : null;
+  // una ditta: quanto abbiamo speso (chi apre il consuntivo) e il suo portale (chi apre Portali fornitori; quelli della telematica solo il titolare)
+  const ditta = nomeDitta(q);
+  const vediFornitori = !!ditta && can(user, "costi.view") && puo("/costi/consuntivo"), vediPortali = !!ditta && user.role === "ADMIN" && puo("/portali");
+
   const codiceStation = propria && numero ? (await db.station.findUnique({ where: { id: propria }, select: { code: true } }))?.code ?? "nessuna" : undefined;
-  const [st, mezzi, persone, sim] = await Promise.all([
+  const [st, mezzi, persone, sim, fatture, fornitori, portali] = await Promise.all([
     vediStation || vediMezzi
       ? db.station.findMany({
-        where: { active: true, ...(propria ? { id: propria } : {}), OR: [{ code: { contains: testo, mode: "insensitive" } }, { name: { contains: testo, mode: "insensitive" } }] },
+        where: { active: true, ...(propria ? { id: propria } : {}), OR: [{ code: { contains: testo, mode: "insensitive" } }, { name: { startsWith: testo, mode: "insensitive" } }, { name: { contains: ` ${testo}`, mode: "insensitive" } }] },
         select: { id: true, code: true, name: true }, orderBy: { code: "asc" }, take: 5,
       })
       : [],
@@ -57,6 +64,15 @@ export async function cercaGlobale(user: SessionUser, q: string): Promise<Risult
         select: { numero: true, station: true, stato: true, assegnatario: true, inWind: true }, orderBy: { numero: "asc" }, take: 6,
       })
       : [],
+    fattura
+      ? db.amazonInvoice.findMany({ where: { numero: { endsWith: fattura } }, select: { numero: true, ds: true, tipo: true, dataFattura: true }, orderBy: { dataFattura: "desc" }, take: 4 })
+      : [],
+    vediFornitori
+      ? db.consuntivoRiga.findMany({ where: { OR: [{ fornitore: { startsWith: ditta!, mode: "insensitive" } }, { fornitore: { contains: ` ${ditta}`, mode: "insensitive" } }] }, distinct: ["fornitore"], select: { fornitore: true }, orderBy: { fornitore: "asc" }, take: 3 })
+      : [],
+    vediPortali
+      ? db.portaleCredenziale.findMany({ where: { portale: { contains: ditta!, mode: "insensitive" } }, select: { portale: true }, orderBy: { portale: "asc" }, take: 4 })
+      : [],
   ]);
 
   // il titolare, per le 7 station Amazon, trova per prima la schermata della station (soldi, rotte, persone, furgoni)
@@ -72,6 +88,10 @@ export async function cercaGlobale(user: SessionUser, q: string): Promise<Risult
     tipo: "sim", href: `/telefoni?${new URLSearchParams({ q: x.numero })}`, label: x.numero,
     descr: [x.station ?? "senza station", x.stato ?? (x.inWind ? "nel file Wind" : "solo nei file delle station"), x.assegnatario ? `a ${x.assegnatario}` : "non assegnata"].join(" · "),
   });
+  for (const f of fatture) out.push({ tipo: "fattura", href: `/fatture-amazon/registro/${encodeURIComponent(f.numero)}`, label: f.numero, descr: `${f.tipo} ${f.ds} del ${f.dataFattura.toLocaleDateString("it-IT", { timeZone: "UTC" })}` });
+  for (const p of portali.filter((x) => user.superAdmin || !riservato(x.portale)).slice(0, 3)) out.push({ tipo: "portale", href: "/portali", label: p.portale, descr: "indirizzo, nome utente e password del portale" });
+  // il nome com'è nella contabilità: la pagina cerca allo stesso modo
+  for (const f of fornitori) out.push({ tipo: "fornitore", href: `/costi/consuntivo?${new URLSearchParams({ cerca: f.fornitore })}#fornitori`, label: f.fornitore, descr: "quanto abbiamo speso, mese per mese" });
   persone.sort((a, b) => b.meseBusta.localeCompare(a.meseBusta) || a.nome.localeCompare(b.nome));
   for (const r of persone.slice(0, 6)) out.push({
     tipo: "persona", href: `/personale-buste/archivio?${new URLSearchParams({ codice: r.codice, gruppo: r.gruppo })}`,

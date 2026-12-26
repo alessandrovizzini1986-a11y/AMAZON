@@ -343,6 +343,7 @@ body {
   main label:has(> input[type="checkbox"]), main label:has(> input[type="radio"]) { min-height: 44px; display: inline-flex; align-items: center; gap: 10px; }
   main nav a, header a, header button { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; }
   header [role="menu"] a { display: flex; justify-content: flex-start; }
+  header dialog a { display: flex; align-items: flex-start; justify-content: flex-start; }
   /* link a forma di pulsante o pillola (filtri, mesi, template) */
   main a[class*="rounded"], main a[class*="btn"] { min-height: 44px; }
   /* solo se è una pillola: un riquadro intero che si tocca (blocchi dentro, o un suo display) tiene la sua forma. Prima la regola

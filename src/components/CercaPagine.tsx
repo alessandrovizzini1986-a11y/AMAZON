@@ -2,13 +2,15 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { NavIcon } from "./icons";
-import { cercaPagine, type Pagina } from "./navModel";
-import { TITOLO_TIPO, daCercare, type Risultato } from "@/domain/cerca";
+import type { Pagina } from "./navModel";
+import { luoghiCercabili, trova } from "./ricerca";
+import { TITOLO_TIPO, daCercare, normalizza, type Risultato } from "@/domain/cerca";
 
 type Voce = { href: string; label: string; descr: string; icon: Parameters<typeof NavIcon>[0]["name"]; gruppo: string };
-const ICONA = { station: "dashboard", targa: "fleet", sim: "settings", persona: "user" } as const;
+const TIPI = Object.values(TITOLO_TIPO);
+const ICONA = { station: "dashboard", targa: "fleet", sim: "settings", persona: "user", fattura: "receipt", fornitore: "euro", portale: "settings" } as const;
 
 /** Station, targhe e (solo super admin) persone dal server, 250 ms dopo l'ultimo tasto; la richiesta vecchia si annulla. */
 function useRisultatiServer(q: string): { r: Risultato[]; risposto: boolean } {
@@ -32,20 +34,23 @@ function useRisultatiServer(q: string): { r: Risultato[]; risposto: boolean } {
  * Casella di ricerca delle pagine con l'elenco dei risultati: frecce per scegliere, Invio per aprire.
  * `onScrivi` avvisa chi la contiene (il pannello del telefono nasconde il menu mentre si cerca); `onVai` chiude il pannello quando si apre una pagina.
  */
-export function RicercaPagine({ pagine, autoFocus = false, onScrivi, onVai, segnaposto = "Cerca pagine, station, targhe…" }: { pagine: Pagina[]; autoFocus?: boolean; onScrivi?: (q: string) => void; onVai?: () => void; segnaposto?: string }) {
+export function RicercaPagine({ pagine, autoFocus = false, suggerimento = false, onScrivi, onVai, segnaposto = "Cosa cerchi?" }: { pagine: Pagina[]; autoFocus?: boolean; /** sotto la casella vuota, due esempi di cosa si può scrivere */ suggerimento?: boolean; onScrivi?: (q: string) => void; onVai?: () => void; segnaposto?: string }) {
   const [q, setQ] = useState("");
   const [sel, setSel] = useState(0);
   const router = useRouter();
   const id = useId();
   const { r: server, risposto } = useRisultatiServer(q);
-  // prima le pagine, poi station, targhe, numeri SIM e persone: una lista sola per frecce e Invio
-  const esatte = cercaPagine(q, pagine, server.length ? 6 : 8);
-  // le pagine che hanno solo una parte delle parole escono quando non c'è altro: mai prima di una persona o di una targa
-  const vicine = !esatte.length && !server.length && risposto ? cercaPagine(q, pagine, 5, true) : [];
-  const risultati: Voce[] = [
-    ...[...esatte, ...vicine].map((p) => ({ href: p.href, label: p.label, descr: p.descr ?? "", icon: p.icon, gruppo: p.gruppo })),
-    ...server.map((r) => ({ href: r.href, label: r.label, descr: r.descr, icon: ICONA[r.tipo], gruppo: TITOLO_TIPO[r.tipo] })),
-  ];
+  const luoghi = useMemo(() => luoghiCercabili(pagine), [pagine]);
+  // finché il server non ha risposto (o se ha trovato qualcosa) solo le pagine che hanno proprio quelle parole: un nome e cognome
+  // non deve aprire una pagina che gli somiglia. Poi si correggono gli errori di battitura e si propongono le più vicine
+  const e = trova(q, luoghi, { max: server.length ? 6 : 8, prudente: server.length > 0 || !risposto });
+  const daPagine = e.risultati.map((p) => ({ href: p.href, label: p.label, descr: p.descr ?? "", icon: p.icon, gruppo: p.gruppo }));
+  const daServer = server.map((r) => ({ href: r.href, label: r.label, descr: r.descr, icon: ICONA[r.tipo], gruppo: TITOLO_TIPO[r.tipo] }));
+  // chi scrive una cifra cerca proprio quella targa, quel numero o quella fattura; chi scrive un cognome quella persona («rossi»
+  // non è la pagina dei controlli in rosso), a meno che la parola sia nel nome di una pagina: vengono prima
+  const scritta = normalizza(q), persona = server.some((r) => r.tipo === "persona") && !normalizza(daPagine[0]?.label ?? "").split(/[^a-z0-9]+/).includes(scritta);
+  const risultati: Voce[] = /\d{3}/.test(q) || persona ? [...daServer, ...daPagine] : [...daPagine, ...daServer];
+  const tuttePagine = pagine.some((p) => p.href === "/home");
   const scrivi = (v: string) => { setQ(v); setSel(0); onScrivi?.(v); };
   const tasto = (e: React.KeyboardEvent) => {
     if (e.key === "ArrowDown") { e.preventDefault(); setSel((s) => Math.min(s + 1, risultati.length - 1)); }
@@ -64,29 +69,42 @@ export function RicercaPagine({ pagine, autoFocus = false, onScrivi, onVai, segn
       </label>
       {q.trim() && (
         <ul id={id} role="listbox" aria-label="Risultati" className="mt-2 flex max-h-[60vh] flex-col gap-0.5 overflow-y-auto">
-          {vicine.length > 0 && <li role="presentation" className="px-3 py-2 text-sm text-ink-muted">Niente con tutte queste parole. Forse cercavi:</li>}
+          {e.sigla && (
+            <li role="presentation" className="mb-1 rounded-control bg-surface px-3 py-2 text-sm">
+              <b>{e.sigla.sigla}</b> = {e.sigla.nome}. <span className="text-ink-muted">{e.sigla.spiega}</span>
+            </li>
+          )}
+          {e.corretta && e.risultati.length > 0 && <li role="presentation" className="px-3 py-2 text-sm text-ink-muted">Ho cercato «{e.corretta}».</li>}
+          {!e.corretta && e.vicine && e.risultati.length > 0 && <li role="presentation" className="px-3 py-2 text-sm text-ink-muted">Niente con tutte queste parole. Forse cercavi:</li>}
           {risultati.map((p, i) => (
-            <li key={p.href} id={`${id}-${i}`} role="option" aria-selected={i === sel}>
+            <li key={`${p.href} ${p.label}`} id={`${id}-${i}`} role="option" aria-selected={i === sel}>
               {/* titolo del tipo sopra il primo risultato del server di ogni tipo */}
-              {(i === 0 || p.gruppo !== risultati[i - 1].gruppo) && Object.values(TITOLO_TIPO).includes(p.gruppo) && <div className="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-ink-muted">{p.gruppo}</div>}
+              {(i === 0 || p.gruppo !== risultati[i - 1].gruppo) && TIPI.includes(p.gruppo) && <div className="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-ink-muted">{p.gruppo}</div>}
+              {i > 0 && !TIPI.includes(p.gruppo) && TIPI.includes(risultati[i - 1].gruppo) && <div className="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-ink-muted">Pagine</div>}
               <Link href={p.href} onMouseEnter={() => setSel(i)} onClick={() => onVai?.()}
                 className={`flex min-h-[44px] items-start gap-3 rounded-control px-3 py-2 text-sm ${i === sel ? "bg-brand-light text-brand" : "text-ink hover:bg-surface"}`}>
                 <NavIcon name={p.icon} className="mt-0.5 h-4 w-4 shrink-0" />
                 <span className="flex flex-col">
                   <span className="font-medium">{p.label}</span>
-                  <span className="text-xs text-ink-muted">{Object.values(TITOLO_TIPO).includes(p.gruppo) ? p.descr : `${p.gruppo}${p.descr ? ` · ${p.descr}` : ""}`}</span>
+                  <span className="text-xs text-ink-muted">{TIPI.includes(p.gruppo) ? p.descr : `${p.gruppo}${p.descr ? ` · ${p.descr}` : ""}`}</span>
                 </span>
               </Link>
             </li>
           ))}
-          {!risultati.length && <li role="presentation" className="px-3 py-2 text-sm text-ink-muted">{risposto ? "Niente con queste parole." : "Cerco…"}</li>}
+          {!risultati.length && (!risposto ? <li role="presentation" className="px-3 py-2 text-sm text-ink-muted">Cerco…</li> : !e.sigla && (
+            <li role="presentation" className="px-3 py-2 text-sm text-ink-muted">
+              Non trovo niente con «{q.trim()}». Prova con una parola sola, per esempio «gasolio» o «ferie».
+              {tuttePagine && <> Oppure guarda <Link href="/home#sezioni" className="text-brand underline" onClick={() => onVai?.()}>tutte le pagine del sito</Link>.</>}
+            </li>
+          ))}
         </ul>
       )}
+      {!q.trim() && suggerimento && <p className="px-3 pb-1 pt-2 text-[13px] text-ink-muted">Scrivi come parli: «busta paga», «furgoni da restituire», «cos&apos;è il MOG». Anche una targa o un codice station.</p>}
     </div>
   );
 }
 
-/** Pulsante "Cerca" nella barra in alto (computer e tablet): apre la ricerca, anche con Ctrl+K o ⌘K. */
+/** Pulsante "Cerca" nella barra in alto (telefono compreso, dal 26/12/2026: prima lì stava solo dentro il Menu): apre la ricerca, anche con Ctrl+K o ⌘K. */
 export function CercaPagine({ pagine, segnaposto }: { pagine: Pagina[]; segnaposto?: string }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [aperto, setAperto] = useState(false);
@@ -101,14 +119,15 @@ export function CercaPagine({ pagine, segnaposto }: { pagine: Pagina[]; segnapos
   return (
     <>
       <button type="button" data-tour="cerca" onClick={apri} aria-haspopup="dialog" title="Cerca pagine, station, targhe e altro (Ctrl+K)" aria-label="Cerca"
-        className="hidden h-9 items-center gap-2 rounded-control border border-line px-2.5 text-sm text-ink-muted transition-colors hover:border-brand hover:text-ink md:flex">
+        className="flex h-9 min-w-9 items-center justify-center gap-2 rounded-control border border-line px-2.5 text-sm text-ink-muted transition-colors hover:border-brand hover:text-ink">
         <NavIcon name="search" className="h-4 w-4" />
+        <span className="hidden xl:inline">Cerca</span>
         <kbd className="hidden font-sans text-xs text-ink-faint 2xl:inline">Ctrl K</kbd>
       </button>
       <dialog ref={ref} aria-label="Cerca" onClose={() => setAperto(false)} onClick={(e) => { if (e.target === ref.current) ref.current?.close(); }}
-        className="mx-auto mt-[12vh] w-[min(560px,calc(100vw-32px))] rounded-2xl bg-surface-raised p-3 shadow-xl backdrop:bg-black/40">
+        className="mx-auto mt-3 w-[min(560px,calc(100vw-32px))] rounded-2xl bg-surface-raised p-3 shadow-xl backdrop:bg-black/40 md:mt-[12vh]">
         {/* rimontata a ogni apertura: la casella riparte vuota */}
-        {aperto && <RicercaPagine pagine={pagine} segnaposto={segnaposto} autoFocus onVai={() => ref.current?.close()} />}
+        {aperto && <RicercaPagine pagine={pagine} segnaposto={segnaposto} autoFocus suggerimento onVai={() => ref.current?.close()} />}
       </dialog>
     </>
   );

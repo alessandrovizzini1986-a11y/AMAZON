@@ -6,7 +6,8 @@ import { can } from "@/lib/rbac";
 import { db } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { getSearchBlocks } from "@/lib/vademecum";
-import { cercaPagine, nascostiElenchi, pagineCercabili, puoAprire } from "@/components/navModel";
+import { luoghiCercabili, trova } from "@/components/ricerca";
+import { nascostiElenchi, pagineCercabili, puoAprire } from "@/components/navModel";
 import { cercaBlocchi, meseValido, tabella, totali } from "@/domain/assistente";
 import { vistePer } from "./viste";
 import { azioniPer } from "./azioni";
@@ -45,8 +46,7 @@ export function strumentiPer(user: SessionUser, ctx: { pagina: string | null; al
       description: "Trova le pagine del sito che questo utente può aprire, con il link. Usalo per dire dove si fa una cosa.",
       inputSchema: { type: "object", properties: { cosa: { type: "string", description: "cosa cercare, per esempio 'multe', 'telepass', 'fine mese'" } }, required: ["cosa"], additionalProperties: false },
       run: async ({ cosa }) => {
-        const pagine = pagineCercabili(user.role, nascostiElenchi(user));
-        const trovate = cercaPagine(String(cosa).slice(0, 100), pagine, 8);
+        const e = trova(String(cosa).slice(0, 100), luoghiCercabili(pagineCercabili(user.role, nascostiElenchi(user)))), trovate = e.vicine ? [] : e.risultati;
         return trovate.length ? trovate.map((p) => `- ${p.label}: ${p.href}${p.descr ? ` (${p.descr})` : ""}`).join("\n") : "Nessuna pagina trovata per questo utente.";
       },
     }),
