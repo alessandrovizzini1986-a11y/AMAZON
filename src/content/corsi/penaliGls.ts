@@ -13,7 +13,7 @@ const VADEMECUM = { href: "/vademecum/21-penali-gls", label: "Istruzioni: tutte 
 const GLOSSARIO = { href: "/vademecum/21-penali-gls#le-parole-di-gls", label: "Le parole di GLS" };
 
 /** € con la virgola, per i testi delle soluzioni */
-const eur = (n: number) => n.toLocaleString("it-IT", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
+const eur = (n: number) => n.toLocaleString("it-IT", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2, useGrouping: "always" });
 
 /** Backlog post lunedì (PO.00 §7.4): 5 € per ogni spedizione oltre il 5% della media arrivi. */
 const backlog = (media: number, restano: number) => Math.max(0, restano - Math.round(media * 0.05)) * 5;

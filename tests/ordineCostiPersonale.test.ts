@@ -77,16 +77,16 @@ describe("Costi a fine mese: quanto fa la stima salvata", () => {
 
 describe("Costo della malattia", () => {
   it("i mesi dei payroll in una frase", () => {
-    expect(nelPayroll(["2026-11"])).toBe("nel payroll di novembre 2026");
-    expect(nelPayroll(["2026-11", "2026-10"])).toBe("nei payroll di ottobre e novembre 2026");
-    expect(nelPayroll(["2026-09", "2026-10", "2026-11"])).toBe("nei payroll da settembre a novembre 2026");
-    expect(nelPayroll(["2025-12", "2026-01", "2026-02"])).toBe("nei payroll da dicembre 2025 a febbraio 2026");
-    expect(nelPayroll(["2026-07", "2026-09", "2026-11"])).toBe("nei payroll di luglio, settembre e novembre 2026");
+    expect(nelPayroll(["2026-11"])).toBe("nelle paghe di novembre 2026");
+    expect(nelPayroll(["2026-11", "2026-10"])).toBe("nelle paghe di ottobre e novembre 2026");
+    expect(nelPayroll(["2026-09", "2026-10", "2026-11"])).toBe("nelle paghe da settembre a novembre 2026");
+    expect(nelPayroll(["2025-12", "2026-01", "2026-02"])).toBe("nelle paghe da dicembre 2025 a febbraio 2026");
+    expect(nelPayroll(["2026-07", "2026-09", "2026-11"])).toBe("nelle paghe di luglio, settembre e novembre 2026");
   });
   it("dice che ci sono anche gli infortuni e gli oneri, e di chi è il numero", () => {
     const x = { costo: 12345.6, carenza: 60, lordo: 100, mesi: ["2026-11"], station: "", filtrate: null };
-    expect(fraseMalattia(x)).toBe("La malattia e gli infortuni dei dipendenti sono costati 12.346 €, con oneri, nel payroll di novembre 2026. Più della metà viene dai primi tre giorni di ogni malattia, che paga l'azienda.");
-    expect(fraseMalattia({ ...x, carenza: 50, station: "DER2" })).toBe("La malattia e gli infortuni dei dipendenti di DER2 sono costati 12.346 €, con oneri, nel payroll di novembre 2026.");
+    expect(fraseMalattia(x)).toBe("La malattia e gli infortuni dei dipendenti sono costati 12.346 €, con oneri, nelle paghe di novembre 2026. Più della metà viene dai primi tre giorni di ogni malattia, che paga l'azienda.");
+    expect(fraseMalattia({ ...x, carenza: 50, station: "DER2" })).toBe("La malattia e gli infortuni dei dipendenti di DER2 sono costati 12.346 €, con oneri, nelle paghe di novembre 2026.");
     expect(fraseMalattia({ ...x, carenza: 0, filtrate: 3 })).toContain("delle 3 persone in elenco");
     expect(fraseMalattia({ ...x, filtrate: 0 })).toBe("Con questi filtri non c'è nessuna persona.");
   });
@@ -102,15 +102,15 @@ describe("Costo della malattia", () => {
 describe("Costo per rotta", () => {
   const x = { mesi: ["2026-11"], station: "", cerca: false, driver: 40, costoRotta: 200.4, senza: 180.2, assenze: 5000 };
   it("il mese scelto, la media dei driver e quanto pesano le assenze", () => {
-    expect(fraseRotta(x)).toBe("A novembre 2026 un driver dipendente è costato in media 200 € per ogni rotta fatta. Senza le assenze sarebbero stati 180 €: le assenze sono costate in tutto 5.000 €.");
-    expect(fraseRotta({ ...x, mesi: ["2026-04"], station: "DER1", assenze: 0 })).toBe("Ad aprile 2026 un driver dipendente di DER1 è costato in media 200 € per ogni rotta fatta.");
-    expect(fraseRotta({ ...x, mesi: ["2026-01", "2026-03", "2026-04"], assenze: 0 })).toMatch(/^Nei 3 mesi tra gennaio 2026 e aprile 2026 un driver/);
-    expect(fraseRotta({ ...x, costoRotta: null })).toContain("non si può dire");
-    expect(fraseRotta({ ...x, driver: 0, costoRotta: null })).toBe("A novembre 2026 non c'è nessun driver con questi filtri.");
+    expect(fraseRotta(x)).toBe("A novembre 2026 un autista dipendente è costato in media 200 € per ogni rotta fatta. Senza le assenze sarebbero stati 180 €: le assenze sono costate in tutto 5.000 €.");
+    expect(fraseRotta({ ...x, mesi: ["2026-04"], station: "DER1", assenze: 0 })).toBe("Ad aprile 2026 un autista dipendente di DER1 è costato in media 200 € per ogni rotta fatta.");
+    expect(fraseRotta({ ...x, mesi: ["2026-01", "2026-03", "2026-04"], assenze: 0 })).toMatch(/^Nei 3 mesi tra gennaio 2026 e aprile 2026 un autista/);
+    expect(fraseRotta({ ...x, costoRotta: null })).toContain("non te lo so dire");
+    expect(fraseRotta({ ...x, driver: 0, costoRotta: null })).toBe("A novembre 2026 non c'è nessun autista con questi filtri.");
   });
   it("il badge è del periodo che si guarda: definitivo solo se tutto viene dal payroll", () => {
-    expect(infoRotta(["2026-11"], [{ fonte: "payroll" }])).toMatchObject({ stato: "definitivo", periodo: "novembre 2026", fonte: "payroll; rotte dal calendario delle buste" });
-    expect(infoRotta(["2026-11"], [{ fonte: "payroll" }, { fonte: "misto" }])).toMatchObject({ stato: "stima", fonte: "payroll dove c'è, altrimenti buste paga; rotte dal calendario delle buste" });
+    expect(infoRotta(["2026-11"], [{ fonte: "payroll" }])).toMatchObject({ stato: "definitivo", periodo: "novembre 2026", fonte: "file delle paghe; rotte dal calendario delle buste" });
+    expect(infoRotta(["2026-11"], [{ fonte: "payroll" }, { fonte: "misto" }])).toMatchObject({ stato: "stima", fonte: "file delle paghe dove c'è, altrimenti buste paga; rotte dal calendario delle buste" });
     expect(infoRotta(["2026-11"], [{ fonte: "buste" }]).stato).toBe("stima");
   });
   it("nelle due pagine la frase viene prima dei numeri, i filtri subito dopo e la spiegazione in fondo", () => {

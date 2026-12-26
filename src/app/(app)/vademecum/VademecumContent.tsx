@@ -145,7 +145,7 @@ export function VademecumContent({ html, className = "" }: { html: string; class
       btn.type = "button";
       btn.className = "vd-copy";
       btn.textContent = "Copia";
-      btn.setAttribute("aria-label", "Copia il testo del template");
+      btn.setAttribute("aria-label", "Copia il testo della mail");
       const onClick = async () => {
         const clone = bq.cloneNode(true) as HTMLElement;
         clone.querySelector(".vd-copy")?.remove();
@@ -210,7 +210,7 @@ export function VademecumContent({ html, className = "" }: { html: string; class
         <div role="tooltip" onClick={(e) => e.stopPropagation()} className="fixed z-50 w-[min(320px,calc(100vw-16px))] rounded-control border border-line bg-surface-raised p-3 text-sm leading-snug text-ink shadow-lg" style={{ left: Math.max(8, sigla.x), top: sigla.y }}>
           <div className="font-semibold">{sigla.sigla} · {sigla.nome}</div>
           {sigla.spiega && <p className="mt-1 text-ink-muted">{sigla.spiega}</p>}
-          <a href={sigla.link} className="mt-2 inline-block text-brand underline">{sigla.link.includes("21-penali-gls") ? "Apri la tabella delle penali" : "Apri il glossario"}</a>
+          <a href={sigla.link} className="mt-2 inline-block text-brand underline">{sigla.link.includes("21-penali-gls") ? "Guarda la tabella delle penali" : "Leggila nel glossario"}</a>
         </div>
       )}
     </>

@@ -41,7 +41,7 @@ export function statiCaricamento(letture: Lettura[], registro: Record<string, In
     visti.add(numero);
     const r = registro[numero];
     if (r && (r.esportataIl || r.presenteInFatt2026Il) && cambiata(r, l.fattura)) {
-      const e2 = (x: number) => x.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const e2 = (x: number) => x.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: "always" });
       return { ...base, stato: "da sostituire", motivo: `rivista da Amazon: prima ${r.nRighe} righe, ${e2(r.sommaAvere!)} € imponibile; ora ${l.fattura.righe.length} righe, ${e2(l.fattura.sommaAvere)} €`, numero, fattura: l.fattura };
     }
     if (r && (r.esportataIl || r.presenteInFatt2026Il)) {

@@ -129,7 +129,7 @@ export function tariffeInVigore(righe: RigaTariffa[]): TariffaRotta[] {
 export const tariffeCambiate = (t: TariffaRotta[]) => t.filter((x) => x.prima !== null);
 export const chiaveCambioTariffa = (x: { descrizione: string; prezzo: number }) => `${x.descrizione}|${x.prezzo.toFixed(2)}`.slice(0, 200);
 export const testoCambioTariffa = (x: TariffaRotta) => {
-  const e = (v: number) => v.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const e = (v: number) => v.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: "always" });
   const pct = Math.round(((x.prezzo - x.prima!) / x.prima!) * 1000) / 10;
-  return `${x.descrizione}: ${e(x.prezzo)} € (prima ${e(x.prima!)} €, ${pct > 0 ? "+" : ""}${pct.toLocaleString("it-IT")}%) dal ${x.dal.split("-").reverse().join("/")}`;
+  return `${x.descrizione}: ${e(x.prezzo)} € (prima ${e(x.prima!)} €, ${pct > 0 ? "+" : ""}${pct.toLocaleString("it-IT", { useGrouping: "always" })}%) dal ${x.dal.split("-").reverse().join("/")}`;
 };

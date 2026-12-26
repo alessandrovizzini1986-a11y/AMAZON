@@ -17,7 +17,7 @@ export function RolExfAzioni({ persone: pacco, anno, scadenza, mesiRestanti, gls
       if (typeof ClipboardItem !== "undefined" && navigator.clipboard?.write) await navigator.clipboard.write([new ClipboardItem({ "text/html": new Blob([r.html], { type: "text/html" }), "text/plain": new Blob([r.testo], { type: "text/plain" }) })]);
       else await navigator.clipboard.writeText(r.testo);
       conferma("Tabella copiata: incollala in Teams ✓");
-    } catch { conferma("Copia non riuscita"); }
+    } catch { conferma("Non riesco a copiare: seleziona la tabella qui sotto e copiala a mano."); }
   };
   const excel = async () => {
     const ExcelJS = (await import("exceljs")).default;
@@ -44,8 +44,8 @@ export function RolExfAzioni({ persone: pacco, anno, scadenza, mesiRestanti, gls
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className="btn-primary" onClick={copia}>Copia tabella per Teams</button>
-        <button type="button" className="btn-secondary" onClick={excel}>Scarica Excel con il dettaglio</button>
+        <button type="button" className="btn-primary" onClick={copia}>Copia la tabella per Teams</button>
+        <button type="button" className="btn-secondary" onClick={excel}>Scarica in Excel, persona per persona</button>
         {esito && <span className="text-sm font-semibold text-ok">{esito}</span>}
       </div>
       {/* anteprima di quello che si incolla in Teams: l'HTML lo compone il sito con codici station e numeri */}

@@ -6,9 +6,9 @@
 export function fraseAnomalie(x: { mese: string; quante: number; giudicate: number; nonGiudicate: number } | null): string {
   if (!x) return "Non so dirlo: non c'è ancora un mese con i dati completi.";
   const quando = `${/^a/i.test(x.mese) ? "ad" : "a"} ${x.mese}`; // «ad aprile», «ad agosto»
-  if (!x.giudicate) return `Non so dirlo: ${quando} ci sono troppo poche station con i dati completi, di quel mese e dei mesi prima, per fare il confronto.`;
-  const fuori = x.nonGiudicate ? ` ${x.nonGiudicate} station non si ${x.nonGiudicate === 1 ? "può" : "possono"} giudicare: i dati non sono completi.` : "";
+  if (!x.giudicate) return `Non so dirlo: ${quando} troppo poche station hanno i dati completi per fare il confronto.`;
+  const fuori = x.nonGiudicate ? ` Di ${x.nonGiudicate === 1 ? "una station" : `${x.nonGiudicate} station`} non lo so: i dati non sono completi.` : "";
   if (x.quante) return `Sì: ${quando} ${x.quante === 1 ? "c'è 1 numero" : `ci sono ${x.quante} numeri`} fuori dal solito.${fuori}`;
-  const tra = !x.nonGiudicate ? "" : x.giudicate === 1 ? "nell'unica station che si può giudicare, " : `tra le ${x.giudicate} station che si possono giudicare, `;
+  const tra = !x.nonGiudicate ? "" : x.giudicate === 1 ? "nell'unica station con i dati completi, " : `tra le ${x.giudicate} station con i dati completi, `;
   return `No: ${tra}${quando} non c'è niente fuori dal solito.${fuori}`;
 }

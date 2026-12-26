@@ -26,10 +26,12 @@ const testoT = (xml: string) => {
   return decodeXml(out).replace(/_x000D_/g, "");
 };
 
+const NON_SI_APRE = "Il file non si apre. Aprilo con Excel, salvalo come .xlsx e trascinalo di nuovo.";
+
 /** Decomprime un'entry dello zip a pezzi e chiama onTag per ogni elemento <tag>…</tag> completo. */
 async function streamTag(zip: JSZip, entry: string, tag: string, onTag: (xml: string) => void, onProgress?: (byte: number) => void): Promise<void> {
   const f = zip.file(entry);
-  if (!f) throw new Error(`voce ${entry} mancante nel file`);
+  if (!f) throw new Error(NON_SI_APRE);
   const close = `</${tag}>`;
   const open = new RegExp(`<${tag}[\\s>]`, "g");
   let buf = "";
@@ -75,7 +77,7 @@ async function streamTag(zip: JSZip, entry: string, tag: string, onTag: (xml: st
 async function percorsoFoglio(zip: JSZip, nome: string): Promise<string | null> {
   const wb = await zip.file("xl/workbook.xml")?.async("string");
   const rels = await zip.file("xl/_rels/workbook.xml.rels")?.async("string");
-  if (!wb || !rels) throw new Error("non è un file Excel .xlsx valido");
+  if (!wb || !rels) throw new Error(NON_SI_APRE);
   for (const m of wb.matchAll(/<sheet\b([^>]*)\/?>/g)) {
     const attr = m[1];
     const n = decodeXml(/\bname="([^"]*)"/.exec(attr)?.[1] ?? "");

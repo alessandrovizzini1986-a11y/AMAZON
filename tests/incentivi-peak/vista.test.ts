@@ -104,6 +104,16 @@ describe("recap per DS", () => {
   });
 });
 
+describe("i testi della libreria, in parole", () => {
+  it("settimane, date e sigle come si dicono", async () => {
+    const { inParole, nomeLinea } = await import("@/domain/incentivi/vista");
+    expect(nomeLinea("DLO2 ND")).toBe("DLO2 Next");
+    expect(inParole("DLO2 2026-W49: fattura incentivo attesa entro il 2026-12-26, non arrivata")).toBe("DLO2 sett. 49: fattura incentivo attesa entro il 26/12/2026, non arrivata");
+    expect(inParole("DER1 SD 2026-W52: mancano 9 rotte nella settimana per il livello 2")).toBe("DER1 Same day sett. 52: mancano 9 rotte nella settimana per il livello 2");
+    expect(inParole("DLO4 2026-W47: Amazon conta circa 3 rotte in piu' del registro fatture")).toBe("DLO4 sett. 47: Amazon conta circa 3 rotte in più di quelle che abbiamo in fattura");
+  });
+});
+
 describe("perché una DS prende poco incentivo", () => {
   it("separa baseline alta, poche rotte, sopra la mediana e solo P1", async () => {
     const { perchePerDs } = await import("@/domain/incentivi/vista");
@@ -114,8 +124,8 @@ describe("perché una DS prende poco incentivo", () => {
     const r = perchePerDs(calcolaPeak(rotte, PEAK_2026), PEAK_2026);
     const m = Object.fromEntries(r.map((x) => [x.ds, x.motivo]));
     expect(m).toMatchObject({ DLO2: "sopra", DLO4: "sopra", DER1: "sopra", DER2: "baseline", DLO5: "rotte", DVN5: "solo_p1" });
-    expect(r.find((x) => x.ds === "DER2")!.frase).toMatch(/^Baseline alta: le rotte superano la baseline del 11%/);
-    expect(r.find((x) => x.ds === "DLO5")!.frase).toMatch(/^Poche rotte: 45 al giorno contro 70 della DS mediana/);
+    expect(r.find((x) => x.ds === "DER2")!.frase).toMatch(/^Rotte di partenza alte\. 60 rotte al giorno, rotte di partenza 54: 6 rotte in più al giorno \(sopra quelle di partenza: 11%;/);
+    expect(r.find((x) => x.ds === "DLO5")!.frase).toMatch(/^Poche rotte: 45 al giorno, contro 70 della station a metà classifica/);
     expect(r[0].ds).toBe("DLO2"); // in ordine di incentivo
   });
 });

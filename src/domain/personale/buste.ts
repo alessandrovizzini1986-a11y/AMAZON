@@ -261,8 +261,8 @@ export function recapRolExf(persone: (RolExfDaGodere & { valore: number | null }
   });
   const T = (k: "persone" | "rol" | "exfest" | "totale" | "alMese") => Math.round(righe.reduce((a, r) => a + r[k], 0) * 10) / 10;
   const totale = { station: "Totale", persone: T("persone"), rol: T("rol"), exfest: T("exfest"), totale: T("totale"), alMese: T("alMese"), valore: righe.some((r) => r.valore !== null) ? righe.reduce((a, r) => a + (r.valore ?? 0), 0) : null };
-  const h = (v: number) => v.toLocaleString("it-IT", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-  const e = (v: number | null) => (v === null ? "—" : `${v.toLocaleString("it-IT")} €`);
+  const h = (v: number) => v.toLocaleString("it-IT", { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: "always" });
+  const e = (v: number | null) => (v === null ? "—" : `${v.toLocaleString("it-IT", { useGrouping: "always" })} €`);
   const data = `${x.scadenza.slice(8)}/${x.scadenza.slice(5, 7)}/${x.scadenza.slice(0, 4)}`;
   const titolo = `ROL ed ex festività ${x.anno} da far godere entro il ${data}`;
   const nota = `Quelli non goduti entro il ${data} si pagano nella busta di aprile. Ore da programmare al mese = totale diviso i mesi che mancano (${mesi}).`;

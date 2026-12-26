@@ -182,10 +182,10 @@ export const ETICHETTA_TIPO: Record<TipoRichiesta, string> = {
  * e nei messaggi per gli OS.
  */
 export const GRUPPI_TIPO = [
-  { id: "DOPPIO", nome: "Driver doppio o ID sbagliato (grave)", tipi: ["DOPPIO", "ID"] },
+  { id: "DOPPIO", nome: "Autista doppio o codice sbagliato (grave)", tipi: ["DOPPIO", "ID"] },
   { id: "MALATTIA", nome: "Malattia: tracking e certificati non tornano", tipi: ["MAL_AMZ", "LAV_MAL", "ASS_MAL", "MAL_CERT"] },
   { id: "MOG", nome: "Monte ore dei somministrati (MOG)", tipi: ["MOG"] },
-  { id: "GIORNI", nome: "Ha lavorato davvero? (tracking e Amazon non coincidono)", tipi: ["-1", "+1", "H", "A"] },
+  { id: "GIORNI", nome: "Ha lavorato davvero? Tracking e Amazon non tornano", tipi: ["-1", "+1", "H", "A"] },
   { id: "ORE", nome: "Ore nella riga sbagliata", tipi: ["STR_PRIMA", "STD_OLTRE", "SUP", "RIPARTO", "ASSENZE", "STR_SETT", "STD_GIORNO", "ORE", "ASS_ORE"] },
   { id: "ACCORDO", nome: "Accordo di domenica (non più richiesto)", tipi: ["ACC"] },
   { id: "RIPOSI", nome: "Riposi: 7 o più giorni di fila", tipi: ["7GG"] },

@@ -33,7 +33,7 @@ export async function POST(req: NextRequest) {
   const u = await db.user.findUnique({ where: { id }, select: { id: true, email: true, firstName: true, lastName: true, role: true, stationId: true, active: true, superAdmin: true } });
   if (!u || !u.active) return no(401, "Utente non attivo");
   const user: SessionUser = { id: u.id, email: u.email, name: `${u.firstName} ${u.lastName}`, role: u.role, stationId: u.stationId, superAdmin: u.superAdmin, nascosti: [], fuoriMenu: [] };
-  if (!(await puoGiro(user))) return no(403, "Non puoi fare il giro del portale");
+  if (!(await puoGiro(user))) return no(403, "Con la tua utenza non si può fare il giro del portale: chiedi al titolare.");
 
   const b = (await req.json().catch(() => null)) as { azione?: unknown; argomenti?: unknown } | null;
   if (!b || !eAzioneTelefono(b.azione) || !Array.isArray(b.argomenti) || b.argomenti.length > 3) return no(400, "Chiamata non valida");

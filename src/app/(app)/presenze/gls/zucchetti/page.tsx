@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { assertCan } from "@/lib/rbac";
 import { PageHeader } from "@/components/ui";
@@ -19,9 +18,10 @@ export default async function CompilaZucchettiPage() {
       <PageHeader
         pagina="/presenze/gls/zucchetti"
         title="Compila lo Zucchetti di GLS"
-        subtitle="Lo Zucchetti del mese nuovo arriva vuoto. Il sito legge gli orari del mese prima e li riporta sulle date nuove, giorno della settimana per giorno della settimana. Se una persona è nuova o il suo orario non è chiaro, si ferma e te lo chiede."
+        subtitle="Il sito riporta gli orari del mese scorso. Se di una persona non è sicuro, te lo chiede."
+        backHref="/presenze/gls"
+        backLabel="Presenze GLS"
       />
-      <p className="mb-4 text-sm"><Link href="/presenze/gls" className="font-semibold text-brand underline">← Torna a Presenze GLS</Link></p>
       <CompilaZucchettiClient festivi={festivi} />
     </div>
   );

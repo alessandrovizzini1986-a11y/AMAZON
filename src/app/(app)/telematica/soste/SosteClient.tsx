@@ -8,7 +8,8 @@ import { Guida } from "@/components/Guida";
 import { ThSpiegato } from "@/components/ThSpiegato";
 import { ScaricaExcel } from "@/components/panoramica/Grafici";
 import { avvisa } from "@/lib/avvisi";
-import { aMese, etichettaMese } from "@/lib/mesi";
+import { erroreSalvando } from "@/lib/erroreClient";
+import { aMese, etichettaMese, meseScritto } from "@/lib/mesi";
 import { diversi, quante, sommaDi, totaliPerAppalto } from "@/domain/righeTotale";
 import { SENZA_AUTISTA, numeriSoste, riepilogoAutisti } from "@/domain/telematicaSoste";
 import { quantoVicina } from "@/domain/telematicaVicine";
@@ -18,9 +19,9 @@ import { riassuntoAutisti } from "./sintesi";
 export type RigaSosta = { id: string; giorno: string; station: string; targa: string; dalle: string; alle: string; minuti: number; luogo: string; tipo: string; persona: string | null; nome: string | null; autistaIgnoto: boolean; metri: number | null; stato: string; nota: string | null };
 
 const it = (d: string) => `${d.slice(8)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
-const STATO: Record<string, string> = { DA_VERIFICARE: "Da verificare", GIUSTIFICATO: "Giustificata", CONFERMATO: "Confermata" };
+const STATO: Record<string, string> = { DA_VERIFICARE: "Da guardare", GIUSTIFICATO: "Giustificata", CONFERMATO: "Confermata" };
 const TIPO: Record<string, string> = { CASA: "Vicino a casa", LUNGA: "Sosta lunga" };
-const DA_SOSTE = "I percorsi della telematica dei furgoni e il log di GLS, che dice chi guidava.";
+const DA_SOSTE = "Il GPS dei furgoni e il log di GLS, che dice chi guidava.";
 const nessuno = "—";
 const ore = (m: number) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}`);
 const eGls = (s: { station: string }) => s.station === "GLS";
@@ -39,9 +40,9 @@ export function SosteClient({ righe, mese, conCasa, sa }: { righe: RigaSosta[]; 
   const vai = (id: string) => { const el = document.getElementById(id); if (el instanceof HTMLDetailsElement) el.open = true; el?.scrollIntoView({ behavior: "smooth" }); };
   const mostra = (f: { tipo?: string; autista?: string; stato?: string; appalto?: string }) => { setAppalto(f.appalto ?? ""); setTipo(f.tipo ?? ""); setAutista(f.autista ?? ""); setTarga(""); setStato(f.stato ?? ""); vai("elenco"); };
   const segna = async (s: RigaSosta, nuovo: "GIUSTIFICATO" | "CONFERMATO" | "DA_VERIFICARE") => {
-    const nota = nuovo === "DA_VERIFICARE" ? "" : window.prompt(nuovo === "GIUSTIFICATO" ? "Perché è giustificata? (es. era la pausa)" : "Nota (facoltativa)", s.nota ?? "");
+    const nota = nuovo === "DA_VERIFICARE" ? "" : window.prompt(nuovo === "GIUSTIFICATO" ? "Che motivo c'è? Per esempio: era la pausa" : "Vuoi aggiungere una nota? Puoi lasciarla vuota.", s.nota ?? "");
     if (nota === null) return;
-    try { await segnaSosta({ id: s.id, stato: nuovo, nota }); router.refresh(); } catch { avvisa("Non sono riuscito a salvare: riprova.", { tipo: "errore" }); }
+    try { await segnaSosta({ id: s.id, stato: nuovo, nota }); router.refresh(); } catch (e) { avvisa(erroreSalvando(e), { tipo: "errore" }); }
   };
   const numero = (titolo: string, valore: string | { nome: string; valore: string; onClick: () => void }[], onClick: () => void, guida: React.ReactNode) => (
     <div className="card p-4">
@@ -58,7 +59,7 @@ export function SosteClient({ righe, mese, conCasa, sa }: { righe: RigaSosta[]; 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {numero("Soste vicino a casa", saCasa ? String(n.casa) : nessuno, () => mostra({ tipo: "CASA", stato: "CONTATE" }), <Guida cosa="Quante volte nel mese un furgone si è fermato vicino a casa di chi lo guidava." da={DA_SOSTE} come="Soste nella via di casa di chi guidava quel giorno, o in una via vicina, abbastanza lunghe da contare. Le giustificate non contano." perche="Sono quelle da guardare per prime. Il numero apre l'elenco già filtrato." />)}
         {numero("Autisti", saCasa ? String(n.autisti) : nessuno, () => vai("autisti"), <Guida cosa="Quanti autisti diversi si sono fermati vicino a casa." da={DA_SOSTE} come="Le persone delle soste vicino a casa del mese, contate una volta sola." perche="Dice se è l'abitudine di pochi. Il numero apre il mese autista per autista." />)}
-        {numero("Tempo vicino a casa", saCasa ? ore(n.minuti) : nessuno, () => mostra({ tipo: "CASA", stato: "CONTATE" }), <Guida cosa="Quanto tempo in tutto i furgoni sono stati fermi vicino a casa di chi guidava." da={DA_SOSTE} come="Somma dei minuti delle soste vicino a casa del mese, senza le giustificate." perche="Una sosta di venti minuti e una di due ore non pesano allo stesso modo." />)}
+        {numero("Tempo vicino a casa", saCasa ? ore(n.minuti) : nessuno, () => mostra({ tipo: "CASA", stato: "CONTATE" }), <Guida cosa="Quanto tempo in tutto i furgoni sono stati fermi vicino a casa di chi guidava." da={DA_SOSTE} come="La somma delle soste vicino a casa del mese, senza le giustificate." perche="Una sosta di venti minuti e una di due ore non pesano allo stesso modo." />)}
         {numero("Soste lunghe altrove", gruppi.some((g) => g.appalto === "Amazon") ? gruppi.map((g) => ({ nome: g.appalto, valore: String(g.n.lunghe), onClick: () => mostra({ tipo: "LUNGA", stato: "CONTATE", appalto: g.appalto }) })) : gruppi[0]?.n.lunghe || sa.lunghe ? String(gruppi[0]?.n.lunghe ?? 0) : nessuno, () => mostra({ tipo: "LUNGA", stato: "CONTATE" }), <Guida cosa="Le soste molto lunghe in un posto che non è casa, deposito, parcheggio o officina." da={DA_SOSTE} come="Soste del giro oltre la soglia scritta in «Come le trovo», senza le giustificate." perche="Possono essere la pausa, un guasto o un problema in consegna: vanno guardate una per una." />)}
       </div>
 
@@ -73,7 +74,7 @@ export function SosteClient({ righe, mese, conCasa, sa }: { righe: RigaSosta[]; 
           {filtrata && <button type="button" className="h-11 px-2 text-sm font-semibold text-brand underline" onClick={() => { setTipo(""); setAutista(""); setTarga(""); setStato(""); setAppalto(""); }}>Togli i filtri</button>}
           {lista.length > 0 && <ScaricaExcel file={`Soste del giro ${mese}`} testo="Scarica l'elenco in Excel" colonne={COLONNE} righe={lista.map((s) => [it(s.giorno), s.station, s.targa, TIPO[s.tipo] ?? s.tipo, s.dalle, s.alle, s.minuti, s.luogo, s.tipo !== "CASA" ? null : s.metri === null ? "stessa via" : quantoVicina(s.metri), chi(s), STATO[s.stato] ?? s.stato, s.nota])} totali={totali.map((t) => [t.nome, null, null, quante(t.righe.length, "sosta", "soste"), null, null, sommaDi(t.righe, (s) => s.minuti)])} />}
         </div>
-        {!lista.length ? <p className="text-sm text-ink-muted">{filtrata ? "Nessuna sosta con questi filtri." : sa.lunghe ? `Nessuna sosta da mostrare ${aMese(mese)}.` : `Le soste ${aMese(mese)} non le ho cercate.`}</p> : (
+        {!lista.length ? <p className="text-sm text-ink-muted">{filtrata ? "Niente con questi filtri." : sa.lunghe ? `Nessuna sosta da mostrare ${aMese(mese)}.` : `Le soste di ${meseScritto(mese)} non le ho ancora cercate.`}</p> : (
           <div className="overflow-x-auto"><table className="table-base text-sm">
             <thead><tr>
               <ThSpiegato cosa="Il giorno della sosta e la station del furgone." da="La telematica dei furgoni.">Giorno</ThSpiegato>
@@ -94,7 +95,7 @@ export function SosteClient({ righe, mese, conCasa, sa }: { righe: RigaSosta[]; 
                 <td>{s.luogo}<div className={`text-xs ${s.tipo === "CASA" ? "font-semibold text-danger" : "text-ink-muted"}`}>{s.tipo === "CASA" ? (s.metri === null ? "nella via di casa sua" : `${quantoVicina(s.metri)} da casa sua`) : "sosta lunga"}</div></td>
                 <td>{s.nome ?? <span className="text-ink-muted">{chi(s)}</span>}</td>
                 <td>{STATO[s.stato] ?? s.stato}{s.nota && <div className="text-xs text-ink-muted">{s.nota}</div>}</td>
-                <td><div className="flex flex-wrap justify-end gap-1">{s.stato !== "GIUSTIFICATO" && <button type="button" className="btn-secondary h-9 px-2 text-xs" onClick={() => segna(s, "GIUSTIFICATO")}>Giustifica</button>}{s.stato !== "CONFERMATO" && <button type="button" className="btn-secondary h-9 px-2 text-xs" onClick={() => segna(s, "CONFERMATO")}>Conferma</button>}{s.stato !== "DA_VERIFICARE" && <button type="button" className="h-9 px-2 text-xs underline" onClick={() => segna(s, "DA_VERIFICARE")}>Riapri</button>}</div></td>
+                <td><div className="flex flex-wrap justify-end gap-1">{s.stato !== "GIUSTIFICATO" && <button type="button" className="btn-secondary h-9 px-2 text-xs" onClick={() => segna(s, "GIUSTIFICATO")}>Va bene, c&apos;è un motivo</button>}{s.stato !== "CONFERMATO" && <button type="button" className="btn-secondary h-9 px-2 text-xs" onClick={() => segna(s, "CONFERMATO")}>Confermo la sosta</button>}{s.stato !== "DA_VERIFICARE" && <button type="button" className="h-9 px-2 text-xs underline" onClick={() => segna(s, "DA_VERIFICARE")}>Rimetti da guardare</button>}</div></td>
               </tr>
             ))}</tbody>
             <tfoot>{totali.map(({ nome, righe: lista }) => <tr key={nome} className="font-semibold"><td>{nome}</td><td>{quante(diversi(lista, (s) => s.targa), "furgone", "furgoni")}</td><td>{quante(lista.length, "sosta", "soste")}</td><td className="text-right tabular-nums">{ore(sommaDi(lista, (s) => s.minuti))}</td><td /><td>{quante(new Set(lista.flatMap((s) => (s.persona ? [s.persona] : []))).size, "autista", "autisti")}</td><td /><td /></tr>)}</tfoot>

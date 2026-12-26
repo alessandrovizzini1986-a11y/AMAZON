@@ -5,7 +5,7 @@ import { configPresenze, esecuzioni } from "../dati";
 import { SettimanaleClient } from "./SettimanaleClient";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Controllo settimanale presenze — FleetDSP" };
+export const metadata = { title: "Controllo settimanale — FleetDSP" };
 
 export default async function SettimanalePage() {
   const user = await requireUser();
@@ -14,8 +14,8 @@ export default async function SettimanalePage() {
     <div>
       <PageHeader
         pagina="/presenze/settimanale" poi="controllo settimanale (facoltativo)"
-        title="Controllo settimanale: tracking vs Amazon"
-        subtitle="Usa i file dell'archivio (anche quelli caricati da un altro PC). Scegli periodo e station, esegui il controllo e guarda i giorni uno per uno: rotte, domeniche, giorni di fila, ore e monte ore."
+        title="Controllo settimanale"
+        subtitle="Il controllo giorno per giorno. Per le richieste alle station c'è la Verifica."
       />
       <SettimanaleClient utente={user.name} giustificativi={cfg.giustificativi} dispatcher={cfg.dispatcher} mezzi={cfg.mezzi} runs={runs} canRun={can(user, "presenze.run")} />
     </div>

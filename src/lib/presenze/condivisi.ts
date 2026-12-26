@@ -22,7 +22,8 @@ let ultima = 0;
 let ultimoEsito: EsitoSync | null = null;
 let inCorso: Promise<EsitoSync> | null = null;
 
-/** Al massimo una volta al minuto, salvo `forza` (dopo un caricamento). Non lancia mai errori: li mette in `errore`. */
+const NON_LETTO = "Non riesco a leggere i file del sito: vedi solo quelli di questo computer.";
+/** Al massimo una volta al minuto, salvo `forza` (dopo un caricamento). Non lancia mai errori: li mette in `errore`, una frase intera da mostrare così com'è. */
 /** Cosa scaricare: solo un tipo di file e solo quelli che hanno almeno uno di questi mesi (es. i tracking del fine mese). */
 export type SoloCondivisi = { kind?: string; mesi?: string[] };
 
@@ -35,18 +36,18 @@ export async function sincronizzaCondivisi(opts: { forza?: boolean; progress?: (
   if (!opts.forza && !opts.solo && ultimoEsito && Date.now() - ultima < 60_000) return ultimoEsito;
   if (opts.solo) {
     inCorso = esegui(opts.progress, opts.solo, opts.appena)
-      .catch((e): EsitoSync => vuoto(e instanceof Error ? e.message : "sincronizzazione non riuscita"))
+      .catch((): EsitoSync => vuoto(NON_LETTO))
       .then((r) => { inCorso = null; return r; });
     return inCorso;
   }
   inCorso = esegui(opts.progress, undefined, opts.appena)
-    .catch((e): EsitoSync => vuoto(e instanceof Error ? e.message : "sincronizzazione non riuscita"))
+    .catch((): EsitoSync => vuoto(NON_LETTO))
     .then((r) => { ultima = Date.now(); ultimoEsito = r; inCorso = null; return r; });
   return inCorso;
 }
 
 async function esegui(progress?: (msg: string) => void, solo?: SoloCondivisi, appena: string[] = []): Promise<EsitoSync> {
-  if (typeof indexedDB === "undefined" || !comprimibile()) return vuoto("questo browser non può tenere l'archivio condiviso");
+  if (typeof indexedDB === "undefined" || !comprimibile()) return vuoto("Questo browser non può tenere i file del sito: usa Chrome o Edge aggiornati.");
   const inizio = new Date().toISOString();
   const sito = await elencoCondivisi();
   const locali = await tuttiIFile();
@@ -66,7 +67,7 @@ async function esegui(progress?: (msg: string) => void, solo?: SoloCondivisi, ap
       const parti: Uint8Array[] = [];
       for (let n = 0; n < f.parti; n++) {
         const r = await fetch(`/api/presenze/condivisi/${f.hash}/${n}`, { cache: "no-store" });
-        if (!r.ok) throw new Error(`parte ${n + 1}: ${r.status}`);
+        if (!r.ok) throw new Error(`non scaricato (${r.status})`);
         parti.push(new Uint8Array(await r.arrayBuffer()));
       }
       const dati = await decomprimi(unisci(parti));
@@ -82,8 +83,8 @@ async function esegui(progress?: (msg: string) => void, solo?: SoloCondivisi, ap
       }
       await salvaFile(loc);
       esito.scaricati++;
-    } catch (e) {
-      esito.errore = `${f.nome}: ${e instanceof Error ? e.message : "non scaricato"}`;
+    } catch {
+      esito.errore = `Non riesco a scaricare «${f.nome}». Ricarica la pagina; se succede ancora, trascinalo di nuovo qui.`;
       esito.nonLetti = true;
     }
   }
@@ -102,8 +103,9 @@ async function esegui(progress?: (msg: string) => void, solo?: SoloCondivisi, ap
         if (await manda(f)) esito.caricati++;
         // il sito non lo vuole (tolto a mano dall'ufficio): via da questo PC, e chi l'ha trascinato lo deve sapere
         else { await eliminaFile(f.hash); esito.tolti++; (esito.rifiutati ??= []).push(f.nome); }
-      } catch (e) {
-        esito.errore = `${f.nome}: ${e instanceof Error ? e.message : "non mandato al sito"}`;
+      } catch {
+        // l'invio può essere arrivato anche se la risposta no: non si dice «non mandato»
+        esito.errore = `Non so se «${f.nome}» è arrivato sul sito. Ricarica la pagina: se manca, ci riprova da solo.`;
       }
     }
     if (esito.caricati) {

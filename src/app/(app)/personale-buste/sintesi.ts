@@ -91,7 +91,7 @@ export type MeseCostoConto = {
   /** station senza il costo in quel mese: il totale non si scrive */
   mancano: string[];
 };
-const FONTE_CONTO: Record<FontePersonale, string> = { contabilità: "contabilità", consuntivo: "consuntivo (report delle paghe)", stima: "stima salvata in Costo del personale Amazon" };
+const FONTE_CONTO: Record<FontePersonale, string> = { contabilità: "contabilità", consuntivo: "report delle paghe", stima: "stima salvata in Costo del personale Amazon" };
 export const fonteConto = (f: FontePersonale | null) => (f ? FONTE_CONTO[f] : null);
 
 /**
@@ -120,21 +120,21 @@ const euroInteri = (x: number) => `${Math.round(x).toLocaleString("it-IT", { use
 const chiSono = (station: string) => (station === "TUTTE" ? "i dipendenti Amazon" : `i dipendenti di ${station}`);
 /** La risposta in testa. `letto` false = il Conto economico in questo momento non si legge. */
 export function fraseCostoConto(m: MeseCostoConto | null, station: string, letto: boolean): string {
-  if (!letto) return "Il costo del Conto economico in questo momento non si legge: ricarica la pagina. Qui sotto resta la stima dalle buste.";
+  if (!letto) return "Non riesco a leggere il costo adesso. Ricarica la pagina: qui sotto resta la stima dalle buste.";
   if (!m) return "Non ci sono ancora buste né costi per quest'anno.";
   const quando = aMese(m.mese);
-  if (m.costo === null) return `Quanto sono costati ${quando} ${chiSono(station)} il Conto economico non lo sa ancora${station === "TUTTE" && m.mancano.length < DS_FATTURATO.length ? ` (manca ${elenco(m.mancano)})` : ""}. Qui sotto c'è la stima dalle buste.`;
+  if (m.costo === null) return `Non so ancora quanto sono costati ${quando} ${chiSono(station)}${station === "TUTTE" && m.mancano.length < DS_FATTURATO.length ? ` (manca ${elenco(m.mancano)})` : ""}. Qui sotto c'è la stima dalle buste.`;
   const Quando = `${quando[0].toUpperCase()}${quando.slice(1)}`;
-  if (m.fonte === "stima") return `${Quando} ${chiSono(station)} costano circa ${euroInteri(m.costo)}: è ancora una stima, il consuntivo di quel mese non c'è.`;
-  return `${Quando} ${chiSono(station)} sono costati ${euroInteri(m.costo)}: ${m.fonte === "contabilità" ? "lo dice la contabilità" : "lo dice il consuntivo, dal report delle paghe"}.`;
+  if (m.fonte === "stima") return `${Quando} ${chiSono(station)} costano circa ${euroInteri(m.costo)}: è ancora una stima, il costo vero non c'è.`;
+  return `${Quando} ${chiSono(station)} sono costati ${euroInteri(m.costo)}: ${m.fonte === "contabilità" ? "lo dice la contabilità" : "lo dice il report delle paghe"}.`;
 }
 /** Quanto distano, per quel mese, la stima dalle buste e il costo del Conto economico; null se non si possono confrontare. */
 export function fraseDistanza(m: MeseCostoConto | null): string | null {
   if (!m || m.differenza === null || m.stima === null) return null;
   const d = Math.round(m.differenza), due = m.fonte === "stima" ? " Sono due stime fatte in modo diverso: nessuna delle due è il costo vero." : "";
-  if (!d) return `La stima dalle buste di ${nomeMese(m.mese)} è uguale al costo del Conto economico.${due}`;
-  const p = Math.abs(m.pct ?? 0).toLocaleString("it-IT", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-  return `La stima dalle buste di ${nomeMese(m.mese)} è ${euroInteri(m.stima)}: ${euroInteri(Math.abs(d))} in ${d > 0 ? "più" : "meno"} del costo del Conto economico (${d > 0 ? "+" : "−"}${p}%).${due}`;
+  if (!d) return `La stima dalle buste di ${nomeMese(m.mese)} è uguale al costo qui sopra.${due}`;
+  const p = Math.abs(m.pct ?? 0).toLocaleString("it-IT", { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: "always" });
+  return `La stima dalle buste di ${nomeMese(m.mese)} è ${euroInteri(m.stima)}: ${euroInteri(Math.abs(d))} in ${d > 0 ? "più" : "meno"} del costo qui sopra (${d > 0 ? "+" : "−"}${p}%).${due}`;
 }
 
 // ───────────────────────── dopo le buste: cosa guardare, in fila ─────────────────────────
@@ -184,11 +184,18 @@ const breve = (nome: string, a: Arrivo, gls: boolean) => (a.stato === "non-letto
   : !a.mese ? `${nome}: ${a.prossima ? `${nomeMese(a.prossima)} non ancora arrivata` : "nessuna busta"}`
   : `${nome}: ${nomeMese(a.mese)}${gls ? "" : `, ${a.arrivate} station su ${a.attese}`}${a.inRitardo.some((x) => x.mesi[0] < a.mese!) ? " (ne mancano di prima)" : ""}`);
 function perEsteso(nome: string, a: Arrivo, gls: boolean): string {
-  if (a.stato === "non-letto") return `${nome}: in questo momento non riesco a leggere le buste, riprova tra poco.`;
+  if (a.stato === "non-letto") return `${nome}: non riesco a leggere le buste adesso. Ricarica la pagina.`;
   if (a.stato === "no") return `${nome}: nessuna busta.`;
   const ritardo = a.inRitardo.map((x) => ` Le buste di ${elenco(x.mesi.map(nomeMese))}${x.station ? ` di ${elenco(x.station)}` : ""} dovevano già esserci.`).join("");
   if (!a.mese) return `${nome}:${ritardo ? ritardo.replace(" Le", " le") : ` le buste di ${a.prossima ? nomeMese(a.prossima) : "questo mese"} non sono ancora arrivate.`}`;
   return `${nome}: ${nomeMese(a.mese)}${gls ? "" : `, ${a.arrivate} station su ${a.attese}`}.${a.mancano.length ? ` ${a.mancano.length === 1 ? "Manca" : "Mancano"} ${elenco(a.mancano)}.` : ""}${ritardo}`;
+}
+/** Il mese scritto in un testo, «10/2026» o «ottobre 2026»; null se non c'è. */
+function meseNelTesto(t: string): string | null {
+  const n = /(\d{2})\/(\d{4})/.exec(t);
+  if (n) return `${n[2]}-${n[1]}`;
+  const p = /([a-z]+) (\d{4})/i.exec(t.replace(/^.*? di lavoro /, "")), i = p ? MESI_NOMI.findIndex((m) => m.toLowerCase() === p[1].toLowerCase()) : -1;
+  return p && i >= 0 ? `${p[2]}-${String(i + 1).padStart(2, "0")}` : null;
 }
 /** Con un buco c'è da guardare; tutto arrivato = a posto; se si aspetta soltanto (o non si legge) il sito non lo sa. */
 const arrivoFatto = (a: Arrivo): boolean | null => (a.stato === "non-letto" ? null : a.inRitardo.length || a.mancano.length || a.stato === "no" ? false : a.stato === "attesa" ? null : true);
@@ -198,17 +205,17 @@ const arrivoFatto = (a: Arrivo): boolean | null => (a.stato === "non-letto" ? nu
  * riuscito a leggere; `undefined` = sta ancora leggendo. Per GLS niente tracking e niente Compliance: non ci sono.
  */
 export function dopoLeBuste({ gls, registro, semafori }: { gls: boolean; registro: RigaRegistro[] | null | undefined; semafori: SemaforoBreve[] | null | undefined }): DopoBuste {
-  const attesa = (x: unknown) => (x === undefined ? "Sto guardando…" : "In questo momento non riesco a leggerlo: riprova tra poco.");
+  const attesa = (x: unknown) => (x === undefined ? "Sto guardando…" : "Non riesco a leggerlo adesso. Ricarica la pagina.");
   const nostre = (s: string) => (s === "GLS") === gls;
-  const gruppi: ["SIC" | "STD", string, Arrivo][] = registro ? [["SIC", gls ? "GLS" : "SIC", arrivoBuste(registro, "buste-sic", nostre)], ...(gls ? [] : [["STD", "STD", arrivoBuste(registro, "buste-std", nostre)] as ["STD", string, Arrivo]])] : [];
+  const gruppi: ["SIC" | "STD", string, Arrivo][] = registro ? [["SIC", gls ? "GLS" : "Dipendenti", arrivoBuste(registro, "buste-sic", nostre)], ...(gls ? [] : [["STD", "Somministrati", arrivoBuste(registro, "buste-std", nostre)] as ["STD", string, Arrivo]])] : [];
   const passi: PassoBuste[] = [];
 
   passi.push({ titolo: "Sono arrivate tutte?", testo: registro ? gruppi.map(([, n, a]) => perEsteso(n, a, gls)).join(" ") : attesa(registro),
     fatto: !registro ? null : gruppi.some(([, , a]) => arrivoFatto(a) === false) ? false : gruppi.every(([, , a]) => arrivoFatto(a) === true) ? true : null, link: [] });
 
   const quadra = (g: "SIC" | "STD", mese?: string | null) => `/personale-buste/archivio?${new URLSearchParams({ ...(mese ? { mese } : {}), gruppo: g, ...(gls ? { station: "GLS" } : {}), vista: "persone", controllare: "1" })}#elenco`;
-  passi.push({ titolo: "Cedolini che non quadrano", testo: "Sono quelli in cui la somma delle righe non torna con il totale: si guardano sul PDF.", fatto: null,
-    link: gls ? [{ href: quadra("SIC", gruppi[0]?.[2].mese), testo: "Vedi quelli di GLS" }] : (["SIC", "STD"] as const).map((g) => ({ href: quadra(g, gruppi.find(([x]) => x === g)?.[2].mese), testo: `Vedi i ${g}` })) });
+  passi.push({ titolo: "Cedolini che non quadrano", testo: "La somma delle righe non torna con il totale: si guardano sul PDF.", fatto: null,
+    link: gls ? [{ href: quadra("SIC", gruppi[0]?.[2].mese), testo: "Vedi quelli di GLS" }] : (["SIC", "STD"] as const).map((g) => ({ href: quadra(g, gruppi.find(([x]) => x === g)?.[2].mese), testo: g === "SIC" ? "Vedi quelli dei dipendenti" : "Vedi quelli dei somministrati" })) });
 
   const trovati = semafori?.filter((s) => CONTROLLI.includes(s.id.replace(/-\d{4}$/, ""))) ?? [], controlli = trovati.length ? trovati : null;
   const aperti = controlli?.reduce((a, s) => a + (s.casi ?? 0), 0) ?? 0, senza = controlli?.filter((s) => s.casi === null).length ?? 0;
@@ -220,14 +227,14 @@ export function dopoLeBuste({ gls, registro, semafori }: { gls: boolean; registr
   if (!gls) {
     const t = semafori?.find((s) => s.id === "tracking");
     // si confrontano solo le station con il tracking salvato: la spunta c'è se quel mese ce l'hanno tutte (dal registro)
-    const mm = /(\d{2})\/(\d{4})/.exec(t?.dettaglio ?? ""), meseTrack = mm ? `${mm[2]}-${mm[1]}` : null;
+    const meseTrack = meseNelTesto(t?.dettaglio ?? "");
     const pres = meseTrack ? (registro ?? []).filter((r) => r.dominio === "presenze-sic" && r.celle[meseTrack]) : [];
     const senzaTracking = pres.filter((r) => r.celle[meseTrack!].stato !== "ok").map((r) => r.station), tutte = pres.length > 0 && !senzaTracking.length;
     const su = t?.copertura?.split(";")[0].trim(); // «390 persone confrontate»
-    passi.push({ titolo: "Ore del tracking contro ore pagate", testo: !semafori ? attesa(semafori) : !t || t.casi === null ? "Non posso confrontarle: mi manca un dato o non riesco a leggerlo."
+    passi.push({ titolo: "Ore del tracking e ore pagate", testo: !semafori ? attesa(semafori) : !t || t.casi === null ? "Non posso confrontarle: mi manca un dato o non riesco a leggerlo."
       : `${t.casi ? `${t.casi} ${t.casi === 1 ? "persona ha" : "persone hanno"} ore diverse` : "Tornano tutte"}${su ? `, su ${su}` : ""} (${t.dettaglio}).${senzaTracking.length ? ` Manca il tracking di ${elenco(senzaTracking)}: lì non ho confrontato niente.` : tutte ? "" : " Non so se ci sono tutte le station."}`,
       fatto: !t || t.casi === null ? null : t.casi > 0 ? false : tutte ? true : null, link: [{ href: "/personale-buste?scheda=tracking", testo: "Tracking contro buste" }] });
-    passi.push({ titolo: "Cedolini ripuliti per il Compliance Tool", testo: "Te li dà Claude in sessione, un PDF per station. Se li hai già caricati sul portale qui non si vede: si segna in Documenti da mandare.", fatto: null, link: [{ href: "/compliance", testo: "Documenti da mandare" }] });
+    passi.push({ titolo: "Cedolini ripuliti per il Compliance Tool", testo: "Te li dà Claude, un PDF per station. Se li hai già caricati qui non si vede: segnalo in Documenti da mandare.", fatto: null, link: [{ href: "/compliance", testo: "Documenti da mandare" }] });
   }
   return { riassunto: registro ? `${gruppi.map(([, n, a]) => breve(n, a, gls)).join(" · ")}${controlli ? ` · ${aperti || !senza ? casi : "controlli da completare"}` : ""}` : attesa(registro), passi };
 }

@@ -20,9 +20,9 @@ export function MessaggiRapidi({ righe, oggi, io, attesa, fai }: { righe: RigaVi
 
   return (
     <div className="flex flex-col gap-2">
-      <h2 className="text-[17px] font-semibold">Messaggi rapidi ({gruppi.length})<Guida cosa="Un messaggio corto per ogni referente e azienda: cosa manca e quanto tempo resta. Il numero è quanti messaggi ci sono." da="Il registro Compliance del sito. Il sito non si collega al portale: si segna chi ha caricato cosa." come="Entrano i documenti usati non ancora caricati (da richiedere o già richiesti) che sono scaduti o che il portale chiude entro 3 settimane, e tutti quelli respinti. Le righe che toccano a te sono elencate a parte, in fondo." perche="Per sollecitare su Teams senza scrivere niente: copi e incolli." /></h2>
-      <p className="text-sm text-ink-muted">Cosa manca e quanto tempo resta, pronto da incollare su Teams. Ci sono i documenti non ancora caricati o respinti, già scaduti o che chiudono entro 3 settimane.</p>
-      {gruppi.length === 0 && <p className="card bg-ok-soft p-4 text-sm text-ok">✓ Non c&apos;è niente da chiedere ai referenti in questo momento.</p>}
+      <h2 className="text-[17px] font-semibold">Messaggi per Teams: {gruppi.length}<Guida cosa="Un messaggio corto per ogni persona e azienda: cosa manca e quanto tempo resta." da="Quello che si segna in questo registro." come="Ci sono i documenti respinti e quelli non ancora caricati, già scaduti o che il portale chiude entro 3 settimane. Quelli che toccano a te sono in fondo." perche="Per sollecitare senza scrivere niente." /></h2>
+      <p className="text-sm text-ink-muted">Copia il messaggio e incollalo su Teams.</p>
+      {gruppi.length === 0 && <p className="card bg-ok-soft p-4 text-sm text-ok">✓ Adesso non c&apos;è niente da chiedere.</p>}
       <div className="grid gap-2 md:grid-cols-2">
         {gruppi.map((g) => {
           const k = `${g[0].owner}|${g[0].entita}`, testo = messaggioRapido({ owner: g[0].owner, entita: g[0].entita, righe: g, oggi }), email = [...new Set(g.map((r) => r.ownerEmail).filter(Boolean))].join(","), daSegnare = g.filter((r) => r.stato === "DA_RICHIEDERE");
@@ -32,8 +32,8 @@ export function MessaggiRapidi({ righe, oggi, io, attesa, fai }: { righe: RigaVi
               <pre className="whitespace-pre-wrap rounded-control bg-surface-raised p-3 font-sans text-sm">{testo}</pre>
               <div className="flex flex-wrap items-center gap-2">
                 <button type="button" className="btn-primary" onClick={() => copia(k, testo)}>{copiato === k ? "Copiato ✓" : "Copia il messaggio"}</button>
-                {email ? <a className="btn-secondary" href={linkTeams(email, testo)} target="_blank" rel="noreferrer">Apri in Teams</a> : <span className="text-xs text-ink-muted">Per il pulsante &quot;Apri in Teams&quot; serve l&apos;email in Gestione → Anagrafica.</span>}
-                {daSegnare.length > 0 && <button type="button" className="btn-secondary" disabled={attesa} onClick={() => fai(() => segnaRichiesti(daSegnare.map((r) => r.id)))}>Inviato: segna Richiesto</button>}
+                {email ? <a className="btn-secondary" href={linkTeams(email, testo)} target="_blank" rel="noreferrer">Apri in Teams</a> : <span className="text-xs text-ink-muted">Per aprire Teams da qui manca la sua email: mettila in «Gestione del registro».</span>}
+                {daSegnare.length > 0 && <button type="button" className="btn-secondary" disabled={attesa} onClick={() => fai(() => segnaRichiesti(daSegnare.map((r) => r.id)))}>L&apos;ho mandato: segna richiesti</button>}
               </div>
             </section>
           );

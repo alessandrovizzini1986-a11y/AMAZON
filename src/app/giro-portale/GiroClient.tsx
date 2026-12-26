@@ -8,18 +8,22 @@ import { chiudiGiro, fattureDaPrendere, importaHarmony, pianoGiro, pianoHarmony,
 import type { AzioniGiro } from "./azioni";
 import { giroFatture, type EsitoFatture } from "./fatture";
 import { giroHarmony, type EsitoHarmony } from "./harmony";
-import { fraseApertura, fraseRiprovate, frasiSecondoGiro, nienteDiNuovo, siRiprova, type SecondoGiro } from "@/domain/giroSecondo";
+import { fraseApertura, fraseRiprovate, frasiSecondoGiro, nienteDiNuovo, nomeDato, siRiprova, type SecondoGiro } from "@/domain/giroSecondo";
+import { erroreLeggendo } from "@/lib/erroreClient";
+import { settimanaScritta } from "@/lib/mesi";
 import { ancoraApp, appDaAggiornare, versioneAppDaSaluto, type AncoraApp } from "@/domain/appAndroid";
 
 type Risposta = Extract<MessaggioPortale, { tipo: "risposta" }>;
 
 type Riga = { testo: string; tipo: "ok" | "errore" | "info" };
-const BLOCCHI: Record<string, string> = {
-  login: "Amazon chiede di rifare il login: entra di nuovo nel portale e premi ancora il segnalibro. Il giro riprende da dove si è fermato.",
-  captcha: "Amazon chiede una verifica (captcha): il giro si ferma. Apri il portale a mano, controlla che vada tutto bene e riprova più tardi.",
-  "403": "Amazon ha negato l'accesso a un dato (403): il giro si ferma. Avvisa il titolare.",
-  muta: "La pagina di Amazon non risponde più (chiusa, ricaricata o messa in pausa dal browser): il giro si ferma. Riapri il portale, premi di nuovo il preferito e il giro riprende da dove si è fermato.",
+/** Perché il giro si ferma, e cosa fare: [cosa è successo, cosa fare adesso]. */
+const BLOCCHI: Record<string, [string, string]> = {
+  login: ["Amazon ti ha fatto uscire.", "Entra di nuovo e premi il preferito: riparto da dove ero."],
+  captcha: ["Amazon chiede una verifica, quindi mi fermo.", "Quello già letto è salvato. Apri il portale, guarda cosa chiede e riprova più tardi."],
+  "403": ["Amazon non lascia leggere un dato, quindi mi fermo.", "Quello già letto è salvato. Riprova domani; se si ferma ancora, dillo al titolare."],
+  muta: ["La pagina di Amazon non risponde più: forse è stata chiusa, o il browser l'ha messa in pausa.", "Riapri il portale e premi il preferito: riparto da dove ero."],
 };
+const quando = (d: string) => (d.includes("-W") ? settimanaScritta(d) : `${d.slice(8, 10)}/${d.slice(5, 7)}`);
 /** Letture di fila senza risposta dalla pagina di Amazon dopo cui il giro si ferma (ognuna aspetta 90 secondi). */
 const MAX_SILENZI = 2;
 
@@ -74,7 +78,7 @@ export function GiroClient({ telefono = false, azioni = AZIONI_SITO, ultimaApp =
     window.addEventListener("message", ascolta);
     const leggi = (r: Richiesta) => new Promise<Risposta>((ok) => {
       const n = ++id;
-      const t = setTimeout(() => { attesa.delete(n); ok({ tipo: "risposta", id: n, status: 0, errore: "nessuna risposta dalla pagina di Amazon (è ancora aperta?)" }); }, 90_000);
+      const t = setTimeout(() => { attesa.delete(n); ok({ tipo: "risposta", id: n, status: 0, errore: "nessuna risposta dalla pagina di Amazon" }); }, 90_000);
       attesa.set(n, (m) => { clearTimeout(t); ok(m); });
       portale.postMessage({ tipo: "chiama", id: n, percorso: r.percorso, parametri: r.parametri, formato: r.formato ?? "json", pausaMs }, PORTALE);
     });
@@ -85,6 +89,8 @@ export function GiroClient({ telefono = false, azioni = AZIONI_SITO, ultimaApp =
     };
 
     const modoFile = !telefono && new URLSearchParams(window.location.search).get("modo") === "file";
+    // il giro di recupero non salva niente e non riparte da dove era: quello già letto sta nel file. Nell'app il preferito non c'è
+    const fermo = (b: string) => (modoFile ? `${BLOCCHI[b][0]} Quello già letto è nel file.` : `${BLOCCHI[b][0]} ${inApp ? BLOCCHI[b][1].replace("premi il preferito", "tocca «Fai il giro»") : BLOCCHI[b][1]}`);
     const lotti: Lotto[] = [];
     /** Giro di recupero: i lotti non si salvano, si scaricano in un file compresso da controllare e caricare dopo. */
     const scaricaFile = async (giroId: string, dsp: string) => {
@@ -97,7 +103,7 @@ export function GiroClient({ telefono = false, azioni = AZIONI_SITO, ultimaApp =
       a.href = URL.createObjectURL(blob); a.download = `recupero_portale_${new Date().toISOString().slice(0, 10)}.${estensione}`;
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
-      log(`File scaricato: ${a.download} (${(blob.size / 1e6).toLocaleString("it-IT", { maximumFractionDigits: 1 })} MB, ${lotti.length} lotti).`, "ok");
+      log(`File scaricato: ${a.download} (${(blob.size / 1e6).toLocaleString("it-IT", { maximumFractionDigits: 1, useGrouping: "always" })} MB).`, "ok");
     };
 
     (async () => {
@@ -105,28 +111,28 @@ export function GiroClient({ telefono = false, azioni = AZIONI_SITO, ultimaApp =
         versionePreferito: 0, harmony: null as { modo: string; letti: number; giorni: number; errori: number; fermato: string | null } | null };
       let piano: PianoGiro | null = null;
       try {
-        log("Collegamento al portale…");
+        log("Mi collego al portale…");
         esito.versionePreferito = await saluta();
         // l'app si è collegata: il sito lo segna (con la versione) e, se nel sito ce n'è una più nuova, a fine giro lo dice
         if (inApp && esito.versionePreferito) { setAppVecchia(appDaAggiornare(versioneApp, ultimaApp)); void registraApp("aperta", versioneApp).catch(() => {}); }
-        if (esito.versionePreferito < VERSIONE_MINIMA) throw new Error("Il preferito che hai premuto è di una versione vecchia. Apri Amazon → Rotte fatte nel sito, trascina di nuovo il pulsante «FleetDSP – Giro portale» nella barra dei preferiti (togli quello vecchio) e riprova.");
+        if (esito.versionePreferito < VERSIONE_MINIMA) throw new Error("Il tuo preferito è vecchio e non funziona più. Nel sito apri Amazon → Rotte fatte, trascina di nuovo il pulsante «FleetDSP – Giro portale» nella barra dei preferiti, togli quello vecchio e riprova.");
         // un preferito di prima fa il giro di sempre: gli mancano solo le letture nuove (Harmony), e alla fine si dice come rifarlo
         const preferitoVecchio = esito.versionePreferito < VERSIONE_COMPLETA;
-        if (preferitoVecchio && !modoFile) { setVecchio(true); log("Il preferito è di una versione vecchia: faccio il giro di sempre, senza le rotte e i km pagati di Harmony."); }
+        if (preferitoVecchio && !modoFile) { setVecchio(true); log("Il preferito è vecchio: faccio il giro senza le rotte e i km pagati di Harmony."); }
         const lc = await leggi({ percorso: "/performance/listCompanies", parametri: {} });
-        if (lc.blocco) throw new Error(BLOCCHI[lc.blocco]);
+        if (lc.blocco) throw new Error(fermo(lc.blocco));
         const co = (lc.body as { records?: { shortCode: string; companyId: string }[] })?.records?.[0];
-        if (!co) throw new Error("Il portale non risponde con i dati dell'azienda: sei entrato in logistics.amazon.it?");
+        if (!co) throw new Error("Amazon non mi dà i dati dell'azienda. Entra in logistics.amazon.it e riprova.");
         const ls = await leggi({ percorso: "/performance/listStations", parametri: { dspId: co.companyId } });
-        if (ls.blocco) throw new Error(BLOCCHI[ls.blocco]);
+        if (ls.blocco) throw new Error(fermo(ls.blocco));
         const stazioni = ((ls.body as { records?: { shortCode: string; serviceAreaId: string }[] })?.records ?? []).map((s) => ({ codice: String(s.shortCode), serviceAreaId: String(s.serviceAreaId ?? "") }));
         piano = await pianoGiro({ dsp: co.shortCode, stazioni, recupero: modoFile });
-        if (modoFile) log("Giro di recupero: non salvo niente nel sito, alla fine scarico un file da controllare.");
+        if (modoFile) log("Giro di recupero: non salvo niente nel sito, alla fine scarico un file.");
         pausaMs = piano.pausaMs;
         setTotali(piano.chiamate.length + (modoFile ? 0 : piano.oggiStazioni.length));
         // oggi un giro è già stato fatto: si scarica solo il nuovo, e lo si dice subito
         if (piano.giaFattoAlle && !modoFile) log(fraseApertura(piano.giaFattoAlle, piano.chiamate.length));
-        else log(`${piano.chiamate.length} letture di dati mancanti o da rileggere${piano.rimandate ? ` (${piano.rimandate} rimandate al prossimo giro)` : ""}${modoFile ? "." : `, più le rotte di oggi di ${piano.oggiStazioni.length} station.`}`);
+        else log(`Da leggere: ${piano.chiamate.length} dati${piano.rimandate ? ` (altri ${piano.rimandate} al prossimo giro)` : ""}${modoFile ? "." : `, più le rotte di oggi di ${piano.oggiStazioni.length} station.`}`);
         const lotto = (c: { fonte: string; stazione: string; periodi: string[] }, righe: Record<string, unknown>[], errore?: string): Lotto => ({
           versione: VERSIONE_CONTRATTO, agenteId: "browser", giroId: piano!.giroId, fonte: c.fonte, stazione: c.stazione, periodi: c.periodi,
           esito: errore ? "errore" : righe.length ? "ok" : "vuoto", righe: errore ? [] : righe, errore, scaricatoIl: new Date().toISOString(),
@@ -150,40 +156,40 @@ export function GiroClient({ telefono = false, azioni = AZIONI_SITO, ultimaApp =
         /** Due letture di fila senza risposta: la pagina di Amazon non c'è più, il giro si ferma. */
         const silenzio = (r: Risposta) => {
           silenzi = r.status === 0 ? silenzi + 1 : 0;
-          if (silenzi >= MAX_SILENZI) { esito.fermato = "muta"; throw new Error(BLOCCHI.muta); }
+          if (silenzi >= MAX_SILENZI) { esito.fermato = "muta"; throw new Error(fermo("muta")); }
         };
         type Chiamata = PianoGiro["chiamate"][number];
         const leggiDato = async (c: Chiamata, ultima: boolean): Promise<number> => {
-          const cosa = `${c.fonte} ${c.stazione} ${c.da}`;
+          const cosa = `${nomeDato(c.fonte)} · ${c.stazione} · ${c.da === c.a ? quando(c.da) : `${quando(c.da)} – ${quando(c.a)}`}`;
           const r = await leggi(c.richiesta);
           esito.chiamate++; setFatte((x) => x + 1);
-          if (r.blocco) { esito.fermato = r.blocco; throw new Error(BLOCCHI[r.blocco]); }
+          if (r.blocco) { esito.fermato = r.blocco; throw new Error(fermo(r.blocco)); }
           if (!ultima) silenzio(r);
           if (!ultima && siRiprova(r)) { rimando(cosa, () => leggiDato(c, true)); return r.status; }
-          if (r.status !== 200) { esito.errori++; await salva(lotto(c, [], r.errore || `HTTP ${r.status}`)); log(r.status === 0 ? `${cosa}: nessuna risposta dalla pagina di Amazon` : `${cosa}: errore ${r.status}`, "errore"); return r.status; }
+          if (r.status !== 200) { esito.errori++; await salva(lotto(c, [], r.errore || `HTTP ${r.status}`)); log(`${cosa}: ${r.status === 0 ? "nessuna risposta dalla pagina di Amazon" : "Amazon ha risposto con un errore"}`, "errore"); return r.status; }
           let righe = mappa(c.fonte, c.stazione, r.body, c.dataSetId);
           if (c.fonte === "rotte_giorno") righe = righe.map((x) => ({ data: c.da, ...x }));
           await salva(lotto(c, righe));
           righeDati += righe.length;
-          log(`${c.fonte} · ${c.stazione} · ${c.da === c.a ? c.da : `${c.da} → ${c.a}`}: ${righe.length} righe`, "ok");
+          log(`${cosa}: ${righe.length} righe`, "ok");
           return 200;
         };
         type Oggi = PianoGiro["oggiStazioni"][number];
         const leggiOggi = async (s: Oggi, ultima: boolean): Promise<number> => {
           const r = await leggi(s.richiesta);
           esito.chiamate++; setFatte((x) => x + 1);
-          if (r.blocco) { esito.fermato = r.blocco; throw new Error(BLOCCHI[r.blocco]); }
+          if (r.blocco) { esito.fermato = r.blocco; throw new Error(fermo(r.blocco)); }
           const c = { fonte: "rotte_oggi", stazione: s.stazione, periodi: [piano!.oggi] };
           if (!ultima) silenzio(r);
-          if (!ultima && siRiprova(r)) { rimando(`rotte di oggi · ${s.stazione}`, () => leggiOggi(s, true)); return r.status; }
-          if (r.status !== 200) { esito.errori++; await salva(lotto(c, [], r.errore || `HTTP ${r.status}`)); log(`rotte di oggi · ${s.stazione}: ${r.status === 0 ? "nessuna risposta dalla pagina di Amazon" : `errore ${r.status}`}`, "errore"); return r.status; }
+          if (!ultima && siRiprova(r)) { rimando(`Rotte di oggi · ${s.stazione}`, () => leggiOggi(s, true)); return r.status; }
+          if (r.status !== 200) { esito.errori++; await salva(lotto(c, [], r.errore || `HTTP ${r.status}`)); log(`Rotte di oggi · ${s.stazione}: ${r.status === 0 ? "nessuna risposta dalla pagina di Amazon" : "Amazon ha risposto con un errore"}`, "errore"); return r.status; }
           const righe = mappaRotte(s.stazione, r.body).map((x) => ({ data: piano!.oggi, ...x }));
           await salva(lotto(c, righe));
           // contate come le tiene il sito (una riga per codice di rotta), per dire se sono cambiate dal giro di prima
           const codici = new Set(righe.map((x) => String((x as Record<string, unknown>).route_code ?? "")).filter(Boolean)).size;
           rotteOggi += codici;
           const prima = piano!.rotteOggiPrima?.[s.stazione];
-          log(`rotte di oggi · ${s.stazione}: ${codici}${prima === undefined ? "" : codici === prima ? " (come prima)" : ` (prima ${prima})`}`, "ok");
+          log(`Rotte di oggi · ${s.stazione}: ${codici}${prima === undefined ? "" : codici === prima ? " (come prima)" : ` (prima ${prima})`}`, "ok");
           return 200;
         };
         /** Le letture rimandate, una volta sola. Se la pagina di Amazon tace ancora, le altre non si provano: restano errori. */
@@ -201,22 +207,22 @@ export function GiroClient({ telefono = false, azioni = AZIONI_SITO, ultimaApp =
         for (const s of modoFile ? [] : piano.oggiStazioni) await leggiOggi(s, false);
         if (modoFile) await riprova();
         if (modoFile) {
-          setFine(`Giro di recupero finito: ${esito.chiamate} letture, ${esito.salvate.toLocaleString("it-IT")} righe nel file${esito.errori ? `, ${esito.errori} errori` : ""}. Il file è nei Download: mandalo per il controllo prima di caricarlo. Puoi chiudere questa finestra.`);
+          setFine(`Giro di recupero finito: ${esito.salvate.toLocaleString("it-IT", { useGrouping: "always" })} righe nel file${esito.errori ? `, ${esito.errori === 1 ? "1 lettura non riuscita" : `${esito.errori} letture non riuscite`}` : ""}. Il file è nei Download: mandalo per il controllo prima di caricarlo. Puoi chiudere questa finestra.`);
           return;
         }
         // fatture: per ultime, perché i PDF sono le letture più pesanti
-        log("Fatture: controllo sul portale…");
+        log("Fatture: guardo se ce ne sono di nuove…");
         const f = await giroFatture(async (r) => { const x = await leggi(r); esito.chiamate++; setFatte((y) => y + 1); return x; }, log, (n) => setTotali((x) => x + n), azioni, !telefono);
         setFattureArrivate(f.nuove);
         esito.fatture = { nuove: f.nuove, errori: f.errori, inRevisione: f.inRevisione };
-        if (f.fermato) { esito.fermato = f.fermato; throw new Error(BLOCCHI[f.fermato]); }
+        if (f.fermato) { esito.fermato = f.fermato; throw new Error(fermo(f.fermato)); }
         // Harmony: per ultimo, così se Amazon lo ferma il resto del giro è già salvato
         let h: EsitoHarmony | null = null;
         if (!preferitoVecchio) {
           try {
             h = await giroHarmony(piano.giroId, stazioni, async (r) => { const x = await leggi(r); esito.chiamate++; setFatte((y) => y + 1); return x; }, log, (n) => setTotali((x) => x + n), azioni);
             esito.harmony = { modo: h.modo, letti: h.letti, giorni: h.giorni, errori: h.errori, fermato: h.fermato ?? null };
-          } catch (e) { log(`Harmony non letto: ${e instanceof Error ? e.message.slice(0, 200) : e}. Il resto del giro è salvo.`, "errore"); }
+          } catch (e) { log(`Rotte e km pagati (Harmony) non letti: ${erroreLeggendo(e)} Il resto del giro è salvo.`, "errore"); }
         }
         // per ultime, le letture che non avevano risposto (non dopo un blocco di Amazon: lì ci si ferma)
         if (h?.fermato) { for (const x of allaFine.splice(0)) { esito.errori++; setFatte((y) => y + 1); log(`${x.cosa}: non riprovata, Amazon ha fermato il giro`, "errore"); } }
@@ -229,23 +235,22 @@ export function GiroClient({ telefono = false, azioni = AZIONI_SITO, ultimaApp =
         const niente = nienteDiNuovo(secondo);
         senzaNovita = niente;
         const frasi = niente ? [...frasiSecondoGiro(secondo), telefono ? "Premi «Chiudi» per tornare al portale." : inApp ? "Tocca «Chiudi» in alto." : "Puoi chiudere questa finestra."] : [
-          ...(piano.giaFattoAlle ? frasiSecondoGiro(secondo) : [`Giro finito: ${esito.chiamate} letture, ${esito.salvate.toLocaleString("it-IT")} righe salvate${esito.errori ? `, ${esito.errori} errori (si riprovano al prossimo giro)` : ""}.`]),
+          ...(piano.giaFattoAlle ? frasiSecondoGiro(secondo) : [`Giro finito: ${esito.salvate.toLocaleString("it-IT", { useGrouping: "always" })} righe salvate.`]),
           fraseRiprovate(riprovateBene),
-          piano.giaFattoAlle && esito.errori ? `${esito.errori === 1 ? "1 lettura non riuscita: si riprova" : `${esito.errori} letture non riuscite: si riprovano`} al prossimo giro.` : "",
-          `Fatture nuove: ${f.nuove}${f.nuove ? " (le trovi in Fatture → Importa, riquadro «Arrivate dal giro del portale»)" : ""}${f.errori ? `, ${f.errori} da caricare a mano (vedi le righe rosse qui sotto)` : ""}${f.rimandate ? `, ${f.rimandate} al prossimo giro` : ""}.`,
-          h && h.modo !== "spento" && (h.letti || h.errori || h.fermato) ? `Rotte e km pagati (Harmony): ${h.letti === 1 ? "1 file letto" : `${h.letti} file letti`}, ${h.giorni} giorni${h.modo === "prova" ? " in prova (non salvati: i numeri sono in «Rotte fatte»)" : " salvati"}${h.errori ? `, ${h.errori === 1 ? "1 non letto (si riprova)" : `${h.errori} non letti (si riprovano)`}` : ""}${h.fermato ? `. Amazon ha fermato Harmony (${h.fermato}): il resto del giro è salvo` : ""}.` : "",
-          preferitoVecchio ? "Il tuo preferito è vecchio: rifallo (un minuto) per avere anche le rotte e i km pagati di Harmony." : "",
+          esito.errori ? `${esito.errori === 1 ? "1 lettura non riuscita: la rifà" : `${esito.errori} letture non riuscite: le rifà`} il prossimo giro.` : "",
+          `Fatture nuove: ${f.nuove}${f.nuove ? " (le trovi in Fatture → Importa)" : ""}${f.errori ? `, ${f.errori} da caricare a mano (vedi le righe rosse qui sotto)` : ""}${f.rimandate ? `, ${f.rimandate} al prossimo giro` : ""}.`,
+          h && h.modo !== "spento" && (h.letti || h.errori || h.fermato) ? `Rotte e km pagati (Harmony): ${h.letti === 1 ? "1 file letto" : `${h.letti} file letti`}, ${h.giorni} giorni${h.modo === "prova" ? " in prova (non salvati: i numeri sono in «Rotte fatte»)" : " salvati"}${h.errori ? `, ${h.errori === 1 ? "1 non letto (lo rifà il prossimo giro)" : `${h.errori} non letti (li rifà il prossimo giro)`}` : ""}${h.fermato ? ". Qui Amazon mi ha fermato: il resto del giro è salvo" : ""}.` : "",
           telefono ? "Premi «Chiudi» per tornare al portale." : inApp ? "Tocca «Chiudi» in alto: il giro di oggi è fatto." : "Puoi chiudere questa finestra.",
         ];
         setFine(frasi.filter(Boolean).join(" "));
         riuscito = true;
       } catch (e) {
-        setFine(e instanceof Error ? e.message : String(e));
+        setFine(erroreLeggendo(e));
       } finally {
         portale.postMessage({ tipo: "fine" }, PORTALE);
         window.removeEventListener("message", ascolta);
-        if (modoFile && piano && lotti.length) await scaricaFile(piano.giroId, piano.dsp).catch((e) => log(`File non scaricato: ${e instanceof Error ? e.message : e}`, "errore"));
-        if (piano && !modoFile) await chiudiGiro(piano.giroId, { ...esito, periodoDa: esito.periodoDa || piano.oggi, periodoA: esito.periodoA || piano.oggi }).then((x) => x.collegati && log(`${x.collegati} driver nuovi collegati alle persone.`, "ok")).catch(() => {});
+        if (modoFile && piano && lotti.length) await scaricaFile(piano.giroId, piano.dsp).catch((e) => log(`Il file non si è scaricato. ${erroreLeggendo(e)}`, "errore"));
+        if (piano && !modoFile) await chiudiGiro(piano.giroId, { ...esito, periodoDa: esito.periodoDa || piano.oggi, periodoA: esito.periodoA || piano.oggi }).then((x) => x.collegati && log(`Autisti nuovi riconosciuti: ${x.collegati}.`, "ok")).catch(() => {});
         if (!telefono && window.opener && !fine) try { (window.opener as Window).focus(); } catch { /* finestra del portale chiusa */ }
         // per ultimo, quando tutto è salvato: da qui l'app dice «Chiudi»
         if (inApp && riuscito) await registraApp("giro", versioneApp).catch(() => {});
@@ -261,31 +266,31 @@ export function GiroClient({ telefono = false, azioni = AZIONI_SITO, ultimaApp =
       <div className="h-3 w-full overflow-hidden rounded-full bg-surface-2"><div className="h-full bg-brand transition-all" style={{ width: `${pct}%` }} /></div>
       {telefonoVecchio && (
         <p className="rounded-control border border-warn bg-warn-soft px-3 py-2 text-sm">
-          <b>Sei sul telefono con il preferito di prima.</b> Qui il giro si può fermare a metà, perché il telefono mette in pausa la scheda di Amazon. Rifai il preferito (Rotte fatte → «Fare il giro dal telefono»): quello nuovo fa il giro in una scheda sola.{" "}
-          <a className="font-semibold underline" href="/portale-amazon#telefono" target="_blank" rel="noopener">Apri Rotte fatte</a>
+          <b>Sei sul telefono con il preferito di prima.</b> Il giro si può fermare a metà, perché il telefono mette in pausa la scheda di Amazon. Quello nuovo fa il giro in una scheda sola.{" "}
+          <a className="font-semibold underline" href="/portale-amazon#telefono" target="_blank" rel="noopener">Rifai il preferito</a>
         </p>
       )}
-      <p className="text-sm font-semibold">{totali ? `${Math.min(fatte, totali)} di ${totali} letture (${pct}%)` : "Preparazione del giro…"}</p>
+      <p className="text-sm font-semibold">{totali ? `Letti ${Math.min(fatte, totali)} dati di ${totali} (${pct}%)` : "Preparo il giro…"}</p>
       {fine && <p className="rounded-control bg-surface-2 px-3 py-2 text-sm font-semibold" role="status">{fine}</p>}
       <ul className="max-h-[50vh] overflow-auto text-xs">
         {righe.map((r, i) => <li key={i} className={r.tipo === "errore" ? "text-danger" : r.tipo === "ok" ? "text-ink" : "text-ink-muted"}>{r.testo}</li>)}
       </ul>
       {fine && vecchio && (
         <p className="rounded-control border border-warn bg-warn-soft px-3 py-2 text-sm">
-          <b>Rifai il preferito (un minuto, una volta sola).</b> In «Rotte fatte» trascina di nuovo «FleetDSP – Giro portale» nella barra dei preferiti e cancella quello vecchio: da domani il giro prende anche le rotte e i km pagati di Harmony.{" "}
-          <a className="font-semibold underline" href="/portale-amazon#giro" target="_blank" rel="noopener">Apri Rotte fatte</a>
+          <b>Il tuo preferito è vecchio: rifallo, basta un minuto.</b> Così il giro prende anche le rotte e i km pagati di Harmony.{" "}
+          <a className="font-semibold underline" href="/portale-amazon#giro" target="_blank" rel="noopener">Come si fa, in Rotte fatte</a>
         </p>
       )}
       {fine && appVecchia && (
         <p className="rounded-control border border-warn bg-warn-soft px-3 py-2 text-sm" id="app-vecchia">
-          <b>C&apos;è una versione nuova dell&apos;app.</b> Questa funziona lo stesso. Per aggiornarla apri il sito dal browser del telefono: Amazon → Rotte fatte → «Il giro dal telefono» → «Scarica l&apos;app», e installala sopra questa. Non devi togliere niente e non devi rientrare in Amazon.
+          <b>C&apos;è una versione nuova dell&apos;app.</b> Questa funziona lo stesso. Per aggiornarla apri il sito dal browser del telefono, vai in «Il giro del portale, dal telefono», tocca «Scarica l&apos;app» e installala sopra questa.
         </p>
       )}
       {fine && telefono && <button type="button" className="btn-primary self-start" onClick={() => window.parent.postMessage({ tipo: "chiudi" }, PORTALE)}>Chiudi e torna al portale</button>}
       {fine && !app && (
         <div className="flex flex-wrap gap-2">
-          {fattureArrivate > 0 && importa && !telefono && <a className="btn-primary" href="/fatture-amazon/importa" target="_blank" rel="noopener">{fattureArrivate === 1 ? "Prendi la fattura nuova" : `Prendi le ${fattureArrivate} fatture nuove`} (Fatture → Importa)</a>}
-          <a className="btn-secondary" href="/portale-amazon" target="_blank" rel="noopener">Apri Rotte fatte</a>
+          {fattureArrivate > 0 && importa && !telefono && <a className="btn-primary" href="/fatture-amazon/importa" target="_blank" rel="noopener">{fattureArrivate === 1 ? "Prendi la fattura nuova" : `Prendi le ${fattureArrivate} fatture nuove`} →</a>}
+          <a className="btn-secondary" href="/portale-amazon" target="_blank" rel="noopener">Rotte fatte →</a>
         </div>
       )}
     </div>

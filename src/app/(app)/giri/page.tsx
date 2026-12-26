@@ -28,12 +28,12 @@ export default async function GiriPage() {
   // la tappa dei solleciti del tracking dipende da un'impostazione: qui serve solo il conto delle tappe, una in più o in meno non cambia la durata
   const novita = passiNovita({ nome, superAdmin: !!user.superAdmin, pagine, solleciti: false }).length;
   const giri = [
-    { titolo: "Il giro di benvenuto", href: "/home?tour=1", pulsante: "Fai il tour del sito", tappe: tour, cosa: "Da fare, il menu gruppo per gruppo, il «?» e la «i» accanto ai numeri, il tuo account." },
+    { titolo: "Il giro di benvenuto", href: "/home?tour=1", pulsante: "Fai il giro di benvenuto", tappe: tour, cosa: "Da fare, il menu gruppo per gruppo, il «?» e la «i» accanto ai numeri, il tuo account." },
     { titolo: "Novità del sito", href: "/home?novita=1", pulsante: "Guarda le novità", tappe: novita, cosa: "Cosa è cambiato a dicembre 2026: il menu con i nomi nuovi, il giro di Amazon, i caricamenti e i controlli." },
   ];
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader pagina="/giri" title="Tour del sito" subtitle="Due giri che ti accompagnano tra le pagine, una tappa alla volta. Puoi fermarti quando vuoi e rifarli da qui." />
+      <PageHeader pagina="/giri" title="Tour del sito" subtitle="Due visite guidate tra le pagine, una tappa alla volta." />
       <div className="grid gap-4 md:grid-cols-2">
         {giri.map((g) => (
           <section key={g.href} className="card flex flex-col gap-3 p-4 md:p-5">

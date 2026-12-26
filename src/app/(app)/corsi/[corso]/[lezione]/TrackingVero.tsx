@@ -53,11 +53,11 @@ export function TrackingVero() {
       let lun = `${mese}-01`; while (weekday(lun) !== 0) lun = addDays(lun, 1);
       const lunedi = [lun, addDays(lun, 7), addDays(lun, 14)].filter((l) => addDays(l, 6).startsWith(mese));
       const tutti = persone.flatMap((p) => lunedi.map((l) => caso(p, l)).filter(Boolean) as Caso[]);
-      if (!tutti.length) { setMsg("Nei tracking dell'archivio non trovo settimane intere con abbastanza giorni lavorati."); return; }
+      if (!tutti.length) { setMsg("Nei tracking su questo computer non trovo settimane intere con abbastanza giorni lavorati."); return; }
       // mescola: ogni volta un ordine diverso, alternando settimane da 40 ore in su e più corte
       for (let k = tutti.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [tutti[k], tutti[j]] = [tutti[j], tutti[k]]; }
       setCasi(tutti.slice(0, 40)); setI(0); setMostra(false); setMsg("");
-    } catch (x) { setMsg(x instanceof Error ? x.message : "Non riesco a leggere l'archivio."); }
+    } catch (x) { setMsg(x instanceof Error ? x.message : "Non riesco a leggere i tracking adesso. Ricarica la pagina."); }
     finally { setBusy(false); }
   };
 
@@ -71,11 +71,11 @@ export function TrackingVero() {
     <section className="card flex flex-col gap-4 p-4 md:p-6" aria-label="Un tracking vero">
       <div>
         <h2 className="text-[19px] font-semibold">Ritrovalo in un tracking vero</h2>
-        <p className="text-sm text-ink-muted">Qui vedi un driver preso dai tracking che sono su questo computer, con lo stesso disegno delle lezioni. I file restano sul tuo PC. È un allenamento: non conta per passare la lezione.</p>
+        <p className="text-sm text-ink-muted">Un autista preso dai tracking che sono su questo computer. È un allenamento: non conta per passare la lezione.</p>
       </div>
       {!casi && (
         <div className="flex flex-wrap items-center gap-3">
-          <button type="button" className="btn-secondary h-11" disabled={busy} onClick={carica}>{busy ? "Leggo i tracking…" : "Mostrami un driver vero"}</button>
+          <button type="button" className="btn-secondary h-11" disabled={busy} onClick={carica}>{busy ? "Leggo i tracking…" : "Mostrami un autista vero"}</button>
           <span className="text-sm text-ink-muted">Servono i tracking in <Link className="underline" href="/presenze/archivio">Archivio file</Link>.</span>
         </div>
       )}
@@ -86,17 +86,17 @@ export function TrackingVero() {
           <TrackingFinto t={c.t} />
           <p className="text-sm">Prima di guardare la risposta, chiediti: <b>quante ore ha lavorato? Le righe sono quelle giuste?</b></p>
           {!mostra
-            ? <button type="button" className="btn-primary h-11 self-start" onClick={() => setMostra(true)}>Mostra cosa direbbe il sito</button>
+            ? <button type="button" className="btn-primary h-11 self-start" onClick={() => setMostra(true)}>Fammi vedere cosa dice il sito</button>
             : (
               <div className={`rounded-control px-4 py-3 text-sm ${torna ? "bg-ok-soft text-ok" : "bg-warn-soft text-warn"}`}>
-                <p><b>{it(c.tot)} ore lavorate in {c.giorni} giorni{c.ass ? `, più ${it(c.ass)} ore di assenze` : ""}.</b> Tetto dell&apos;Accordo: {c.tetto} ore.</p>
-                <p>Atteso: {diff.map(([n, , a]) => `${n} ${it(a)}`).join(" · ")}.</p>
+                <p><b>{it(c.tot)} ore lavorate in {c.giorni} giorni{c.ass ? `, più ${it(c.ass)} ore di assenze` : ""}.</b> Accordo: al massimo {c.tetto} ore.</p>
+                <p>Dovrebbe essere: {diff.map(([n, , a]) => `${n} ${it(a)}`).join(" · ")}.</p>
                 <p>Nel tracking: {diff.map(([n, r]) => `${n} ${it(r)}`).join(" · ")}.</p>
                 <p className="mt-1 font-semibold">{torna ? "Torna: non c'è niente da chiedere." : c.ass ? "Non torna contando solo le ore lavorate. Con le assenze può essere giusto lo stesso: nella Verifica tracking compare solo se non torna in nessuno dei due modi." : "Non torna: nella Verifica tracking questa settimana esce tra le richieste."}</p>
               </div>
             )}
           <div className="flex flex-wrap gap-3">
-            <button type="button" className="btn-secondary h-10" onClick={() => { setI((i + 1) % casi!.length); setMostra(false); }}>Un altro driver</button>
+            <button type="button" className="btn-secondary h-10" onClick={() => { setI((i + 1) % casi!.length); setMostra(false); }}>Un altro autista</button>
             <span className="self-center text-xs text-ink-muted">{i + 1} di {casi!.length}</span>
           </div>
         </>

@@ -23,7 +23,7 @@ export async function consegnaFermata(slug: string): Promise<void> {
   assertCan(user, "vademecum.view");
   const s = z.string().min(1).max(40).parse(slug);
   const i = P.fermate.findIndex((f) => f.slug === s);
-  if (i < 0) throw new Error("Fermata inesistente");
+  if (i < 0) throw new Error("Questa fermata non c'è più: torna alla mappa del giro.");
   const stato = statoFermate(P.fermate, (await statoGiro(user.id)).fatte)[i];
   if (stato === "chiusa") throw new Error("Questa fermata si apre dopo quella prima.");
   if (stato === "fatta") return;
@@ -49,7 +49,7 @@ export async function firmaCarta(carta: string): Promise<string> {
   const user = await requireUser();
   assertCan(user, "vademecum.view");
   const id = z.string().min(1).max(30).parse(carta);
-  if (!P.carte.some((k) => k.id === id)) throw new Error("Golden Rule inesistente");
+  if (!P.carte.some((k) => k.id === id)) throw new Error("Questa Golden Rule non c'è più: ricarica la pagina.");
   const s = await statoGiro(user.id);
   if (!s.verifica.superataIl) throw new Error("Si firma dopo aver superato la verifica.");
   const gia = s.firme.get(id);

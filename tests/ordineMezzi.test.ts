@@ -59,14 +59,14 @@ describe("Telepass e carburante: lo stato del mese", () => {
   it("sì, no e anomalie", () => {
     expect(fraseMese({ ...base, q8: "DA_FARE" })).toBe("No, novembre 2026 non è ancora completo: Telepass fatto il 05/12/2026, Q8 da fare.");
     expect(fraseMese(base)).toBe("Sì, novembre 2026 è fatto: Telepass fatto il 05/12/2026, Q8 fatto il 07/12/2026.");
-    expect(fraseMese({ ...base, anomalie: 4 })).toContain("ma restano 4 anomalie da chiudere");
+    expect(fraseMese({ ...base, anomalie: 4 })).toContain("ma restano 4 cose da sistemare");
   });
   it("se la lettura non riesce non risponde «no»", () => {
-    expect(fraseMese({ ...base, telepass: "NON_LETTA", q8: "NON_LETTA" })).toBe("Non te lo so dire: non sono riuscito a leggere le elaborazioni di Telepass e Q8. Riprova tra poco.");
-    expect(fraseMese({ ...base, q8: "NON_LETTA" })).toContain("le elaborazioni di Q8.");
+    expect(fraseMese({ ...base, telepass: "NON_LETTA", q8: "NON_LETTA" })).toBe("Non te lo so dire: non riesco a leggere Telepass e Q8. Riprova tra poco.");
+    expect(fraseMese({ ...base, q8: "NON_LETTA" })).toContain("non riesco a leggere Q8.");
   });
   it("un'elaborazione fatta prima della fine del mese non è un «sì»", () => {
-    expect(fraseMese({ ...base, telepass: il("2026-11-20") })).toBe("No, novembre 2026 non è ancora completo: Telepass elaborato il 20/11/2026, prima della fine del mese (va rifatto con il file intero), Q8 fatto il 07/12/2026.");
+    expect(fraseMese({ ...base, telepass: il("2026-11-20") })).toBe("No, novembre 2026 non è ancora completo: Telepass fatto il 20/11/2026, prima della fine del mese (va rifatto con il file intero), Q8 fatto il 07/12/2026.");
     // le 23:30 UTC del 30 novembre a Roma sono già il 1° dicembre
     expect(statoElaborazione({ il: "2026-11-30T23:30:00.000Z" }, 2026, 11)).toEqual({ stato: "FATTO", il: "01/12/2026" });
     expect(statoElaborazione(il("2027-01-04"), 2026, 12)).toMatchObject({ stato: "FATTO" });
@@ -78,16 +78,21 @@ describe("collegamento GPS: il sito entra?", () => {
   it("la risposta viene solo dall'accesso: una lettura non riuscita si dice a parte", () => {
     const e = esitoCollegamento([riga("/a", false, "ha risposto 500"), riga("login", true), riga("/b", true), riga("/c", true)]);
     expect(e).toMatchObject({ stato: "SI", letture: 3, nonRiuscite: 1, credenziali: false });
-    expect(fraseCollegamento(e, "il 20/12/2026")).toBe("Sì, il sito entra: ultima prova il 20/12/2026. Una lettura su 3 non è riuscita.");
+    expect(fraseCollegamento(e, "20/12/2026", true)).toBe("Sì, il sito entra. Una lettura su 3 non è riuscita.");
+  });
+  it("una prova vecchia dice com'era allora, mai un «sì» di adesso", () => {
+    const e = esitoCollegamento([riga("login", true), riga("/a", true)]);
+    expect(fraseCollegamento(e, "27/11/2026", false)).toBe("Il 27/11/2026 il sito entrava. Se entra ancora non lo so: premi «Prova il collegamento».");
   });
   it("accesso rifiutato: no, e le letture vecchie non si contano; Portali fornitori solo se mancano utente e password", () => {
     const no = esitoCollegamento([riga("login", false, "Il portale ha rifiutato utente o password."), riga("/a", true)]);
     expect(no).toMatchObject({ stato: "NO", nonRiuscite: null, credenziali: false });
-    expect(fraseCollegamento(no, "il 20/12/2026")).toBe("No, il sito non entra: ultima prova il 20/12/2026. Il portale ha rifiutato utente o password.");
+    expect(fraseCollegamento(no, "20/12/2026", true)).toBe("No, il sito non entra. Il portale ha rifiutato utente o password.");
+    expect(fraseCollegamento(no, "20/12/2026", false)).toBe("No: il 20/12/2026 il sito non è entrato. Il portale ha rifiutato utente o password.");
     expect(esitoCollegamento([riga("login", false, "La password salvata non si legge più: reinseriscila in Portali fornitori.")]).credenziali).toBe(true);
   });
   it("mai provato: non è un no", () => {
-    expect(fraseCollegamento(esitoCollegamento([]), "adesso")).toContain("Non provato");
+    expect(fraseCollegamento(esitoCollegamento([]), "20/12/2026", true)).toContain("Non provato");
   });
 });
 
@@ -103,14 +108,14 @@ describe("furgoni a casa e carburante: prima la risposta", () => {
     expect(fraseCarburante({ ...base, anomalie: 0, litriMancanti: 0, euroMancanti: 0 })).toBe("Nessuna riga da guardare, su 800 righe verificabili di 1.000 (80%).");
   });
   it("con i dati incompleti lo dice per prima cosa; senza righe verificabili non risponde", () => {
-    expect(fraseCarburante({ ...base, anomalie: 0, litriMancanti: 0, incompleto: "mancano giorni di telematica" })).toBe("I dati non sono completi (mancano giorni di telematica). Per ora: nessuna riga da guardare, su 800 righe verificabili di 1.000 (80%).");
+    expect(fraseCarburante({ ...base, anomalie: 0, litriMancanti: 0, incompleto: "mancano giorni del GPS" })).toBe("I dati non sono completi (mancano giorni del GPS). Per ora: nessuna riga da guardare, su 800 righe verificabili di 1.000 (80%).");
     expect(fraseCarburante({ ...base, righe: 5, nonVerificabili: 5 })).toBe("Non te lo so dire, nessuna delle 5 righe si può verificare.");
     expect(fraseCarburante({ ...base, righe: 0, nonVerificabili: 0 })).toBe("Per novembre 2026 non c'è ancora niente da confrontare.");
   });
   it("righe tutte archiviate o targa senza righe: il mese non è vuoto", () => {
     const zero = { ...base, anomalie: 0, litriMancanti: 0, euroMancanti: 0, righe: 0, nonVerificabili: 0 };
-    expect(fraseCarburante({ ...zero, archiviate: 7, scelta: "la targa AB123CD" })).toBe("Nessuna riga da guardare: le 7 righe sono già archiviate.");
-    expect(fraseCarburante({ ...zero, archiviate: 1 })).toBe("Nessuna riga da guardare: l'unica riga è già archiviata.");
+    expect(fraseCarburante({ ...zero, archiviate: 7, scelta: "la targa AB123CD" })).toBe("Nessuna riga da guardare: le 7 righe sono già chiuse.");
+    expect(fraseCarburante({ ...zero, archiviate: 1 })).toBe("Nessuna riga da guardare: l'unica riga è già chiusa.");
     expect(fraseCarburante({ ...zero, scelta: "la targa AB123CD" })).toBe("Per la targa AB123CD a novembre 2026 non c'è niente da confrontare.");
     expect(fraseCarburante({ ...zero, scelta: "GLS", incompleto: "manca il file Q8 di GLS" })).toBe("I dati non sono completi (manca il file Q8 di GLS). Per ora: per GLS a novembre 2026 non c'è niente da confrontare.");
   });
@@ -122,7 +127,7 @@ describe("furgoni a casa e carburante: prima la risposta", () => {
   it("il file Q8 che si ferma prima della fine del mese è un dato incompleto", () => {
     const c = (flotta: string, ultimoGiorno: string | null, x: { transazioni?: number; giorniScaricati?: number } = {}) => ({ flotta, q8: { transazioni: x.transazioni ?? 50, ultimoGiorno }, targa: { giorniScaricati: x.giorniScaricati ?? 30, giorniDaScaricare: 30 } });
     expect(datiMancanti([c("DER2", "2026-11-10"), c("GLS", "2026-11-29")], "2026-11", "2026-12-20")).toBe("il file Q8 di DER2 arriva solo al 10/11");
-    expect(datiMancanti([c("DER2", "2026-11-30"), c("GLS", null, { transazioni: 0, giorniScaricati: 28 })], "2026-11", "2026-12-20")).toBe("manca il file Q8 di GLS, mancano giorni di telematica");
+    expect(datiMancanti([c("DER2", "2026-11-30"), c("GLS", null, { transazioni: 0, giorniScaricati: 28 })], "2026-11", "2026-12-20")).toBe("manca il file Q8 di GLS, mancano giorni del GPS");
     expect(datiMancanti([c("DER2", "2026-11-28"), c("GLS", "2026-11-30")], "2026-11", "2026-12-20")).toBeNull();
     // a mese aperto un file fermo a ieri è normale
     expect(fileQ8Corto({ transazioni: 50, ultimoGiorno: "2026-11-10" }, "2026-11", "2026-11-12")).toBeNull();

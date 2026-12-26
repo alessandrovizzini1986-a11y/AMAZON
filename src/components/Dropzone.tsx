@@ -22,7 +22,7 @@ type Voce = { hash: string; nome: string; sezione: string; quando: string; dimen
 
 const quando = (iso: string) => new Date(iso).toLocaleDateString("it-IT", { day: "2-digit", month: "2-digit", timeZone: "Europe/Rome" });
 const ora = (iso: string) => new Date(iso).toLocaleString("it-IT", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" });
-const kb = (n: number) => (n > 1048576 ? `${(n / 1048576).toLocaleString("it-IT", { maximumFractionDigits: 1 })} MB` : `${Math.ceil(n / 1024)} KB`);
+const kb = (n: number) => (n > 1048576 ? `${(n / 1048576).toLocaleString("it-IT", { maximumFractionDigits: 1, useGrouping: "always" })} MB` : `${Math.ceil(n / 1024)} KB`);
 
 /**
  * Zona di trascinamento file, condivisa dai moduli. Ogni file trascinato resta nell'archivio di questo PC
@@ -67,7 +67,9 @@ export function Dropzone({ titolo, scritta = titolo, testo, accept, multiple = f
   const pagina = usePathname(), apribili = usePagineApribili();
   const sulSito = archivio && !!condividi;
   const voceAiuto = aiuto ? AIUTO[aiuto] : undefined;
-  const ilFile = doveRestaIlFile({ archivio, condividi, riservato, suoArchivio: voceAiuto?.dove === "CONDIVISO", giorniPc: LIMITI.giorni, mbPc: LIMITI.maxByte / 1024 / 1024, mbSito: MAX_CONDIVISO / 1024 / 1024 });
+  const [pesante, setPesante] = useState(false); // un file oltre il limite del sito resta solo su questo PC: lì la frase va detta intera
+  const resta = { archivio, condividi, riservato, suoArchivio: voceAiuto?.dove === "CONDIVISO", giorniPc: LIMITI.giorni, mbPc: LIMITI.maxByte / 1024 / 1024, mbSito: MAX_CONDIVISO / 1024 / 1024 };
+  const ilFile = doveRestaIlFile(resta), ilFileCorto = doveRestaIlFile(resta, !!voceAiuto && !pesante);
   const [drag, setDrag] = useState(false);
   const [larga, setLarga] = useState(false);
   useAvvisoUscita(lavoro);
@@ -94,7 +96,7 @@ export function Dropzone({ titolo, scritta = titolo, testo, accept, multiple = f
   const procedi = (files: File[], giaArchiviati = false) => {
     if (archivio && files.length && !giaArchiviati) void archivia(files, titolo);
     if (sulSito && condividi !== "a-parte" && files.length) void mandaAlSito(files, { sezione: titolo, pagina, riservato }).then((n) => { if (n) aggiornaRecenti(); });
-    if (files.length) onFiles(files);
+    if (files.length) { setPesante(files.some((f) => f.size > MAX_CONDIVISO)); onFiles(files); }
   };
   const usa = async (files: File[]) => {
     if (!tipi || !files.length) return procedi(files);
@@ -164,7 +166,7 @@ export function Dropzone({ titolo, scritta = titolo, testo, accept, multiple = f
         void archivia([f], titolo); // la prossima volta lo trova già su questo PC
         out.push(f);
       }
-    } catch (e) { setErrore(`Non riesco a scaricare il file dal sito: ${e instanceof Error ? e.message : "riprova"}`); return; }
+    } catch { setErrore("Non riesco a prendere il file dal sito. Riprova, o trascinalo di nuovo."); return; }
     setElenco(null); onFiles(out);
   };
   // compatta finché non serve: un file sopra, una lettura in corso, un file da portare altrove o l'archivio aperto la allargano
@@ -174,7 +176,7 @@ export function Dropzone({ titolo, scritta = titolo, testo, accept, multiple = f
       onDragOver={(e) => { e.preventDefault(); setDrag(true); }}
       onDragLeave={() => setDrag(false)}
       onDrop={(e) => { e.preventDefault(); setDrag(false); void usa([...e.dataTransfer.files]); }}
-      className={`card flex flex-col items-center gap-3 border-2 border-dashed text-center transition-colors ${stretta ? "p-3" : "p-8"} ${drag ? "border-brand bg-brand-light" : "border-[#c4ccd6]"}`}
+      className={`card flex flex-col items-center gap-3 border-2 border-dashed text-center transition-colors ${stretta ? "p-3" : "p-4 sm:p-8"} ${drag ? "border-brand bg-brand-light" : "border-[#c4ccd6]"}`}
     >
       {stretta ? (
         <p className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 text-left text-sm">
@@ -182,20 +184,23 @@ export function Dropzone({ titolo, scritta = titolo, testo, accept, multiple = f
           <button type="button" className="text-brand underline" onClick={() => setLarga(true)} aria-expanded={false}>Come si carica</button>
         </p>
       ) : (
-        <>
-          <p className="flex flex-wrap items-center justify-center gap-2 text-lg font-semibold">{scritta}{aiuto && <Aiuto k={aiuto} file={ilFile} />}</p>
-          <p className="max-w-xl text-sm text-ink-muted">{testo}</p>
-          {voceAiuto && <p className="flex flex-wrap items-center justify-center gap-x-1.5 text-xs text-ink-muted">{voceAiuto.dove === "CONDIVISO" ? "Il file:" : "I dati letti:"} <DoveFinisce tipo={voceAiuto.dove} /></p>}
-          {ilFile && <p className="max-w-xl text-xs text-ink-muted">Il file {ilFile}</p>}
-        </>
+        <p className="flex flex-wrap items-center justify-center gap-2 text-lg font-semibold">{scritta}{aiuto && <Aiuto k={aiuto} file={ilFile} />}</p>
       )}
       <input ref={input} type="file" multiple={multiple} accept={accept} className="hidden" onChange={(e) => { void usa([...(e.target.files ?? [])]); e.target.value = ""; }} />
       <div className={`flex flex-wrap gap-2 ${stretta ? "w-full" : "justify-center"}`}>
         <button type="button" className="btn-primary" disabled={lavoro || controllo} onClick={() => input.current?.click()}>
-          {lavoro ? "Lettura in corso…" : stretta ? (multiple ? "Scegli i file" : "Scegli il file") : multiple ? "Oppure scegli i file" : "Oppure scegli il file"}
+          {lavoro ? "Leggo il file…" : multiple ? "Scegli i file" : "Scegli il file"}
         </button>
         {archivio && <button type="button" className="btn-secondary" disabled={lavoro} onClick={() => (elenco ? setElenco(null) : apri())} aria-expanded={!!elenco}>Dall&apos;archivio</button>}
       </div>
+      {/* il pulsante viene prima della spiegazione: sul telefono restava fuori dallo schermo (26/12/2026) */}
+      {!stretta && (
+        <>
+          <p className="max-w-xl text-sm text-ink-muted">{testo}</p>
+          {voceAiuto && <p className="flex flex-wrap items-center justify-center gap-x-1.5 text-xs text-ink-muted">{voceAiuto.dove === "CONDIVISO" ? "Il file:" : "I dati letti:"} <DoveFinisce tipo={voceAiuto.dove} /></p>}
+          {ilFileCorto && <p className="max-w-xl text-xs text-ink-muted">Il file {ilFileCorto}</p>}
+        </>
+      )}
       {controllo && <p className="text-sm text-ink-muted" role="status">Controllo che file è…</p>}
       {fermi.length > 0 && (
         <ul className="flex w-full max-w-2xl flex-col gap-2 text-left text-sm" aria-label="File da caricare altrove">

@@ -33,7 +33,7 @@ describe("un avviso porta dove si risolve", () => {
     expect(blocco("mog-prima")).toContain('href: "/costi/consuntivo#mog-prima"');
     expect(blocco("scadenze-mezzi")).toContain('"/vehicles#scadenze"');
     // il MOG si chiude in Fine mese: dal riquadro ci si arriva con un pulsante, sul mese giusto
-    expect(readFileSync(join(APP, "costi/consuntivo/SezioneMog.tsx"), "utf8")).toMatch(/btn-primary[^>]*\/presenze\/fine-mese\?mese=/);
+    expect(readFileSync(join(APP, "costi/consuntivo/SezioneMog.tsx"), "utf8")).toMatch(/btn-secondary[^>]*\/presenze\/fine-mese\?mese=/);
   });
   it("la telematica che manca porta dove si scaricano i giorni", () => {
     expect(DOMINI.find((d) => d.id === "telematica")!.href).toBe("/telematica/mese#scarico");

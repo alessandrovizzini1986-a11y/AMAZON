@@ -11,8 +11,8 @@ import { countCentri } from "@/domain/officine";
 
 async function leggiFile(formData: FormData) {
   const file = formData.get("file");
-  if (!(file instanceof File) || file.size === 0) throw new Error("Seleziona il file Excel di Ayvens");
-  if (!/\.(xlsm|xlsx)$/i.test(file.name)) throw new Error("Serve un file .xlsm o .xlsx");
+  if (!(file instanceof File) || file.size === 0) throw new Error("Prima scegli il file di Ayvens.");
+  if (!/\.(xlsm|xlsx)$/i.test(file.name)) throw new Error("Questo file non va: serve la «Lista centri autorizzati» di Ayvens, .xlsm o .xlsx.");
   return { nome: file.name, centri: await parseAyvensCentri(Buffer.from(await file.arrayBuffer())) };
 }
 
@@ -24,7 +24,7 @@ export async function anteprimaCentri(formData: FormData): Promise<{ centri: num
     const { centri } = await leggiFile(formData);
     return { centri: countCentri(centri), righe: centri.length };
   } catch (e) {
-    return { errore: e instanceof Error ? e.message : "Non riesco a leggere il file" };
+    return { errore: e instanceof Error && e.name === "Error" ? e.message : "Non riesco a leggere il file: riprova." };
   }
 }
 
@@ -49,7 +49,7 @@ export async function uploadCentriAction(formData: FormData) {
     });
     msg = `ok=${centri.length}`;
   } catch (e) {
-    msg = `error=${encodeURIComponent(e instanceof Error ? e.message : "Caricamento non riuscito")}`;
+    msg = `error=${encodeURIComponent(e instanceof Error && e.name === "Error" ? e.message : "Qualcosa non ha funzionato: guarda se l'elenco è cambiato, poi riprova.")}`;
   }
   revalidatePath("/officine");
   redirect(`/officine?${msg}`);

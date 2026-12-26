@@ -18,17 +18,17 @@ export function fmtDateTime(d: Date | string | null | undefined): string {
 
 export function fmtEur(v: number | string | null | undefined): string {
   if (v === null || v === undefined) return "—";
-  return new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(Number(v));
+  return new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", useGrouping: "always" }).format(Number(v));
 }
 
 export function fmtKm(v: number | null | undefined): string {
   if (v === null || v === undefined) return "—";
-  return `${new Intl.NumberFormat("it-IT").format(v)} km`;
+  return `${new Intl.NumberFormat("it-IT", { useGrouping: "always" }).format(v)} km`;
 }
 
 export function fmtNum(v: number | null | undefined, digits = 0): string {
   if (v === null || v === undefined) return "—";
-  return new Intl.NumberFormat("it-IT", { maximumFractionDigits: digits }).format(v);
+  return new Intl.NumberFormat("it-IT", { maximumFractionDigits: digits, useGrouping: "always" }).format(v);
 }
 
 /** Euro senza decimali (es. "285.721 €") — per KPI e grafici, dove i centesimi sono rumore. */

@@ -51,4 +51,4 @@ export function fraseMogFermi(fermi: readonly { station: string; fino: string | 
 }
 
 /** Il salvataggio del conto non è riuscito: la verifica resta fatta, e lo si dice tra gli avvisi. */
-export const MOG_NON_SALVATO = "Il conto del monte ore (MOG) non sono riuscito a salvarlo: le richieste della verifica invece sono salvate. I controlli mostrano ancora il conto di prima: rifai la verifica tra poco.";
+export const MOG_NON_SALVATO = "Non so se il conto del monte ore (MOG) è stato salvato: le richieste della verifica invece sono salvate. «Cosa non torna» può mostrare ancora il conto di prima: rifai la verifica tra poco.";

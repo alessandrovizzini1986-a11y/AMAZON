@@ -9,7 +9,8 @@ import { LineeMese, Scintilla, VediNumeri } from "@/components/panoramica/Grafic
 import { COLORI } from "@/components/panoramica/colori";
 import { RottePrevisione } from "@/components/panoramica/RottePrevisione";
 import { NumeroGrande, Riquadro, StatoArea, Testa, Variazione } from "@/components/panoramica/Pezzi";
-import { DA, eur, ggmm, infoMese, margineScritto, meseNome, num, ora, pct, puntoMese, rigaStime, sopra } from "./comune";
+import { DA, eur, ggmm, infoMese, margineScritto, meseNome, num, ora, pct, puntoMese, rigaStime, rotteFatteContro, sopra } from "./comune";
+import { DS_FATTURATO } from "@/domain/fatture/fatturato";
 
 export const dynamic = "force-dynamic";
 // a freddo (dopo un caricamento) rifà i conti di Cruscotto, Controlli e Da fare insieme: gli si dà tempo
@@ -31,7 +32,7 @@ export default async function PanoramicaPage({ searchParams }: { searchParams: P
   const mesi = s.amazon.map(puntoMese);
   const perGruppo = (nomi: string[]) => d.controlli.perGruppo.filter((g) => nomi.includes(g.gruppo)).reduce((a, g) => ({ rossi: a.rossi + g.rosso, gialli: a.gialli + g.guarda }), { rossi: 0, gialli: 0 });
   const ciechi = (area: string) => d.controlli.ciechiPerArea?.[area] ?? 0;
-  const statoPer = (rossi: number, gialli: number): { salute: Salute; testo: string } => { const sl = salute({ rossi, gialli, senzaDato: !liv }); return { salute: sl, testo: sl === "nd" ? "dato mancante" : sl === "ok" ? "in ordine" : [rossi ? `${rossi} da sistemare` : "", gialli ? `${gialli} da guardare` : ""].filter(Boolean).join(" · ") }; };
+  const statoPer = (rossi: number, gialli: number): { salute: Salute; testo: string } => { const sl = salute({ rossi, gialli, senzaDato: !liv }); return { salute: sl, testo: sl === "nd" ? "dato mancante" : sl === "ok" ? "a posto" : [rossi ? `${rossi} da sistemare` : "", gialli ? `${gialli} da guardare` : ""].filter(Boolean).join(" · ") }; };
   const salutePer = (nomi: string[], area: string) => { const g = perGruppo(nomi); return statoPer(g.rossi, g.gialli + ciechi(area)); };
   const conDato = d.persone.mancano.filter((m) => m.mancano !== null), mancanoTot = conDato.reduce((a, m) => a + (m.mancano ?? 0), 0);
   const furgoni = d.mezzi.totale.disponibili;
@@ -40,14 +41,15 @@ export default async function PanoramicaPage({ searchParams }: { searchParams: P
   const qualitaRighe = qualitaSett ? d.qualita!.righe.filter((x) => x.settimana === qualitaSett && x.giudizio !== null) : [];
   const qualitaTutte = qualitaRighe.length, qualitaAlte = qualitaRighe.filter((x) => x.giudizio !== "Fair" && x.giudizio !== "Poor").length;
   const nPoor = qualitaRighe.filter((x) => x.giudizio === "Poor").length, nFair = qualitaRighe.filter((x) => x.giudizio === "Fair").length;
-  const saluteQualita: { salute: Salute; testo: string } = !qualitaSett ? { salute: "nd", testo: "scorecard non scaricata" } : nPoor ? { salute: "rosso", testo: `${nPoor} Poor${nFair ? ` · ${nFair} Fair` : ""}` } : nFair ? { salute: "guarda", testo: `${nFair} Fair` } : { salute: "ok", testo: "tutte Great o meglio" };
-  const frase = fraseAzienda({ meseNome: ultimo ? meseNome(ultimo.mese) : null, marginePct: ultimo?.marginePct ?? null, stima: ultimo?.stato === "stima", rottePct: d.rotte?.pct ?? null, rossi: liv ? liv.rosso : null, puntiCiechi: d.controlli.puntiCiechi ?? 0 });
+  const saluteQualita: { salute: Salute; testo: string } = !qualitaSett ? { salute: "nd", testo: "manca il giudizio" } : nPoor ? { salute: "rosso", testo: `${nPoor} Poor${nFair ? ` · ${nFair} Fair` : ""}` } : nFair ? { salute: "guarda", testo: `${nFair} Fair` } : { salute: "ok", testo: "tutte Great o meglio" };
+  const rotte = rotteFatteContro(d.rotte, DS_FATTURATO.length);
+  const frase = fraseAzienda({ meseNome: ultimo ? meseNome(ultimo.mese) : null, marginePct: ultimo?.marginePct ?? null, stima: ultimo?.stato === "stima", rottePct: d.rotte?.pct ?? null, station: d.rotte ? { lette: d.rotte.perDs.length, su: DS_FATTURATO.length } : undefined, rossi: liv ? liv.rosso : null, puntiCiechi: d.controlli.puntiCiechi ?? 0 });
 
   const aree: { titolo: string; href: string; salute: { salute: Salute; testo: string }; domanda: string; righe: { nome: string; valore: string | null }[]; grafico?: React.ReactNode }[] = [
     {
-      titolo: "Soldi", href: "/panoramica/soldi", salute: salutePer(["Amazon"], "Soldi"), domanda: "Guadagno? Dove vanno i soldi?",
+      titolo: "Soldi", href: "/panoramica/soldi", salute: salutePer(["Amazon"], "Soldi"), domanda: "Quanto resta? Dove vanno i soldi?",
       righe: [
-        { nome: ultimo ? `Margine di ${meseNome(ultimo.mese)}` : "Margine", valore: ultimo ? eur(ultimo.margine) : null },
+        { nome: ultimo ? `Quanto resta di Amazon, ${meseNome(ultimo.mese)}` : "Quanto resta di Amazon", valore: ultimo ? eur(ultimo.margine) : null },
         { nome: "Costo per pacco consegnato", valore: s.costoPacco ? eur(s.costoPacco.costoPacco, 3) : null },
       ],
       grafico: <Scintilla valori={s.amazon.map((m) => (m.stato === "definitivo" || m.stato === "stima" ? m.marginePct : null))} />,
@@ -55,7 +57,7 @@ export default async function PanoramicaPage({ searchParams }: { searchParams: P
     {
       titolo: "Persone", href: "/panoramica/persone", salute: salutePer(["Persone", "Buste paga"], "Persone"), domanda: "Ho le persone che servono?",
       righe: [
-        { nome: "In forza oggi (SIC + STD)", valore: num(d.persone.inForza) },
+        { nome: "Persone su Amazon, oggi", valore: num(d.persone.inForza) },
         { nome: "Mancano per le rotte previste", valore: conDato.length ? num(mancanoTot) : null },
       ],
       grafico: <Scintilla valori={d.persone.inBusta.map((m) => (m.sic === null || m.std === null ? null : m.sic + m.std))} colore={COLORI.acqua} />,
@@ -63,29 +65,29 @@ export default async function PanoramicaPage({ searchParams }: { searchParams: P
     {
       titolo: "Mezzi", href: "/panoramica/mezzi", salute: salutePer(["Mezzi"], "Mezzi"), domanda: "Bastano i furgoni?",
       righe: [
-        { nome: "Furgoni per le rotte", valore: num(furgoni) },
+        { nome: "Furgoni che possono uscire", valore: num(furgoni) },
         { nome: "Liberi nel giorno più pieno", valore: num(d.mezzi.totale.liberi) },
       ],
     },
     {
       titolo: "Rotte e qualità", href: "/panoramica/amazon", salute: saluteQualita, domanda: "Come mi giudica Amazon?",
       righe: [
-        { nome: "Rotte contro forecast, settimana", valore: d.rotte ? `${(d.rotte.pct ?? 0) > 0 ? "+" : ""}${pct(d.rotte.pct) ?? "—"}` : null },
+        { nome: "Rotte fatte contro previste", valore: rotte.valore },
         { nome: `Station Great o meglio${qualitaSett ? `, sett. ${qualitaSett.replace(/^\d{4}-W?/, "")}` : ""}`, valore: qualitaSett ? `${qualitaAlte} su ${qualitaTutte}` : null },
       ],
     },
     {
       titolo: "Controlli e dati", href: "/panoramica/controlli", salute: statoPer(liv?.rosso ?? 0, liv?.guarda ?? 0), domanda: "C'è qualcosa che non va?",
       righe: [
-        { nome: "Controlli rossi, gialli, verdi", valore: liv ? `${liv.rosso} · ${liv.guarda} · ${liv.ok}` : null },
-        { nome: "Dati che mancano oltre la scadenza", valore: num(d.controlli.puntiCiechi) },
+        { nome: "Da sistemare, da guardare, a posto", valore: liv ? `${liv.rosso} · ${liv.guarda} · ${liv.ok}` : null },
+        { nome: "Dati che mancano e dovevano già esserci", valore: num(d.controlli.puntiCiechi) },
       ],
     },
   ];
 
   return (
     <div className="flex flex-col gap-6">
-      <Testa area={sopra("/panoramica")} domanda="Come sta andando?" frase={frase} alle={ora(d.calcolatoAlle)} falliti={d.falliti} />
+      <Testa area={sopra("/panoramica")} domanda="Come va l'azienda?" frase={frase} alle={ora(d.calcolatoAlle)} falliti={d.falliti} />
       <RottePrevisione vista={sp.rv} ds={sp.rds} tipo={sp.rt} rotte={sp.rc} misura={sp.rm} furgoni={d.mezzi.totale.disponibili === null ? null : Object.fromEntries(d.mezzi.flotta.map((f) => [f.ds, f.disponibili ?? 0]))} />
 
       {/* è la pagina d'ingresso del titolare (17/12/2026): Cruscotto e Da fare restano a un tocco */}
@@ -95,7 +97,7 @@ export default async function PanoramicaPage({ searchParams }: { searchParams: P
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <NumeroGrande grande etichetta={ultimo ? `Margine Amazon di ${meseNome(ultimo.mese)}` : "Margine Amazon"} valore={ultimo ? pct(ultimo.marginePct) : null}
-          info={ultimo ? infoMese(ultimo) : { stato: "mancante", nota: "Nessun mese pieno nell'anno." }}
+          info={ultimo ? infoMese(ultimo) : { stato: "mancante", nota: "Quest'anno nessun mese ha già tutti i dati." }}
           variazione={ultimo && prima && ultimo.marginePct !== null && prima.marginePct !== null ? <span className="text-[13px] text-ink-muted">{meseNome(prima.mese)}: <b className="font-semibold text-ink">{pct(prima.marginePct)}</b></span> : undefined}
           sotto={ultimo ? <>{eur(ultimo.margine)} su {eur(ultimo.ricavi)} di ricavi{rigaStime(ultimo) ? <span className="mt-0.5 block text-xs">{rigaStime(ultimo)}</span> : null}</> : "Serve un mese con le fatture fino all'ultimo giorno e tutti i costi."}
           href={ultimo ? `/conto-economico?mese=${ultimo.mese}` : "/conto-economico"} vai="Vedi quanto ci resta"
@@ -105,25 +107,25 @@ export default async function PanoramicaPage({ searchParams }: { searchParams: P
           variazione={<Variazione pct={variazionePct(s.fattCorr, s.fattPrecStessiGiorni)} rispetto={`su ${meseNome(s.mesePrec)}, stessi giorni`} />}
           sotto={<>Da inizio anno: {eur(s.fattYtd) ?? "—"}</>} href="/fatture-amazon/fatturato" vai="Apri il Fatturato"
           guida={<Guida cosa="L'imponibile delle fatture Amazon del mese in corso, fino all'ultimo giorno fatturato." da="Fatturato" come="Somma delle righe di fattura del mese. Il confronto è con il mese prima negli stessi giorni, non con il mese intero." perche="Dice a che punto è il mese senza aspettare la fine." />} />
-        <NumeroGrande etichetta="Rotte della settimana contro il forecast" valore={d.rotte ? `${(d.rotte.pct ?? 0) > 0 ? "+" : ""}${pct(d.rotte.pct) ?? "—"}` : null}
-          info={d.rotte ? { stato: "parziale", periodo: `${ggmm(d.rotte.giorni[0])}–${ggmm(d.rotte.giorni.at(-1))}`, fonte: "giro del portale, Harmony e forecast" } : { stato: "mancante", nota: "Nessun giorno chiuso con le rotte scaricate." }}
-          sotto={d.rotte ? <>{num(d.rotte.rotte)} rotte contro {num(d.rotte.forecast)} previste, negli stessi giorni, tutti i tipi insieme</> : "Si riempie dopo il giro del portale."}
-          href="/portale-amazon#forecast" vai="Apri Rotte contro forecast"
-          guida={<Guida cosa="Le rotte fatte nella settimana Amazon in corso contro quelle del forecast, negli stessi giorni." da={DA.rotte} come="Solo i giorni chiusi con le rotte scaricate, contate come le paga Amazon; dove c'è Harmony valgono le rotte pagate." perche="È il primo segnale di una settimana sotto o sopra le attese." />} />
-        <NumeroGrande etichetta="Decisioni che aspettano te" valore={dec ? num(dec.totale) : null}
+        <NumeroGrande etichetta="Rotte fatte contro previste" valore={rotte.valore}
+          info={d.rotte ? { stato: "parziale", periodo: `${ggmm(d.rotte.giorni[0])}–${ggmm(d.rotte.giorni.at(-1))}`, fonte: "giro del portale, Harmony e rotte previste" } : { stato: "mancante", nota: "Nessun giorno chiuso con le rotte." }}
+          sotto={rotte.sotto}
+          href="/portale-amazon#forecast" vai="Vedi le rotte fatte"
+          guida={<Guida cosa="Le rotte fatte nella settimana Amazon in corso contro quelle previste, negli stessi giorni. Finché manca una station la percentuale non si mostra." da={DA.rotte} come="Solo i giorni chiusi con le rotte scaricate, contate come le paga Amazon; dove c'è Harmony valgono le rotte pagate." perche="È il primo segnale di una settimana sopra o sotto il previsto." />} />
+        <NumeroGrande etichetta="Decisioni che aspettano" valore={dec ? num(dec.totale) : null}
           variazione={dec && dec.urgenti > 0 ? <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-danger"><span aria-hidden className="inline-block h-2 w-2 rounded-full bg-danger" />{dec.urgenti} urgenti</span> : undefined}
           info={dec?.nonLette.length ? { stato: "parziale", periodo: "oggi", fonte: "Da fare" } : undefined}
           sotto={dec?.prime.length ? <>La prima: {dec.prime[0].titolo}{dec.nonLette.length > 0 && <>. {fraseDecisioni(dec)}</>}</> : fraseDecisioni(dec)} href="/home" vai="Apri Da fare"
-          guida={<Guida cosa="Quante voci ha la coda delle decisioni di oggi, e quante sono urgenti." da="Da fare" come="Semafori rossi e gialli, dati che mancano, eccezioni dei totali, anomalie, persone per le rotte, doppioni: una voce per caso." perche="Sono le cose che non si sistemano da sole." />} />
+          guida={<Guida cosa="Quante voci ha la coda delle decisioni di oggi, e quante sono urgenti." da="Da fare" come="Controlli da sistemare e da guardare, dati che mancano, totali che non tornano, numeri fuori dal solito, persone per le rotte, doppioni: una voce per caso." perche="Sono le cose che non si sistemano da sole." />} />
       </div>
 
-      <Riquadro domanda="I ricavi coprono i costi, mese per mese?" risposta="Amazon: lo spazio tra le due linee è il margine. Un mese con il pallino vuoto non è pieno: si vedono solo i ricavi fatturati finora."
+      <Riquadro domanda="I ricavi coprono i costi, mese per mese?" risposta="Amazon. Lo spazio tra le due linee è quanto resta. Pallino vuoto = mese non finito, con i soli ricavi fatturati finora."
         guida={<Guida cosa="Ricavi e costi di Amazon per ogni mese dell'anno." da={DA.conto} come="Ricavi = fatture Amazon del mese. Costi = personale, furgoni, carburante, pedaggi, parcheggi e altri costi dello stesso mese, dalla contabilità dove c'è e dalla stima dove manca." perche="Fa vedere subito un mese in cui i costi salgono più dei ricavi." />}
         approfondisci={[{ href: "/panoramica/soldi", testo: "Panoramica dei soldi" }, { href: "/conto-economico", testo: "Quanto ci resta" }]}>
         <LineeMese mesi={mesi} formato="euro" descrizione="Ricavi e costi di Amazon per mese"
           serie={[{ nome: "Ricavi", colore: COLORI.blu, valori: s.amazon.map((m) => m.ricavi) }, { nome: "Costi", colore: COLORI.arancio, valori: costiDaDisegnare(s.amazon) }]}
           extra={[{ nome: "Margine", valori: s.amazon.map(margineScritto) }]} />
-        <VediNumeri colonne={["Mese", "Ricavi", "Costi", "Margine", "Stato"]} righe={s.amazon.map((m, i) => [mesi[i].nome, eur(m.ricavi), eur(m.costi), margineScritto(m), m.stato === "mancante" ? "manca qualcosa" : m.stato])} nota="Un mese parziale ha i ricavi solo fino all'ultimo giorno fatturato: il suo margine è provvisorio." />
+        <VediNumeri colonne={["Mese", "Ricavi", "Costi", "Margine", "Stato"]} righe={s.amazon.map((m, i) => [mesi[i].nome, eur(m.ricavi), eur(m.costi), margineScritto(m), m.stato === "mancante" ? "manca qualcosa" : m.stato])} nota="Parziale = ricavi solo fino all'ultimo giorno fatturato: il margine è provvisorio." />
       </Riquadro>
 
       <section aria-label="Le aree">
@@ -143,7 +145,7 @@ export default async function PanoramicaPage({ searchParams }: { searchParams: P
             </Link>
           ))}
         </div>
-        <p className="mt-3 text-xs text-ink-muted">Il pallino viene dai semafori dei <Link href="/controlli" className="underline hover:text-brand">controlli</Link> e dai dati che mancano nel <Link href="/caricamenti?sezione=registro" className="underline hover:text-brand">Registro di completezza</Link>: rosso se c&apos;è un controllo grave, giallo se c&apos;è qualcosa da guardare o un dato che manca. Per «Rotte e qualità» vale il giudizio di Amazon nella scorecard.</p>
+        <p className="mt-3 text-xs text-ink-muted">Giallo = qualcosa da guardare o un dato che manca. Per «Rotte e qualità» vale il giudizio di Amazon.</p>
       </section>
 
       <section aria-label="Le station">
@@ -152,10 +154,10 @@ export default async function PanoramicaPage({ searchParams }: { searchParams: P
           {Object.keys(s.perDs).map((k) => <Link key={k} href={`/panoramica/station?ds=${k}`} className="inline-flex h-11 items-center rounded-full border border-[#d5dbe3] bg-surface-raised px-5 text-[15px] font-semibold text-ink transition-colors hover:border-brand hover:text-brand">{k}</Link>)}
           <Link href="/panoramica/station" className="inline-flex h-11 items-center px-2 text-[13px] font-semibold text-brand hover:underline">Tutte a confronto <span aria-hidden className="ml-1">→</span></Link>
         </div>
-        <p className="mt-2 text-xs text-ink-muted">Come va una station: soldi, rotte, persone, furgoni e giudizio di Amazon in una schermata, e dove sta tra le altre.</p>
+
       </section>
 
-      <p className="text-sm text-ink-muted">Cerchi il dettaglio di tutte le station in una pagina? È nel <Link href="/cruscotto" className="font-semibold text-brand hover:underline">Cruscotto</Link>. Le cose da decidere sono in <Link href="/home" className="font-semibold text-brand hover:underline">Da fare</Link>.</p>
+      <p className="text-sm text-ink-muted">Tutte le station in una pagina: <Link href="/cruscotto" className="font-semibold text-brand hover:underline">Cruscotto</Link>.</p>
     </div>
   );
 }

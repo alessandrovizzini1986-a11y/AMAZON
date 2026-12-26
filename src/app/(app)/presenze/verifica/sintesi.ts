@@ -76,7 +76,7 @@ const gm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
 export function chiusuraVerifica(x: { risposta: RispostaVerifica; righe: number; esito: EsitoLavoro; buchi: readonly string[]; nomeMese: string; ops: boolean; /** il giorno fino a cui si è controllato, e fin dove il mese andava controllato (solo se è finito) */ finoA?: string; fineMese?: string | null }): { risposta: RispostaVerifica; finita: boolean; nota: string | null } {
   const { risposta, esito } = x, prima = x.righe ? " Le righe qui sotto sono quelle salvate prima." : "";
   const attesa = (testo: string) => ({ risposta: { ...risposta, testo, tono: "attesa" as const }, finita: false, nota: null });
-  if (esito === "non-salvata") return attesa(`Ho fatto il controllo ma non sono riuscito a salvare le righe: riprova.${prima}`);
+  if (esito === "non-salvata") return attesa(`Ho fatto il controllo, ma non so se le righe sono state salvate: rifai la verifica.${prima}`);
   if (esito === "senza-permesso") return attesa(`Ho fatto il controllo, ma la tua utenza non può salvare quello che ha trovato.${prima}`);
   if (esito === "in-corso" || esito === "fermata") return { risposta, finita: false, nota: null };
   if (esito === "salvata" && x.buchi.length) {

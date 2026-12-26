@@ -40,9 +40,9 @@ export function affidabilita(errori: ErroreMese[], soglie = SOGLIE_AFFIDABILITA)
     const scarto = r1(es.reduce((a, x) => a + x.e, 0) / es.length), mae = r1(es.reduce((a, x) => a + Math.abs(x.e), 0) / es.length);
     const p = es.reduce((a, x) => (Math.abs(x.e) > Math.abs(a.e) ? x : a));
     const livello: Livello = mae <= soglie.alta ? "alta" : mae <= soglie.media ? "media" : "bassa";
-    const verso = Math.abs(scarto) >= 1 ? `, tende a stare ${scarto > 0 ? "sopra" : "sotto"} (${scarto > 0 ? "+" : ""}${scarto.toLocaleString("it-IT")}% in media)` : "";
+    const verso = Math.abs(scarto) >= 1 ? `, tende a stare ${scarto > 0 ? "sopra" : "sotto"} (${scarto > 0 ? "+" : ""}${scarto.toLocaleString("it-IT", { useGrouping: "always" })}% in media)` : "";
     return { ds: d, mesi: es.map((x) => x.m), scarto, mae, peggiore: r1(p.e), livello,
-      perche: `negli ultimi ${es.length} mesi chiusi il forecast ha sbagliato in media del ${mae.toLocaleString("it-IT")}%${verso}; il mese peggiore ${nomeMese(p.m)} con ${p.e > 0 ? "+" : ""}${r1(p.e).toLocaleString("it-IT")}%` };
+      perche: `negli ultimi ${es.length} mesi chiusi il forecast ha sbagliato in media del ${mae.toLocaleString("it-IT", { useGrouping: "always" })}%${verso}; il mese peggiore ${nomeMese(p.m)} con ${p.e > 0 ? "+" : ""}${r1(p.e).toLocaleString("it-IT", { useGrouping: "always" })}%` };
   });
 }
 

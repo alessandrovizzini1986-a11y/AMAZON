@@ -21,7 +21,7 @@ export async function updateConfigAction(key: string, formData: FormData) {
   // un valore sbagliato torna alla pagina con un messaggio, non alla pagina di errore
   const errore = (msg: string) => redirect(`/config?errore=${encodeURIComponent(msg)}&chiave=${encodeURIComponent(key)}`);
   if (row.type === "number" && (value === "" || Number.isNaN(Number(value)))) {
-    errore(`"${value}" non è un numero valido`);
+    errore(`«${value}» non è un numero`);
   }
   if (row.type === "number[]") {
     let ok = false;
@@ -29,7 +29,7 @@ export async function updateConfigAction(key: string, formData: FormData) {
       const arr = JSON.parse(value);
       ok = Array.isArray(arr) && !arr.some((n) => typeof n !== "number");
     } catch { ok = false; }
-    if (!ok) errore(`"${value}" non è un elenco di numeri valido (es. [30,15,7])`);
+    if (!ok) errore(`«${value}» non è un elenco di numeri. Scrivilo così: [30,15,7]`);
   }
 
   // stessi controlli dell'anteprima (elenchi di testi, utenti, station, orario): un valore sbagliato non si salva
@@ -58,9 +58,9 @@ export async function anteprimaConfig(key: string, value: string): Promise<{ err
   const row = await db.appConfig.findUniqueOrThrow({ where: { key } });
   const v = value.trim(), prima = row.value;
   if (v === prima) return { errore: null, righe: [] };
-  const n = (x: number) => x.toLocaleString("it-IT");
+  const n = (x: number) => x.toLocaleString("it-IT", { useGrouping: "always" });
   if (row.type === "number") {
-    if (v === "" || Number.isNaN(Number(v))) return { errore: `"${v}" non è un numero`, righe: [] };
+    if (v === "" || Number.isNaN(Number(v))) return { errore: `«${v}» non è un numero`, righe: [] };
     const a = Number(prima), b = Number(v), righe = [`Da ${n(a)} a ${n(b)}${a ? ` (${b > a ? "+" : ""}${Math.round(((b - a) / a) * 100)}%)` : ""}.`];
     if (key === "telematica.case.raggioMetri") {
       const da = new Date(Date.now() - 60 * 864e5);
@@ -69,7 +69,7 @@ export async function anteprimaConfig(key: string, value: string): Promise<{ err
         db.notteFuoriBase.findMany({ where: { creatoIl: { gte: da }, metri: { not: null } }, select: { metri: true } }).catch(() => [] as { metri: number | null }[]),
       ]);
       const fuori = conMetri.filter((x) => (x.metri ?? 0) > b).length;
-      righe.push(b < a ? `Delle ${n(tutte)} notti degli ultimi 60 giorni, ${n(fuori)} erano in una via vicina più lontana di ${n(b)} m: con il valore nuovo non conterebbero più.` : `Le notti degli ultimi 60 giorni restano le stesse (${n(tutte)}); quelle nuove in vie fino a ${n(b)} m compaiono dal prossimo controllo della sera o con «Ricalcola».`);
+      righe.push(b < a ? `Delle ${n(tutte)} notti degli ultimi 60 giorni, ${n(fuori)} erano in una via vicina più lontana di ${n(b)} m: con il valore nuovo non conterebbero più.` : `Le notti degli ultimi 60 giorni restano le stesse (${n(tutte)}); quelle nuove in vie fino a ${n(b)} m compaiono dal prossimo controllo della sera o con «Ricontrolla tutti i giorni».`);
     }
     if (key.startsWith("telematica.soste.")) {
       const minuti = key.endsWith("Minuti");
@@ -79,14 +79,14 @@ export async function anteprimaConfig(key: string, value: string): Promise<{ err
     if (key === "portale.sogliaPacchi") {
       const da = new Date(Date.now() - 28 * 864e5).toISOString().slice(0, 10);
       const [ca, cb] = await Promise.all([a, b].map((s) => db.rottaGiorno.count({ where: { data: { gte: da }, pacchiConsegnati: { gt: s } } }).catch(() => 0)));
-      righe.push(`Rotte del portale degli ultimi 28 giorni con più pacchi consegnati della soglia: ${n(ca)} oggi, ${n(cb)} con il valore nuovo (${cb - ca >= 0 ? "+" : ""}${n(cb - ca)}). Cambia il confronto rotte contro forecast in Rotte fatte.`);
+      righe.push(`Negli ultimi 28 giorni conterebbero ${n(cb)} rotte invece di ${n(ca)} (${cb - ca >= 0 ? "+" : ""}${n(cb - ca)}). Cambia il confronto con le rotte previste in Rotte fatte.`);
     }
     return { errore: null, righe };
   }
   if (row.type === "string[]") {
     let xs: unknown;
-    try { xs = JSON.parse(v); } catch { return { errore: 'non è un elenco valido: scrivilo come ["…", "…"]', righe: [] }; }
-    if (!Array.isArray(xs) || xs.some((x) => typeof x !== "string")) return { errore: 'non è un elenco di testi: scrivilo come ["…", "…"]', righe: [] };
+    try { xs = JSON.parse(v); } catch { return { errore: 'non è un elenco. Scrivilo così: ["…", "…"]', righe: [] }; }
+    if (!Array.isArray(xs) || xs.some((x) => typeof x !== "string")) return { errore: 'non è un elenco. Scrivilo così: ["…", "…"]', righe: [] };
     const vecchi: string[] = (() => { try { const p = JSON.parse(prima); return Array.isArray(p) ? p : []; } catch { return []; } })();
     const nuovi = xs as string[];
     const piu = nuovi.filter((x) => !vecchi.includes(x)), meno = vecchi.filter((x) => !nuovi.includes(x));
@@ -104,13 +104,13 @@ export async function anteprimaConfig(key: string, value: string): Promise<{ err
     if (key === "completezza.responsabili") {
       const { responsabili } = await import("@/domain/completezza");
       const r = responsabili(nuovi), scartate = nuovi.filter((x) => !Object.keys(responsabili([x])).length);
-      return { errore: null, righe: [`${Object.keys(r).length} dati con un responsabile: ${Object.entries(r).map(([k, nome]) => `${k} → ${nome}`).join(" · ") || "nessuno"}.`, ...(scartate.length ? [`Righe ignorate (non nella forma «id: nome» o con un id che non esiste): ${scartate.join(" · ")}.`] : [])] };
+      return { errore: null, righe: [`${Object.keys(r).length} dati con un responsabile: ${Object.entries(r).map(([k, nome]) => `${k} → ${nome}`).join(" · ") || "nessuno"}.`, ...(scartate.length ? [`Righe che non ho usato, perché non sono scritte «id: nome» o hanno un id che non esiste: ${scartate.join(" · ")}.`] : [])] };
     }
     return { errore: null, righe: [piu.length ? `Aggiunti: ${piu.join(", ")}.` : "", meno.length ? `Tolti: ${meno.join(", ")}.` : ""].filter(Boolean) };
   }
   if (key === "portale.orarioGiro") {
-    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(v)) return { errore: "scrivi l'ora come HH:MM (per esempio 14:00)", righe: [] };
-    return { errore: null, righe: [`Il promemoria del giro del portale e i solleciti del tracking partiranno nell'ora delle ${v.slice(0, 2)} (ora di Roma), invece che delle ${prima.slice(0, 2)}. Contano solo le ore: i minuti no.`] };
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(v)) return { errore: "scrivi l'ora così: 14:00", righe: [] };
+    return { errore: null, righe: [`Il promemoria del giro del portale e i solleciti del tracking partiranno nell'ora delle ${v.slice(0, 2)}, invece che delle ${prima.slice(0, 2)}. Contano solo le ore, non i minuti.`] };
   }
   return { errore: null, righe: [`Da «${prima}» a «${v}».`] };
 }
@@ -125,7 +125,7 @@ export async function generaCodiceConnettore(_prima: StatoConnettore, _dati: For
     await audit({ userId: user.id, action: "connettore.genera", entity: "ConnettoreClaude" });
     revalidatePath("/config");
     return { codice };
-  } catch { return { errore: "Codice non generato: riprova." }; }
+  } catch { return { errore: "Non ho creato il codice. Riprova." }; }
 }
 
 /** Toglie l'accesso: il codice di adesso smette di valere subito. */

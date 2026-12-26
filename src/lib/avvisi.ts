@@ -7,6 +7,8 @@
  * - segnalaPronto(): un'elaborazione è finita, il titolo della scheda lo dice se sei su un'altra scheda.
  * Li mostra components/Interfaccia.tsx.
  */
+import { erroreSalvando } from "./erroreClient";
+
 export type TipoAvviso = "ok" | "errore" | "info";
 export type Avviso = { id: number; testo: string; tipo: TipoAvviso; durata: number; annulla?: () => void; azione?: { etichetta: string; fai: () => void } };
 export const EV_AVVISO = "fleet:avviso";
@@ -36,7 +38,12 @@ export function conAnnulla(o: { testo: string; esegui: () => Promise<unknown>; p
   let chiuso = false;
   const t = setTimeout(async () => {
     chiuso = true; segna(-1);
-    try { await o.esegui(); o.dopo?.(); } catch (e) { o.ripristina?.(); avvisa(`Non riuscito: ${e instanceof Error ? e.message : String(e)}`, { tipo: "errore" }); }
+    try {
+      const r = await o.esegui();
+      // un rifiuto con la sua ragione il server lo dà come risposta: anche quello vuol dire che la cosa non è stata fatta
+      if (r && typeof r === "object" && "errore" in r && typeof r.errore === "string" && r.errore) throw r.errore;
+      o.dopo?.();
+    } catch (e) { o.ripristina?.(); avvisa(erroreSalvando(e), { tipo: "errore" }); }
   }, ms);
   manda({ id: prossimo++, testo: o.testo, tipo: "info", durata: ms, annulla: () => { if (chiuso) return; chiuso = true; clearTimeout(t); segna(-1); o.ripristina?.(); avvisa("Annullato", { tipo: "info", secondi: 2 }); } });
 }

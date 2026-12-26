@@ -16,7 +16,7 @@ export function ExportControlli({ nome, filtro, righe }: { nome: string; filtro:
       const wb: ExcelJS.Workbook = new (await import("exceljs")).default.Workbook();
       tabella(wb.addWorksheet("Controllo"), "Controllo", x.colonne.map((c) => ({ name: c, ...(c.includes("€") ? { numFmt: "#,##0.00" } : {}), ...(c === "Nome" || c === "Voci" ? { width: 34 } : {}) })), x.righe);
       await scarica(wb, `Controlli_buste_${nome}.xlsx`);
-    } catch { avvisa("Excel non riuscito: riprova tra poco.", { tipo: "errore" }); } finally { setLavoro(false); }
+    } catch { avvisa("Non riesco a preparare il file Excel. Ricarica la pagina e riprova.", { tipo: "errore" }); } finally { setLavoro(false); }
   };
-  return <button type="button" className="btn-secondary h-10" onClick={vai} disabled={!righe || lavoro}>{lavoro ? "Preparo l'Excel…" : "Scarica Excel"}</button>;
+  return <button type="button" className="btn-secondary h-10" onClick={vai} disabled={!righe || lavoro}>{lavoro ? "Preparo l'Excel…" : "Scarica in Excel"}</button>;
 }

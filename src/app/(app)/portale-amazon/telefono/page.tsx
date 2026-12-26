@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { PageHeader } from "@/components/ui";
 import { NOME_PREFERITO_TELEFONO } from "@/lib/portale-sync/giro";
 import { requireGiro } from "@/lib/portale-sync/server";
@@ -28,9 +27,9 @@ export default async function PreferitoTelefonoPage() {
   const infoApp = app ? { versione: app.versione, nome: app.nome, del: app.aggiornatoIl.toLocaleDateString("it-IT", { timeZone: "Europe/Rome" }) } : null;
   return (
     <div className="max-w-2xl">
-      <PageHeader title="Il giro dal telefono" subtitle="Un passo alla volta: quello dopo si apre quando quello prima è fatto" />
+      <PageHeader title="Il giro del portale, dal telefono" subtitle="Per scaricare i dati di Amazon con il telefono, senza computer. Un passo alla volta." backHref="/portale-amazon" backLabel="Rotte fatte" />
       <Installa app={infoApp} stato={stato} />
-      <p className="mt-4 text-sm"><Link className="underline" href="/portale-amazon">← Torna a Rotte fatte</Link></p>
+
     </div>
   );
 }

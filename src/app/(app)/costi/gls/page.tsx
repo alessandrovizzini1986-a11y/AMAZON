@@ -55,10 +55,10 @@ export default async function CostiGlsPage({ searchParams }: { searchParams: Pro
   return (
     <div className="flex flex-col gap-6">
       <PageHeader pagina="/costi/gls" title="Costo del personale GLS"
-        subtitle={`Quanto costa il personale di GLS nel mese. Servono le presenze di Castel Maggiore del mese e del mese prima (se qualcuno le ha già caricate e puoi vederle, si aprono da sole) e il DB_CDL_base con il foglio SIC GLS BO. Il payroll del mese, se è già stato caricato${puoConsuntivo ? " in Consuntivo" : ""}, c'è già.`} />
+        subtitle="Quanto costa il personale di GLS, mese per mese." />
       <p className={`flex flex-wrap items-center gap-x-3 gap-y-1 rounded-control px-4 py-3 text-[17px] font-semibold ${stato.salvati ? "bg-ok-soft text-ok" : "bg-warn-soft text-warn"}`}>
         <span className="min-w-0">{stato.frase}</span>
-        {stato.salvati && puoAprire(user, "/conto-economico") && <Link href={`/conto-economico?mese=${mese}`} className="text-sm underline">Vedi quanto ci resta</Link>}
+        {stato.salvati && puoAprire(user, "/conto-economico") && <Link href={`/conto-economico?mese=${mese}`} className="text-sm underline">Quanto ci resta →</Link>}
       </p>
       {pulsanti.length > 0 && <div className="flex flex-wrap gap-2 text-sm">{pulsanti.map((p) => <Link key={p.href} href={p.href} className="btn-secondary">{p.nome}</Link>)}</div>}
       <GlsClient

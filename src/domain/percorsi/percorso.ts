@@ -3,6 +3,7 @@ import type { GiornoFile } from "@/domain/gls/fileGls";
 import { GIORNI_FILE_MOG } from "@/domain/mog/fileMog";
 import type { OreSalvate } from "@/domain/presenze/oreSalvate";
 import { giornoScritto } from "@/domain/presenze/scadenzeOperations";
+import { meseScritto } from "@/lib/mesi";
 import type { StatoElaborazione } from "@/domain/telepass/elaborazione";
 import { DESTINATARI, INVIO, NON_SO, type FoglioMeta, type Invii, type StatoLavoro } from "./lavori";
 
@@ -10,6 +11,7 @@ import { DESTINATARI, INVIO, NON_SO, type FoglioMeta, type Invii, type StatoLavo
  * Percorsi a binario dei moduli: lo stato di ogni passo si calcola dai dati veri.
  * Il primo passo obbligatorio non fatto è "ora", i successivi "dopo"; i facoltativi
  * non bloccano. Nessun passo si inventa: se un dato non è noto al sito, il passo non c'è.
+ * Il titolo dice cosa fare e comincia con un verbo: scritto al participio («Costi GLS salvati») sembrava già fatto.
  */
 export type StatoPasso = "fatto" | "ora" | "dopo" | "facoltativo";
 export type PassoDef = {
@@ -60,10 +62,10 @@ function mancanoSu(mancano: readonly string[], su: number): string | undefined {
  * sola e li usano anche i percorsi in testa alle pagine, così le due guide non possono dire cose diverse.
  */
 export const PASSO = {
-  verifica: (mese?: string) => ({ titolo: "Verifica tracking", href: `/presenze/verifica${mese ? `?mese=${mese}` : ""}` }),
+  verifica: (mese?: string) => ({ titolo: "Fai la Verifica tracking", href: `/presenze/verifica${mese ? `?mese=${mese}` : ""}` }),
   /** senza mese quando è ancora aperto: la pagina del Fine mese si apre sempre sul mese scorso */
-  fineMese: (mese?: string) => ({ titolo: `Controllo di fine mese ${mese ? `${it(mese)} ` : ""}(tracking vs Zucchetti)`, href: "/presenze/fine-mese" }),
-  stimaCosti: (mese: string) => ({ titolo: "Calcola e salva la stima STD", href: `/costi/fine-mese?mese=${mese}` }),
+  fineMese: (mese?: string) => ({ titolo: `Fai il controllo di fine mese ${mese ? `di ${meseScritto(mese)} ` : ""}con Zucchetti`, href: "/presenze/fine-mese" }),
+  stimaCosti: (mese: string) => ({ titolo: `Calcola e salva la stima dei somministrati di ${meseScritto(mese)}`, href: `/costi/fine-mese?mese=${mese}` }),
 };
 export type PassoSotto = { titolo: string; href: string };
 
@@ -71,7 +73,7 @@ export type PassoSotto = { titolo: string; href: string };
 export function percorsoGiro(x: { orario: string; fattoAlle: string | null }): Percorso {
   return {
     id: "giro-portale", titolo: `Giro del portale di oggi${x.fattoAlle ? `, fatto alle ${x.fattoAlle}` : ` (dalle ${x.orario})`}`,
-    passi: stati([{ id: "giro", titolo: "Entra in logistics.amazon.it e premi il preferito del giro", href: "/portale-amazon", fatto: !!x.fattoAlle }]),
+    passi: stati([{ id: "giro", titolo: "Fai il giro del portale: entra in logistics.amazon.it e premi il preferito", href: "/portale-amazon", fatto: !!x.fattoAlle }]),
   };
 }
 
@@ -104,20 +106,20 @@ export function percorsoGls(x: {
   /** i costi salvati nel conto economico: il giorno dell'ultima volta (null se mai) e se la busta era stimata */ costi: { il: string | null; bustaStimata: boolean } | null;
   /** il payroll di GLS è già sul sito? E la pagina in cui questa persona lo carica */ payroll: { fatto: boolean; href: string } | null;
 }): Percorso | null {
-  const m = it(x.mese), g = x.mandato ? [...x.mandato.mancano].sort() : [];
+  const m = meseScritto(x.mese), g = x.mandato ? [...x.mandato.mancano].sort() : [];
   const passi: PassoDef[] = [
-    ...(x.zucchetti && x.zucchetti !== NON_SO ? [{ id: "zucchetti", titolo: `Zucchetti di GLS di ${m} compilato`, href: "/presenze/gls/zucchetti", ...x.zucchetti }] : []),
-    ...(x.verifica && x.verifica !== NON_SO ? [{ id: "verifica", titolo: `Presenze GLS di ${m} verificate`, href: "/presenze/gls", ...x.verifica }] : []),
-    ...(x.mandato ? [{ id: "mandato", titolo: `Mandato di ${m} con tutti i giorni`, href: x.mandato.href, fatto: !g.length, nota: !g.length ? undefined : g.length === 1 ? `manca il ${ggmm(g[0])}` : `mancano ${g.length} giorni, dal ${ggmm(g[0])} al ${ggmm(g[g.length - 1])}` }] : []),
-    ...(x.costi ? [{ id: "costi", titolo: `Costi GLS di ${m} salvati`, href: `/costi/gls?mese=${x.mese}`, fatto: !!x.costi.il, nota: x.costi.il ? `il ${it(x.costi.il)}` : undefined, resta: x.costi.il && x.costi.bustaStimata && x.payroll?.fatto ? `i costi GLS di ${m} hanno la busta stimata, e adesso il payroll c'è: vanno salvati di nuovo` : undefined }] : []),
-    ...(x.payroll ? [{ id: "payroll", titolo: `Payroll GLS di ${m}, quando arriva`, href: x.payroll.href, fatto: x.payroll.fatto, facoltativo: true }] : []),
+    ...(x.zucchetti && x.zucchetti !== NON_SO ? [{ id: "zucchetti", titolo: `Compila lo Zucchetti di GLS di ${m}`, href: "/presenze/gls/zucchetti", ...x.zucchetti }] : []),
+    ...(x.verifica && x.verifica !== NON_SO ? [{ id: "verifica", titolo: `Verifica le presenze GLS di ${m}`, href: "/presenze/gls", ...x.verifica }] : []),
+    ...(x.mandato ? [{ id: "mandato", titolo: `Completa i mandati di ${m}`, href: x.mandato.href, fatto: !g.length, nota: !g.length ? undefined : g.length === 1 ? `manca il ${ggmm(g[0])}` : `mancano ${g.length} giorni, dal ${ggmm(g[0])} al ${ggmm(g[g.length - 1])}` }] : []),
+    ...(x.costi ? [{ id: "costi", titolo: `Salva i costi GLS di ${m}`, href: `/costi/gls?mese=${x.mese}`, fatto: !!x.costi.il, nota: x.costi.il ? `il ${it(x.costi.il)}` : undefined, resta: x.costi.il && x.costi.bustaStimata && x.payroll?.fatto ? `i costi GLS di ${m} hanno la busta stimata: adesso le paghe ci sono, vanno salvati di nuovo` : undefined }] : []),
+    ...(x.payroll ? [{ id: "payroll", titolo: `Carica le paghe GLS di ${m} (payroll), quando arrivano`, href: x.payroll.href, fatto: x.payroll.fatto, facoltativo: true }] : []),
   ];
   if (!passi.length) return null;
   const parti = [...(x.zucchetti || x.verifica ? ["presenze"] : []), ...(x.mandato ? ["mandato"] : []), ...(x.costi ? ["costi"] : [])], nome = elenco(parti);
   const ignoti = [...(x.zucchetti === NON_SO ? ["se lo Zucchetti è stato compilato"] : []), ...(x.verifica === NON_SO ? ["se le presenze sono state verificate"] : [])];
   return {
-    id: "gls-mese", titolo: `${parti.length === 3 ? "Mese di" : nome[0].toUpperCase() + nome.slice(1)} GLS ${m}`, passi: stati(passi),
-    ...(ignoti.length ? { nonSo: `Non so dirti ${elenco(ignoti)}: di ${m} il sito non ha traccia.` } : {}),
+    id: "gls-mese", titolo: `${parti.length === 3 ? "GLS," : `${nome[0].toUpperCase()}${nome.slice(1)} GLS di`} ${m}`, passi: stati(passi),
+    ...(ignoti.length ? { nonSo: `Non so ${elenco(ignoti)}.` } : {}),
   };
 }
 
@@ -147,9 +149,9 @@ export function percorsoMetaMese(x: {
   return {
     id, titolo,
     passi: stati([
-      { id: "verifica", titolo: `${PASSO.verifica().titolo} di ${it(x.mese)}`, href: PASSO.verifica(x.mese).href, fatto: x.stations.every((s) => x.verifiche.stations.includes(s)), nota: notaVerifica(x.stations, x.verifiche, x.mese) },
+      { id: "verifica", titolo: `${PASSO.verifica().titolo} di ${meseScritto(x.mese)}`, href: PASSO.verifica(x.mese).href, fatto: x.stations.every((s) => x.verifiche.stations.includes(s)), nota: notaVerifica(x.stations, x.verifiche, x.mese) },
       // un file caricato prima di quella domenica non può arrivarci: serve quello nuovo
-      { id: "presenze-gls", titolo: `Presenze GLS di ${it(x.mese)} (Delivery)`, href: pagina, fatto: glsFatto, nota: notaGls },
+      { id: "presenze-gls", titolo: `Carica le presenze GLS di ${meseScritto(x.mese)} (file Delivery)`, href: pagina, fatto: glsFatto, nota: notaGls },
       { id: "stima", titolo: `Calcola la stima fino al ${ggmm(x.finoA)}`, href: pagina, fatto: false, nota: ultimo ? `il foglio scaricato il ${ggmm(ultimo.il)} arriva al ${ultimo.giorno}` : undefined },
       { id: "foglio", titolo: ilFoglio, href: pagina, fatto: false },
     ]),
@@ -159,13 +161,13 @@ export function percorsoMetaMese(x: {
 /** Costi, giorno di chiusura del mese M. `mogVersione` = data del file MOG più recente (AAAA-MM-GG). */
 export function percorsoCostiFineMese(x: { mese: string; oggi: string; anagraficaEtaMesi: number | null; aditMesePrec: boolean; mogVersione: string | null; stimaStd: boolean; stimaSic: boolean }): Percorso {
   return {
-    id: "costi-fine-mese", titolo: `Chiusura costi ${it(x.mese)}`,
+    id: "costi-fine-mese", titolo: `Chiusura dei costi di ${meseScritto(x.mese)}`,
     passi: stati([
-      { id: "anagrafica", titolo: "Anagrafica CDL aggiornata (al massimo 3 mesi)", href: "/costi/parametri#anagrafica", fatto: x.anagraficaEtaMesi !== null && x.anagraficaEtaMesi <= 3, nota: x.anagraficaEtaMesi === null ? "nessuna anagrafica caricata" : x.anagraficaEtaMesi > 3 ? `ha ${x.anagraficaEtaMesi} mesi: chiedi a HR quella nuova` : undefined },
-      { id: "adit", titolo: "ADIT del mese precedente caricato (tariffe STD)", href: "/costi/consuntivo#carica", fatto: x.aditMesePrec },
-      { id: "mog", titolo: "File MOG di Adecco aggiornato", href: "/costi/parametri#mog", facoltativo: true, fatto: !!x.mogVersione && giorniTra(x.mogVersione, x.oggi) < GIORNI_FILE_MOG, nota: x.mogVersione ? `del ${it(x.mogVersione)}` : "nessun file caricato" },
+      { id: "anagrafica", titolo: "Controlla che il file dei costi delle persone (CDL) non abbia più di 3 mesi", href: "/costi/parametri#anagrafica", fatto: x.anagraficaEtaMesi !== null && x.anagraficaEtaMesi <= 3, nota: x.anagraficaEtaMesi === null ? "manca" : x.anagraficaEtaMesi > 3 ? `ha ${x.anagraficaEtaMesi} mesi: chiedi a HR quello nuovo` : undefined },
+      { id: "adit", titolo: "Carica la fattura dell'agenzia (ADIT) del mese prima", href: "/costi/consuntivo#carica", fatto: x.aditMesePrec },
+      { id: "mog", titolo: "Carica il file MOG nuovo di Adecco", href: "/costi/parametri#mog", facoltativo: true, fatto: !!x.mogVersione && giorniTra(x.mogVersione, x.oggi) < GIORNI_FILE_MOG, nota: x.mogVersione ? `del ${it(x.mogVersione)}` : "nessun file caricato" },
       { id: "stima-std", ...PASSO.stimaCosti(x.mese), fatto: x.stimaStd },
-      { id: "stima-sic", titolo: "Salva la stima SIC (busta del 27)", href: `/costi/fine-mese?mese=${x.mese}`, fatto: x.stimaSic },
+      { id: "stima-sic", titolo: "Salva la stima dei dipendenti (busta del 27)", href: `/costi/fine-mese?mese=${x.mese}`, fatto: x.stimaSic },
       { id: "teams", titolo: "Manda il testo in Teams e scarica l'Excel", href: `/costi/fine-mese?mese=${x.mese}`, fatto: false, facoltativo: true },
     ]),
   };
@@ -174,14 +176,14 @@ export function percorsoCostiFineMese(x: { mese: string; oggi: string; anagrafic
 /** Costi, consuntivo del mese M (ADIT di M e paga del 27 di M+1). */
 export function percorsoConsuntivo(x: { mese: string; aditMese: boolean; reportOre: boolean; payrollMeseSucc: boolean; ricStd: boolean; ricSic: boolean }): Percorso {
   return {
-    id: "costi-consuntivo", titolo: `Consuntivo ${it(x.mese)}`,
+    id: "costi-consuntivo", titolo: `Consuntivo di ${meseScritto(x.mese)}`,
     passi: stati([
-      { id: "adit", titolo: `Carica l'ADIT ${it(x.mese)} (arriva ~5 settimane dopo)`, href: "/costi/consuntivo#carica", fatto: x.aditMese },
-      { id: "report-ore", titolo: `Carica il Report ore lavorate di Adecco ${it(x.mese)} (arriva con la stessa mail)`, href: "/costi/consuntivo#carica", fatto: x.reportOre, facoltativo: true },
-      { id: "ric-std", titolo: "Leggi e salva la riconciliazione STD", href: `/costi/consuntivo?mese=${x.mese}`, fatto: x.ricStd },
-      { id: "payroll", titolo: "Carica il payroll del mese dopo (Costi del personale PS, dopo il 27)", href: "/costi/consuntivo#carica", fatto: x.payrollMeseSucc },
-      { id: "ric-sic", titolo: "Leggi e salva la riconciliazione SIC", href: `/costi/consuntivo?mese=${x.mese}`, fatto: x.ricSic },
-      { id: "parametri", titolo: "Aggiorna i parametri (solo con l'ok del titolare)", href: `/costi/consuntivo?mese=${x.mese}`, fatto: false, facoltativo: true },
+      { id: "adit", titolo: `Carica la fattura dell'agenzia (ADIT) di ${meseScritto(x.mese)}: arriva circa 5 settimane dopo`, href: "/costi/consuntivo#carica", fatto: x.aditMese },
+      { id: "report-ore", titolo: `Carica il Report ore lavorate di Adecco di ${meseScritto(x.mese)} (arriva con la stessa mail)`, href: "/costi/consuntivo#carica", fatto: x.reportOre, facoltativo: true },
+      { id: "ric-std", titolo: "Guarda e salva il confronto dei somministrati", href: `/costi/consuntivo?mese=${x.mese}`, fatto: x.ricStd },
+      { id: "payroll", titolo: "Carica le paghe del mese dopo (file «Costi del personale PS»), dopo il 27", href: "/costi/consuntivo#carica", fatto: x.payrollMeseSucc },
+      { id: "ric-sic", titolo: "Guarda e salva il confronto dei dipendenti", href: `/costi/consuntivo?mese=${x.mese}`, fatto: x.ricSic },
+      { id: "parametri", titolo: "Aggiorna i coefficienti (solo con l'ok del titolare)", href: `/costi/consuntivo?mese=${x.mese}`, fatto: false, facoltativo: true },
     ]),
   };
 }
@@ -195,7 +197,7 @@ export function percorsoFatture(x: { importateSettimana: number; ultima: string 
   return {
     id: "fatture-lunedi", titolo: "Fatture della settimana",
     passi: stati([
-      { id: "importa", titolo: "Fatture nuove arrivate (dal giro, o a mano)", href: "/fatture-amazon/importa", fatto: x.importateSettimana > 0, nota: x.ultima ? `ultima fattura del ${it(x.ultima)}` : undefined },
+      { id: "importa", titolo: "Prendi le fatture nuove", href: "/fatture-amazon/importa", fatto: x.importateSettimana > 0, nota: x.ultima ? `ultima fattura del ${it(x.ultima)}` : undefined },
       { id: "file", titolo: "Prendi le righe per il tuo file", href: "/fatture-amazon/importa", fatto: n === 0, facoltativo: true, resta: n ? `${n} ${n === 1 ? "fattura" : "fatture"} da prendere per il tuo file` : undefined },
     ]),
   };
@@ -232,17 +234,17 @@ export function percorsoPresenze(x: {
   const senzaFile = attesi.filter((k) => !ci.has(k)), senzaVerifica = x.stations.filter((s) => !x.verifiche.stations.includes(s));
   const invii = x.invii, aperte = x.richiesteAperte.filter((r) => r.n > 0).sort((a, b) => a.mese.localeCompare(b.mese));
   return {
-    id: "presenze", titolo: "Controlli presenze",
+    id: "presenze", titolo: "Presenze Amazon",
     passi: stati([
-      { id: "archivio", titolo: `File del tracking di ${it(x.mese)} sul sito`, href: `/presenze/archivio?mese=${x.mese}`, fatto: !senzaFile.length, nota: mancanoSu(senzaFile, attesi.length) },
+      { id: "archivio", titolo: `Carica i tracking di ${meseScritto(x.mese)}`, href: `/presenze/archivio?mese=${x.mese}`, fatto: !senzaFile.length, nota: mancanoSu(senzaFile, attesi.length) },
       {
-        id: "verifica", titolo: `${PASSO.verifica().titolo} di ${it(x.mese)}`, href: PASSO.verifica(x.mese).href, fatto: !senzaVerifica.length,
+        id: "verifica", titolo: `${PASSO.verifica().titolo} di ${meseScritto(x.mese)}`, href: PASSO.verifica(x.mese).href, fatto: !senzaVerifica.length,
         nota: notaVerifica(x.stations, x.verifiche, x.mese),
-        resta: aperte.length ? aperte.map((r) => `${r.n} ${r.n === 1 ? "richiesta" : "richieste"} di ${it(r.mese)} ancora ${r.n === 1 ? "aperta" : "aperte"} nella verifica`).join(", ") : undefined,
+        resta: aperte.length ? aperte.map((r) => `${r.n} ${r.n === 1 ? "richiesta" : "richieste"} di ${meseScritto(r.mese)} ancora ${r.n === 1 ? "aperta" : "aperte"} nella verifica`).join(", ") : undefined,
       },
-      { id: "ore", titolo: `Ore del mese ${it(x.meseFine)} salvate`, href: PASSO.fineMese().href, fatto: !x.oreSalvate.mancano.length, nota: mancanoSu(x.oreSalvate.mancano, x.oreSalvate.su) },
-      { id: "fine-mese", ...PASSO.fineMese(x.meseFine), fatto: x.zucchettiSalvato, nota: x.zucchettiSalvato ? "salvato" : "è fatto quando premi «Salva esecuzione»" },
-      ...(invii ? DESTINATARI.map((d) => ({ id: `invio-${d.toLowerCase()}`, titolo: INVIO[d].titolo, href: `/presenze/fine-mese?mese=${x.meseFine}#invio`, facoltativo: true, fatto: !!invii[d], nota: invii[d] ? `segnato il ${giornoRoma(invii[d]!.il)}${invii[d]!.da ? ` da ${invii[d]!.da}` : ""}` : undefined })) : []),
+      { id: "ore", titolo: `Salva le ore di ${meseScritto(x.meseFine)}`, href: PASSO.fineMese().href, fatto: !x.oreSalvate.mancano.length, nota: mancanoSu(x.oreSalvate.mancano, x.oreSalvate.su) },
+      { id: "fine-mese", ...PASSO.fineMese(x.meseFine), fatto: x.zucchettiSalvato, nota: x.zucchettiSalvato ? "salvato" : "è fatto quando premi «Salva il controllo»" },
+      ...(invii ? DESTINATARI.map((d) => ({ id: `invio-${d.toLowerCase()}`, titolo: INVIO[d].passo, href: `/presenze/fine-mese?mese=${x.meseFine}#invio`, facoltativo: true, fatto: !!invii[d], nota: invii[d] ? `segnato il ${giornoRoma(invii[d]!.il)}${invii[d]!.da ? ` da ${invii[d]!.da}` : ""}` : undefined })) : []),
     ]),
   };
 }
@@ -257,14 +259,14 @@ const GIORNI_ANAGRAFICHE = 35;
 export function percorsoTelepass(x: { mese: string; oggi: string; anagrafiche: { telepass: string | null; fuelcard: string | null }; telepass: StatoElaborazione; q8: StatoElaborazione; /** le anomalie dell'ultima elaborazione, le stesse di «Stato del mese» */ anomalie?: { telepass: number; q8: number } }): Percorso {
   const { telepass, fuelcard } = x.anagrafiche, fresca = (d: string | null) => !!d && giorniTra(d, x.oggi) <= GIORNI_ANAGRAFICHE;
   const quando = (d: string | null) => (d ? `del ${it(d)}` : "mai caricata");
-  const aperte = (e: StatoElaborazione, n: number | undefined, di: string) => (e.stato === "FATTO" && n ? `${n} ${n === 1 ? "anomalia" : "anomalie"} di ${di}` : undefined);
-  const presto = (e: StatoElaborazione) => (e.stato === "PRIMA" ? `elaborato il ${e.il}, prima della fine del mese: va rifatto` : null), doveQ8 = `sta in ${percorsoMenu("/carburante-telepass/q8")}`;
+  const aperte = (e: StatoElaborazione, n: number | undefined, di: string) => (e.stato === "FATTO" && n ? `${n} ${n === 1 ? "caso" : "casi"} da guardare nel file di ${di}` : undefined);
+  const presto = (e: StatoElaborazione) => (e.stato === "PRIMA" ? `caricato il ${e.il}, prima della fine del mese: va rifatto` : null), doveQ8 = `sta in ${percorsoMenu("/carburante-telepass/q8")}`;
   return {
-    id: "telepass", titolo: `Telepass e carburante ${it(x.mese)}`,
+    id: "telepass", titolo: `Telepass e gasolio di ${meseScritto(x.mese)}`,
     passi: stati([
-      { id: "anagrafiche", titolo: "Anagrafiche Telepass e fuel card, solo se è arrivata una mail di cambi", href: "/carburante-telepass/anagrafiche", fatto: fresca(telepass) && fresca(fuelcard), facoltativo: true, nota: `Telepass ${quando(telepass)}, fuel card ${quando(fuelcard)}` },
-      { id: "telepass", titolo: "Elabora il CSV Telepass e scarica l'Excel", href: "/carburante-telepass/telepass", fatto: x.telepass.stato === "FATTO", nota: presto(x.telepass) ?? undefined, resta: aperte(x.telepass, x.anomalie?.telepass, "Telepass") },
-      { id: "q8", titolo: "Elabora l'export Q8 e scarica l'Excel", href: "/carburante-telepass/q8", fatto: x.q8.stato === "FATTO", nota: [presto(x.q8), doveQ8].filter(Boolean).join("; "), resta: aperte(x.q8, x.anomalie?.q8, "Q8") },
+      { id: "anagrafiche", titolo: "Aggiorna Fuel card e Telepass, solo se una mail dice che qualcosa è cambiato", href: "/carburante-telepass/anagrafiche", fatto: fresca(telepass) && fresca(fuelcard), facoltativo: true, nota: `Telepass ${quando(telepass)}, fuel card ${quando(fuelcard)}` },
+      { id: "telepass", titolo: `Carica il file di Telepass di ${meseScritto(x.mese)} e salvalo`, href: "/carburante-telepass/telepass", fatto: x.telepass.stato === "FATTO", nota: presto(x.telepass) ?? undefined, resta: aperte(x.telepass, x.anomalie?.telepass, "Telepass") },
+      { id: "q8", titolo: `Carica il file di Q8 di ${meseScritto(x.mese)} e salvalo`, href: "/carburante-telepass/q8", fatto: x.q8.stato === "FATTO", nota: [presto(x.q8), doveQ8].filter(Boolean).join("; "), resta: aperte(x.q8, x.anomalie?.q8, "Q8") },
     ]),
   };
 }

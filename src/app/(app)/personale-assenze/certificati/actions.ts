@@ -15,8 +15,8 @@ const testo = (v: unknown, n: number) => (typeof v === "string" ? v.slice(0, n) 
  */
 export async function salvaCertificati(righe: Certificato[], nomeFile: string): Promise<{ ok: true; nuovi: number; gia: number } | { ok: false; errore: string }> {
   const user = await requireSuperAdmin();
-  if (!Array.isArray(righe) || !righe.length) return { ok: false, errore: "Nessuna riga da salvare." };
-  if (righe.length > 20000) return { ok: false, errore: "Troppe righe in un file solo." };
+  if (!Array.isArray(righe) || !righe.length) return { ok: false, errore: "Nel file non c'è nessuna riga da salvare." };
+  if (righe.length > 20000) return { ok: false, errore: "Il file ha troppe righe: serve quello di un mese solo." };
   const buone: (Certificato & { file: string })[] = [];
   for (const r of righe) {
     const inizio = data(r?.inizio), numero = testo(r?.numero, 40).trim(), cf = testo(r?.cf, 16).toUpperCase();

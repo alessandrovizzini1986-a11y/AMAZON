@@ -21,18 +21,18 @@ export default async function TelepassPage() {
       <PageHeader
         pagina="/carburante-telepass/telepass"
         title="Telepass del mese"
-        subtitle="Trascina il CSV scaricato da Telepass Business: il sito attribuisce ogni transazione a una station con la mappa dei dispositivi, mostra l'anteprima e genera l'Excel del mese."
+        subtitle="I pedaggi e l'Area C del mese, station per station."
       />
-      <p className="-mt-3 mb-5 text-sm print:hidden">
+      <p className="mb-5 text-sm print:hidden">
         {caricamenti
-          ? <Link className="font-medium text-brand underline" href="/caricamenti">Cosa manca questo mese <span aria-hidden>→</span> Carica un file</Link>
-          : <Link className="font-medium text-brand underline" href="/carburante-telepass">Cosa manca questo mese <span aria-hidden>→</span> Stato del mese</Link>}
+          ? <Link className="font-medium text-brand underline" href="/caricamenti">Cosa manca questo mese <span aria-hidden>→</span></Link>
+          : <Link className="font-medium text-brand underline" href="/carburante-telepass">Cosa manca questo mese <span aria-hidden>→</span></Link>}
       </p>
       <TelepassClient mappa={mappa} runs={runs} canRun={can(user, "telepass.run")} ztl={ztl} rmpp={rmpp} />
       {/* i file dei mesi lavorati fuori dal sito: non è più una voce di menu, ci si arriva da qui */}
       {puoAprire(user, "/carburante-telepass/storico") && (
         <p className="mt-6 border-t border-line pt-4 text-sm text-ink-muted print:hidden">
-          Hai un mese già lavorato fuori dal sito (Q8 con la colonna STATION, Telepass con il foglio PVT)? <Link className="font-medium text-brand underline" href="/carburante-telepass/storico">File elaborati</Link>
+          Hai un mese già fatto fuori dal sito? <Link className="font-medium text-brand underline" href="/carburante-telepass/storico">Carica il file già pronto</Link>
         </p>
       )}
     </div>

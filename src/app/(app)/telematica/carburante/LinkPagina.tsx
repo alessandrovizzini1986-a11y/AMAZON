@@ -9,5 +9,5 @@ import { abilitata } from "./testi";
  */
 export function LinkPagina({ href, nascosti, className = "font-medium underline", children }: { href: string; nascosti: readonly string[]; className?: string; children: React.ReactNode }) {
   if (abilitata(href, nascosti)) return <Link className={className} href={href}>{children}</Link>;
-  return <span>{children} <span className="text-ink-muted">(pagina non abilitata per il tuo utente)</span></span>;
+  return <span>{children} <span className="text-ink-muted">(non è tra le pagine che puoi aprire)</span></span>;
 }

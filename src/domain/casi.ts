@@ -9,6 +9,17 @@ export type ControlloCaso = keyof typeof CONTROLLI_CASO;
 /** Controlli gravi: un caso nuovo fa partire un avviso al titolare. */
 export const CASI_CON_AVVISO: ControlloCaso[] = ["FORFAIT", "ASSENZE", "COMPLIANCE", "TARIFFE", "TARIFFA_NUOVA"];
 
+const quanti = (n: number, uno: string, piu: string) => (n === 1 ? uno : `${n} ${piu}`);
+/** Il titolo dell'avviso: cosa è successo, non come si chiama il controllo. Un caso delle tariffe è una riga di fattura, che può avere più rotte. */
+const TITOLO_AVVISO: Partial<Record<ControlloCaso, (n: number) => string>> = {
+  FORFAIT: (n) => `${quanti(n, "Una busta da contestare", "buste da contestare")}: straordinari pagati a chi ha il forfait`,
+  ASSENZE: (n) => `${quanti(n, "Un'assenza non retribuita risulta pagata", "assenze non retribuite risultano pagate")}: da verificare`,
+  COMPLIANCE: (n) => (n === 1 ? "Scaduto: un documento da mandare" : `Scaduti: ${n} documenti da mandare`),
+  TARIFFE: (n) => `Amazon ha pagato meno del giusto: ${quanti(n, "una riga di fattura", "righe di fattura")}`,
+  TARIFFA_NUOVA: (n) => `Amazon ha cambiato ${quanti(n, "una tariffa", "tariffe")}`,
+};
+export const titoloAvviso = (c: ControlloCaso, n: number): string => TITOLO_AVVISO[c]?.(n) ?? `${CONTROLLI_CASO[c]}: ${quanti(n, "un caso nuovo", "casi nuovi")}`;
+
 export type Caso = { controllo: ControlloCaso; chiave: string; titolo: string; href: string };
 export type StatoCaso = { controllo: string; chiave: string; stato: string; nota: string | null; vistoIl?: Date | string; gestitoDa?: string | null; gestitoIl?: Date | string | null };
 

@@ -240,6 +240,6 @@ export async function datiRiunione(oggi = oggiRoma()) {
   ]);
   const massime = Object.fromEntries(DS_FATTURATO.map((ds) => [ds, (p.amazon?.perDs[ds]?.settimane ?? []).filter((w) => w.stato === "prevista").map((w) => ({ domenica: w.chiave, servono: w.massime.ora }))]));
   const elenco = decisioni?.map((d): Decisione => ({ id: d.id, appalto: d.appalto === "GLS" ? "GLS" : "AMAZON", settimana: d.settimana, testo: d.testo, chi: d.chi, entro: d.entro, stato: d.stato as StatoDecisione, chiusaIl: d.chiusaIl ? d.chiusaIl.toISOString().slice(0, 10) : null })) ?? null;
-  return { ...p, falliti: [...p.falliti, ...(piano ? [] : ["riconsegne dei furgoni"]), ...(elenco ? [] : ["decisioni scritte"])], furgoni: furgoniRiunione(p.flotta, piano ?? [], oggi, massime), conRiconsegne: !!piano, decisioni: elenco };
+  return { ...p, falliti: [...p.falliti, ...(piano ? [] : ["furgoni da restituire"]), ...(elenco ? [] : ["decisioni scritte"])], furgoni: furgoniRiunione(p.flotta, piano ?? [], oggi, massime), conRiconsegne: !!piano, decisioni: elenco };
 }
 export type DatiRiunione = Awaited<ReturnType<typeof datiRiunione>>;

@@ -20,7 +20,7 @@
   --color-surface-sunken: #f0f2f5;
   --color-ink: #10213a;
   --color-ink-muted: #5b6778;
-  --color-ink-faint: #8a95a5;
+  --color-ink-faint: #667080;      /* contrasto 5,0 su bianco e 4,6 sul grigio della pagina: prima 3,0, non si leggeva */
   --color-ink-inverse: #ffffff;
   --color-line: #e3e7ed;
 

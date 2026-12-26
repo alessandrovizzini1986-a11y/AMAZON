@@ -18,7 +18,16 @@ export type SecondoGiro = {
   errori: number;
 };
 
-const n = (x: number) => x.toLocaleString("it-IT");
+const n = (x: number) => x.toLocaleString("it-IT", { useGrouping: "always" });
+
+/** I dati del portale come si dicono a chi legge: i codici delle fonti (`driver_giorno`) restano nel registro. */
+const NOMI_DATI: Record<string, string> = {
+  stazione_giorno: "Pacchi per station e giorno", driver_giorno: "Pacchi per autista e giorno", rotte_giorno: "Rotte per giorno", rotte_oggi: "Rotte di oggi",
+  stazione_settimana: "Pacchi per station e settimana", driver_settimana: "Pacchi per autista e settimana",
+  qualita_stazione_settimana: "Voti di Amazon alla station", qualita_driver_settimana: "Voti di Amazon agli autisti", sicurezza_stazione_settimana: "Sicurezza dei furgoni",
+  fatture: "Fatture", harmony: "Rotte e km pagati (Harmony)", harmony_prova: "Rotte e km pagati (Harmony, in prova)",
+};
+export const nomeDato = (fonte: string): string => NOMI_DATI[fonte] ?? fonte;
 
 /** «Rotte di oggi: 404, come prima.» / «…: 410, 6 in più di prima.» / senza un prima: solo il numero. */
 export function fraseRotteOggi(adesso: number, prima: number | null): string {
@@ -34,7 +43,7 @@ export const nienteDiNuovo = (g: SecondoGiro): boolean =>
 /** La riga che il giro scrive appena sa cosa c'è da fare, quando oggi un giro è già stato fatto. */
 export function fraseApertura(giaFattoAlle: string, letture: number): string {
   return letture
-    ? `Il giro di oggi è già stato fatto alle ${giaFattoAlle}: scarico solo quello che mancava (${letture === 1 ? "1 lettura" : `${n(letture)} letture`}), le rotte di oggi e le fatture nuove.`
+    ? `Il giro di oggi è già stato fatto alle ${giaFattoAlle}: leggo solo quello che mancava (${letture === 1 ? "1 lettura" : `${n(letture)} letture`}), le rotte di oggi e le fatture nuove.`
     : `Il giro di oggi è già stato fatto alle ${giaFattoAlle}: i dati dei giorni passati sono già nel sito. Guardo solo le rotte di oggi e se ci sono fatture nuove.`;
 }
 
@@ -49,7 +58,7 @@ export function frasiSecondoGiro(g: SecondoGiro): string[] {
     `Ho guardato solo le rotte di oggi (${n(g.rotteOggi)}, come prima) e le fatture (nessuna nuova).`,
   ];
   return [
-    `Giro finito. Dal giro delle ${g.giaFattoAlle} ho scaricato solo quello che mancava o è cambiato.`,
+    `Giro finito. Dopo quello delle ${g.giaFattoAlle} ho letto solo quello che mancava o è cambiato.`,
     fraseRotteOggi(g.rotteOggi, g.rotteOggiPrima),
     g.letture ? `Dati che mancavano: ${g.letture === 1 ? "1 lettura" : `${n(g.letture)} letture`}, ${n(g.righe)} righe salvate.` : "Dati dei giorni passati: già tutti nel sito.",
   ];

@@ -16,7 +16,7 @@ const ALTRE: [string, string][] = [
 function Passi({ x }: { x: DopoBuste }) {
   return (
     <>
-      <p className="text-sm text-ink-muted">Dall&apos;alto in basso. La spunta c&apos;è solo dove il sito sa che è a posto.<Guida cosa="I controlli da fare quando arrivano le buste nuove, in ordine, e a che punto sono." da="il registro di completezza (buste arrivate) e i controlli del sito, gli stessi della pagina Controlli" come="Nessun conto nuovo: SIC e STD possono essere a mesi diversi, quindi si dicono separati. I casi già segnati come gestiti non contano." perche="Perché l'ordine non resti nella testa di chi lo fa." /></p>
+      <p className="text-sm text-ink-muted">La spunta c&apos;è solo dove il sito sa che è a posto.<Guida cosa="I controlli da fare quando arrivano le buste nuove, in ordine, e a che punto sono." da="quello che c'è in «Carica un file» (buste arrivate) e i controlli del sito, gli stessi della pagina Controlli" come="Nessun conto nuovo: Dipendenti e somministrati possono essere a mesi diversi, quindi si dicono separati. I casi già segnati come gestiti non contano." perche="Perché l'ordine non resti nella testa di chi lo fa." /></p>
       <ol className="mt-2 flex flex-col gap-3 text-sm">
         {x.passi.map((p, i) => (
           <li key={p.titolo} className="flex gap-3">
@@ -39,7 +39,7 @@ const Riassunto = async ({ dati }: { dati: Dati }) => <>{(await dati).riassunto}
 const PassiLetti = async ({ dati }: { dati: Dati }) => <Passi x={await dati} />;
 
 /**
- * Una riga chiusa sotto il titolo di Buste paga: i passi dopo le buste, con quello che il sito sa già. Mentre registro e controlli
+ * Una riga chiusa in fondo a Buste paga, dopo i numeri: i passi dopo le buste, con quello che il sito sa già. Mentre registro e controlli
  * si leggono (di solito sono già in memoria) la pagina non aspetta: la riga c'è già, con i suoi collegamenti. La sezione è una
  * sola e cambia solo quello che c'è dentro: chi l'ha già aperta non se la vede richiudere.
  */
@@ -48,8 +48,8 @@ export function DopoLeBuste({ gls }: { gls: boolean }) {
   const dati: Dati = Promise.all([registroCompletezza().catch(() => null), semaforiTenuti().catch(() => null)])
     .then(([registro, semafori]) => dopoLeBuste({ gls, registro: registro && !registro.nonLetti.some((d) => d === "buste-sic" || d === "buste-std") ? registro.righe : null, semafori: semafori?.s ?? null }));
   return (
-    <div className="-mt-3 print:hidden">
-      <Esplodi titolo="Dopo le buste: cosa guardare, in fila" riassunto={<Suspense fallback={attesa.riassunto}><Riassunto dati={dati} /></Suspense>}>
+    <div className="print:hidden">
+      <Esplodi titolo="Dopo le buste, cosa guardare" riassunto={<Suspense fallback={attesa.riassunto}><Riassunto dati={dati} /></Suspense>}>
         <Suspense fallback={<Passi x={attesa} />}><PassiLetti dati={dati} /></Suspense>
       </Esplodi>
     </div>

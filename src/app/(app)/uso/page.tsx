@@ -11,8 +11,9 @@ import { giornoRoma, piuGiorni } from "@/domain/telematica";
 export const dynamic = "force-dynamic";
 
 const PERIODI = [7, 30, 60, 90];
+const SCELTO = "border-brand bg-brand-light text-brand";
 const it = (g: string) => `${g.slice(8)}/${g.slice(5, 7)}`;
-const minuti = (sec: number) => (sec < 60 ? (sec ? "< 1" : "0") : Math.round(sec / 60).toLocaleString("it-IT"));
+const minuti = (sec: number) => (sec < 60 ? (sec ? "< 1" : "0") : Math.round(sec / 60).toLocaleString("it-IT", { useGrouping: "always" }));
 
 export default async function UsoPage({ searchParams }: { searchParams: Promise<{ giorni?: string; chi?: string }> }) {
   await requireSuperAdmin();
@@ -58,22 +59,22 @@ export default async function UsoPage({ searchParams }: { searchParams: Promise<
 
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader pagina="/uso" title="Uso del sito" subtitle="Quali pagine vengono aperte, da quante persone, per quanti giorni e per quanto tempo. Serve a decidere cosa tenere, cosa ridurre e cosa togliere. La vedi solo tu." />
+      <PageHeader pagina="/uso" title="Uso del sito" subtitle="Quali pagine si aprono davvero, chi le apre e quanto spesso." />
       <div className="flex flex-wrap items-center gap-2 text-sm">
-        {PERIODI.map((g) => <Link key={g} href={link(g, q.chi)} className={g === giorni ? "btn-primary" : "btn-secondary"}>Ultimi {g} giorni</Link>)}
+        {PERIODI.map((g) => <Link key={g} href={link(g, q.chi)} className={g === giorni ? `btn-secondary ${SCELTO}` : "btn-secondary"}>Ultimi {g} giorni</Link>)}
         <span className="mx-1 h-6 w-px bg-slate-200" />
-        <Link href={link(giorni)} className={!q.chi ? "btn-primary" : "btn-secondary"}>Tutti</Link>
-        {utenti.map((u) => <Link key={u.id} href={link(giorni, u.id)} className={q.chi === u.id ? "btn-primary" : "btn-secondary"}>{u.firstName} {u.lastName.slice(0, 1)}.</Link>)}
+        <Link href={link(giorni)} className={!q.chi ? `btn-secondary ${SCELTO}` : "btn-secondary"}>Tutti</Link>
+        {utenti.map((u) => <Link key={u.id} href={link(giorni, u.id)} className={q.chi === u.id ? `btn-secondary ${SCELTO}` : "btn-secondary"}>{u.firstName} {u.lastName.slice(0, 1)}.</Link>)}
       </div>
-      <p className="text-sm text-slate-600">
-        {primo ? <>La statistica parte dal {it(primo.giorno)}/{primo.giorno.slice(0, 4)}: prima di quella data non c&apos;è niente. </> : <>Non c&apos;è ancora nessuna visita registrata: la statistica parte da adesso. </>}
-        Nel periodo: {menu.length - maiAperte} voci di menu aperte almeno una volta, <b>{maiAperte} mai aperte</b>.
+      <p className="text-base font-semibold">
+        Negli ultimi {giorni} giorni {menu.length - maiAperte} voci di menu su {menu.length} sono state aperte, {maiAperte} mai.
+        <span className="block text-sm font-normal text-slate-600">{primo ? <>Il sito lo segna dal {it(primo.giorno)}/{primo.giorno.slice(0, 4)}: di prima non sa niente.</> : <>Il sito comincia a segnarlo adesso: non c&apos;è ancora nessuna visita.</>}</span>
       </p>
 
       <div className="flex items-center gap-1 text-sm font-semibold">Pagine del menu <Guida
-        cosa={scelto ? "Le voci di menu che questa persona vede (per ruolo e voci nascoste), con quante volte le ha aperte nel periodo. Le voci che non vede non sono in elenco." : "Tutte le voci del menu, anche quelle mai aperte, e le pagine fuori menu che qualcuno ha aperto."}
+        cosa={scelto ? "Le voci di menu che questa persona vede e quante volte le ha aperte." : "Tutte le voci del menu, anche quelle mai aperte, e le pagine fuori menu che qualcuno ha aperto."}
         da="Dalle visite che il sito registra da solo a ogni apertura di pagina, raggruppate per voce di menu."
-        come={`Giorni d'uso = giorni diversi con almeno una visita. «Usata» = giorni d'uso almeno pari ai giorni del periodo diviso 7, arrotondato (minimo 1); se la statistica è partita dopo l'inizio del periodo si contano solo i giorni da quando è partita${giorniVeri < giorni ? ` (qui ${giorniVeri} giorni invece di ${giorni})` : ""}. «Poco usata» = aperta ma sotto quella soglia. Minuti = tempo con la pagina in vista, al massimo 30 per volta.`}
+        come={`Giorni d'uso = in quanti giorni diversi la pagina è stata aperta. «Usata» = in media almeno un giorno a settimana${giorniVeri < giorni ? ` (qui su ${giorniVeri} giorni, da quando il sito lo segna)` : ""}. «Poco usata» = aperta, ma meno di così. I minuti contano solo il tempo con la pagina in vista, al massimo 30 per volta.`}
         perche="Serve a decidere cosa tenere, cosa ridurre e cosa togliere dal menu."
       /></div>
       <div className="card overflow-x-auto p-0">
@@ -105,18 +106,17 @@ export default async function UsoPage({ searchParams }: { searchParams: Promise<
           </tr></tfoot>
         </table>
       </div>
-      <p className="text-xs text-slate-500">Giorni d&apos;uso = in quanti giorni diversi la pagina è stata aperta. «Usata» = almeno un giorno a settimana nel periodo. I minuti contano solo il tempo con la pagina in vista, al massimo 30 per volta.</p>
 
       <section className="card flex flex-col gap-2 p-4">
-        <h2 className="flex items-center gap-1 text-base font-semibold">Operazioni fatte nel periodo <Guida
+        <h2 className="flex items-center gap-1 text-base font-semibold">Cosa si è fatto davvero <Guida
           cosa="Quante volte è stata fatta ogni operazione nel periodo (le 40 più frequenti). Ogni riga apre il registro filtrato su quell'operazione."
           da="Chi ha fatto cosa: ogni caricamento, salvataggio o controllo fatto sul sito ci scrive una riga."
           come={`Righe del registro dal ${it(dal)} a oggi${scelto ? ", solo di questa persona" : ""}, contate per tipo di operazione.`}
           perche="Aprire una pagina non vuol dire usarla: questo dice se la si usa davvero."
           fonte={{ href: "/audit", nome: "Chi ha fatto cosa" }}
         /></h2>
-        <p className="text-sm text-slate-600">Aprire una pagina non vuol dire usarla: qui c&apos;è quante volte è stata fatta davvero un&apos;operazione (un caricamento, un salvataggio, un controllo). Viene da «Chi ha fatto cosa».</p>
-        {azioni.length === 0 ? <p className="text-sm text-slate-500">Nessuna operazione registrata nel periodo.</p> : (
+        <p className="text-sm text-slate-600">Caricamenti, salvataggi e controlli, contati uno per uno.</p>
+        {azioni.length === 0 ? <p className="text-sm text-slate-500">In questi giorni nessuno ha caricato o salvato niente.</p> : (
           <div className="grid gap-x-8 gap-y-0.5 text-sm sm:grid-cols-2 lg:grid-cols-3">{azioni.map((a) => <Link key={a.action} href={`/audit?${new URLSearchParams({ action: a.action, esatta: "1", dal, ...(scelto ? { user: scelto.email } : {}) })}`} title={a.action} className="flex justify-between gap-3 border-b border-slate-100 py-0.5 hover:bg-slate-50"><span className="truncate">{nomeAzione(a.action)}</span><span className="tabular-nums text-slate-600">{a._count._all}</span></Link>)}</div>
         )}
       </section>

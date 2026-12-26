@@ -25,7 +25,7 @@ export async function AvvisoDatiMancanti({ registro }: { registro?: Registro | n
     <>
     {nonControllati}
     <details className="rounded-control border border-warn bg-warn-soft px-4 py-3 text-sm text-warn">
-      <summary className="cursor-pointer font-semibold">Dati mancanti o vecchi: {mancano.length} file — i numeri che ne dipendono sono parziali o stimati</summary>
+      <summary className="cursor-pointer font-semibold">{mancano.length === 1 ? "Un file manca o è vecchio" : `${mancano.length} file mancano o sono vecchi`}: qualche numero è parziale o stimato</summary>
       <ul className="mt-2 flex flex-col gap-1 text-ink">
         {mancano.map((c) => (
           <li key={c.id} className="flex flex-wrap gap-x-2">
@@ -36,7 +36,7 @@ export async function AvvisoDatiMancanti({ registro }: { registro?: Registro | n
           </li>
         ))}
       </ul>
-      <p className="mt-2 text-xs">Elenco completo con le date in <Link className="underline" href="/caricamenti">{percorsoMenu("/caricamenti")}</Link>.</p>
+      <p className="mt-2 text-xs">Tutti i file, con le date, in <Link className="underline" href="/caricamenti">{percorsoMenu("/caricamenti")}</Link>.</p>
     </details>
     </>
   );

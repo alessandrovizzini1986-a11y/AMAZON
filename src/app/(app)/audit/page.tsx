@@ -61,43 +61,43 @@ export default async function AuditPage({
       <PageHeader
         pagina="/audit"
         title="Chi ha fatto cosa"
-        subtitle="Il registro delle attività: ogni operazione fatta sul sito è scritta qui, con il nome e l'ora. Lo vede solo chi amministra il sito."
+        subtitle="Ogni cosa fatta sul sito, con il nome e l'ora."
       />
 
       <form className="mb-4 flex flex-wrap gap-2" method="get">
         <select className="input max-w-52" name="entity" defaultValue={params.entity ?? ""}>
-          <option value="">Tutti i tipi di dato</option>
+          <option value="">Tutto</option>
           {entities.map((e) => <option key={e.entity} value={e.entity}>{NOME_DATO[e.entity] ?? e.entity}</option>)}
         </select>
-        <input className="input max-w-52" name="action" placeholder="operazione (es. costi.)" defaultValue={params.action ?? ""} />
-        <input className="input max-w-52" name="user" placeholder="email utente" defaultValue={params.user ?? ""} />
+        <input className="input max-w-52" name="action" aria-label="Cosa cerchi" placeholder="Cosa cerchi? Per esempio costi" defaultValue={params.action ?? ""} />
+        <input className="input max-w-52" name="user" aria-label="Chi" placeholder="Di chi? Scrivi l'email" defaultValue={params.user ?? ""} />
         <label className="flex items-center gap-1 text-sm text-ink-soft">dal <input type="date" className="input" name="dal" defaultValue={dal ?? ""} /></label>
         <label className="flex items-center gap-1 text-sm text-ink-soft">al <input type="date" className="input" name="al" defaultValue={al ?? ""} /></label>
         {tutte && <input type="hidden" name="tutte" value="1" />}
         {params.id && <input type="hidden" name="id" value={params.id} />}
         {params.esatta === "1" && <label className="flex items-center gap-1 text-sm text-ink-soft"><input type="checkbox" name="esatta" value="1" defaultChecked /> solo questa operazione</label>}
-        <button className="btn-secondary">Filtra</button>
+        <button className="btn-secondary">Cerca</button>
       </form>
 
       {rows.length === 0 ? (
-        <EmptyState message="Nessuna operazione registrata con questi filtri." />
+        <EmptyState message="Con questi filtri non trovo niente. Prova con una parola più corta o con altre date." />
       ) : (
         <div className="card overflow-x-auto">
           <div className="flex items-center gap-1 px-3 pt-3 text-sm font-semibold">Operazioni <Guida
-            cosa="Le operazioni fatte sul sito, dalla più recente: chi, quando, che cosa e su quale dato. Nei dettagli le prime voci in parole; aprendoli si vedono tutte e, in fondo, i «dati tecnici» così come sono salvati."
+            cosa="Le operazioni fatte sul sito, dalla più recente: chi, quando, che cosa e su quale dato. Tocca i dettagli per leggerli tutti."
             da="Il registro che il sito scrive da solo a ogni caricamento, salvataggio o modifica."
-            come="Si vedono le ultime righe che rispettano i filtri; con «Più vecchie» si va indietro di 200 righe alla volta."
+            come="Si vedono le ultime righe che rispettano i filtri; con «Mostra le più vecchie» si va indietro di 200 righe alla volta."
             perche="Serve a capire chi ha cambiato un dato e quando, se un numero non torna."
           /></div>
           <table className="table-base">
             <thead>
-              <tr><th>Quando</th><th>Chi</th><th>Operazione</th><th>Tipo di dato</th><th>Dettagli</th></tr>
+              <tr><th>Quando</th><th>Chi</th><th>Cosa ha fatto</th><th>Su cosa</th><th>Dettagli</th></tr>
             </thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id}>
                   <td className="whitespace-nowrap text-xs">{fmtDateTime(r.createdAt)}</td>
-                  <td className="text-xs">{r.user ? `${r.user.firstName} ${r.user.lastName}` : "sistema"}</td>
+                  <td className="text-xs">{r.user ? `${r.user.firstName} ${r.user.lastName}` : "il sito, da solo"}</td>
                   <td className="text-xs" title={r.action}>{nomeAzione(r.action)}</td>
                   <td className="text-xs">{PAGINA_DI[r.entity] ? <Link href={PAGINA_DI[r.entity]} className="underline" title={r.entity}>{NOME_DATO[r.entity] ?? r.entity}</Link> : <span title={r.entity}>{NOME_DATO[r.entity] ?? r.entity}</span>}{r.entityId ? <span className="break-all text-ink-faint" title={r.entityId}> · {r.entityId}</span> : null}</td>
                   <td className="max-w-md text-xs">{r.meta ? (() => {
@@ -106,7 +106,7 @@ export default async function AuditPage({
                       <details>
                         <summary className="cursor-pointer">{voci.slice(0, 3).map((v) => `${v.etichetta}: ${v.valore}`).join(" · ")}{voci.length > 3 ? " …" : ""}</summary>
                         <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5">{voci.map((v) => <div key={v.etichetta} className="contents"><dt className="text-ink-muted">{v.etichetta}</dt><dd className="break-words">{v.valore}</dd></div>)}</dl>
-                        <details className="mt-1"><summary className="cursor-pointer text-ink-faint">dati tecnici</summary><pre className="mt-1 max-h-64 overflow-auto whitespace-pre-wrap break-all rounded bg-surface-sunken p-2 text-[11px]">{JSON.stringify(r.meta, null, 2)}</pre></details>
+                        <details className="mt-1"><summary className="cursor-pointer text-ink-faint">dati tecnici</summary><pre className="mt-1 max-h-64 overflow-auto whitespace-pre-wrap break-all rounded bg-surface-sunken p-2 text-xs">{JSON.stringify(r.meta, null, 2)}</pre></details>
                       </details>
                     );
                   })() : "—"}</td>
@@ -121,11 +121,11 @@ export default async function AuditPage({
           )}
           {piuVecchie && (
             <div className="border-t border-line p-3 text-center">
-              <Link href={`/audit?${piuVecchie}`} className="btn-secondary">Più vecchie</Link>
+              <Link href={`/audit?${piuVecchie}`} className="btn-secondary">Mostra le più vecchie</Link>
             </div>
           )}
           <div className="px-3 pb-3">
-            <SourceNote>registro attività, ultime {tutte ? RIGHE_MASSIMO : RIGHE_SUBITO} righe con i filtri correnti{altre ? `; le altre (fino a ${RIGHE_MASSIMO}) si aprono con il pulsante qui sopra` : ""}</SourceNote>
+            <SourceNote>al massimo {tutte ? RIGHE_MASSIMO : RIGHE_SUBITO} righe per volta</SourceNote>
           </div>
         </div>
       )}

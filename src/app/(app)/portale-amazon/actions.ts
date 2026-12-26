@@ -34,7 +34,7 @@ const RECUPERO = 3000;
 export async function pianoGiro(input: { dsp: string; stazioni: z.infer<typeof Stazione>[]; recupero?: boolean }): Promise<PianoGiro> {
   const user = await requireGiro();
   const recupero = input.recupero === true;
-  if (recupero && !user.superAdmin) throw new Error("Il giro di recupero lo fa il super admin");
+  if (recupero && !user.superAdmin) throw new Error("Il giro di recupero lo può fare solo il titolare.");
   const dsp = z.string().min(1).max(20).parse(input.dsp);
   const portale = z.array(Stazione).max(100).parse(input.stazioni);
   const oggi = oggiRoma();
@@ -190,7 +190,7 @@ export async function registraHarmonyGiro(input: { giroId: string; stazione: str
 /** Il super admin ha visto che i numeri della prova tornano: da ora il giro salva Harmony da solo (o torna in prova, o lo spegne). */
 export async function impostaHarmony(modo: "prova" | "attivo" | "spento") {
   const user = await requireGiro();
-  if (!user.superAdmin) throw new Error("Lo decide il super admin");
+  if (!user.superAdmin) throw new Error("Questo lo può fare solo il titolare.");
   const valore = z.enum(["prova", "attivo", "spento"]).parse(modo);
   const { CONFIG_DEFAULTS } = await import("@/lib/config");
   await db.appConfig.upsert({ where: { key: "portale.harmony" }, create: { key: "portale.harmony", value: valore, type: "string", description: CONFIG_DEFAULTS["portale.harmony"].description, updatedById: user.id }, update: { value: valore, updatedById: user.id } });

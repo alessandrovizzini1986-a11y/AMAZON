@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { decidiSigla } from "../sigleActions";
+import { erroreSalvando } from "@/lib/erroreClient";
 
 /** I tre pulsanti del titolare su una sigla spiegata da chi fa la verifica: giustifica, la conosco ma non giustifica, non va usata. */
 export function DecidiSigla({ sigla, significato }: { sigla: string; significato: string }) {
@@ -14,16 +15,16 @@ export function DecidiSigla({ sigla, significato }: { sigla: string; significato
   const decidi = (esito: "GIUSTIFICA" | "NON_GIUSTIFICA" | "RIFIUTA") => parti(async () => {
     setErrore("");
     if (esito === "RIFIUTA" && !nota.trim()) { setErrore("Scrivi due parole sul perché: le legge chi l'ha proposta."); return; }
-    try { await decidiSigla({ sigla, esito, significato: testo, nota }); router.refresh(); }
-    catch { setErrore(esito === "NON_GIUSTIFICA" ? "Non salvato: controlla che la sigla non sia già tra i giustificativi qui sotto, poi riprova." : "Non sono riuscito a salvare: riprova."); }
+    try { const r = await decidiSigla({ sigla, esito, significato: testo, nota }); if (r?.errore) setErrore(r.errore); else router.refresh(); }
+    catch (e) { setErrore(erroreSalvando(e)); }
   });
   return (
     <div className="mt-2 flex flex-col gap-2">
       <div className="flex flex-wrap gap-2">
-        <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs font-semibold text-ink-muted">Cosa vuol dire (puoi correggerlo)
+        <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs font-semibold text-ink-muted">Cosa vuol dire
           <input className="input h-10 w-full" value={testo} maxLength={100} onChange={(e) => setTesto(e.target.value)} />
         </label>
-        <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs font-semibold text-ink-muted">Nota per chi l&apos;ha proposta (serve se la rifiuti)
+        <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs font-semibold text-ink-muted">Se la rifiuti, il perché
           <input className="input h-10 w-full" value={nota} maxLength={300} onChange={(e) => setNota(e.target.value)} placeholder="per esempio: scrivete VM" />
         </label>
       </div>

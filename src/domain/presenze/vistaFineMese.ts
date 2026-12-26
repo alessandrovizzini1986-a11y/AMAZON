@@ -7,7 +7,7 @@ import type { Station } from "./regole";
 
 const MESI = ["", "gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
 export const nomeMese = (anno: number, mese: number) => `${MESI[mese]} ${anno}`;
-const n2 = (x: number) => (Math.round(x * 100) / 100).toLocaleString("it-IT");
+const n2 = (x: number) => (Math.round(x * 100) / 100).toLocaleString("it-IT", { useGrouping: "always" });
 
 export function stationsConDati(e: EsitoFineMese): Station[] {
   return [...new Set([...e.riepilogo.map((r) => r.station), ...e.domSic.map((d) => d.station)])];

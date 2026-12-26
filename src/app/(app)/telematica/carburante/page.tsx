@@ -26,8 +26,8 @@ export default async function CarburantePage({ searchParams }: { searchParams: P
     <div className="flex flex-col gap-4">
       <PageHeader
         pagina="/telematica/carburante"
-        title="Carburante: Q8 e telematica"
-        subtitle="Ogni pagamento con le carte Q8 di DER2 e GLS confrontato con il gasolio che la telematica Targa ha visto entrare nei furgoni: ora, litri e luogo."
+        title="Gasolio pagato e gasolio messo"
+        subtitle="Il gasolio pagato con le carte Q8 di DER2 e GLS è entrato davvero nei furgoni?"
         action={<PulsantiIntestazione />}
       />
       <CarburanteClient key={mese} dati={perVista(dati, accesi)} guidaVista={!!visto} utente={user.id} nascosti={user.nascosti ?? []} />

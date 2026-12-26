@@ -11,7 +11,7 @@ export function VersioneScelta({ versione }: { versione: Versione }) {
     <div className="flex items-center gap-1 text-sm" role="group" aria-label="Esempi del giro">
       <span className="text-ink-muted">Esempi di</span>
       {(["amazon", "gls"] as const).map((v) => (
-        <button key={v} type="button" onClick={() => scegli(v)} aria-pressed={versione === v} className={`rounded-full px-3 py-1 font-semibold ${versione === v ? "bg-brand text-white" : "bg-surface-sunken"}`}>{v === "amazon" ? "Amazon" : "GLS"}</button>
+        <button key={v} type="button" onClick={() => scegli(v)} aria-pressed={versione === v} className={`rounded-full px-3 py-1 font-semibold ${versione === v ? "border border-brand bg-brand-light text-brand" : "border border-transparent bg-surface-sunken"}`}>{v === "amazon" ? "Amazon" : "GLS"}</button>
       ))}
     </div>
   );

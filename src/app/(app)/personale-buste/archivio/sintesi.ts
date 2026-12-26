@@ -27,5 +27,5 @@ export function fraseSenzaBuste(x: { mese: string; gruppo: string; station: stri
   // l'anno si scrive solo se i mesi presenti non sono tutti dell'anno scelto
   const conAnno = presenti.some((m) => m.slice(0, 4) !== x.mese.slice(0, 4));
   const nome = (m: string) => (conAnno ? etichettaMese(m) : etichettaMese(m).replace(/ \d{4}$/, "")).toLowerCase();
-  return `Per ${etichettaMese(x.mese).toLowerCase()} non ci sono cedolini ${x.gruppo}${x.station ? ` di ${x.station}` : ""} in archivio. ${presenti.length ? `Ci sono per: ${presenti.map(nome).join(", ")}.` : "Non ce ne sono per nessun mese."}`;
+  return `Per ${etichettaMese(x.mese).toLowerCase()} non ci sono cedolini dei ${x.gruppo === "SIC" ? "dipendenti" : "somministrati"}${x.station ? ` di ${x.station}` : ""}. ${presenti.length ? `Ci sono per: ${presenti.map(nome).join(", ")}.` : "Non ce ne sono per nessun mese."}`;
 }

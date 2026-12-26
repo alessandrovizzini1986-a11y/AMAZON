@@ -11,6 +11,15 @@ describe("dove resta il file trascinato: lo scrive la zona di caricamento", () =
     expect(doveRestaIlFile(base)).toBe("resta su questo PC per 120 giorni e nell'archivio del sito per 90. Lì lo vede chi può aprire questa pagina. Sopra i 25 MB resta solo su questo PC, sopra i 40 non resta: tieni la tua copia.");
     expect(doveRestaIlFile({ ...base, riservato: true })).toMatch(/lo vedono chi l'ha caricato, il titolare e chi sceglie lui/);
   });
+  it("sotto il pulsante la frase corta: quanto resta sul sito e chi lo vede; il PC e i limiti stanno in quella intera", () => {
+    expect(doveRestaIlFile(base, true)).toBe("resta sul sito 90 giorni. Lì lo vede chi può aprire questa pagina.");
+    expect(doveRestaIlFile({ ...base, riservato: true }, true)).toBe("resta sul sito 90 giorni. Lì lo vedono chi l'ha caricato, il titolare e chi sceglie lui.");
+    expect(doveRestaIlFile({ ...base, condividi: false }, true)).toBe("resta solo su questo PC, per 120 giorni. Non va sul sito.");
+    expect(doveRestaIlFile({ ...base, condividi: "a-parte" }, true)).toBeNull();
+    // la zona scrive l'intera se non ha il «?» o se un file supera il limite del sito
+    const z = fs.readFileSync(path.join(SRC, "components/Dropzone.tsx"), "utf8");
+    expect(z).toContain("doveRestaIlFile(resta, !!voceAiuto && !pesante)"); expect(z).toContain("f.size > MAX_CONDIVISO");
+  });
   it("solo su questo PC, oppure da nessuna parte", () => {
     expect(doveRestaIlFile({ ...base, condividi: false })).toBe("resta solo su questo PC, per 120 giorni. Non va sul sito. Sopra i 40 MB non resta: tieni la tua copia.");
     expect(doveRestaIlFile({ ...base, archivio: false })).toMatch(/non resta da nessuna parte/);

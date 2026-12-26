@@ -31,24 +31,24 @@ export function GiroTelefono() {
 
   const collega = () => {
     const w = window.open("/giro-portale/biglietto", "_blank");
-    if (!w) { setNota("Il telefono ha bloccato l'apertura della scheda del sito: consenti le finestre a comparsa per questa pagina e premi di nuovo «Collega»."); return; }
+    if (!w) { setNota("Il telefono non ha aperto la scheda del sito. Consenti le finestre a comparsa per questa pagina e premi di nuovo «Collega»."); return; }
     scheda.current = w; setStato("collego");
-    setNota("Si è aperta una scheda del sito. Se ti chiede di entrare, entra e poi torna qui e premi di nuovo «Collega».");
+    setNota("Si è aperta una scheda del sito. Se ti chiede di entrare, entra, poi torna qui e premi di nuovo «Collega».");
   };
 
   if (stato === "fuori") return <p className="text-sm">Questa pagina si apre dal preferito «FleetDSP – Giro portale», premuto sulla pagina di logistics.amazon.it dal telefono.</p>;
   if (stato === "giro" && azioni) return (
     <>
-      <p className="mb-3 text-sm text-ink-muted">Tieni questa scheda in primo piano e lo schermo acceso finché il giro non è finito. Se esci, il giro si mette in pausa: al ritorno riprende, oppure premi di nuovo il preferito.</p>
+      <p className="mb-3 text-sm text-ink-muted">Resta su questa scheda, con lo schermo acceso, finché il giro non è finito. Se esci si mette in pausa: al ritorno riprende, oppure premi di nuovo il preferito.</p>
       <GiroClient telefono azioni={azioni} />
     </>
   );
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-sm">Il giro gira qui, sopra la pagina di Amazon, in questa scheda. Prima cosa: collega questo riquadro al sito.</p>
+      <p className="text-sm">Prima cosa: collega questo riquadro al sito.</p>
       <button type="button" className="btn-primary self-start" onClick={collega}>{stato === "collego" ? "Collega di nuovo" : "Collega al sito e parti"}</button>
       {nota && <p className="rounded-control bg-surface-2 px-3 py-2 text-sm" role="status">{nota}</p>}
-      <p className="text-xs text-ink-muted">Si apre per un attimo una scheda del sito e si richiude da sola. Password e codici di Amazon restano nel tuo browser: il sito non li vede.</p>
+      <p className="text-xs text-ink-muted">Si apre per un attimo una scheda del sito e si richiude da sola. Password e codici di Amazon il sito non li vede.</p>
     </div>
   );
 }

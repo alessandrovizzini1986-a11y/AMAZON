@@ -28,7 +28,7 @@ export const fileVisibili = <F extends { id: string; href: string | null; chi: "
 export const scelteAMano = (apribili: readonly string[] | null): PerLei<Destinazione>[] => Object.values(DESTINAZIONI).map((d) => perChi(d, apribili)).filter((d) => !d.chiusa);
 /** Chi carica un file la cui pagina è chiusa a chi lo ha in mano. */
 export const chiLoCarica = (href: string): string =>
-  bloccato(href.split(/[?#]/)[0], SOLO_SUPER) ? "Questo lo carica il titolare: dallo a lui." : "Questo lo carica chi segue quella pagina, che tu non puoi aprire. Se non sai chi è, chiedi al titolare.";
+  bloccato(href.split(/[?#]/)[0], SOLO_SUPER) ? "Questo lo carica il titolare: dallo a lui." : "Questo lo carica chi segue quella pagina: se non sai chi è, chiedi al titolare.";
 
 /**
  * Sintesi di «Cosa c'è e cosa manca», nella pagina Carica un file (titolare 18/12/2026: «prima la sintesi, il resto si apre»).
@@ -83,7 +83,7 @@ export const gruppiConDati = (s: SintesiRegistro) => s.perGruppo.filter((g) => g
 /** Quante righe hanno il mese oltre la scadenza: la riga «Mancano» in fondo alla griglia dei mesi. */
 export const mancantiNelMese = (righe: RigaRegistro[], mese: string) => righe.filter((r) => r.celle[mese]?.stato === "mancante").length;
 
-export const STATI_FILE = { ok: "A posto", indietro: "Indietro", mai: "Mai caricati", senza: "Senza scadenza", dubbio: "Non controllati" } as const;
+export const STATI_FILE = { ok: "A posto", indietro: "Da caricare", mai: "Mai caricati", senza: "Senza scadenza", dubbio: "Non controllati" } as const;
 export type StatoFile = keyof typeof STATI_FILE;
 /** Lo stato di un file con una scadenza: indietro = ultimo periodo vecchio; mai = nessun dato; tutto il resto è a posto. */
 export const statoFile = (livello: Livello): StatoFile => (livello === "guarda" ? "indietro" : livello === "nd" ? "mai" : "ok");
@@ -106,6 +106,6 @@ export function sintesiFile(file: (PerStato & { gruppo: string })[]): ContoFile 
 }
 
 /** «1 riga», «3 righe». */
-export const pl = (n: number, uno: string, tanti: string) => `${n.toLocaleString("it-IT")} ${n === 1 ? uno : tanti}`;
+export const pl = (n: number, uno: string, tanti: string) => `${n.toLocaleString("it-IT", { useGrouping: "always" })} ${n === 1 ? uno : tanti}`;
 /** In coda a un elenco accorciato: «», « e un altro», « e altri 3». */
 export const eAltri = (n: number) => (n <= 0 ? "" : n === 1 ? " e un altro" : ` e altri ${n}`);

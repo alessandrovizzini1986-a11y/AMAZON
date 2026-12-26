@@ -25,8 +25,8 @@ export async function salvaConsuntivoCompleto(input: { anno: number; nomeFile: s
   const user = await requireUser();
   assertCan(user, "import.run");
   const v = z.object({ anno: z.number().int(), nomeFile: z.string().min(1).max(300), righe: z.array(rigaCompleta).min(1).max(20000) }).parse(input);
-  if (v.righe.some((r) => r.anno !== v.anno)) throw new Error("righe di un anno diverso");
-  if (v.anno < 2020 || v.anno > new Date().getFullYear() + 1) throw new Error(`anno ${v.anno} non plausibile: correggilo nell'anteprima`);
+  if (v.righe.some((r) => r.anno !== v.anno)) return { errore: "Nel file ci sono righe di un altro anno: guarda l'anno scritto nell'anteprima." };
+  if (v.anno < 2020 || v.anno > new Date().getFullYear() + 1) return { errore: `L'anno ${v.anno} non può essere giusto: correggilo nell'anteprima.` };
   const mesi = [...new Set(v.righe.map((r) => r.mese))];
   await db.$transaction([
     db.consuntivoRiga.deleteMany({ where: { anno: v.anno, mese: { in: mesi } } }),
@@ -50,8 +50,8 @@ export async function salvaConsuntivo(input: { anno: number; nomeFile: string; r
   const user = await requireUser();
   assertCan(user, "import.run");
   const v = z.object({ anno: z.number().int(), nomeFile: z.string().min(1).max(300), righe: z.array(riga).min(1).max(5000) }).parse(input);
-  if (v.righe.some((r) => r.anno !== v.anno)) throw new Error("righe di un anno diverso");
-  if (v.anno < 2020 || v.anno > new Date().getFullYear() + 1) throw new Error(`anno ${v.anno} non plausibile: correggilo nell'anteprima`);
+  if (v.righe.some((r) => r.anno !== v.anno)) return { errore: "Nel file ci sono righe di un altro anno: guarda l'anno scritto nell'anteprima." };
+  if (v.anno < 2020 || v.anno > new Date().getFullYear() + 1) return { errore: `L'anno ${v.anno} non può essere giusto: correggilo nell'anteprima.` };
   const mesi = [...new Set(v.righe.map((r) => r.mese))];
   await db.$transaction([
     db.costoConsuntivo.deleteMany({ where: { anno: v.anno, mese: { in: mesi } } }),

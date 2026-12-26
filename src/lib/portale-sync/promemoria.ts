@@ -28,9 +28,9 @@ export async function ricordaGiroPortale(ora = new Date()): Promise<number> {
   const gia = new Set((await db.notificaUtente.findMany({ where: { userId: { in: utenti }, titolo, creataIl: { gte: inizio } }, select: { userId: true } })).map((n) => n.userId));
   const nuovi = utenti.filter((u) => !gia.has(u));
   if (!nuovi.length) return 0;
-  const testo = "Entra in logistics.amazon.it e premi il preferito «FleetDSP – Giro portale»: il sito si prende da solo le rotte di oggi (contro il forecast), i dati che gli mancano e le fatture nuove. Basta che lo faccia uno dei due.";
-  await db.notificaUtente.createMany({ data: nuovi.map((userId) => ({ userId, titolo, testo, href: "/portale-amazon", etichetta: "Apri il giro", creataDa: "Promemoria del giro del portale" })) });
+  const testo = "Entra in logistics.amazon.it e premi il preferito «FleetDSP – Giro portale». Il sito prende da solo le rotte di oggi, quello che gli manca e le fatture nuove. Basta che lo faccia una persona.";
+  await db.notificaUtente.createMany({ data: nuovi.map((userId) => ({ userId, titolo, testo, href: "/portale-amazon", etichetta: "Come si fa il giro", creataDa: "Promemoria del giro del portale" })) });
   const { inviaPush } = await import("@/lib/push");
-  await inviaPush(nuovi, { titolo, testo: "Entra nel portale e premi il preferito «FleetDSP – Giro portale»: il sito scarica da solo dati e fatture nuove.", url: "/portale-amazon", tag: "giro-portale" }).catch(() => 0);
+  await inviaPush(nuovi, { titolo, testo: "Apri l'app FleetDSP Giro, o fallo dal computer.", url: "/portale-amazon", tag: "giro-portale" }).catch(() => 0);
   return nuovi.length;
 }

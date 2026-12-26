@@ -193,8 +193,8 @@ describe("la risposta in testa alla Verifica GLS", () => {
 describe("Costi GLS: il mese è già salvato?", () => {
   const salvati = { il: "2026-12-05T09:12:00.000Z", da: "Utente di prova", nota: "payroll 11/2026" };
   it("dice quando, da chi e da dove viene la busta, senza nessun importo", () => {
-    expect(fraseCostiGls({ mese: "2026-11", salvati, contabilita: false })).toEqual({ salvati: true, frase: "Sì, i costi di GLS di novembre 2026 sono già salvati: il 05/12/2026 alle 10:12 da Utente di prova, con la busta presa dal payroll." });
-    expect(fraseCostiGls({ mese: "2026-11", salvati: { ...salvati, nota: "stima busta dalle presenze" }, contabilita: true }).frase).toMatch(/con la busta stimata\. Nel Conto economico per questo mese vale comunque la contabilità\.$/);
+    expect(fraseCostiGls({ mese: "2026-11", salvati, contabilita: false })).toEqual({ salvati: true, frase: "Sì, i costi di GLS di novembre 2026 sono già salvati: il 05/12/2026 alle 10:12 da Utente di prova, con la busta vera." });
+    expect(fraseCostiGls({ mese: "2026-11", salvati: { ...salvati, nota: "stima busta dalle presenze" }, contabilita: true }).frase).toMatch(/con la busta stimata\. In «Quanto ci resta» per questo mese vale comunque la contabilità\.$/);
     expect(fraseCostiGls({ mese: "2026-11", salvati, contabilita: false }).frase).not.toContain("€");
   });
   it("non salvato e lettura non riuscita sono due frasi diverse", () => {
@@ -219,11 +219,11 @@ describe("Costi GLS: un file presenze fermo a metà mese non passa per completo"
     expect(presenzeFermeAl(pres("2026-12", ["30"]), festivi)).toBeNull(); // il 31 è semifestivo
     expect(presenzeFermeAl(pres("2026-11", []), festivi)).toBe("");
   });
-  it("la frase è nel semaforo e accanto a «Salva nel conto economico»", () => {
-    expect(frasePresenzeFerme("2026-11", "2026-11-13")).toBe("Il file delle presenze di 11/2026 arriva solo al 13/11: i costi escono più bassi del vero. Trascina quello completo.");
+  it("la frase è nel semaforo e accanto a «Salva i costi GLS»", () => {
+    expect(frasePresenzeFerme("2026-11", "2026-11-13")).toBe("Il file delle presenze di novembre 2026 arriva solo al 13/11: i costi escono più bassi del vero. Trascina quello completo.");
     expect(frasePresenzeFerme("2026-11", null)).toBe("");
     const t = fs.readFileSync("src/app/(app)/costi/gls/GlsClient.tsx", "utf8");
-    expect(t.indexOf("fermaM, pay ?")).toBeGreaterThan(t.indexOf("Salva nel conto economico</button>"));
+    expect(t.indexOf("fermaM, pay ?")).toBeGreaterThan(t.indexOf("Salva i costi GLS di {"));
     expect(t).toContain("ok={!!presM && !fermaM}"); expect(t).toContain("ok={!!presP && !fermaP}");
   });
 });

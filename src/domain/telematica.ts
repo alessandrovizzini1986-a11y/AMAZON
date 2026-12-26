@@ -257,7 +257,7 @@ export function avvisiMezzo(x: { km: number; velMax: number | null; fermoMotoreA
   else if (g.finisceA && officina(g.finisceA)) a.push({ codice: "OFFICINA", testo: `La sera è in officina (${g.finisceA})`, info: true });
   else if (conBasi && g.finisceA && !basiStation.includes(g.finisceA)) a.push({ codice: "FUORI_BASE_SERA", testo: `La sera non è alla base: è fermo in ${g.finisceA}` });
   if (conBasi && g.parteDa && !basiStation.includes(g.parteDa) && !officina(g.parteDa)) a.push({ codice: "FUORI_BASE_MATTINA", testo: casa(g.parteDa) !== undefined ? testoCasa(g.parteDa, "Parte", "Parte da") : `Non parte dalla base: parte da ${g.parteDa}` });
-  if (g.riparte) a.push({ codice: "RIPARTE", testo: `Dopo il rientro alla base riparte alle ${g.riparte.ora} e fa altri ${g.riparte.km.toLocaleString("it-IT")} km` });
+  if (g.riparte) a.push({ codice: "RIPARTE", testo: `Dopo il rientro alla base riparte alle ${g.riparte.ora} e fa altri ${g.riparte.km.toLocaleString("it-IT", { useGrouping: "always" })} km` });
   if ((x.velMax ?? 0) > VEL_MAX_AVVISO) a.push({ codice: "VELOCITA", testo: `Velocità massima ${x.velMax} km/h` });
   if (medianaKm >= 30 && x.km > medianaKm * 1.8 && x.km - medianaKm >= 60) a.push({ codice: "KM_ALTI", testo: `${Math.round(x.km)} km: quasi il doppio dei ${Math.round(medianaKm)} km tipici della giornata` });
   if (g.rientro && (min(g.rientro) >= 22 * 60 || min(g.partenza) < 4 * 60)) a.push({ codice: "NOTTE", testo: `In movimento di notte (dalle ${g.partenza} alle ${g.rientro})` });

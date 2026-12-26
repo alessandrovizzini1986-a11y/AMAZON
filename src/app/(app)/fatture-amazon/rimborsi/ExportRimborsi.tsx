@@ -34,11 +34,11 @@ export function ExportRimborsi({ anno }: { anno: number }) {
   };
   const vai = async () => {
     setAttesa(true); setErr(null);
-    try { await crea(); } catch { setErr("Non sono riuscito a preparare l'Excel: riprova."); } finally { setAttesa(false); }
+    try { await crea(); } catch { setErr("L'Excel non è pronto: riprova."); } finally { setAttesa(false); }
   };
   return (
     <>
-      <button type="button" className="btn-secondary" onClick={vai} disabled={attesa}>{attesa ? "Preparo l'Excel…" : `Scarica Excel ${anno}`}</button>
+      <button type="button" className="btn-secondary" onClick={vai} disabled={attesa}>{attesa ? "Preparo l'Excel…" : `Scarica il ${anno} in Excel`}</button>
       {err && <span className="text-xs text-danger">{err}</span>}
     </>
   );

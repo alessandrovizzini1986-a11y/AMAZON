@@ -16,7 +16,7 @@ export type Trovato = {
 
 const MESI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
 const nomeMese = (m: string) => `${MESI[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
-const eur = (n: number) => `${Math.round(n).toLocaleString("it-IT")} €`;
+const eur = (n: number) => `${Math.round(n).toLocaleString("it-IT", { useGrouping: "always" })} €`;
 const prova = async <T,>(f: () => Promise<T>, vuoto: T): Promise<T> => { try { return await f(); } catch { return vuoto; } };
 
 /** Chiave stabile di un doppione di cedolini (ControlloCaso, controllo DOPPIONE). */

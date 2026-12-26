@@ -2,7 +2,7 @@
  * Targa Telematics: l'accesso passa dal loro sistema unico (Keycloak). Si prova prima l'accesso diretto con utente e password;
  * se non è abilitato si fa lo stesso giro del browser (pagina di login → codice → gettone). Poi solo letture (GET).
  */
-import { conTempo, credenziali, ErroreTelematica, soloLettura } from "./comune";
+import { conTempo, credenziali, ErroreTelematica, nonLetto, soloLettura } from "./comune";
 
 const SITO = "https://fleet.targatelematics.com";
 const SSO = "https://sso.targatelematics.com/auth/realms/targatelematics/protocol/openid-connect";
@@ -25,13 +25,13 @@ async function accessoDaBrowser(c: { username: string; password: string }): Prom
   const pagina = await conTempo(`${SSO}/auth?${q}`, { method: "GET", redirect: "manual" });
   const html = await pagina.text();
   const azione = html.match(/<form[^>]+action="([^"]+)"/i)?.[1]?.replace(/&amp;/g, "&");
-  if (!azione) throw new ErroreTelematica("login", "La pagina di accesso di Targa non è quella attesa (forse chiede un secondo fattore o è cambiata).", pagina.status);
+  if (!azione) throw new ErroreTelematica("login", "La pagina di accesso di Targa è cambiata, o chiede un codice in più: il sito non riesce a entrare.", pagina.status);
   const invio = await conTempo(azione, { method: "POST", redirect: "manual", headers: { ...FORM, Cookie: biscotti(pagina) }, body: new URLSearchParams({ username: c.username, password: c.password, credentialId: "" }).toString() });
   const dove = invio.headers.get("location") ?? "";
   const codice = dove.startsWith(RITORNO) ? new URL(dove).searchParams.get("code") : null;
-  if (!codice) throw new ErroreTelematica("login", invio.status === 200 ? "Targa ha rifiutato utente o password (o chiede un passaggio in più, per esempio un codice)." : `Accesso Targa non riuscito (risposta ${invio.status}).`, invio.status);
+  if (!codice) throw new ErroreTelematica("login", invio.status === 200 ? "Targa ha rifiutato utente o password, o chiede un codice in più." : "Non riesco a entrare in Targa adesso: riprova più tardi.", invio.status);
   const g = await gettone({ grant_type: "authorization_code", code: codice, redirect_uri: RITORNO });
-  if (!g.token) throw new ErroreTelematica("login", `Targa non ha dato il gettone (${g.errore ?? g.stato}).`, g.stato);
+  if (!g.token) throw new ErroreTelematica("login", "Non riesco a entrare in Targa adesso: riprova più tardi.", g.stato);
   return g.token;
 }
 
@@ -47,7 +47,7 @@ export async function leggiTarga(token: string, percorso: string, parametri: Rec
   soloLettura(percorso);
   const q = new URLSearchParams(parametri).toString();
   const r = await conTempo(`${SITO}/t2/api${percorso}${q ? `?${q}` : ""}`, { method: "GET", headers: { Accept: "application/json", Authorization: `Bearer ${token}` } });
-  if (!r.ok) throw new ErroreTelematica("lettura", `Targa ha risposto ${r.status} a ${percorso}`, r.status);
+  if (!r.ok) throw nonLetto("Targa", percorso, r.status);
   return r.json();
 }
 

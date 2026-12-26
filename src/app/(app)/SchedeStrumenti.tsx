@@ -3,7 +3,7 @@ import { SEZIONI, schedeSezione } from "@/components/navModel";
 import { Tabs } from "./fatture-amazon/Tabs";
 
 /**
- * Schede in cima a Spedizioni GLS, Portali fornitori e Segnalibri: nel menu sono una voce sola («Siti dei fornitori»).
+ * Schede in cima a Spedire un pacco con GLS, Portali fornitori e Segnalibri: nel menu sono una voce sola («Siti dei fornitori»).
  * Le schede sono le voci della sezione "strumenti" che l'utente vede (permessi e voci nascoste compresi).
  */
 export async function SchedeStrumenti() {

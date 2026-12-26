@@ -15,7 +15,7 @@ export async function decidiRichiesta(input: { id: string; approva: boolean; mot
   const id = z.string().min(10).max(40).parse(input.id);
   const motivo = z.string().max(1000).optional().parse(input.motivo)?.trim();
   const r = await db.richiestaSviluppo.findUnique({ where: { id }, select: { numero: true, titolo: true, stato: true, creatoDaId: true } });
-  if (!r || r.stato !== "DA_APPROVARE") throw new Error("Questa richiesta non aspetta più un'approvazione.");
+  if (!r || r.stato !== "DA_APPROVARE") throw new Error("Su questa richiesta è già stato deciso: ricarica la pagina.");
   await db.$transaction([
     db.richiestaSviluppo.update({ where: { id }, data: input.approva ? { stato: "NUOVA", ...(motivo ? { risposta: `Approvata: ${motivo}` } : {}) } : { stato: "SCARTATA", risposta: motivo || "Scartata dal titolare." } }),
     db.notificaUtente.create({

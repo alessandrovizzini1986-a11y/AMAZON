@@ -61,8 +61,8 @@ export async function totaliAConfronto(): Promise<Blocco[]> {
     { pagina: ORGANICO, href: "/personale-buste?scheda=organico", etichetta: "in forza oggi", valore: orgV ? forza.length : null, riferimento: true, pezzi: [],
       regola: `In forza oggi nell'ultimo file HR${orgV ? ` (${nomeMese(orgV.versione)})` : ""}, in tutte le station del file. È il totale di riferimento.` },
     { pagina: "Cruscotto", href: "/cruscotto", etichetta: "Persone SIC", valore: orgV ? persOrg.filter((p) => p.forzaCrusc && DS_FATTURATO.includes(dsAmazon(p.station))).length : null,
-      regola: "In forza oggi nell'ultimo file HR, solo nelle 7 DS Amazon (DLZ3 con DLZ2, DVN5 e DVN6 con DVN1).",
-      pezzi: [...fuoriDs].map(([s, ps]) => pezzo(`in forza in ${s}, fuori dalle 7 DS`, ps, -1)) },
+      regola: "In forza oggi nell'ultimo file HR, solo nelle 7 station Amazon (DLZ3 con DLZ2, DVN5 e DVN6 con DVN1).",
+      pezzi: [...fuoriDs].map(([s, ps]) => pezzo(`in forza in ${s}, fuori dalle 7 station`, ps, -1)) },
   ];
   // tracking dell'ultimo mese salvato contro chi è in forza oggi
   if (mT && orgV) {
@@ -72,7 +72,7 @@ export async function totaliAConfronto(): Promise<Blocco[]> {
     const usciti = c.soloA.filter((p) => inOrg.has(p.cf)), sconosciuti = c.soloA.filter((p) => !inOrg.has(p.cf));
     const assuntiDopo = c.soloB.filter((p) => (p.assunto ?? "") > fineT), senzaTracking = c.soloB.filter((p) => (p.assunto ?? "") <= fineT);
     voceSic.push({ pagina: TRACKING, href: "/personale-buste?scheda=tracking", etichetta: `nel tracking di ${nomeMese(mT)}`, valore: track.length,
-      regola: `Persone SIC con le ore scritte dalle station nel tracking del mese (${FINE_MESE}): chi ha lavorato almeno un giorno, anche se poi è uscito.`,
+      regola: `Dipendenti con le ore scritte dalle station nel tracking del mese (${FINE_MESE}): chi ha lavorato almeno un giorno, anche se poi è uscito.`,
       pezzi: [
         pezzo(`usciti dopo ${nomeMese(mT)}: nel tracking, oggi non più in forza`, usciti, 1),
         pezzo("nel tracking con un codice fiscale scritto diverso da quello del file HR", c.coppie.map((x) => x.a), 1, {
@@ -107,7 +107,7 @@ export async function totaliAConfronto(): Promise<Blocco[]> {
     const usciti = c.soloA.filter((p) => inOrg.has(p.cf)), sconosciuti = c.soloA.filter((p) => !inOrg.has(p.cf));
     const assuntiDopo = c.soloB.filter((p) => (p.assunto ?? "") > fineB), senzaBusta = c.soloB.filter((p) => (p.assunto ?? "") <= fineB);
     voceSic.push({ pagina: `${CEDOLINI} → ${PERSONE_PER_MESE}`, href: "/personale-buste/archivio?vista=recap", etichetta: `con una busta a ${nomeMese(mB)}`, valore: buste.length,
-      regola: "Cedolini SIC con importi nell'ultimo mese in archivio, tutte le station, GLS compreso. È un mese passato, non oggi.",
+      regola: "Cedolini dei dipendenti nell'ultimo mese in archivio, tutte le station, GLS compreso. È un mese passato, non oggi.",
       pezzi: [
         { testo: "buste GLS (il file HR dell'organico non ha GLS)", valore: gls.length },
         pezzo(`usciti dopo: hanno la busta di ${nomeMese(mB)}, oggi non più in forza`, usciti, 1),
@@ -136,7 +136,7 @@ export async function totaliAConfronto(): Promise<Blocco[]> {
   // ROL ed ex festività da far godere (Controlli): un sottoinsieme, non un organico. La review lo leggeva come «SIC 364».
   // null = fuori dai mesi in cui si guarda (dicembre-marzo): non è un dato che manca. Una lettura fallita invece sì.
   const rol = orgV ? await rolExfInScadenza().catch(() => "errore" as const) : null;
-  if (rol === "errore") voceSic.push(voceMancante({ pagina: FERIE, href: "/costi/ferie", etichetta: "persone con ore da smaltire", regola: "Non si può confrontare: la lettura dei saldi non è riuscita. Riapri la pagina tra poco." }));
+  if (rol === "errore") voceSic.push(voceMancante({ pagina: FERIE, href: "/costi/ferie", etichetta: "persone con ore da smaltire", regola: "Non riesco a leggere i saldi adesso. Ricarica la pagina." }));
   else if (rol && orgV) {
     const codici = [...new Set(rol.persone.map((p) => p.codice))];
     const cfDi = new Map((await db.bustaCedolino.findMany({ where: { gruppo: "SIC", codice: { in: codici }, cf: { not: "" } }, distinct: ["codice"], select: { codice: true, cf: true } })).map((x) => [x.codice, x.cf]));
@@ -144,7 +144,7 @@ export async function totaliAConfronto(): Promise<Blocco[]> {
     const c = confrontaPersone(conOre, forza);
     const fuori = [...c.soloA, ...c.coppie.map((x) => x.a)], senzaOre = [...c.soloB, ...c.coppie.map((x) => x.b)];
     voceSic.push({ pagina: FERIE, href: "/costi/ferie", etichetta: "persone con ore da smaltire", valore: rol.totali.persone,
-      regola: `Persone SIC con ROL o ex festività del ${rol.anno} ancora da godere entro il ${gm(rol.scadenza)}, dall'ultima busta di ognuno. È una parte delle persone, non un organico.`,
+      regola: `Dipendenti con ROL o ex festività del ${rol.anno} ancora da godere entro il ${gm(rol.scadenza)}, dall'ultima busta di ognuno. È una parte delle persone, non un organico.`,
       pezzi: [
         pezzo("in forza oggi, senza ROL né ex festività da smaltire (già goduti o non maturati)", senzaOre, -1),
         pezzo("dipendenti GLS (il file HR dell'organico non ha GLS)", fuori.filter((p) => p.station === "GLS"), 1),
@@ -155,7 +155,7 @@ export async function totaliAConfronto(): Promise<Blocco[]> {
           impatto: "Se una di queste persone è uscita, il numero di persone e il valore delle ore da smaltire sono un po' più alti del vero." }),
       ] });
   }
-  blocchi.push({ id: "sic", titolo: "Persone SIC (dipendenti diretti)", periodo: orgV ? `organico HR di ${nomeMese(orgV.versione)}, in forza oggi; tracking di ${mT ? nomeMese(mT) : "—"}; buste di ${mB ? nomeMese(mB) : "—"}` : "organico HR non caricato", voci: voceSic });
+  blocchi.push({ id: "sic", titolo: "Dipendenti (SIC)", periodo: orgV ? `organico HR di ${nomeMese(orgV.versione)}, in forza oggi; tracking di ${mT ? nomeMese(mT) : "—"}; buste di ${mB ? nomeMese(mB) : "—"}` : "organico HR non caricato", voci: voceSic });
 
   // ── STD: riferimento = contratti Amazon attivi alla data del file dell'agenzia
   if (std) {
@@ -165,11 +165,11 @@ export async function totaliAConfronto(): Promise<Blocco[]> {
     const altri = r.filter((x) => !DS_FATTURATO.includes(x.station) && x.attivi);
     const gls = riepilogoStd(std.contratti.filter((c) => c.cliente === "GLS"), std.versione, oggi).reduce((a, x) => a + x.attivi, 0);
     blocchi.push({
-      id: "std", titolo: "Persone STD (somministrati)", periodo: `file dell'agenzia "Query STD-SL" al ${gm(std.versione)}`,
+      id: "std", titolo: "Somministrati (STD)", periodo: `file dell'agenzia "Query STD-SL" al ${gm(std.versione)}`,
       voci: [
         { pagina: ORGANICO, href: "/personale-buste?scheda=organico#std", etichetta: "attivi Amazon", valore: attiviAmazon, riferimento: true, pezzi: [], regola: "Contratti Amazon attivi alla data del file, comprese le persone su più station o senza station. È il totale di riferimento." },
-        { pagina: "Cruscotto", href: "/cruscotto", etichetta: "Persone STD", valore: attiviDs, regola: "Contratti Amazon attivi alla data del file, solo nelle 7 DS Amazon.",
-          pezzi: altri.map((x) => ({ testo: x.station === "PIU_STATION" ? "su più station" : x.station === "?" ? "senza station nel file" : `in ${x.station}, fuori dalle 7 DS`, valore: -x.attivi })) },
+        { pagina: "Cruscotto", href: "/cruscotto", etichetta: "Persone STD", valore: attiviDs, regola: "Contratti Amazon attivi alla data del file, solo nelle 7 station Amazon.",
+          pezzi: altri.map((x) => ({ testo: x.station === "PIU_STATION" ? "su più station" : x.station === "?" ? "senza station nel file" : `in ${x.station}, fuori dalle 7 station`, valore: -x.attivi })) },
         { pagina: "Cruscotto (sotto)", href: "/cruscotto", etichetta: "GLS", valore: gls, aParte: true, pezzi: [], regola: "Contratti GLS Bologna attivi: un'altra cosa, a parte, non sommata ad Amazon." },
       ],
     });
@@ -177,7 +177,7 @@ export async function totaliAConfronto(): Promise<Blocco[]> {
     const scad = inScadenzaNelMese(std.contratti, oggi), amz = scad.filter((c) => c.cliente === "AMAZON").length;
     const finiti = scad.filter((c) => (c.dataRealeFine ?? "") < oggi).length;
     blocchi.push({
-      id: "std-scadenza", titolo: "Contratti STD che scadono questo mese", periodo: `dal 1° alla fine di ${oggi.slice(5, 7)}/${oggi.slice(0, 4)}, file al ${gm(std.versione)}; ${finiti} già finiti tra il 1° e oggi, contati in tutte e due`,
+      id: "std-scadenza", titolo: "Contratti dei somministrati che scadono questo mese", periodo: `${nomeMese(oggi.slice(0, 7))}, file al ${gm(std.versione)}; ${finiti} già finiti, contati lo stesso`,
       voci: [
         { pagina: "Da fare e Cosa non torna", href: "/home", etichetta: "contratti STD scadono", valore: scad.length, riferimento: true, pezzi: [], regola: "Amazon e GLS insieme. È il totale di riferimento." },
         { pagina: ORGANICO, href: "/personale-buste?scheda=organico#std", etichetta: "scadono questo mese", valore: amz, regola: "Solo contratti Amazon.", pezzi: [{ testo: "contratti GLS Bologna", valore: -(scad.length - amz) }] },
@@ -201,26 +201,26 @@ export async function totaliAConfronto(): Promise<Blocco[]> {
   // station per station, come nel Cruscotto: un sostitutivo non copre un guasto di un'altra station
   const disp = capacitaInsieme(DS_FATTURATO.map((ds) => { const di = (stato: string) => per((c) => amazon(c) && dsAmazon(c) === ds, [stato]); return { disponibili: furgoniDisponibili({ attivi: di("ATTIVO"), officina: di("IN_OFFICINA"), sostitutivi: di("SOSTITUTIVO") }), servono: null }; })).disponibili ?? 0;
   blocchi.push({
-    id: "mezzi", titolo: "Mezzi", periodo: "oggi, anagrafica dei mezzi",
+    id: "mezzi", titolo: "Furgoni", periodo: "oggi, elenco dei furgoni",
     voci: [
-      { pagina: ELENCO, href: "/vehicles", etichetta: "Veicoli in elenco", valore: elenco, riferimento: true, pezzi: [], regola: "Tutte le station, tutto tranne i dismessi: anche sostitutivi, uffici e GLS. È il totale di riferimento." },
+      { pagina: ELENCO, href: "/vehicles", etichetta: "Furgoni in elenco", valore: elenco, riferimento: true, pezzi: [], regola: "Tutte le station, tutto tranne i dismessi: anche sostitutivi, uffici e GLS. È il totale di riferimento." },
       { pagina: ELENCO, href: "/vehicles?stato=ATTIVO", etichetta: "Attivi", valore: per(tutti, ["ATTIVO"]), regola: "Solo lo stato «Attivo», in tutte le station (GLS compreso).",
         pezzi: [{ testo: "sostitutivi", valore: -sost }, { testo: "uffici", valore: -uff }, { testo: "in officina", valore: -off }] },
-      { pagina: "Situazione per stazione", href: "/dashboard", etichetta: "Veicoli in flotta", valore: per((_c, a) => a, FLOTTA), regola: "Station attive, Amazon e GLS: in servizio, in officina e uffici. Fuori sostitutivi e dismessi.",
-        pezzi: [{ testo: "sostitutivi", valore: -sost }, { testo: "mezzi in station non attive", valore: -nonAttive }] },
-      { pagina: "Situazione per stazione", href: "/dashboard", etichetta: "Appalto Amazon", valore: amzFlotta, regola: "Come «Veicoli in flotta», solo le station Amazon (uffici compresi).",
-        pezzi: [{ testo: "sostitutivi", valore: -sost }, { testo: "mezzi in station non attive", valore: -nonAttive }, { testo: "mezzi GLS", valore: -glsFlotta }] },
-      { pagina: "Situazione per stazione", href: "/dashboard", etichetta: "Appalto GLS", valore: glsFlotta, regola: "Come «Veicoli in flotta», solo GLS.",
-        pezzi: [{ testo: "sostitutivi", valore: -sost }, { testo: "mezzi in station non attive", valore: -nonAttive }, { testo: "mezzi Amazon", valore: -amzFlotta }] },
-      { pagina: percorsoMenu("/telematica/mappa"), href: "/telematica/mappa", etichetta: "mezzi in flotta", valore: per(tutti, FLOTTA), regola: "Tutte le station, fuori sostitutivi e dismessi: la base della copertura della mappa.",
+      { pagina: "Situazione per station", href: "/dashboard", etichetta: "Veicoli in flotta", valore: per((_c, a) => a, FLOTTA), regola: "Station attive, Amazon e GLS: in servizio, in officina e uffici. Fuori sostitutivi e dismessi.",
+        pezzi: [{ testo: "sostitutivi", valore: -sost }, { testo: "furgoni in station non attive", valore: -nonAttive }] },
+      { pagina: "Situazione per station", href: "/dashboard", etichetta: "Appalto Amazon", valore: amzFlotta, regola: "Come «Veicoli in flotta», solo le station Amazon (uffici compresi).",
+        pezzi: [{ testo: "sostitutivi", valore: -sost }, { testo: "furgoni in station non attive", valore: -nonAttive }, { testo: "mezzi di GLS", valore: -glsFlotta }] },
+      { pagina: "Situazione per station", href: "/dashboard", etichetta: "Appalto GLS", valore: glsFlotta, regola: "Come «Veicoli in flotta», solo GLS.",
+        pezzi: [{ testo: "sostitutivi", valore: -sost }, { testo: "furgoni in station non attive", valore: -nonAttive }, { testo: "furgoni di Amazon", valore: -amzFlotta }] },
+      { pagina: percorsoMenu("/telematica/mappa"), href: "/telematica/mappa", etichetta: "mezzi in flotta", valore: per(tutti, FLOTTA), regola: "Tutte le station, fuori sostitutivi e dismessi: quelli che la mappa prova a vedere.",
         pezzi: [{ testo: "sostitutivi", valore: -sost }] },
-      { pagina: "Cruscotto", href: "/cruscotto", etichetta: "Furgoni Amazon", valore: disp, regola: "Furgoni per le rotte nelle 7 DS, sommati station per station: in servizio + i sostitutivi solo se coprono un mezzo in officina della stessa DS. Fuori uffici, dismessi e GLS.",
+      { pagina: "Cruscotto", href: "/cruscotto", etichetta: "Furgoni Amazon", valore: disp, regola: "Furgoni per le rotte nelle 7 station, sommati una per una: in servizio, più i sostitutivi solo se coprono un furgone in officina della stessa station. Fuori uffici, dismessi e GLS.",
         pezzi: [
-          { testo: "mezzi fuori dalle 7 DS (GLS e altre station)", valore: -fuoriDsVivi },
-          { testo: "uffici nelle 7 DS", valore: -dsUff },
-          { testo: "sostitutivi nelle 7 DS", valore: -dsSost },
-          { testo: "in officina nelle 7 DS", valore: -dsOff },
-          { testo: "sostitutivi che coprono un mezzo in officina (contano)", valore: disp - dsAtt },
+          { testo: "furgoni fuori dalle 7 station (GLS e altre)", valore: -fuoriDsVivi },
+          { testo: "uffici nelle 7 station", valore: -dsUff },
+          { testo: "sostitutivi nelle 7 station", valore: -dsSost },
+          { testo: "in officina nelle 7 station", valore: -dsOff },
+          { testo: "sostitutivi che coprono un furgone in officina (contano)", valore: disp - dsAtt },
         ] },
     ],
   });

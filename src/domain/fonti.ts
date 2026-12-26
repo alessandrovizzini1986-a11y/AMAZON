@@ -9,16 +9,16 @@ export type Fonte = { href: string; nome: string };
 const REGOLE: [RegExp, string, string][] = [
   [/archivio buste|cedolin|\blul\b|buste paga|\bbust[ae]\b/i, "/personale-buste/archivio?vista=persone", "Cedolini"],
   [/fattur[ae] (di )?amazon|fuel allowance|file aggregato|registro delle fatture/i, "/fatture-amazon/registro", "Registro delle fatture Amazon"],
-  [/portale amazon|estrattore/i, "/costo-pacco/qualita", "Dati del portale: tornano?"],
+  [/portale amazon|estrattore/i, "/costo-pacco/qualita", "Dati di Amazon: manca qualcosa?"],
   [/costo per pacco|costo di un pacco(?! (di )?gls)/i, "/costo-pacco", "Costo di un pacco Amazon"],
   // con la maiuscola è il nome della pagina: «le rotte previste» in una frase possono venire da altro
   [/[Ff]orecast|FORECAST|Rotte previste/, "/fatture-amazon/forecast", "Rotte previste"],
   [/\bq8\b|fuel card|carte carburante/i, "/carburante-telepass/q8", "Spesa Q8 del mese"],
   [/area c\b/i, "/carburante-telepass/area-c", "Area C"],
   [/telepass/i, "/carburante-telepass/telepass", "Telepass"],
-  [/consuntivo contabile|contabilit[àa]/i, "/fatture-amazon/rimborsi/consuntivo", "Consuntivo contabile"],
-  [/payroll|costi del personale ps/i, "/costi/consuntivo", "Payroll (consuntivo dei costi)"],
-  [/\badit\b|fattur[ae] dell.agenzia/i, "/costi/parametri", "ADIT e parametri dei costi"],
+  [/consuntivo contabile|contabilit[àa]/i, "/fatture-amazon/rimborsi/consuntivo", "Dati della contabilità"],
+  [/payroll|costi del personale ps/i, "/costi/consuntivo", "Paghe (Consuntivo)"],
+  [/\badit\b|fattur[ae] dell.agenzia/i, "/costi/parametri", "Fattura dell'agenzia e parametri"],
   // «tariffe» da sola non basta: quelle delle rotte Amazon stanno tra le fatture, quelle dell'agenzia e delle trasferte nei costi
   [/tariffe (delle rotte|amazon)/i, "/fatture-amazon/tariffe", "Tariffe delle rotte"],
   [/anagrafica (dei costi|cdl)|\bcdl\b|tariffe (std|dell.agenzia|dell.adit|dei costi)|costo del personale( amazon)? → parametri/i, "/costi/parametri", "Parametri e anagrafica dei costi"],
@@ -34,7 +34,7 @@ const REGOLE: [RegExp, string, string][] = [
   [/telefoni|\bsim\b|file wind/i, "/telefoni", "Telefoni e SIM"],
   [/centri autorizzati|ayvens/i, "/officine", "Officine"],
   [/stima (di |dei )?costi|stima salvata/i, "/costi", "Stime dei costi"],
-  [/sezioni del sito che fanno ogni controllo|controll[oi] del sito|cosa non torna/i, "/controlli", "Tutti i controlli"],
+  [/sezioni del sito che fanno ogni controllo|controll[oi] del sito|cosa non torna/i, "/controlli", "Cosa non torna"],
 ];
 
 /** Le pagine-fonte nominate in un testo, senza doppioni, al massimo `max`. La pagina in cui si è già non si propone. */

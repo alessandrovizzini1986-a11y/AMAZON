@@ -2,7 +2,7 @@
  * Quali stati di un veicolo contano, in un solo posto. Sono due misure diverse, con due nomi diversi:
  * - FURGONI DISPONIBILI PER LE ROTTE (Cruscotto → Capacità, Rotte previste → Storico): vedi `furgoniDisponibili`.
  *   Il sostitutivo esce in rotta al posto di un mezzo guasto, non in più; i mezzi a uso ufficio non fanno rotte.
- * - VEICOLI IN FLOTTA (Situazione per stazione, costi dei canoni): tutti i non dismessi tranne i sostitutivi, quindi anche
+ * - VEICOLI IN FLOTTA (Situazione per station, costi dei canoni): tutti i non dismessi tranne i sostitutivi, quindi anche
  *   quelli a uso ufficio. Il sostitutivo copre un veicolo già contato e di regola non ha canone.
  * 
  */

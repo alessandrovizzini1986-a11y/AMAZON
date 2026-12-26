@@ -22,7 +22,7 @@ export function StationFilter({ stations, value }: { stations: StationOption[]; 
         router.push(v ? `/dashboard?station=${v}` : "/dashboard");
       }}
     >
-      <option value="">Tutte le stazioni</option>
+      <option value="">Tutte le station</option>
       {stations.map((s) => (
         <option key={s.id} value={s.id}>
           {s.code} — {s.name}

@@ -64,7 +64,7 @@ export type Stato = "SERBATOIO_FERMO" | "LITRI" | "LUOGO" | "SENZA_Q8" | "REGOLA
 export const ORDINE_STATI: Stato[] = ["SERBATOIO_FERMO", "LITRI", "LUOGO", "SENZA_Q8", "REGOLARE", "NON_VERIFICABILE"];
 export const ETICHETTA_STATO: Record<Stato, string> = {
   SERBATOIO_FERMO: "Carta usata, serbatoio fermo",
-  LITRI: "Discrepanza litri",
+  LITRI: "Litri che non tornano",
   LUOGO: "Luogo diverso",
   SENZA_Q8: "Rifornimento senza Q8",
   REGOLARE: "Regolare",
@@ -477,7 +477,7 @@ export function riconcilia(input: Ingresso, pre?: Preparato): Esito {
   }
 
   const righe: Riga[] = [];
-  const fmtL = (x: number) => x.toLocaleString("it-IT", { maximumFractionDigits: 1 });
+  const fmtL = (x: number) => x.toLocaleString("it-IT", { maximumFractionDigits: 1, useGrouping: "always" });
   const cache = new Map<string, { esito: EsitoLuogo; distanza: number | null }>();
 
   for (const g of gruppi) {

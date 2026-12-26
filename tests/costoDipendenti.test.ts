@@ -23,16 +23,16 @@ describe("Buste paga: il costo del Conto economico e la stima dalle buste", () =
   });
   it("la frase dice il costo e da dove viene; quello che manca o non si legge non è zero", () => {
     expect(fraseCostoConto(m[0], "TUTTE", true)).toBe("A settembre 2026 i dipendenti Amazon sono costati 7.000 €: lo dice la contabilità.");
-    expect(fraseCostoConto(m[1], "DER1", true)).toBe("A ottobre 2026 i dipendenti di DER1 sono costati 7.000 €: lo dice il consuntivo, dal report delle paghe.");
-    expect(fraseCostoConto(m[2], "TUTTE", true)).toBe("A novembre 2026 i dipendenti Amazon costano circa 7.000 €: è ancora una stima, il consuntivo di quel mese non c'è.");
-    expect(fraseCostoConto(m[3], "TUTTE", true)).toBe("Quanto sono costati a dicembre 2026 i dipendenti Amazon il Conto economico non lo sa ancora (manca DER1). Qui sotto c'è la stima dalle buste.");
-    expect(fraseCostoConto(null, "TUTTE", false)).toMatch(/non si legge/);
+    expect(fraseCostoConto(m[1], "DER1", true)).toBe("A ottobre 2026 i dipendenti di DER1 sono costati 7.000 €: lo dice il report delle paghe.");
+    expect(fraseCostoConto(m[2], "TUTTE", true)).toBe("A novembre 2026 i dipendenti Amazon costano circa 7.000 €: è ancora una stima, il costo vero non c'è.");
+    expect(fraseCostoConto(m[3], "TUTTE", true)).toBe("Non so ancora quanto sono costati a dicembre 2026 i dipendenti Amazon (manca DER1). Qui sotto c'è la stima dalle buste.");
+    expect(fraseCostoConto(null, "TUTTE", false)).toMatch(/^Non riesco a leggere/);
     for (const f of [fraseCostoConto(m[3], "TUTTE", true), fraseCostoConto(null, "TUTTE", false)]) expect(f).not.toContain("€");
   });
   it("quanto distano i due per quel mese", () => {
-    expect(fraseDistanza(m[1])).toBe("La stima dalle buste di ottobre 2026 è 6.300 €: 700 € in meno del costo del Conto economico (−10,0%).");
-    expect(fraseDistanza(m[0])).toBe("La stima dalle buste di settembre 2026 è 7.350 €: 350 € in più del costo del Conto economico (+5,0%).");
-    expect(fraseDistanza(m[2])).toBe("La stima dalle buste di novembre 2026 è uguale al costo del Conto economico. Sono due stime fatte in modo diverso: nessuna delle due è il costo vero.");
+    expect(fraseDistanza(m[1])).toBe("La stima dalle buste di ottobre 2026 è 6.300 €: 700 € in meno del costo qui sopra (−10,0%).");
+    expect(fraseDistanza(m[0])).toBe("La stima dalle buste di settembre 2026 è 7.350 €: 350 € in più del costo qui sopra (+5,0%).");
+    expect(fraseDistanza(m[2])).toBe("La stima dalle buste di novembre 2026 è uguale al costo qui sopra. Sono due stime fatte in modo diverso: nessuna delle due è il costo vero.");
     expect(fraseDistanza(m[3])).toBeNull(); expect(fraseDistanza(null)).toBeNull();
   });
   it("solo per i dipendenti Amazon: GLS e somministrati restano com'erano, e una lettura caduta è null", () => {

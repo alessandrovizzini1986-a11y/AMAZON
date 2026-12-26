@@ -42,8 +42,8 @@ describe("assenze del personale", () => {
   });
   it("riepilogo: al massimo 8 frasi, la prima dice dove intervenire", () => {
     const mesi = mesiValidi(dati, "TOTALE"), f = riepilogo(analisi(dati, "TOTALE", mesi, infortunati), dati, "TOTALE", mesi);
-    expect(f.length).toBeLessThanOrEqual(8); expect(f[0].testo).toContain("Dove intervenire per primo: GRANDE");
-    expect(f.some((x) => x.testo.startsWith("SIC contro STD"))).toBe(true); expect(f.some((x) => x.testo.includes("In peggioramento"))).toBe(true);
+    expect(f.length).toBeLessThanOrEqual(8); expect(f[0].testo).toContain("Da dove cominciare: GRANDE");
+    expect(f.some((x) => x.testo.startsWith("Assenze: dipendenti"))).toBe(true); expect(f.some((x) => x.testo.includes("va peggio"))).toBe(true);
   });
   it("tasso di assenteismo: malattia e infortunio sui giorni dovuti, e le due parti sommano al totale", () => {
     const t = tasso([r("2026-02", "A", "SIC", 50, 60, 20, 10, 920), r("2026-01", "A", "STD", 30, 99, 99, 0, 500, false)]);

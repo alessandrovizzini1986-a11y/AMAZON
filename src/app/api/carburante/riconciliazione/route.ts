@@ -13,7 +13,7 @@ export const maxDuration = 60;
 const PAGINA = "/telematica/carburante";
 
 /**
- * Export della pagina "Carburante: Q8 e telematica" con gli stessi filtri: mese, flotta, targa, regolari, nonverificabili,
+ * Export della pagina "Gasolio pagato e gasolio messo" con gli stessi filtri: mese, flotta, targa, regolari, nonverificabili,
  * archiviate; formato=xlsx (predefinito) o csv. Solo ADMIN.
  */
 export async function GET(req: NextRequest) {

@@ -204,7 +204,7 @@ export const VISTE: Vista[] = [
     somma: ["spediti", "costo_persona_eur", "furgoni_e_spese_eur"], per: "station",
   },
   {
-    id: "dnr_in_salita", titolo: "Driver con DNR in salita (consegnati ma non ricevuti)", pagina: "/costo-pacco/driver",
+    id: "dnr_in_salita", titolo: "Autisti con più pacchi non ricevuti (DNR)", pagina: "/costo-pacco/driver",
     descr: "I driver del controllo «DNR in salita»: ultime 4 settimane assestate (fino a 14 giorni prima dell'ultimo giorno caricato dal portale), almeno 3 DNR e 500 consegnati, DNR ogni mille almeno doppio della media della DS e più alto delle 8 settimane prima. Colonne: driver, DS, consegnati, DNR, DNR ogni mille, 8 settimane prima, media della DS. Filtri: station, cerca (nome).",
     righe: async (f) => {
       const { driverDnrInSalita } = await import("@/lib/costoPacco/dati");
@@ -214,7 +214,7 @@ export const VISTE: Vista[] = [
   },
   {
     id: "portale_amazon", titolo: "Dati del portale Amazon caricati: copertura, ultimo caricamento, driver collegati", pagina: "/costo-pacco/qualita",
-    descr: "Stato dei dati del portale Amazon (Costo di un pacco Amazon → Dati del portale: tornano?): per ogni codice station del portale il primo e l'ultimo giorno con pacchi, i giorni coperti e i pacchi spediti; in più una riga con l'ultimo caricamento (data e periodo) e quanti driver Amazon sono collegati a una persona del sito. Arriva dal giro del portale di ogni giorno (preferito «FleetDSP – Giro portale», pagina Amazon → Rotte fatte). Nessun filtro.",
+    descr: "Stato dei dati del portale Amazon (Costo di un pacco Amazon → Dati di Amazon: manca qualcosa?): per ogni codice station del portale il primo e l'ultimo giorno con pacchi, i giorni coperti e i pacchi spediti; in più una riga con l'ultimo caricamento (data e periodo) e quanti driver Amazon sono collegati a una persona del sito. Arriva dal giro del portale di ogni giorno (preferito «FleetDSP – Giro portale», pagina Amazon → Rotte fatte). Nessun filtro.",
     righe: async () => {
       const [st, imp, tot, coll] = await Promise.all([
         db.volumeStazioneGiorno.groupBy({ by: ["stazione"], _min: { data: true }, _max: { data: true }, _count: { _all: true }, _sum: { spediti: true } }),
@@ -610,7 +610,7 @@ export const VISTE: Vista[] = [
   },
   {
     id: "costo_flotta", titolo: "Costo della flotta per mese (canoni per noleggiatore)", pagina: "/vehicles/costi",
-    descr: "Canoni del mese per appalto (Amazon, GLS) e compagnia di noleggio, con il numero di mezzi. Da dicembre 2026 ogni mezzo conta per i giorni in cui è stato a noleggio nel mese (canone ÷ giorni del mese × giorni a noleggio): chi arriva o è riconsegnato a metà mese paga solo i suoi giorni ('di_cui_in_parte' dice quanti), chi passa da GLS ad Amazon costa a ognuno per i suoi giorni. Fino a novembre 2026: canone intero di chi era in flotta. La tabella è in Mezzi → Stima costi dei mezzi e in fondo a Situazione per stazione; la vede l'ufficio. Filtri: mese.",
+    descr: "Canoni del mese per appalto (Amazon, GLS) e compagnia di noleggio, con il numero di mezzi. Da dicembre 2026 ogni mezzo conta per i giorni in cui è stato a noleggio nel mese (canone ÷ giorni del mese × giorni a noleggio): chi arriva o è riconsegnato a metà mese paga solo i suoi giorni ('di_cui_in_parte' dice quanti), chi passa da GLS ad Amazon costa a ognuno per i suoi giorni. Fino a novembre 2026: canone intero di chi era in flotta. La tabella è in Mezzi → Stima costi dei mezzi e in fondo a Situazione per station; la vede l'ufficio. Filtri: mese.",
     mesi: async () => distinti((await db.flottaCostoMese.findMany({ distinct: ["mese"], select: { mese: true } })).map((r) => r.mese)),
     righe: async (f) => (await db.flottaCostoMese.findMany({ where: { mese: f.mese! }, orderBy: [{ appalto: "asc" }, { compagnia: "asc" }] }))
       .map((r) => ({ appalto: r.appalto, compagnia: r.compagnia, mezzi: r.mezzi, di_cui_in_parte: r.parziali, canone_eur: n(r.canone), fonte: r.fonte })),

@@ -20,8 +20,8 @@ export const metadata = { title: "Registro fatture Amazon — FleetDSP" };
 const RIGHE_SUBITO = 50;
 const MASSIMO = 500;
 
-const STATI = { tutte: "Tutte", esportata: "Esportate", presente: "Presenti in fatt_2026", entrambi: "Esportate e presenti", "da-incollare": "Esportate ma non in fatt_2026" } as const;
-const eur = (x: unknown) => Number(x).toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const STATI = { tutte: "Tutte", esportata: "Scaricate", presente: "Già in fatt_2026", entrambi: "Scaricate e già in fatt_2026", "da-incollare": "Scaricate ma non in fatt_2026" } as const;
+const eur = (x: unknown) => Number(x).toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: "always" });
 const gg = (d: Date | null) => (d ? d.toLocaleDateString("it-IT", { timeZone: "UTC" }) : "—");
 
 export default async function RegistroPage({ searchParams }: { searchParams: Promise<{ ds?: string; da?: string; a?: string; stato?: string; q?: string; tutte?: string; incentivi?: string }> }) {
@@ -59,16 +59,16 @@ export default async function RegistroPage({ searchParams }: { searchParams: Pro
   return (
     <div className="flex flex-col gap-6">
       <PageHeader pagina="/fatture-amazon/registro" title="Registro delle fatture"
-        subtitle="Tutte le fatture conosciute dal sito: quelle esportate da Importa e quelle trovate in fatt_2026 con l'allineamento." />
+        subtitle="Tutte le fatture Amazon che il sito conosce." />
       {doppie.length > 0 && (
         <details className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">
-          <summary className="cursor-pointer font-semibold">{doppie.length} fatture con righe forse doppie (stesso giorno, quantità e importo): aprile e controlla <Aiuto k="fatture.elimina-riga" /></summary>
+          <summary className="cursor-pointer font-semibold">{doppie.length} fatture con righe forse doppie: stesso giorno, quantità e importo <Aiuto k="fatture.elimina-riga" /></summary>
           <div className="mt-2 flex flex-wrap gap-2">{doppie.map((d) => <Link key={d.numero} className="rounded-control bg-surface-raised px-2 py-1 font-mono text-xs text-ink underline" href={`/fatture-amazon/registro/${encodeURIComponent(d.numero)}`}>{d.numero} ({Number(d.gruppi)})</Link>)}</div>
         </details>
       )}
       <form className="card flex flex-wrap items-end gap-3 p-4">
-        <label className="flex flex-col gap-1 text-xs font-semibold text-ink-muted">Numero<input name="q" defaultValue={p.q ?? ""} className="input h-10 w-44" placeholder="es. 2543" /></label>
-        <label className="flex flex-col gap-1 text-xs font-semibold text-ink-muted">DS
+        <label className="flex flex-col gap-1 text-xs font-semibold text-ink-muted">Numero<input name="q" defaultValue={p.q ?? ""} className="input h-10 w-44" placeholder="per esempio 2543" /></label>
+        <label className="flex flex-col gap-1 text-xs font-semibold text-ink-muted">Station
           <select name="ds" defaultValue={p.ds ?? ""} className="input h-10 w-32"><option value="">Tutte</option>{dsList.map((d) => <option key={d.ds}>{d.ds}</option>)}</select>
         </label>
         <label className="flex flex-col gap-1 text-xs font-semibold text-ink-muted">Periodo dal<input type="date" name="da" defaultValue={p.da ?? ""} className="input h-10 w-40" /></label>
@@ -77,12 +77,13 @@ export default async function RegistroPage({ searchParams }: { searchParams: Pro
           <select name="stato" defaultValue={stato} className="input h-10 w-56">{Object.entries(STATI).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
         </label>
         <label className="flex h-10 items-center gap-2 text-sm"><input type="checkbox" name="incentivi" value="1" defaultChecked={p.incentivi === "1"} /> Solo fatture incentivo</label>
-        <button className="btn-primary h-10">Filtra</button> <Aiuto k="fatture.annulla" />
+        <button className="btn-primary h-10">Cerca</button> <Aiuto k="fatture.annulla" />
       </form>
       <section className="card overflow-x-auto p-4 md:p-5">
-        <h2 className="mb-3 text-[19px] font-semibold">{n.toLocaleString("it-IT")} fatture{n > fatture.length ? ` (prime ${fatture.length})` : ""}<Guida cosa={`L'elenco delle fatture Amazon che rispettano i filtri qui sopra, dalla più recente. Subito le prime ${RIGHE_SUBITO}; con "Mostra tutte" fino a ${MASSIMO} per volta. Il numero nel titolo, i filtri e la riga «Totale» contano sempre tutte le fatture, anche quelle non mostrate.`} da={"le fatture Amazon (PDF importati e storico del file AGGREGATO)"} come={"Importo = importo dovuto scritto in fattura. AVERE = somma delle righe senza IVA. Esportata = scaricata o copiata da Importa. In fatt_2026 = trovata nel tuo file con Controllo con il tuo file → Allinea."} perche={"Per sapere quali fatture il sito conosce e quali devi ancora incollare nel tuo file."} /></h2>
+        <h2 className="mb-3 text-[19px] font-semibold">{n.toLocaleString("it-IT", { useGrouping: "always" })} fatture{n > fatture.length ? ` (prime ${fatture.length})` : ""}<Guida cosa={"Le fatture Amazon trovate con i filtri qui sopra, dalla più recente. Il «Totale» le conta tutte, anche quelle non mostrate."} da={"le fatture arrivate con il giro del portale, i PDF caricati a mano e lo storico"} come={"Importo = quello scritto in fattura. Imponibile = somma delle righe, senza IVA. Scaricata = già presa per il tuo Excel. In fatt_2026 = trovata nel tuo file."} perche={"Per trovare una fattura, e per sapere quali mancano nel tuo file."} /></h2>
+        {n === 0 && <p className="mb-2 text-sm text-ink-muted">Niente con questi filtri. <Link className="underline" href="/fatture-amazon/registro">Togli i filtri</Link></p>}
         <table className="table-base text-sm">
-          <thead><tr><th>Numero</th><th>DS</th><th>Tipo</th><th>Data fattura</th><th>Periodo</th><th className="text-right">Importo</th><th className="text-right">AVERE</th><th>Righe</th><th>Fonte</th><th>Esportata</th><th>In fatt_2026</th>{puoAnnullare && <th></th>}</tr></thead>
+          <thead><tr><th>Numero</th><th>Station</th><th>Tipo</th><th>Data fattura</th><th>Periodo</th><th className="text-right">Importo €</th><th className="text-right">Imponibile €</th><th>Righe</th><th>Arrivata da</th><th>Scaricata</th><th>In fatt_2026</th>{puoAnnullare && <th></th>}</tr></thead>
           <tbody>
             {fatture.map((f) => (
               <tr key={f.id}>
@@ -90,22 +91,22 @@ export default async function RegistroPage({ searchParams }: { searchParams: Pro
                   const r = esitoIncentivo.get(f.numero);
                   if (!r) return null;
                   const deciso = r.stato && r.stato !== "aperta";
-                  const testo = deciso ? `Incentivo: ${STATI_RICORSO[r.stato!].toLowerCase()}` : r.esito === "OK" ? "Incentivo verificato" : r.esito === "Pagato in meno: valuta ricorso" ? (r.scaduto ? "Incentivo pagato meno: ricorso scaduto" : "Incentivo da contestare") : r.esito === "Pagato in più: controlla rotte" ? "Amazon conta più rotte: settimanali forse incomplete" : `Incentivo: ${r.esito}`;
+                  const testo = deciso ? `Premio: ${STATI_RICORSO[r.stato!].toLowerCase()}` : r.esito === "OK" ? "Premio giusto" : r.esito === "Pagato in meno: valuta ricorso" ? (r.scaduto ? "Premio pagato meno: ricorso scaduto" : "Premio da contestare") : r.esito === "Pagato in più: controlla rotte" ? "Amazon conta più rotte: forse manca una fattura settimanale" : `Premio: ${r.esito.toLowerCase()}`;
                   const classe = deciso || r.esito === "OK" ? "badge-ok" : "badge-warn";
                   return <Link href={`/incentivi-peak?ds=${r.ds}#verifica`} className={`ml-1 font-sans ${classe}`} title={`Settimana dal ${r.inizio.split("-").reverse().join("/")}: calcolato ${Math.round(r.calcolato)} €, pagato ${Math.round(r.pagato ?? 0)} €`}>{testo}</Link>;
                 })()}</td><td className="font-mono">{f.ds}</td><td>{f.tipo}</td><td>{gg(f.dataFattura)}</td>
                 <td className="whitespace-nowrap">{gg(f.periodoDa)} – {gg(f.periodoA)}</td><td className="text-right font-mono">{eur(f.importoDovuto)}</td><td className="text-right font-mono">{eur(f.sommaAvere)}</td>
-                <td>{f.nRighe}</td><td>{f.fonte}</td>
+                <td>{f.nRighe}</td><td>{f.fonte === "AGGREGATO" ? "storico" : f.fonte}</td>
                 <td>{f.esportataIl ? <span className="badge-ok">{gg(f.esportataIl)}</span> : ""}</td>
                 <td>{f.presenteInFatt2026Il ? <span className="badge-ok">sì</span> : f.esportataIl ? <span className="badge-warn">non ancora</span> : ""}</td>
-                {puoAnnullare && <td>{f.esportataIl && <form action={annullaEsportazione.bind(null, f.numero)}><button className="btn-secondary px-2 py-1 text-xs">Annulla esportazione</button></form>}</td>}
+                {puoAnnullare && <td>{f.esportataIl && <form action={annullaEsportazione.bind(null, f.numero)}><button className="btn-secondary px-2 py-1 text-xs">Segna da scaricare</button></form>}</td>}
               </tr>
             ))}
           </tbody>
-          {n > 0 && <tfoot><tr className="font-semibold"><td>Totale</td><td></td><td>{n > fatture.length ? `tutte le ${quante(n, "fattura", "fatture")}` : quante(n, "fattura", "fatture")}</td><td></td><td></td><td className="text-right font-mono">{eur(tot._sum.importoDovuto ?? 0)}</td><td className="text-right font-mono">{eur(tot._sum.sommaAvere ?? 0)}</td><td>{(tot._sum.nRighe ?? 0).toLocaleString("it-IT")}</td><td></td><td></td><td></td>{puoAnnullare && <td></td>}</tr></tfoot>}
+          {n > 0 && <tfoot><tr className="font-semibold"><td>Totale</td><td></td><td>{n > fatture.length ? `tutte le ${quante(n, "fattura", "fatture")}` : quante(n, "fattura", "fatture")}</td><td></td><td></td><td className="text-right font-mono">{eur(tot._sum.importoDovuto ?? 0)}</td><td className="text-right font-mono">{eur(tot._sum.sommaAvere ?? 0)}</td><td>{(tot._sum.nRighe ?? 0).toLocaleString("it-IT", { useGrouping: "always" })}</td><td></td><td></td><td></td>{puoAnnullare && <td></td>}</tr></tfoot>}
         </table>
-        {!tutte && n > fatture.length && <p className="mt-3 text-sm"><Link className="btn-secondary" href={indirizzo(true)} scroll={false}>{n > MASSIMO ? `Mostra le prime ${MASSIMO} di ${n.toLocaleString("it-IT")} fatture` : `Mostra tutte le ${n.toLocaleString("it-IT")} fatture`}</Link> <span className="text-ink-muted">Per trovarne una usa i filtri qui sopra: cercano in tutto il registro.</span></p>}
-        {tutte && n > RIGHE_SUBITO && <p className="mt-3 text-sm"><Link className="btn-secondary" href={indirizzo(false)}>Mostra solo le prime {RIGHE_SUBITO}</Link>{n > MASSIMO && <span className="text-ink-muted"> Sono mostrate le prime {MASSIMO}: per le altre restringi con i filtri.</span>}</p>}
+        {!tutte && n > fatture.length && <p className="mt-3 text-sm"><Link className="btn-secondary" href={indirizzo(true)} scroll={false}>{n > MASSIMO ? `Mostra le prime ${MASSIMO} di ${n.toLocaleString("it-IT", { useGrouping: "always" })} fatture` : `Mostra tutte le ${n.toLocaleString("it-IT", { useGrouping: "always" })} fatture`}</Link></p>}
+        {tutte && n > RIGHE_SUBITO && <p className="mt-3 text-sm"><Link className="btn-secondary" href={indirizzo(false)}>Mostra solo le prime {RIGHE_SUBITO}</Link>{n > MASSIMO && <span className="text-ink-muted"> Qui le prime {MASSIMO}: per le altre usa i filtri.</span>}</p>}
       </section>
     </div>
   );

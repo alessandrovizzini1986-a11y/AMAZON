@@ -36,7 +36,7 @@ export async function sollecitaPresenze(ora = new Date()): Promise<number> {
     const gia = new Set((await db.notificaUtente.findMany({ where: { userId: { in: utenti }, titolo: s.titolo, creataIl: { gte: inizioMese } }, select: { userId: true } })).map((n) => n.userId));
     const nuovi = utenti.filter((u) => !gia.has(u));
     if (!nuovi.length) continue;
-    await db.notificaUtente.createMany({ data: nuovi.map((userId) => ({ userId, titolo: s.titolo, testo: s.testo, href: s.href, etichetta: "Apri Presenze Amazon", creataDa: "Solleciti del tracking" })) });
+    await db.notificaUtente.createMany({ data: nuovi.map((userId) => ({ userId, titolo: s.titolo, testo: s.testo, href: s.href, etichetta: s.gradino === "meta-mese" ? "Apri Archivio file" : "Apri Fine mese", creataDa: "Solleciti del tracking" })) });
     if (s.push) { const { inviaPush } = await import("@/lib/push"); await inviaPush(nuovi, { titolo: s.titolo, testo: s.testo.slice(0, 180), url: s.href, tag: `presenze-${s.mese}` }).catch(() => 0); }
     mandati += nuovi.length;
   }

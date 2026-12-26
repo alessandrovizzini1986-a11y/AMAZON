@@ -26,13 +26,13 @@ export default async function FermataPage({ params }: { params: Promise<{ fermat
   // i numeri del sito si leggono solo se la fermata li mostra e la persona può vederli
   const d = f.guarda.some((g) => g.tipo === "sito") && c.station ? await datiSito(c) : null;
   const dopo = P.fermate[i + 1];
-  const avanti = dopo ? { href: `/corsi/sicurezza/${dopo.slug}`, etichetta: `Avanti: ${dopo.titolo}` } : { href: s.verifica.superataIl ? "/corsi/sicurezza" : "/corsi/sicurezza/verifica", etichetta: s.verifica.superataIl ? "Torna alla mappa" : "Vai alla verifica" };
+  const avanti = dopo ? { href: `/corsi/sicurezza/${dopo.slug}`, etichetta: `Avanti: ${dopo.titolo}` } : { href: s.verifica.superataIl ? "/corsi/sicurezza" : "/corsi/sicurezza/verifica", etichetta: s.verifica.superataIl ? "Torna alla mappa" : "Fai la verifica" };
   const consegna = consegnaFermata.bind(null, f.slug);
 
   return (
     <article className="mx-auto flex max-w-3xl flex-col gap-4">
       <PageHeader eyebrow={`${P.titolo} · fermata ${i + 1} di ${P.fermate.length}${f.coordina ? " · per chi coordina" : ""}`} title={f.titolo} subtitle={f.apertura} backHref="/corsi/sicurezza" backLabel="La mappa del giro" />
-      {stato === "fatta" && <p className="rounded-control bg-ok-soft px-4 py-3 text-sm text-ok">Fermata già consegnata: la puoi rileggere quando vuoi.</p>}
+      {stato === "fatta" && <p className="rounded-control bg-ok-soft px-4 py-3 text-sm text-ok">Fermata già fatta ✓ La puoi rileggere quando vuoi.</p>}
       <FermataGioco
         key={`${f.slug}-${c.versione}`}
         indovina={f.indovina} tocca={f.tocca} portaVia={f.portaVia} fatta={stato === "fatta"} consegna={consegna} avanti={avanti}

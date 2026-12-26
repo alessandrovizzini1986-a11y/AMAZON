@@ -136,7 +136,7 @@ export function caselleDeiGiorni(giorni: readonly string[], presenti: Record<Cas
 /** Cosa non va in una segnatura «non c'è»: null se si può salvare. */
 export function erroreAssente(giorno: string, tipi: readonly string[], oggi: string): string | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(giorno) || Number.isNaN(Date.parse(`${giorno}T00:00:00Z`))) return "Il giorno non è scritto bene.";
-  if (giorno >= oggi) return "Si può segnare solo un giorno già passato: oggi il file può ancora arrivare.";
+  if (giorno >= oggi) return "Puoi segnare solo un giorno già passato: oggi il file può ancora arrivare.";
   if (!tipi.length) return "Non c'è niente da segnare.";
   if (tipi.some((t) => !(CASELLE as readonly string[]).includes(t))) return "Non conosco questo tipo di file.";
   return null;
@@ -164,8 +164,8 @@ export type Verdetto = {
 };
 
 export const FRASE_STAMPA_SBAGLIATA = "Questa è la stampa dei ritiri di un solo autista o di una sola zona. Serve quella di tutti i ritiri del giorno.";
-export const FRASE_NON_RICONOSCIUTO = `Non è un file GLS che conosco. Accetto: ${TIPI_FILE.map((t) => NOME_TIPO[t].toLowerCase()).join(", ")}.`;
-export const FRASE_STATO_PARCO = "È lo «Stato parco»: ha dentro i PIN delle carte carburante, quindi non lo conservo. Il tipo di ogni mezzo si scrive nella scheda del mezzo.";
+export const FRASE_NON_RICONOSCIUTO = `Non riconosco questo file. Di GLS mi servono: ${TIPI_FILE.map((t) => NOME_TIPO[t].toLowerCase()).join(", ")}.`;
+export const FRASE_STATO_PARCO = "È lo «Stato parco»: ha dentro i PIN delle carte carburante, quindi non lo conservo. Il tipo di mezzo si scrive nella scheda del mezzo.";
 
 /** Il periodo in parole: «del 22/12/2026» o «dal 17/03/2026 al 22/12/2026». */
 export const periodoScritto = (dal: string | null, al: string | null) => (!dal ? "" : !al || al === dal ? `del ${lunga(dal)}` : `dal ${lunga(dal)} al ${lunga(al)}`);

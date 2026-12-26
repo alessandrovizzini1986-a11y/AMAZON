@@ -12,7 +12,7 @@ import { oggiRoma } from "@/lib/portale-sync/server";
 const SETTIMANE_INDIETRO = 9;
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Storico forecast — FleetDSP" };
+export const metadata = { title: "Quanto sono giuste le rotte previste — FleetDSP" };
 
 export default async function StoricoForecastPage({ searchParams }: { searchParams: Promise<{ n?: string; oggi?: string }> }) {
   await utenteCon("forecast.view");
@@ -28,10 +28,10 @@ export default async function StoricoForecastPage({ searchParams }: { searchPara
   const primaSettimana = d.punti.reduce((m, x) => (x.settimana < m ? x.settimana : m), d.settimanaCorrente);
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader pagina="/fatture-amazon/forecast/storico" title="Storico forecast e furgoni"
-        subtitle="Ogni forecast caricato resta come versione; per il ricavo previsto vale la versione più recente (settimana di emissione del file). Qui vedi come si è mosso il forecast, quanto ci ha preso e quanti furgoni servono per station nelle prossime settimane." />
+      <PageHeader pagina="/fatture-amazon/forecast/storico" title="Quanto sono giuste le rotte previste"
+        subtitle="Di quanto sbagliano le rotte previste da Amazon, e quanti furgoni servono nelle prossime settimane." />
       <SchedeForecast attiva="storico" />
-      {d.punti.length === 0 ? <p className="card p-5 text-sm text-ink-muted">Nessun forecast caricato: caricali in <Link className="underline" href="/fatture-amazon/forecast">Rotte previste</Link>.</p> : <StoricoClient oggi={d.oggi} n={n} settimanaCorrente={d.settimanaCorrente} versioneInUso={d.versioneInUso} precisione={d.precisione} flotta={d.flotta} daOggi={d.daOggi} servono={d.servono} stations={d.stations} punti={comprimi(recenti)} reale={reale} primaSettimana={primaSettimana} completo={recenti.length === d.punti.length} />}
+      {d.punti.length === 0 ? <p className="card p-5 text-sm text-ink-muted">Ancora nessun file con le rotte previste: si carica in <Link className="underline" href="/fatture-amazon/forecast">Rotte previste</Link>.</p> : <StoricoClient oggi={d.oggi} n={n} settimanaCorrente={d.settimanaCorrente} versioneInUso={d.versioneInUso} precisione={d.precisione} flotta={d.flotta} daOggi={d.daOggi} servono={d.servono} stations={d.stations} punti={comprimi(recenti)} reale={reale} primaSettimana={primaSettimana} completo={recenti.length === d.punti.length} />}
     </div>
   );
 }

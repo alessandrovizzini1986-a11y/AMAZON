@@ -89,7 +89,7 @@ export type SezioneCosti = {
 
 /**
  * Tutto quello che serve alla tabella «Costo dei furgoni per noleggiatore», per le due pagine che la mostrano
- * (Situazione per stazione e Mezzi → Stima costi dei mezzi): stesso conto, stessa fotografia del mese.
+ * (Situazione per station e Mezzi → Stima costi dei mezzi): stesso conto, stessa fotografia del mese.
  */
 export async function sezioneCosti(meseChiesto: string | undefined): Promise<SezioneCosti> {
   const oggi = meseDiOggi();

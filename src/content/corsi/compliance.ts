@@ -23,7 +23,7 @@ export const CORSO_COMPLIANCE: Corso = {
 
 **Due aziende, due elenchi**
 
-I driver sono di due tipi, gli stessi dei tracking. Sul portale ognuno ha la sua pagina.
+Gli autisti sono di due tipi, gli stessi dei tracking. Sul portale ognuno ha la sua pagina.
 
 | Sigla | Chi sono | Azienda che prepara i documenti |
 |---|---|---|

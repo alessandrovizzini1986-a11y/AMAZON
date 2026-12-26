@@ -59,7 +59,7 @@ export async function riapri(chiave: string) {
  */
 export async function righeNascoste(mese: string, gruppo: GruppoNascosto): Promise<RigaVista[]> {
   const user = await requireRole("ADMIN");
-  if (bloccato(PAGINA, user.nascosti ?? [])) throw new Error("Pagina non abilitata per il tuo utente.");
+  if (bloccato(PAGINA, user.nascosti ?? [])) throw new Error("Questa pagina non è tra quelle che puoi aprire.");
   if (!isMeseValido(mese)) throw new Error("Mese non valido.");
   const g = z.enum(GRUPPI_NASCOSTI).parse(gruppo);
   const dati = await datiRiconciliazioneTenuti(mese);

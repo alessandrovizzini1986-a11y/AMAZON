@@ -14,7 +14,7 @@ export default async function MappaPage({ searchParams }: { searchParams: Promis
   const flotta = await db.vehicle.findMany({ where: { stato: { notIn: [...STATI_FUORI_FLOTTA] } }, select: { targa: true, station: { select: { code: true } } } }).catch(() => []);
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader pagina="/telematica/mappa" title="Mappa dei furgoni" subtitle="Dove sono adesso i mezzi di Targa Telematics e FlottaWeb. Si aggiorna da sola ogni minuto." />
+      <PageHeader pagina="/telematica/mappa" title="Mappa dei furgoni" subtitle="Dove sono adesso i furgoni con il GPS. Si aggiorna da sola ogni minuto." />
       <MappaClient superAdmin={!!user.superAdmin} iniziale={/^[A-Z0-9]{2,6}$/.test(chiesta) ? chiesta : "TUTTE"} flotta={flotta.map((v) => ({ targa: v.targa.toUpperCase(), station: v.station.code }))} />
     </div>
   );

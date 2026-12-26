@@ -55,13 +55,13 @@ const it = (d: string) => `${d.slice(8)}/${d.slice(5, 7)}`;
 export async function avvisaNotti(giorno: string, quando: "sera" | "mattino" = "mattino"): Promise<number> {
   const notti = await db.notteFuoriBase.findMany({ where: { giorno, avvisataIl: null, stato: "DA_VERIFICARE" }, orderBy: [{ station: "asc" }, { targa: "asc" }] });
   if (!notti.length) return 0;
-  const titolo = quando === "sera" ? `Stasera ${notti.length === 1 ? "un furgone è" : `${notti.length} furgoni sono`} probabilmente a casa di un lavoratore` : `Furgoni la notte a casa di un autista: ${it(giorno)}/${giorno.slice(0, 4)}`;
+  const titolo = quando === "sera" ? `Stasera ${notti.length === 1 ? "un furgone è" : `${notti.length} furgoni sono`} probabilmente a casa di un lavoratore` : `Furgoni la notte a casa di un lavoratore: ${it(giorno)}/${giorno.slice(0, 4)}`;
   const da = new Date(Date.parse(giorno + "T12:00:00Z") - 95 * 864e5).toISOString().slice(0, 10);
   const storico = await db.notteFuoriBase.findMany({ where: { giorno: { gte: da, lte: giorno } }, select: { giorno: true, persona: true, stato: true } });
   const righe = notti.map((x) => {
     const r = recidiva(storico, x.persona, giorno);
     const volte = r.n30 > 1 ? ` — ${r.n30}ª volta in 30 giorni (${r.ultime.filter((d) => d !== giorno).map(it).join(", ")})` : r.n90 > 1 ? ` — ${r.n90}ª volta in 90 giorni` : "";
-    return `${x.targa} (${x.station}) in ${x.luogo}, ${x.metri != null ? `${quantoVicina(x.metri)} dalla casa di` : "casa di"} ${x.persona}${x.dalle ? ` dalle ${x.dalle}` : ""}${x.autista ? `, guidava ${x.autista}` : ""}${volte}${r.recidivo ? " ⚠ recidivo" : ""}`;
+    return `${x.targa} (${x.station}) in ${x.luogo}, ${x.metri != null ? `${quantoVicina(x.metri)} dalla casa di` : "casa di"} ${x.persona}${x.dalle ? ` dalle ${x.dalle}` : ""}${x.autista ? `, guidava ${x.autista}` : ""}${volte}${r.recidivo ? " ⚠ succede spesso" : ""}`;
   });
   const capi = await db.user.findMany({ where: { superAdmin: true, active: true }, select: { id: true } });
   const href = `/telematica/furgoni-casa?giorno=${giorno}`;

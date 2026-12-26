@@ -21,12 +21,13 @@ const MISURE: { id: Misura; nome: string }[] = [{ id: "rotte", nome: "Rotte tota
 /** Ogni tipo di rotta ha la sua tariffa: si confronta con sé stesso (regola del titolare). */
 const TIPI = [{ id: "next", nome: "Next" }, { id: "same", nome: "Same day" }, { id: "mfn", nome: "SWA/Micro" }] as const;
 const senzaTabelle = { "data-tabella": "larga", "data-tabella-intera": "", "data-senza-striscia": "" } as const;
-const num1 = (x: number | null) => (x === null ? "—" : x.toLocaleString("it-IT", { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
-const STATO = { finita: "già fatta", "in corso": "in corso", prevista: "prevista" } as const;
+const num1 = (x: number | null) => (x === null ? "—" : x.toLocaleString("it-IT", { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: "always" }));
+const STATO = { finita: "finita", "in corso": "in corso", prevista: "prevista" } as const;
 
-function Stato({ s, mese }: { s: PeriodoAmazon["stato"]; mese?: boolean }) {
-  const t = mese ? { finita: "già fatto", "in corso": "in corso", prevista: "previsto" }[s] : STATO[s];
-  return <span className={`shrink-0 rounded-full border-[1.5px] border-brand px-2.5 py-0.5 text-[12px] font-bold ${s === "finita" ? "bg-brand text-white" : "border-dashed text-brand"}`}>{t}</span>;
+/** `mancano`: il periodo è finito ma non ho le rotte di tutte le station (quali lo dice la frase sotto). */
+function Stato({ s, mese, mancano = false }: { s: PeriodoAmazon["stato"]; mese?: boolean; mancano?: boolean }) {
+  const t = mese ? { finita: "finito", "in corso": "in corso", prevista: "previsto" }[s] : STATO[s];
+  return <span className={`shrink-0 rounded-full border-[1.5px] px-2.5 py-0.5 text-[12px] font-bold ${mancano ? "border-warn bg-warn-soft text-warn" : s === "finita" ? "border-brand bg-brand text-white" : "border-dashed border-brand text-brand"}`}>{t}{mancano ? ", mancano rotte" : ""}</span>;
 }
 
 export function Riunione({ dati, cliente, ds: dsIniziale }: { dati: DatiRiunione; cliente: "AMAZON" | "GLS"; ds: string | null }) {
@@ -104,7 +105,7 @@ function Amazon({ dati, ds, setDs, bozza, setBozza }: { dati: DatiRiunione; ds: 
             <GraficoTocca nome={`${MISURE.find((m) => m.id === misura)!.nome} ${passo === "settimana" ? "settimana per settimana" : "mese per mese"}`} colonne={colonne} scelta={p.chiave} tocca={scegli} />
           </div>
           <div ref={risposta} className="rounded-b-card border-2 border-brand bg-surface-raised p-3 lg:p-4" aria-live="polite">
-            <div className="flex items-center justify-between gap-2"><h2 className="text-[14px] font-medium leading-tight text-ink-muted"><b className="text-[16px] font-semibold text-ink">{nomePeriodo(p, posto)}{ds ? ` a ${ds}` : ""}</b> {passo === "settimana" ? tra(p.dal, p.al) : p.chiave.slice(0, 4)}</h2><span className="flex shrink-0 items-center gap-1"><Stato s={p.stato} mese={passo === "mese"} /><Guida cosa="Rotte totali, rotte massime ed euro del periodo scelto, contro quello che Amazon aveva previsto, il periodo prima e un anno fa." da="Fatture Amazon, poi Harmony, poi il giro del portale per le rotte fatte; il forecast di Amazon per quelle previste. Gli euro: fatture dove ci sono, altrimenti la stima di «Rotte previste»." come="Un anno fa = 52 settimane prima. Gli euro contano rotte, carburante, bonus e annullate, non gli incentivi: così il confronto è alla pari. Dove Amazon non ha ancora dato i ritiri SWA li aggiungo dalla stima di un anno fa, quindi gennaio può essere un po' più alto che in «Rotte previste»." perche="È la prima cosa che si chiede in riunione." /></span></div>
+            <div className="flex items-center justify-between gap-2"><h2 className="text-[14px] font-medium leading-tight text-ink-muted"><b className="text-[16px] font-semibold text-ink">{nomePeriodo(p, posto)}{ds ? ` a ${ds}` : ""}</b> {passo === "settimana" ? tra(p.dal, p.al) : p.chiave.slice(0, 4)}</h2><span className="flex shrink-0 items-center gap-1"><Stato s={p.stato} mese={passo === "mese"} mancano={conf} /><Guida cosa="Rotte totali, rotte massime ed euro del periodo scelto, contro quello che Amazon aveva previsto, il periodo prima e un anno fa." da="Fatture Amazon, poi Harmony, poi il giro del portale per le rotte fatte; il forecast di Amazon per quelle previste. Gli euro: fatture dove ci sono, altrimenti la stima di «Rotte previste»." come="Un anno fa = 52 settimane prima. Gli euro contano rotte, carburante, bonus e annullate, non gli incentivi: così il confronto è alla pari. Dove Amazon non ha ancora dato i ritiri SWA li aggiungo dalla stima di un anno fa, quindi gennaio può essere un po' più alto che in «Rotte previste»." perche="È la prima cosa che si chiede in riunione." /></span></div>
             <Voce>{frasiAmazon(p, posto).map((x, k) => <span key={k}>{k > 0 && " "}<Detto xs={x} /></span>)}</Voce>
             {!conf && <div className="mt-2.5"><table className="w-full table-fixed border-collapse" {...senzaTabelle}>
               <colgroup><col style={{ width: "24%" }} /><col /><col /><col style={{ width: "29%" }} /></colgroup>
@@ -119,7 +120,7 @@ function Amazon({ dati, ds, setDs, bozza, setBozza }: { dati: DatiRiunione; ds: 
               <colgroup><col style={{ width: "28%" }} /><col /><col /><col /></colgroup><thead><tr><Th primo /><Th>Rotte</Th><Th>{f ? "Erano previste" : "Amazon dice"}</Th><Th>Un anno fa</Th></tr></thead>
               <tbody className="divide-y divide-line">{TIPI.filter(({ id }) => [p.tipi![id].ora, p.tipi![id].previste, p.tipi![id].annoFa].some((x) => x)).map(({ id, nome }) => { const x = p.tipi![id]; return <tr key={id}><Primo>{nome}</Primo><Cella v={num(x.ora)} /><Cella v={num(x.previste)} d={differenza(x.ora, x.previste)} /><Cella v={num(x.annoFa)} d={differenza(x.ora, x.annoFa)} /></tr>; })}</tbody></table></div>}
             {fiducia(p) && <Nota>{fiducia(p)}</Nota>}
-            <Nota>Rotte massime = il giorno più pieno{passo === "mese" ? " del mese" : ""}: sono i furgoni che servono{ds ? "" : ", sommando le station"}. Gli euro sono senza gli incentivi di stagione, adesso e un anno fa: così il confronto è alla pari.{f && !p.massime.vere ? " Finché non arriva la fattura le massime sono quelle previste." : ""}</Nota>
+            <Nota>Rotte massime = i furgoni che servono nel giorno più pieno{passo === "mese" ? " del mese" : ""}{ds ? "" : ", station per station"}.{f && !p.massime.vere ? " Finché non arriva la fattura sono quelle previste." : ""} Gli euro sono senza incentivi, adesso e un anno fa.</Nota>
           </div>
           <ul className="mt-3 divide-y divide-line overflow-hidden rounded-card border border-line bg-surface-raised">
             {altre.filter((x) => x.chiave !== p.chiave).map((x) => { const m = x.chiave.length === 7, lista = m ? serie.mesi : serie.settimane, n = lista.indexOf(x) - lista.findIndex((y) => y.stato === "in corso"); return (
@@ -163,17 +164,17 @@ function Risorse({ dati, ds, bozza, setBozza }: { dati: DatiRiunione; ds: string
   const idee = proposte({ furgoni: dati.conRiconsegne ? f : [], teste: pers?.perDs ?? null }).filter((p) => !ds || p.testo.includes(ds));
   return (
     <div className="mt-3 grid gap-3 lg:mt-4 lg:grid-cols-2 lg:items-start lg:gap-4">
-      <Sezione id="furgoni" guida={<Guida cosa="Quanti furgoni servono nel giorno più pieno, quanti ne ho oggi e quanti ne restano finite le riconsegne del piano." da="Il forecast di Amazon (rotte massime), la scheda dei mezzi, Mezzi → Furgoni da restituire." come="Oggi ne ho = furgoni attivi più i sostitutivi, meno quelli in officina, come nel Cruscotto. Dopo = oggi, meno quelli da restituire (anche quelli con la data passata e senza esito), più gli arrivi del piano." perche="Per decidere cosa restituire e dove spostare." />} titolo={`Abbiamo abbastanza furgoni${ds ? ` a ${ds}` : ""}?`}>
+      <Sezione id="furgoni" guida={<Guida cosa="Quanti furgoni servono nel giorno più pieno, quanti ne ho oggi e quanti ne restano finite le restituzioni del piano." da="Il forecast di Amazon (rotte massime), la scheda dei mezzi, Mezzi → Furgoni da restituire." come="Oggi ne ho = furgoni attivi più i sostitutivi, meno quelli in officina, come nel Cruscotto. Dopo = oggi, meno quelli da restituire (anche quelli con la data passata e senza esito), più gli arrivi del piano." perche="Per decidere cosa restituire e dove spostare." />} titolo={`Abbiamo abbastanza furgoni${ds ? ` a ${ds}` : ""}?`}>
         <Voce><Detto xs={fraseFurgoni(vista, f, ds, dati.conRiconsegne, nonLetto)} /></Voce>
         <div className="mt-2"><table className="w-full table-fixed border-collapse" {...senzaTabelle}>
           <colgroup><col style={{ width: "22%" }} /><col /><col /><col style={{ width: "30%" }} /></colgroup>
-          <thead><tr><Th primo>Station</Th><Th>Ne servono</Th><Th>Oggi ne ho</Th><Th>Dopo le riconsegne</Th></tr></thead>
+          <thead><tr><Th primo>Station</Th><Th>Ne servono</Th><Th>Oggi ne ho</Th><Th>Dopo le restituzioni</Th></tr></thead>
           <tbody className="divide-y divide-line">{f.filter((x) => !ds || x.ds === ds).map((x) => <tr key={x.ds}><Primo><b className="font-bold">{x.ds}</b></Primo><Cella v={num(x.servono)} /><Cella v={num(x.ho)} d={differenza(x.ho, x.servono)} /><Cella v={dati.conRiconsegne ? num(x.dopo) : "—"} d={dati.conRiconsegne ? differenza(x.dopo, x.servono) : null} /></tr>)}</tbody>
           {!ds && <tfoot><tr className="border-t-2 border-brand"><Primo><b>Tutte</b></Primo><Cella v={num(insieme.servono)} /><Cella v={num(insieme.ho)} d={differenza(insieme.ho, insieme.servono)} /><Cella v={dati.conRiconsegne ? num(insieme.dopo) : "—"} d={dati.conRiconsegne ? differenza(insieme.dopo, insieme.servono) : null} /></tr></tfoot>}
         </table></div>
         {vista.arrivi > 0 && <Nota>Nel piano ne arrivano anche: {elenco(f.filter((x) => x.arrivi > 0 && (!ds || x.ds === ds)).map((x) => `${num(x.arrivi)} a ${x.ds}`))}. Li ho già aggiunti.</Nota>}
-        {dati.conRiconsegne && vista.senzaEsito > 0 && <Nota><b className="text-ink">Da chiarire: {num(vista.senzaEsito)} furgoni.</b> Dovevano già essere restituiti e nessuno ha scritto com&apos;è andata. Li conto come usciti: se sono già fuori dal numero di oggi, alla fine ne restano {num((vista.dopo ?? 0) + vista.senzaEsito)}. <Link href="/vehicles/riconsegne" className="font-semibold text-brand underline">Scrivi l&apos;esito</Link></Nota>}
-        {dati.conRiconsegne && vista.arriviSenzaEsito > 0 && <Nota>Altri {num(vista.arriviSenzaEsito)} dovevano già essere arrivati{ds ? "" : ` a ${elenco(f.filter((x) => x.arriviSenzaEsito > 0).map((x) => x.ds))}`}: se ci sono, sono già nel numero di oggi, quindi non li aggiungo.</Nota>}
+        {dati.conRiconsegne && vista.senzaEsito > 0 && <Nota><b className="text-ink">Da chiarire: {vista.senzaEsito === 1 ? "un furgone" : `${num(vista.senzaEsito)} furgoni`}.</b> {vista.senzaEsito === 1 ? "Doveva già essere restituito" : "Dovevano già essere restituiti"} e nessuno ha scritto com&apos;è andata. {vista.senzaEsito === 1 ? "Lo conto come uscito: se è" : "Li conto come usciti: se sono"} già fuori dal numero di oggi, alla fine ne restano {num((vista.dopo ?? 0) + vista.senzaEsito)}. <Link href="/vehicles/riconsegne" className="font-semibold text-brand underline">Scrivi com&apos;è andata</Link></Nota>}
+        {dati.conRiconsegne && vista.arriviSenzaEsito > 0 && <Nota>{vista.arriviSenzaEsito === 1 ? "Un altro doveva già essere arrivato" : `Altri ${num(vista.arriviSenzaEsito)} dovevano già essere arrivati`}{ds ? "" : ` a ${elenco(f.filter((x) => x.arriviSenzaEsito > 0).map((x) => x.ds))}`}. Non li aggiungo: se ci sono, sono già nel numero di oggi.</Nota>}
         {avanti.length > 0 && dati.conRiconsegne && <div className="mt-3"><h3 className="text-[15px] font-semibold">Settimana per settimana</h3>
           <table className="mt-1 w-full table-fixed border-collapse" {...senzaTabelle}><colgroup><col style={{ width: "28%" }} /><col style={{ width: "19%" }} /><col style={{ width: "22%" }} /><col /></colgroup>
             <thead><tr><Th primo>Settimana</Th><Th>Ne servono</Th><Th>Ne avremo</Th><Th>Dove mancano</Th></tr></thead>
@@ -229,7 +230,7 @@ function Gls({ dati, mezzo, setMezzo, bozza, setBozza }: { dati: DatiRiunione; m
               <colgroup><col style={{ width: rif ? "31%" : "36%" }} /><col /><col />{rif && <col />}</colgroup>
               <thead><tr><Th primo>In media</Th><Th>{passo === "mese" ? maiuscola(nomeMese(p.chiave)) : p.inCorso ? "Questa" : "Settimana"}</Th><Th>{p.primaStessi ? "Stessi giorni prima" : prima ? (passo === "mese" ? maiuscola(nomeMese(prima.chiave)) : "Settimana prima") : "Prima"}</Th>{rif && <Th>{maiuscola(nomeMese(rif.chiave))}</Th>}</tr></thead>
               <tbody className="divide-y divide-line">{VOCI.map((v, k) => <tr key={k} className={k === 0 || k === 3 ? "bg-brand-light" : ""}><Primo sotto={v.sotto}>{v.nome}</Primo><Cella v={num1(vedi(n, p.giorni, v))} /><Cella v={num1(vedi(a, gPrima, v))} d={differenza(vedi(n, p.giorni, v), vedi(a, gPrima, v), { d: 1 })} />{rif && <Cella v={num1(vedi(b, rif.giorni, v))} d={differenza(vedi(n, p.giorni, v), vedi(b, rif.giorni, v), { d: 1 })} />}</tr>)}</tbody></table></div>}
-            <Nota>I ritiri sono più degli stop perché a volte se ne fanno due nello stesso posto.{dopo ? ` I mandati arrivano fino al ${giorno(dopo)}.` : ""} Un anno fa non c&apos;è: si potrà dal 2027.</Nota>
+            <Nota>I ritiri sono più degli stop perché a volte se ne fanno due nello stesso posto.{dopo ? ` I mandati arrivano fino al ${giorno(dopo)}.` : ""} Il confronto con un anno fa qui non c&apos;è.</Nota>
           </div>
         </div>
         <div className="mt-3 lg:mt-0"><Sezione id="mezzi" guida={<Guida cosa="Per ogni tipo di mezzo: rotte al giorno, e a ogni rotta spedizioni affidate, stop e ritiri." da="Mandati GLS e log giornaliero (che mezzo usava ogni palmare)." come="Sempre totale ÷ rotte. Stop in tutto = stop di consegna + stop di ritiro." perche="Un van e una motrice non si confrontano: ognuno ha il suo carico." />} titolo="Mezzo per mezzo">
@@ -249,7 +250,7 @@ function Gls({ dati, mezzo, setMezzo, bozza, setBozza }: { dati: DatiRiunione; m
           <Voce><Detto xs={frasePenali(g.penali, meseOra)} /></Voce>
           {g.penali.length > 0 && <><table className="mt-2 w-full table-fixed border-collapse" {...senzaTabelle}><colgroup><col style={{ width: "46%" }} /><col /><col /></colgroup><thead><tr><Th primo>Mese</Th><Th>Penali</Th><Th>Euro</Th></tr></thead><tbody className="divide-y divide-line">{[...g.penali].reverse().map((m) => <tr key={m.mese}><Primo sotto={m.motivi[0] ? `${m.motivi[0].causale}: ${num(m.motivi[0].euro)} €` : undefined}>{maiuscola(nomeMese(m.mese))}</Primo><Cella v={num(m.quante)} /><Cella v={num(m.euro)} /></tr>)}</tbody><tfoot><tr className="border-t-2 border-brand"><Primo><b>In tutto</b></Primo><Cella v={num(g.penali.reduce((s, m) => s + m.quante, 0))} /><Cella v={num(g.penali.reduce((s, m) => s + m.euro, 0))} /></tr></tfoot></table>
             <div className="mt-3"><Esplodi id="penali-motivi" titolo={`Perché, a ${nomeMese(g.penali.at(-1)!.mese)}`} riassunto={<>{num(g.penali.at(-1)!.motivi.length)} motivi</>}><table className="w-full border-collapse" {...senzaTabelle}><thead><tr><Th primo>Motivo</Th><Th>Quante</Th><Th>Euro</Th></tr></thead><tbody className="divide-y divide-line">{g.penali.at(-1)!.motivi.map((m) => <tr key={m.causale}><Primo sotto={spiegaCausale(m.causale)}>{m.causale}</Primo><Cella v={num(m.quante)} /><Cella v={num(m.euro)} /></tr>)}</tbody><tfoot><tr className="border-t-2 border-brand"><Primo><b>Totale</b></Primo><Cella v={num(g.penali.at(-1)!.quante)} /><Cella v={num(g.penali.at(-1)!.euro)} /></tr></tfoot></table></Esplodi></div></>}
-          <Nota>«Penali» sono le sanzioni scritte nel mandato. Tutte portano la data d&apos;inizio mese: il giorno vero non c&apos;è scritto.</Nota>
+          <Nota>«Penali» sono le sanzioni scritte nel mandato.</Nota>
         </Sezione>
         <Decidiamo appalto="GLS" dati={dati} idee={[]} bozza={bozza} setBozza={setBozza} />
       </div>
@@ -284,7 +285,7 @@ function Combinato({ g }: { g: Finestra | null }) {
         {x.ritiri && <div><h3 className="text-[15px] font-semibold">Ritiri non fatti: perché</h3>{lista(x.ritiri.perche, x.ritiri.da - x.ritiri.fatte)}</div>}
       </div>
       {(nascosti || intero) && <button type="button" onClick={() => setIntero(!intero)} className="mt-1 text-[14px] font-semibold text-brand underline">{intero ? "Mostra solo i principali" : "Mostra tutti i motivi"}</button>}
-      <Nota>{guarda ? "In arancione quello che dipende da noi o che nessuno ha spiegato. " : ""}Viene dalle stampe di ogni giorno, che il sabato non ci sono e hanno qualche ritiro in più del mandato.</Nota>
+      <Nota>{guarda ? "In arancione quello che dipende da noi o che nessuno ha spiegato. " : ""}Il sabato le stampe non ci sono. Hanno qualche ritiro in più del mandato.</Nota>
     </Sezione>
   );
 }

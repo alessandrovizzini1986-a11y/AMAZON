@@ -17,7 +17,7 @@ const MARGINE = 8, STRETTO = 640, LARGO = 420;
 /** primo elemento visibile con quel data-guida */
 const trova = (b: string) => Array.from(document.querySelectorAll<HTMLElement>(`[data-guida~="${b}"]`)).find((e) => e.getClientRects().length > 0) ?? null;
 const pocoMoto = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-const num = (x: number) => x.toLocaleString("it-IT");
+const num = (x: number) => x.toLocaleString("it-IT", { useGrouping: "always" });
 /** il tour del sito (components/Tour.tsx) è aperto: le sue classi sono nel DOM solo finché è visibile */
 const tourAperto = () => !!document.querySelector(".tour-scheda, .tour-faro");
 /** qualcosa occupa già lo schermo: il tour del sito o un dialog aperto (pannello, giustifica…) */
@@ -27,48 +27,48 @@ function passi(t: typeof TOLLERANZE, nascosti: readonly string[]): Passo[] {
   const giornataOk = abilitata(PAGINE.giornata, nascosti);
   return [
     {
-      id: "incrocio", bersaglio: "schede", titolo: "Come funziona l'incrocio",
+      id: "incrocio", bersaglio: "schede", titolo: "Come funziona il confronto",
       testo: [
-        <>Le carte Q8 di DER2 e GLS sono <b>del driver</b>, non del furgone. Il furgone si ricostruisce: è quello che la telematica Targa vede fare gasolio entro <b>{t.finestraMin} minuti</b> dal pagamento.</>,
+        <>Le carte Q8 di DER2 e GLS sono <b>dell&apos;autista</b>, non del furgone. Il furgone è quello che il GPS di Targa vede fare gasolio entro <b>{t.finestraMin} minuti</b> dal pagamento.</>,
         <>I litri devono tornare entro <b>{t.litriAssoluti} litri o il {num(t.litriPercento * 100)} %</b> (vale la più larga delle due) e il furgone deve essere al distributore Q8.</>,
         <>Targa misura il gasolio che <b>entra davvero nel serbatoio</b>: se ne entra meno di quello pagato, la differenza finisce in queste schede, in litri e in euro.</>,
       ],
     },
     {
-      id: "badge", bersaglio: "tabella", titolo: "Come leggere il tipo e il delta",
-      seVuoto: "Con questi filtri ora l'elenco è vuoto: quando ci sono righe, ognuna ha il suo tipo e il suo delta.",
+      id: "badge", bersaglio: "tabella", titolo: "Come leggere il tipo e la differenza",
+      seVuoto: "Con questi filtri ora l'elenco è vuoto: quando ci sono righe, ognuna ha il suo tipo e la sua differenza.",
       testo: [
         <span key="b" className="flex flex-col gap-1">
           {(["SERBATOIO_FERMO", "LITRI", "LUOGO", "SENZA_Q8", "REGOLARE", "NON_VERIFICABILE"] as const).map((s) => (
             <span key={s} className="flex items-center gap-2"><span aria-hidden>{STILE_STATO[s].icona}</span><span><b>{STILE_STATO[s].testo}</b>{s === "SERBATOIO_FERMO" ? ": carta usata, ma il furgone abituale è passato dal distributore senza che il serbatoio salisse." : s === "LITRI" ? ": sono entrati meno litri di quelli pagati." : s === "LUOGO" ? ": il furgone era da un'altra parte." : s === "SENZA_Q8" ? ": gasolio entrato senza un pagamento Q8 vicino." : s === "REGOLARE" ? ": tutto torna (nascosti di solito)." : ": mancano i dati per dirlo (nascosti di solito)."}</span></span>
           ))}
         </span>,
-        <><b>Delta</b> = litri Targa meno litri Q8: <b>negativo</b> vuol dire pagati più litri di quelli entrati. Gli <b>€</b> sono il valore di quei litri al prezzo pagato, IVA esclusa.</>,
+        <><b>Differenza</b> = litri entrati nel serbatoio meno litri pagati: con il <b>meno</b> davanti, manca gasolio. Gli <b>€</b> sono quei litri al prezzo pagato, IVA esclusa.</>,
       ],
     },
     {
-      id: "azioni", bersaglio: "azioni", titolo: "Controllare e chiudere una riga",
+      id: "azioni", bersaglio: "azioni", titolo: "Guardare e chiudere una riga",
       seVuoto: "Con questi filtri ora l'elenco è vuoto: i pulsanti compaiono accanto a ogni riga.",
       testo: [
         giornataOk
           ? <><b>Apri la giornata</b> porta alla Giornata di consegna di quel furgone: vedi il percorso, le soste e dove ha fatto gasolio.</>
-          : <>La <b>Giornata di consegna</b> mostrerebbe il percorso del furgone, ma per il tuo utente quella pagina non è abilitata.</>,
-        <>Quando hai capito il perché (furgone sostitutivo, sensore guasto, tanica…), premi <b>Giustifica / Archivia</b>, scegli il motivo e scrivi una nota. La riga sparisce e non conta più nei totali; se con dati nuovi diventa più grave, torna da sola con «stato cambiato dopo l&apos;archiviazione».</>,
-        <>Con <b>Mostra archiviate</b> le rivedi, con chi e quando le ha chiuse; <b>Riapri</b> le rimette tra quelle da guardare.</>,
+          : <>La <b>Giornata di consegna</b> mostrerebbe il percorso del furgone, ma non è tra le pagine che puoi aprire.</>,
+        <>Quando hai capito il perché (furgone sostitutivo, sensore guasto, tanica…), premi <b>Chiudi con un motivo</b>. La riga sparisce e non conta più; se con dati nuovi peggiora, torna da sola.</>,
+        <>Con <b>Mostra le righe chiuse</b> le rivedi, con chi le ha chiuse e quando.</>,
       ],
     },
     {
-      id: "filtri", bersaglio: "filtri", titolo: "Filtri ed export",
+      id: "filtri", bersaglio: "filtri", titolo: "Scegli cosa vedere",
       testo: [
-        <>Scegli mese, flotta e targa: i numeri qui sotto cambiano. Regolari e non verificabili sono nascosti: li accendi con le caselle sopra l&apos;elenco delle righe.</>,
-        <>I filtri restano nell&apos;indirizzo della pagina: <b>Excel</b> e <b>CSV</b> scaricano esattamente quello che vedi.</>,
+        <>Scegli mese, flotta e targa: cambiano tutti i numeri. Regolari e non verificabili sono nascosti: li accendi con le caselle sopra l&apos;elenco.</>,
+        <><b>Scarica in Excel</b> e <b>Scarica il CSV</b> danno esattamente quello che vedi.</>,
       ],
     },
     {
       id: "dati", bersaglio: "alimenta", titolo: "Da dove arrivano i dati",
       testo: [
-        <>I pagamenti arrivano dal file Q8 del mese, caricato in <LinkPagina href={PAGINE.q8} nascosti={nascosti} className="font-medium text-brand underline">{percorsoMenu(PAGINE.q8)}</LinkPagina>. I rifornimenti arrivano da soli ogni notte dalla telematica.</>,
-        <><b>{NOME_PANNELLO}</b> spiega i passi e mostra cosa manca. Puoi rivedere questa guida quando vuoi con <b>Rivedi guida</b>.</>,
+        <>I pagamenti arrivano dal file Q8 del mese, caricato in <LinkPagina href={PAGINE.q8} nascosti={nascosti} className="font-medium text-brand underline">{percorsoMenu(PAGINE.q8)}</LinkPagina>. I rifornimenti arrivano da soli ogni notte dal GPS.</>,
+        <><b>{NOME_PANNELLO}</b> mostra cosa c&apos;è già e cosa manca. Questa guida si riapre in fondo alla pagina.</>,
       ],
     },
   ];

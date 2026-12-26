@@ -20,8 +20,11 @@ export default async function CarburanteTelepassLayout({ children }: { children:
   return (
     <div>
       {(tutte.length > 1 || carb.invece) && <SuPagine tranne={["/carburante-telepass", "/carburante-telepass/storico"]}><Tabs etichetta="Sezioni Telepass e Area C" schede={tutte} invece={carb.invece} /></SuPagine>}
-      <PrimaVolta id="telepass" titolo="Telepass e carburante" passi={["A inizio mese trascina il CSV Telepass, aggiungi il file RMPP del mese se c'è, scarica l'Excel e premi Salva elaborazione.", `Poi fai lo stesso con l'export Q8: la pagina sta in ${percorsoMenu("/carburante-telepass/q8")}.`, "Le anagrafiche si aggiornano solo quando arriva una mail di cambio dispositivo o carta."]} />
-      {percorso && <Percorso p={percorso} />}
+      {/* i passi solo dove si caricano i due file: su Area C e sulle carte venivano prima della risposta */}
+      <SuPagine solo={["/carburante-telepass/telepass", "/carburante-telepass/q8"]}>
+        <PrimaVolta id="telepass" passi={["A inizio mese trascina il file di Telepass, aggiungi quello degli RMPP se c'è, e salva.", `Poi fai lo stesso con il file di Q8: la pagina sta in ${percorsoMenu("/carburante-telepass/q8")}.`, "Se una mail dice che è cambiato un Telepass o una carta, aggiorna Fuel card e Telepass."]} />
+        {percorso && <Percorso p={percorso} />}
+      </SuPagine>
       {children}
     </div>
   );

@@ -22,13 +22,13 @@ function perche(giorni: GiornoSoste[], quando: string): string | null {
   if (s("conCasa") > 0) return null;
   if (!s("uscite")) return `manca il log di GLS ${quando}, e senza non so chi guidava`;
   if (!s("viste")) return `nel log ${quando} ci sono ${conta(s("uscite"), "uscita", "uscite")}, ma il GPS non ne ha vista nessuna`;
-  if (!s("note") && !s("ignoti")) return `il log ${quando} c'è, ma non è ancora stato collegato alle persone: succede da solo al prossimo log caricato in «Carica i file GLS»`;
+  if (!s("note") && !s("ignoti")) return `il log ${quando} c'è, ma non so ancora chi guidava: lo saprò dopo il prossimo log di GLS caricato`;
   if (s("daGuardare")) return `il log ${quando} è arrivato, ma le soste non le ho ancora cercate`;
   return `dei furgoni che il GPS ha visto ${quando} non so chi guidava, o non so dove abita`;
 }
 const maiuscola = (s: string) => s.replace(/^./, (c) => c.toUpperCase());
 /** «nelle 12 uscite di cui so…»: lo zero vale solo per quelle. */
-const suQuante = (giorni: GiornoSoste[]) => { const n = giorni.reduce((t, g) => t + g.conCasa, 0); return n === 1 ? "nell'unica uscita di cui so chi guidava e dove abita" : `nelle ${n.toLocaleString("it-IT")} uscite di cui so chi guidava e dove abita`; };
+const suQuante = (giorni: GiornoSoste[]) => { const n = giorni.reduce((t, g) => t + g.conCasa, 0); return n === 1 ? "nell'unica uscita di cui so chi guidava e dove abita" : `nelle ${n.toLocaleString("it-IT", { useGrouping: "always" })} uscite di cui so chi guidava e dove abita`; };
 
 /** Amazon e GLS non si sommano: con le soste di una station Amazon in mezzo si dice quante sono dell'uno e quante dell'altro. */
 const eGls = (s: { station: string }) => s.station === "GLS";
@@ -83,5 +83,5 @@ export function riassuntoAutisti(soste: { tipo: string; persona: string | null; 
 export function fraseCopertura(giorni: GiornoSoste[]): string {
   const uscite = giorni.reduce((t, g) => t + g.uscite, 0), viste = giorni.reduce((t, g) => t + g.viste, 0);
   if (!uscite) return "Quante uscite di GLS vede il GPS non lo so: di questo mese manca il log di GLS.";
-  return `Il GPS vede ${viste.toLocaleString("it-IT")} uscite di GLS su ${uscite.toLocaleString("it-IT")} di questo mese (${Math.round((viste / uscite) * 100)}%): delle altre non so niente.`;
+  return `Il GPS vede ${viste.toLocaleString("it-IT", { useGrouping: "always" })} uscite di GLS su ${uscite.toLocaleString("it-IT", { useGrouping: "always" })} di questo mese (${Math.round((viste / uscite) * 100)}%): delle altre non so niente.`;
 }

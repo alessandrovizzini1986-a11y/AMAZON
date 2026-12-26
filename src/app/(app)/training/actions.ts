@@ -73,7 +73,7 @@ export async function aggiungiExtra(input: z.infer<typeof extra>) {
   const user = await requireUser();
   assertCan(user, "training.admin");
   const x = extra.parse(input);
-  if (!getPiano().giorni.some((g) => g.day === x.day)) return { errore: "Giorno inesistente." };
+  if (!getPiano().giorni.some((g) => g.day === x.day)) return { errore: "Questo giorno non c'è nel percorso." };
   const { indice } = indiceVademecum();
   const sbagliate = x.sezioni.filter((s) => { const [slug, anc] = s.split("#"); return !indice.has(slug) || (anc && !indice.get(slug)!.has(anc)); });
   if (sbagliate.length) return { errore: `Sezioni delle istruzioni inesistenti: ${sbagliate.join(", ")}` };

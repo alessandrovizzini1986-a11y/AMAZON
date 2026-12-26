@@ -56,6 +56,7 @@ export function worksheetToGrid(ws: ExcelJS.Worksheet): SheetGrid {
 export async function workbookToGrids(data: ArrayBuffer | Uint8Array): Promise<SheetGrid[]> {
   const { default: Excel } = await import("exceljs");
   const wb = new Excel.Workbook();
-  await wb.xlsx.load(data as ArrayBuffer);
+  // il messaggio della libreria è in inglese («is this a zip file?»): chi carica deve sapere cosa fare
+  await wb.xlsx.load(data as ArrayBuffer).catch(() => { throw new Error("Il file non si apre. Aprilo con Excel, salvalo come .xlsx e trascinalo di nuovo."); });
   return wb.worksheets.map(worksheetToGrid);
 }

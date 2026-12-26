@@ -24,14 +24,14 @@ export default async function VerificaPage() {
       <div className="mx-auto flex max-w-3xl flex-col gap-4">
         <PageHeader eyebrow={`${P.titolo} · arrivo`} title="Verifica superata" subtitle={`Superata il ${il}${s.verifica.tentativi > 1 ? `, al tentativo numero ${s.verifica.tentativi}` : ", al primo tentativo"}.`} backHref="/corsi/sicurezza" backLabel="La mappa del giro" />
         <Firme carte={P.carte.map((k) => ({ id: k.id, titolo: k.titolo, frase: k.frase }))} firmate={Object.fromEntries(s.firme)} firma={firmaCarta} />
-        <p className="text-sm text-ink-muted">Tra 2 giorni, una settimana e un mese ti arrivano tre domande di ripasso in campanella: servono a non perdere quello che hai imparato. <Link href="/corsi/sicurezza/carte" className="underline">Le carte</Link> restano sempre nel mazzo.</p>
+        <p className="text-sm text-ink-muted">Tra 2 giorni, una settimana e un mese ti arrivano tre domande di ripasso, nella campanella in alto. <Link href="/corsi/sicurezza/carte" className="underline">Le carte</Link> restano sempre nel mazzo.</p>
       </div>
     );
   }
   const domande = domandeVerifica(user.id, s.verifica.tentativi, c.versione).map(vistaDomanda);
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-4">
-      <PageHeader eyebrow={`${P.titolo} · arrivo`} title="La verifica" subtitle={`${DOMANDE_VERIFICA} domande su tutto il giro: ne bastano ${SOGLIA_VERIFICA}. Il testo qui non c'è: rispondi con quello che ti è rimasto.`} backHref="/corsi/sicurezza" backLabel="La mappa del giro" />
+      <PageHeader eyebrow={`${P.titolo} · arrivo`} title="La verifica" subtitle={`${DOMANDE_VERIFICA} domande su tutto il giro, senza il testo davanti: ne bastano ${SOGLIA_VERIFICA} giuste.`} backHref="/corsi/sicurezza" backLabel="La mappa del giro" />
       {s.verifica.tentativi > 0 && <p className="rounded-control bg-surface-sunken px-4 py-3 text-sm">Tentativo numero {s.verifica.tentativi + 1}: le domande sono diverse da prima.</p>}
       <Verifica key={s.verifica.tentativi} domande={domande} invia={inviaVerifica} soglia={SOGLIA_VERIFICA} titoli={titoli} />
     </div>

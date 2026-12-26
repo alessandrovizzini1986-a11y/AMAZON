@@ -1,6 +1,7 @@
 "use client";
 
 import { conAnnulla, nascondi } from "@/lib/avvisi";
+import { erroreSalvando } from "@/lib/erroreClient";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -56,7 +57,7 @@ export function GiornoClient(props: {
     if (!prima && ids.every((x) => next[x])) { setFesta(true); setTimeout(() => setFesta(false), 2200); }
     start(async () => {
       try { await segnaFatto({ activityId: id, done: nuovo }); }
-      catch { setDone((d) => ({ ...d, [id]: !nuovo })); setErrore("Non salvato: controlla la connessione e riprova."); }
+      catch (e) { setDone((d) => ({ ...d, [id]: !nuovo })); setErrore(erroreSalvando(e)); }
     });
   };
   const toggleValida = (id: string) => {
@@ -64,7 +65,7 @@ export function GiornoClient(props: {
     setValidated((v) => ({ ...v, [id]: nuovo }));
     start(async () => {
       try { await valida({ userId: props.soggettoId, activityId: id, valido: nuovo }); }
-      catch { setValidated((v) => ({ ...v, [id]: !nuovo })); setErrore("Validazione non salvata."); }
+      catch (e) { setValidated((v) => ({ ...v, [id]: !nuovo })); setErrore(erroreSalvando(e)); }
     });
   };
 
@@ -74,7 +75,7 @@ export function GiornoClient(props: {
       <div className="flex items-center gap-3 text-sm">
         <span className="font-semibold tabular-nums">{fatte}/{ids.length}</span>
         <div className="tr-bar flex-1"><span style={{ width: `${ids.length ? (fatte / ids.length) * 100 : 0}%` }} /></div>
-        {!puoSpuntare && <span className="badge-neutral">sola lettura</span>}
+        {!puoSpuntare && <span className="badge-neutral">qui puoi solo leggere</span>}
       </div>
       {errore && <p role="alert" className="rounded-control bg-danger-soft px-3 py-2 text-sm text-danger">{errore}</p>}
       {props.prima && (
@@ -94,7 +95,7 @@ export function GiornoClient(props: {
                 <span className="tabular-nums text-ink-faint">{i + 1}.</span>
                 <span className={t.cls}>{t.label}</span>
                 <span className="text-ink-muted">{t.spiega} · {a.chi} · {durataTesto(a.durata)}</span>
-                {a.extra && <span className="badge-info">extra</span>}
+                {a.extra && <span className="badge-info">aggiunta</span>}
                 {a.valida && <span className="badge-warn">esame {a.valida}</span>}
               </div>
               <p className="mt-2 text-[15px] leading-relaxed">{a.testo}</p>
@@ -110,12 +111,12 @@ export function GiornoClient(props: {
                 <span className="text-sm font-medium">{done[a.id] ? "Fatto" : puoSpuntare ? "Segna come fatto" : "Non ancora fatto"}</span>
                 {a.tipo === "check" && props.admin && (
                   <button type="button" onClick={() => toggleValida(a.id)} className={validated[a.id] ? "btn-secondary ml-auto border-ok text-ok" : "btn-primary ml-auto"}>
-                    {validated[a.id] ? "✓ Validato" : "Validato"}
+                    {validated[a.id] ? "✓ Va bene: segnato" : "Va bene, segna fatto"}
                   </button>
                 )}
-                {a.tipo === "check" && !props.admin && validated[a.id] && <span className="badge-ok ml-auto">validato</span>}
+                {a.tipo === "check" && !props.admin && validated[a.id] && <span className="badge-ok ml-auto">il tutor ha detto sì</span>}
                 {a.extra && props.admin && (
-                  <button type="button" className="text-sm text-danger underline underline-offset-2" onClick={(e) => { const rimetti = nascondi(e.currentTarget, "li"); conAnnulla({ testo: "Attività extra eliminata", ripristina: rimetti, esegui: () => eliminaExtra({ id: a.id.slice(2) }), dopo: () => start(() => router.refresh()) }); }}>Elimina</button>
+                  <button type="button" className="text-sm text-danger underline underline-offset-2" onClick={(e) => { const rimetti = nascondi(e.currentTarget, "li"); conAnnulla({ testo: "Attività tolta", ripristina: rimetti, esegui: () => eliminaExtra({ id: a.id.slice(2) }), dopo: () => start(() => router.refresh()) }); }}>Togli l&apos;attività</button>
                 )}
               </div>
             </li>
@@ -159,12 +160,12 @@ function Note({ day, iniziale, agg, modificabile }: { day: number; iniziale: str
   const ultimo = useRef(iniziale);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
   const cambia = (v: string) => {
-    setTesto(v); setStato("Modifiche non salvate…");
+    setTesto(v); setStato("Salvo…");
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(async () => {
-      if (v === ultimo.current) return;
+      if (v === ultimo.current) { setStato(""); return; }
       try { const r = await salvaNota({ day, text: v }); ultimo.current = v; setStato(`Salvato alle ${new Date(r.updatedAt).toLocaleTimeString("it-IT", { timeZone: "Europe/Rome", hour: "2-digit", minute: "2-digit" })}`); }
-      catch { setStato("Non salvato: riprova tra poco"); }
+      catch { setStato("Non ho avuto risposta: non so se è salvata. Riprova tra poco."); }
     }, 800);
   };
   return (
@@ -174,7 +175,7 @@ function Note({ day, iniziale, agg, modificabile }: { day: number; iniziale: str
         <span className="text-xs text-ink-muted" aria-live="polite">{stato}</span>
       </div>
       {modificabile ? (
-        <textarea className="input mt-2 min-h-[140px] w-full text-[15px]" value={testo} onChange={(e) => cambia(e.target.value)} placeholder="Dubbi, cose fatte, cosa non sai ancora fare… Si salva da solo. Il tutor la legge la sera." />
+        <textarea className="input mt-2 min-h-[140px] w-full text-[15px]" value={testo} onChange={(e) => cambia(e.target.value)} placeholder="Dubbi, cose fatte, cosa non sai ancora fare… Si salva da sola. Il tutor la legge la sera." />
       ) : (
         <p className="mt-2 whitespace-pre-wrap text-[15px]">{testo || <span className="text-ink-muted">Nessuna nota per questo giorno.</span>}</p>
       )}
@@ -190,14 +191,14 @@ function AggiungiExtra({ day, opzioni, onFatto }: { day: number; opzioni: string
   const invia = () => start(async () => {
     setMsg(null);
     const sezioni = f.sezioni.split(/[\s,]+/).map((s) => s.trim()).filter(Boolean);
-    const r = await aggiungiExtra({ day, tipo: f.tipo, chi: f.chi, durata: Number(f.durata) || 30, testo: f.testo, sezioni }).catch((e: unknown) => ({ errore: e instanceof Error ? e.message : "Errore" }));
+    const r = await aggiungiExtra({ day, tipo: f.tipo, chi: f.chi, durata: Number(f.durata) || 30, testo: f.testo, sezioni }).catch((e: unknown) => ({ errore: erroreSalvando(e) }));
     if ("errore" in r && r.errore) { setMsg(r.errore); return; }
     setF((x) => ({ ...x, testo: "", sezioni: "" })); setAperto(false); onFatto();
   });
-  if (!aperto) return <button type="button" className="btn-secondary self-start" onClick={() => setAperto(true)}>+ Aggiungi attività</button>;
+  if (!aperto) return <button type="button" className="btn-secondary self-start" onClick={() => setAperto(true)}>+ Aggiungi un&apos;attività</button>;
   return (
     <section className="card flex flex-col gap-3 p-4 md:p-5" aria-label="Nuova attività extra">
-      <h2 className="font-semibold">Nuova attività (extra, giorno {day})</h2>
+      <h2 className="font-semibold">Nuova attività per il giorno {day}</h2>
       <div className="grid gap-3 sm:grid-cols-3">
         <label className="flex flex-col gap-1 text-sm"><span className="label">Tipo</span>
           <select className="input" value={f.tipo} onChange={(e) => setF({ ...f, tipo: e.target.value as Tipo })}>{TIPI.map((t) => <option key={t} value={t}>{TIPO[t].label} — {TIPO[t].spiega}</option>)}</select>
@@ -212,7 +213,7 @@ function AggiungiExtra({ day, opzioni, onFatto }: { day: number; opzioni: string
       </label>
       {msg && <p role="alert" className="text-sm text-danger">{msg}</p>}
       <div className="flex gap-2">
-        <button type="button" className="btn-primary" disabled={lavoro || f.testo.trim().length < 3} onClick={invia}>{lavoro ? "Salvo…" : "Aggiungi"}</button>
+        <button type="button" className="btn-primary" disabled={lavoro || f.testo.trim().length < 3} onClick={invia}>{lavoro ? "Salvo…" : "Aggiungi l'attività"}</button>
         <button type="button" className="btn-secondary" onClick={() => setAperto(false)}>Annulla</button>
       </div>
     </section>

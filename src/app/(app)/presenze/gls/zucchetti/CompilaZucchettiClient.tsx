@@ -20,7 +20,7 @@ import { registraZucchettiGls } from "../actions";
 
 /** La stessa zona della Verifica GLS: lo Zucchetti compilato va lì, così la verifica lo trova da sola. */
 const ZONA = "File GLS del mese", PAGINA_GLS = "/presenze/gls";
-const n1 = (x: number) => (Math.round(x * 100) / 100).toLocaleString("it-IT");
+const n1 = (x: number) => (Math.round(x * 100) / 100).toLocaleString("it-IT", { useGrouping: "always" });
 const ggmm = (iso: string) => `${Number(iso.slice(8))}/${iso.slice(5, 7)}`;
 const elenco = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} e ${xs[xs.length - 1]}`);
 const pct = (p: number | null) => (p === null ? "—" : `${n1(p * 100)}%`);
@@ -101,7 +101,7 @@ export function CompilaZucchettiClient({ festivi }: { festivi: string[] }) {
       try {
         const l = await leggi(file);
         if (l) { letti.push(l); void archivia([file], ZONA); void condividi([file], { sezione: ZONA, pagina: PAGINA_GLS, riservato: true }); }
-        else err.push(`${file.name}: non è uno Zucchetti (manca il foglio con le colonne MATR e VERSO).`);
+        else err.push(`${file.name}: non sembra uno Zucchetti: non trovo le colonne MATR e VERSO.`);
       } catch (e) { err.push(`${file.name}: ${e instanceof Error ? e.message : String(e)}`); }
     }
     if (letti.length) sistema([...letti, ...[nuovo, prima].filter((x): x is Letto => !!x)]);
@@ -128,13 +128,13 @@ export function CompilaZucchettiClient({ festivi }: { festivi: string[] }) {
     setLavoro(true); setErrori([]);
     try {
       const { orari, totali, senzaRiga } = celleDaScrivere(piano, nuovo.mappa);
-      if (senzaRiga.length) throw new Error(`nel file mancano le righe dell'orario di ${senzaRiga.length === 1 ? "una persona" : `${senzaRiga.length} persone`}: non l'ho compilato`);
+      if (senzaRiga.length) throw new Error(`Nel file mancano le righe dell'orario di ${senzaRiga.length === 1 ? "una persona" : `${senzaRiga.length} persone`}: non l'ho compilato. Fattelo rimandare.`);
       const { scriviOrariZucchetti } = await import("@/lib/gls/zucchettiFile");
       const esito = await scriviOrariZucchetti(nuovo.buffer, nuovo.mappa.foglio, orari, totali);
       // prova del nove prima di consegnarlo: il file riletto deve avere le ore del piano
       const riletto = leggiZucchetti(await workbookToGrids(esito.file));
       const attese = Math.round(piano.persone.reduce((a, p) => a + p.oreMese, 0) * 100), lette = Math.round(riletto.persone.reduce((a, p) => a + Object.values(p.giorni).reduce((b, x) => b + x.ore, 0), 0) * 100);
-      if (attese !== lette) throw new Error(`il file compilato non torna con il piano (${n1(lette / 100)} ore scritte contro ${n1(attese / 100)} attese): non l'ho consegnato`);
+      if (attese !== lette) throw new Error(`Ho riletto il file e le ore non tornano (${n1(lette / 100)} scritte, ${n1(attese / 100)} attese): non te lo do. È un errore del sito, segnalalo.`);
       const file = new File([esito.file as BlobPart], nuovo.nome, { type: "application/vnd.ms-excel.sheet.macroEnabled.12" });
       const url = URL.createObjectURL(file), a = document.createElement("a");
       a.href = url; a.download = nuovo.nome; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
@@ -153,10 +153,10 @@ export function CompilaZucchettiClient({ festivi }: { festivi: string[] }) {
       <div className="grid gap-1.5">
         {ORDINE_GIORNI.map((g) => {
           const f = p.settimana[g], err = p.errori[g];
-          const campo = (k: keyof Fascia, et: string) => <label className="flex min-w-0 flex-col text-[11px] font-semibold text-ink-muted">{et}<input type="time" className="input h-10 w-full min-w-0" aria-label={`${GIORNI_SETTIMANA[g]}: ${et}`} defaultValue={hhmm(f?.[k] ?? null)} key={`${p.cf}-${g}-${k}-${f?.[k] ?? ""}`} onBlur={(e) => e.target.value !== hhmm(f?.[k] ?? null) && cambia(p, g, k, e.target.value)} /></label>;
+          const campo = (k: keyof Fascia, et: string) => <label className="flex min-w-0 flex-col text-xs font-semibold text-ink-muted">{et}<input type="time" className="input h-10 w-full min-w-0" aria-label={`${GIORNI_SETTIMANA[g]}: ${et}`} defaultValue={hhmm(f?.[k] ?? null)} key={`${p.cf}-${g}-${k}-${f?.[k] ?? ""}`} onBlur={(e) => e.target.value !== hhmm(f?.[k] ?? null) && cambia(p, g, k, e.target.value)} /></label>;
           return (
             <div key={g} className={`rounded-control border px-3 py-2 ${err ? "border-danger bg-danger-soft" : "border-line"}`}>
-              <p className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm"><span className="font-semibold capitalize">{GIORNI_SETTIMANA[g]}</span><span className="text-[13px] text-ink-muted">{f ? `${n1(oreSettimana(p.settimana.map((x, i) => (i === g ? x : null))))} ore` : "riposo"}{p.seguiti && p.seguiti[g][1] > 0 && p.stato !== "NUOVA" ? ` · nel mese prima ${p.seguiti[g][0]} volte su ${p.seguiti[g][1]}` : ""}</span></p>
+              <p className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm"><span className="font-semibold capitalize">{GIORNI_SETTIMANA[g]}</span><span className="text-[13px] text-ink-muted">{f ? `${n1(oreSettimana(p.settimana.map((x, i) => (i === g ? x : null))))} ore` : "riposo"}{p.seguiti && p.seguiti[g][1] > 0 && p.stato !== "NUOVA" ? ` · il mese prima ${p.seguiti[g][0]} volte su ${p.seguiti[g][1]}` : ""}</span></p>
               <div className="mt-1 grid grid-cols-2 gap-2 sm:max-w-xl sm:grid-cols-4">
                 {campo("e1", "Entrata")}{campo("u1", "Uscita")}{campo("e2", "Entrata 2")}{campo("u2", "Uscita 2")}
               </div>
@@ -170,20 +170,20 @@ export function CompilaZucchettiClient({ festivi }: { festivi: string[] }) {
         <button type="button" className="btn-primary h-10" disabled={p.errori.some(Boolean) || !p.settimana.some(Boolean)} onClick={() => conferma(p)}>Va bene così</button>
         <button type="button" className="btn-secondary h-10" disabled={!p.settimana[1]} onClick={() => copiaLunedi(p)}>Copia il lunedì da martedì a venerdì</button>
       </div>
-      {!p.settimana.some(Boolean) && <p className="text-[13px] text-warn">Scrivi almeno un giorno di lavoro: uno Zucchetti senza orario per questa persona resterebbe vuoto.</p>}
+      {!p.settimana.some(Boolean) && <p className="text-[13px] text-warn">Scrivi almeno un giorno di lavoro.</p>}
     </div>
   );
 
   return (
     <div className="flex flex-col gap-4">
-      {apertura === "cerco" && !toccato.current && <p className="text-sm text-ink-muted" role="status">Cerco gli Zucchetti già caricati tra i file GLS…</p>}
+      {apertura === "cerco" && !toccato.current && <p className="text-sm text-ink-muted" role="status">Cerco gli Zucchetti già caricati…</p>}
 
       <section className="card p-4 md:p-5" aria-live="polite">
         <h2 className="text-[19px] font-semibold">I due file<Guida
           cosa="Lo Zucchetti da compilare (il mese più avanti tra quelli caricati) e quello del mese prima, da cui si prendono gli orari."
           da="Gli Zucchetti caricati tra i «File GLS del mese», da chiunque, e quelli che trascini qui sotto."
           come="Tra i file letti vale il mese più avanti come «da compilare»; gli orari si prendono dallo Zucchetti del mese più vicino prima di quello, purché abbia degli orari scritti."
-          perche="Per vedere subito se manca uno dei due: senza il mese prima, gli orari vanno scritti a mano persona per persona." /></h2>
+          perche="Per vedere se manca uno dei due: senza il mese prima, gli orari vanno scritti a mano persona per persona." /></h2>
         <ul className="mt-2 grid gap-3 md:grid-cols-2">
           <li className={`rounded-control border p-3 text-sm ${nuovo ? "border-line" : "border-warn bg-warn-soft"}`}>
             <p className="font-semibold">1. Da compilare</p>
@@ -192,7 +192,7 @@ export function CompilaZucchettiClient({ festivi }: { festivi: string[] }) {
           <li className={`rounded-control border p-3 text-sm ${prima || giaTutto ? "border-line" : "border-warn bg-warn-soft"}`}>
             <p className="font-semibold">2. Gli orari li prendo da</p>
             {prima ? <><p className="mt-0.5 text-[15px] font-semibold capitalize">{etichettaMese(prima.dati.mese)}</p><p className="break-words text-[13px] text-ink-muted">{prima.nome}{prima.chi ? ` · caricato ${prima.chi}` : ""}<span className="block">{conOrari(prima.dati)} persone con l&apos;orario.</span></p>{piano && !piano.consecutivi && <p className="mt-1 font-semibold text-warn">Attenzione: non è il mese subito prima di {etichettaMese(nuovo!.dati.mese).toLowerCase()}.</p>}</>
-              : <p className="mt-0.5">{nuovo ? <>Manca lo Zucchetti <b>compilato</b> del mese prima di {etichettaMese(nuovo.dati.mese).toLowerCase()}: trascinalo qui sotto. Senza, l&apos;orario di ogni persona va scritto a mano.</> : "Lo Zucchetti compilato del mese prima."}</p>}
+              : <p className="mt-0.5">{nuovo ? <>Manca lo Zucchetti <b>compilato</b> del mese prima di {etichettaMese(nuovo.dati.mese).toLowerCase()}: trascinalo qui sotto. Senza, gli orari vanno scritti a mano.</> : "Lo Zucchetti compilato del mese prima."}</p>}
           </li>
         </ul>
       </section>
@@ -206,16 +206,16 @@ export function CompilaZucchettiClient({ festivi }: { festivi: string[] }) {
               cosa="Quante persone prendono l'orario dal mese prima e per quante il sito si ferma e chiede."
               da="Lo Zucchetti da compilare e quello del mese prima."
               come="Per ogni persona e per ogni giorno della settimana vale l'orario che nel mese prima ha avuto più spesso in quel giorno. Ogni data del mese nuovo prende l'orario del suo giorno della settimana. Il sito si ferma per chi è nuovo, per chi nel mese prima non ha un orario regolare e per chi ha cambiato part-time."
-              perche="Per sapere a colpo d'occhio quanto c'è da decidere prima di scaricare il file." /></h2>
+              perche="Per sapere quanto c'è da decidere prima di scaricare il file." /></h2>
             <p className="mt-1 text-[15px]">{frasePiano(piano)}</p>
             <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">
               {[
                 ["Persone", String(piano.persone.length), "nel file da compilare"],
                 ["Dal mese prima", String(piano.persone.filter((p) => p.stato === "COPIATA").length), "orario regolare, copiato"],
-                ["Da decidere", String(piano.daDecidere), piano.daDecidere ? "il sito si è fermato" : "niente da decidere"],
+                ["Da decidere", String(piano.daDecidere), piano.daDecidere ? "te lo chiedo qui sotto" : "✓ tutto deciso"],
                 ["Ore del mese", n1(piano.persone.reduce((a, p) => a + p.oreMese, 0)), "in tutto, con l'orario scelto"],
               ].map(([t, v, s], i) => (
-                <div key={t} className={`rounded-control border p-3 ${i === 2 && piano.daDecidere ? "border-danger bg-danger-soft" : "border-line"}`}><div className="text-xs font-semibold text-ink-muted">{t}</div><div className={`text-2xl font-bold ${i === 2 && piano.daDecidere ? "text-danger" : ""}`}>{v}</div><div className="text-[12px] text-ink-muted">{s}</div></div>
+                <div key={t} className={`rounded-control border p-3 ${i === 2 && piano.daDecidere ? "border-danger bg-danger-soft" : "border-line"}`}><div className="text-xs font-semibold text-ink-muted">{t}</div><div className={`text-2xl font-bold ${i === 2 && piano.daDecidere ? "text-danger" : ""}`}>{v}</div><div className="text-xs text-ink-muted">{s}</div></div>
               ))}
             </div>
             {piano.uscite.length > 0 && <p className="mt-3 text-sm text-ink-muted">{piano.uscite.length === 1 ? "Una persona del mese prima non è più" : `${piano.uscite.length} persone del mese prima non sono più`} nel file nuovo: {elenco(piano.uscite.map((u) => u.nome))}. Non c&apos;è niente da fare.</p>}
@@ -263,7 +263,7 @@ export function CompilaZucchettiClient({ festivi }: { festivi: string[] }) {
             </section>
           )}
 
-          <Esplodi id="copiate" titolo={`Con l'orario del mese prima (${copiate.length})`} riassunto={copiate.length ? `${n1(copiate.reduce((a, p) => a + p.oreMese, 0))} ore nel mese. Aprila per controllare o cambiare l'orario di una persona.` : "Nessuna."}>
+          <Esplodi id="copiate" titolo={`Con l'orario del mese prima (${copiate.length})`} riassunto={copiate.length ? `${n1(copiate.reduce((a, p) => a + p.oreMese, 0))} ore nel mese` : "Nessuna."}>
             <div className="overflow-x-auto">
               <table className="table-base text-sm" data-tabella-intera>
                 <thead><tr>
@@ -288,21 +288,21 @@ export function CompilaZucchettiClient({ festivi }: { festivi: string[] }) {
             <h2 className="text-[19px] font-semibold">Scarica lo Zucchetti compilato<Guida
               cosa="Il file di partenza con dentro gli orari, pronto da mandare."
               da="Il file che hai caricato: il sito ci scrive solo le celle dell'orario."
-              come="Macro, formati, formule e tutto il resto restano come sono. Prima di consegnarlo il sito rilegge il file e controlla che le ore scritte siano quelle del piano."
+              come="Macro, formati, formule e tutto il resto restano come sono. Prima di consegnarlo il sito rilegge il file e controlla che le ore scritte siano quelle giuste."
               perche="È il file da usare: lo stesso nome, così chi lo riceve lo riconosce." /></h2>
-            {piano.pronto ? <p className="mt-1 text-sm text-ok">È tutto deciso: {n1(piano.persone.reduce((a, p) => a + p.oreMese, 0))} ore per {piano.persone.length} persone.</p>
+            {piano.pronto ? <p className="mt-1 text-sm text-ok">✓ È tutto deciso: {n1(piano.persone.reduce((a, p) => a + p.oreMese, 0))} ore per {piano.persone.length} persone.</p>
               : <ul className="mt-1 text-sm text-danger">{piano.manca.filter((m) => !m.startsWith("manca lo Zucchetti") || piano.daDecidere > 0).map((m) => <li key={m}>• Prima di scaricare: {m}.</li>)}</ul>}
-            <p className="mt-3"><button type="button" className="btn-primary h-11" disabled={!piano.pronto || lavoro} onClick={scarica}>{lavoro ? "Sto scrivendo il file…" : "Scarica lo Zucchetti compilato"}</button></p>
-            {fatto && <p className="mt-3 rounded-control bg-ok-soft px-3 py-2 text-sm text-ok">✓ Scaricato «{fatto.nome}»: {fatto.celle.toLocaleString("it-IT")} orari scritti, riletto e controllato. {fatto.sulSito ? "L'ho messo anche tra i file GLS del sito: la pagina Presenze GLS userà questo, e il mese prossimo gli orari si prendono da qui." : "Non sono riuscito a metterlo tra i file GLS del sito: caricalo tu in Presenze GLS."}</p>}
+            <p className="mt-3"><button type="button" className="btn-primary h-11" disabled={!piano.pronto || lavoro} onClick={scarica}>{lavoro ? "Scrivo il file…" : "Scarica lo Zucchetti compilato"}</button></p>
+            {fatto && <p className="mt-3 rounded-control bg-ok-soft px-3 py-2 text-sm text-ok">✓ Scaricato «{fatto.nome}»: {fatto.celle.toLocaleString("it-IT", { useGrouping: "always" })} orari scritti e ricontrollati. {fatto.sulSito ? "È già anche in Presenze GLS." : "Non so se è arrivato in Presenze GLS: caricalo tu lì."}</p>}
           </section>
         </>
       )}
 
-      {giaTutto && nuovo && <p className="card p-5 text-sm text-ok">Lo Zucchetti di {etichettaMese(nuovo.dati.mese).toLowerCase()} è già compilato: tutte le {nuovo.dati.persone.length} persone hanno un orario. Quando arriva quello vuoto del mese dopo, trascinalo qui sotto: gli orari li prendo da questo.</p>}
+      {giaTutto && nuovo && <p className="card p-5 text-sm text-ok">Lo Zucchetti di {etichettaMese(nuovo.dati.mese).toLowerCase()} è già compilato: tutte le {nuovo.dati.persone.length} persone hanno un orario. Quando arriva quello vuoto del mese dopo, trascinalo qui sotto.</p>}
 
       <Dropzone
         titolo="Zucchetti GLS da compilare" multiple accept=".xlsm,.xlsx" lavoro={lavoro} onFiles={aggiungi} riservato archivio={false} condividi={false} compatta={!!nuovo}
-        testo={<>Lo Zucchetti <b>vuoto</b> del mese nuovo e, se non c&apos;è già, quello <b>compilato</b> del mese prima (<code className="break-all">GLS_AAAA_MM_Castelmaggiore__Autisti.xlsm</code>). Li riconosco dal contenuto: quale dei due è quale lo capisco dal mese.</>}
+        testo={<>Lo Zucchetti <b>vuoto</b> del mese nuovo e, se non c&apos;è già, quello <b>compilato</b> del mese prima (<code className="break-all">GLS_AAAA_MM_Castelmaggiore__Autisti.xlsm</code>). Capisco da solo quale è quale.</>}
       />
     </div>
   );

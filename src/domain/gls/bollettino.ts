@@ -180,7 +180,7 @@ export async function compilaBollettino(modulo: ArrayBuffer | Uint8Array, b: Bol
   if (b.porto === "assegnato") croce(213.3, 265.8);
   if (b.porto === "afm") { croce(213.3, 277.8); riga(b.afmCodice, 300, 282.8, 80, 8.5); }
   if (b.assicurazione === "no") croce(390.8, 263.6);
-  if (b.assicurazione === "si") { croce(418.8, 263.6); const v = importo(b.valore); if (v) riga(`${Number(v.interi).toLocaleString("it-IT")},${v.decimali}`, 498.5, 268.6, 59, 8.5); }
+  if (b.assicurazione === "si") { croce(418.8, 263.6); const v = importo(b.valore); if (v) riga(`${Number(v.interi).toLocaleString("it-IT", { useGrouping: "always" })},${v.decimali}`, 498.5, 268.6, 59, 8.5); }
   if (b.assicurazione === "1010") croce(390.8, 275.6);
 
   b.accessori.map((a) => a.trim()).filter(Boolean).slice(0, 5).forEach((a, i) => { const x = [35.8, 143.4, 250.9, 358.5, 466.1][i]; croce(x, 304.2); riga(a, x + 10.6, 309.2, 83, 8); });

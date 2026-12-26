@@ -29,7 +29,7 @@ export function MenuMobile({ gruppi, attivo, utente, pagine, segnaposto }: { gru
   return (
     <>
       <button type="button" data-tour="cerca" onClick={apri} aria-haspopup="dialog" aria-current={attivo ? "page" : undefined}
-        className={`flex flex-1 flex-col items-center gap-1 py-2 text-[11px] font-medium transition-colors ${attivo ? "text-brand" : "text-ink-faint"}`}>
+        className={`flex flex-1 flex-col items-center gap-1 py-2 text-xs font-medium transition-colors ${attivo ? "text-brand" : "text-ink-muted"}`}>
         <NavIcon name="menu" className="h-5 w-5" />
         Menu
       </button>

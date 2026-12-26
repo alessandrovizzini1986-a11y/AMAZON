@@ -72,7 +72,7 @@ export function tacche(min: number, max: number, quante = 4, daZero = true): num
 export function corto(x: number | null | undefined, euro = false): string {
   if (x === null || x === undefined || !Number.isFinite(x)) return "—";
   const a = Math.abs(x), s = x < 0 ? "−" : "";
-  const f = (n: number, d: number) => n.toLocaleString("it-IT", { minimumFractionDigits: 0, maximumFractionDigits: d });
+  const f = (n: number, d: number) => n.toLocaleString("it-IT", { minimumFractionDigits: 0, maximumFractionDigits: d, useGrouping: "always" });
   const t = a >= 1e6 ? `${f(a / 1e6, 2)} mln` : a >= 1e4 ? `${f(a / 1e3, 0)} mila` : a >= 1e3 ? `${f(a / 1e3, 1)} mila` : f(a, 0);
   return `${s}${t}${euro ? " €" : ""}`;
 }
@@ -104,15 +104,18 @@ export function contaLivelli(s: { livello: "ok" | "guarda" | "rosso" | "nd" }[])
   return n;
 }
 
-/** La frase in testa alla panoramica dell'azienda: una riga, con i numeri che ci sono. */
-export function fraseAzienda(x: { meseNome: string | null; marginePct: number | null; stima?: boolean; rottePct: number | null; /** null = i controlli non sono disponibili: la frase non ne parla */ rossi: number | null; puntiCiechi: number }): string {
-  const pezzi: string[] = [];
-  if (x.meseNome && x.marginePct !== null) pezzi.push(`A ${x.meseNome} il margine Amazon ${x.stima ? "è stimato al" : "è stato del"} ${x.marginePct.toLocaleString("it-IT", { maximumFractionDigits: 1 })}% ${x.stima ? "del fatturato (alcuni costi sono ancora stime)" : "sul fatturato"}`);
-  if (x.rottePct !== null) pezzi.push(`questa settimana le rotte, tutti i tipi insieme, sono ${x.rottePct === 0 ? "in linea con il" : x.rottePct > 0 ? `sopra il forecast del ${Math.abs(x.rottePct).toLocaleString("it-IT", { maximumFractionDigits: 1 })}%` : `sotto il forecast del ${Math.abs(x.rottePct).toLocaleString("it-IT", { maximumFractionDigits: 1 })}%`}${x.rottePct === 0 ? " forecast" : ""}`);
-  if (x.rossi !== null) pezzi.push(x.rossi > 0 ? `${x.rossi} ${x.rossi === 1 ? "controllo è rosso" : "controlli sono rossi"}` : "nessun controllo è rosso");
-  if (x.puntiCiechi > 0) pezzi.push(`${x.puntiCiechi} ${x.puntiCiechi === 1 ? "dato manca" : "dati mancano"} oltre la scadenza`);
-  const t = pezzi.join("; ");
-  return t ? `${t[0].toUpperCase()}${t.slice(1)}.` : "";
+/**
+ * La frase in testa alla panoramica dell'azienda, con i numeri che ci sono. Le rotte si confrontano solo quando ci sono per tutte le
+ * station (`station`): con una station sola su sette la percentuale sembrerebbe un crollo.
+ */
+export function fraseAzienda(x: { meseNome: string | null; marginePct: number | null; stima?: boolean; rottePct: number | null; /** di quante station ci sono le rotte, e su quante */ station?: { lette: number; su: number }; /** null = i controlli non sono disponibili: la frase non ne parla */ rossi: number | null; puntiCiechi: number }): string {
+  const pezzi: string[] = [], p = (n: number) => `${Math.abs(n).toLocaleString("it-IT", { maximumFractionDigits: 1, useGrouping: "always" })}%`;
+  if (x.meseNome && x.marginePct !== null) pezzi.push(`Margine Amazon di ${x.meseNome}: ${x.marginePct < 0 ? "−" : ""}${p(x.marginePct)} dei ricavi${x.stima ? " (è una stima: alcuni costi non sono definitivi)" : ""}`);
+  if (x.station && x.station.lette > 0 && x.station.lette < x.station.su) pezzi.push("Le rotte della settimana non ci sono ancora per tutte le station");
+  else if (x.rottePct !== null) pezzi.push(x.rottePct === 0 ? "Questa settimana le rotte sono quelle previste" : `Le rotte di questa settimana sono ${x.rottePct > 0 ? "più" : "meno"} del previsto (${x.rottePct > 0 ? "+" : "−"}${p(x.rottePct)}, tutti i tipi insieme)`);
+  if (x.rossi !== null) pezzi.push(x.rossi > 0 ? `${x.rossi} ${x.rossi === 1 ? "controllo" : "controlli"} da sistemare` : "Nessun controllo da sistemare");
+  if (x.puntiCiechi > 0) pezzi.push(x.puntiCiechi === 1 ? "Manca un dato che doveva già esserci" : `Mancano ${x.puntiCiechi} dati che dovevano già esserci`);
+  return pezzi.length ? `${pezzi.join(". ")}.` : "";
 }
 
 /**

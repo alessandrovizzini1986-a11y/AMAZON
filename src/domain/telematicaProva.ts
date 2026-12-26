@@ -26,9 +26,13 @@ export function esitoCollegamento(prove: readonly RigaProva[]): EsitoCollegament
   };
 }
 
-/** La frase per il portale. `quando` = la data già scritta («23/12/2026, 08:10»), o «adesso». */
-export function fraseCollegamento(e: EsitoCollegamento, quando: string): string {
+/**
+ * La frase per il portale. `quando` = il giorno già scritto («20/12/2026»); `diOggi` = la prova è di oggi: una prova vecchia dice
+ * com'era allora, non se il sito entra adesso.
+ */
+export function fraseCollegamento(e: EsitoCollegamento, quando: string, diOggi: boolean): string {
   if (e.stato === "NON_PROVATO") return "Non provato: premi «Prova il collegamento».";
-  if (e.stato === "NO") return `No, il sito non entra: ultima prova ${quando}. ${e.errore}`;
-  return `Sì, il sito entra: ultima prova ${quando}.${e.nonRiuscite ? ` ${e.nonRiuscite === 1 ? "Una lettura" : `${e.nonRiuscite} letture`} su ${e.letture} non ${e.nonRiuscite === 1 ? "è riuscita" : "sono riuscite"}.` : ""}`;
+  if (e.stato === "NO") return diOggi ? `No, il sito non entra. ${e.errore}` : `No: il ${quando} il sito non è entrato. ${e.errore}`;
+  if (!diOggi) return `Il ${quando} il sito entrava. Se entra ancora non lo so: premi «Prova il collegamento».`;
+  return `Sì, il sito entra.${e.nonRiuscite ? ` ${e.nonRiuscite === 1 ? "Una lettura" : `${e.nonRiuscite} letture`} su ${e.letture} non ${e.nonRiuscite === 1 ? "è riuscita" : "sono riuscite"}.` : ""}`;
 }

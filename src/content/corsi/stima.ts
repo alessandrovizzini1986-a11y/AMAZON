@@ -35,7 +35,7 @@ export const CORSO_STIMA: Corso = {
     {
       slug: "la-giornata", titolo: "La giornata dalla A alla Z", minuti: 6,
       obiettivo: "Sapere cosa si fa il terzo lunedì del mese, in che ordine e perché.",
-      testo: `Il **terzo lunedì del mese** si fa la **stima dei costi del personale**: quanto costeranno i driver a fine mese. Serve all'azienda per sapere in anticipo se il mese sta andando bene o male, senza aspettare le buste paga.
+      testo: `Il **terzo lunedì del mese** si fa la **stima dei costi del personale**: quanto costeranno gli autisti a fine mese. Serve all'azienda per sapere in anticipo se il mese sta andando bene o male, senza aspettare le buste paga.
 
 Il mese non è finito, quindi i dati ci sono solo per una parte: si prendono le ore lavorate **fino a ieri** e si allungano fino a fine mese. Per questo si chiama stima.
 
@@ -106,14 +106,14 @@ Sono gli stessi due gruppi dei tracking: un tracking SIC e uno STD per ogni stat
 
 **Regola da ricordare:** stessa riga del tracking, ma di domenica o festivo cambia riga nel foglio perché costa di più.`,
       esercizi: [
-        g("a", scelta("Chi c'è nel blocco «Costi STD»?", ["I dipendenti di Professional Solutions", "I somministrati di Adecco", "I driver di GLS"], 1, "STD sono i somministrati di Adecco; SIC sono i dipendenti di Professional Solutions."),
+        g("a", scelta("Chi c'è nel blocco «Costi STD»?", ["I dipendenti di Professional Solutions", "I somministrati di Adecco", "Gli autisti di GLS"], 1, "STD sono i somministrati di Adecco; SIC sono i dipendenti di Professional Solutions."),
           scelta("Chi c'è nel blocco «Costi SIC»?", ["I dipendenti di Professional Solutions", "I somministrati di Adecco", "Gli Operation Supervisor"], 0, "SIC sono i dipendenti di Professional Solutions; STD sono i somministrati di Adecco.")),
-        g("b", scelta("Un driver ha 6 ore nella riga Standard di domenica. In quale riga del foglio finiscono?", ["STANDARD", "MAGGIORAZIONE 50%", "STRAORDINARI DOMENICALI 65%"], 1, "Lo Standard di domenica o festivo va in Maggiorazione 50%: è la stessa ora, ma costa di più."),
-          scelta("Un driver ha 7,8 ore nella riga Standard il giorno del patrono della sua station (un mercoledì, 3° giorno lavorato). In quale riga finiscono?", ["STANDARD", "MAGGIORAZIONE 50%", "SUPPLEMENTARI 18%"], 1, "Il patrono è un festivo: lo Standard di quel giorno va in Maggiorazione 50%.")),
-        g("c", scelta("Un driver ha 4 ore nella riga Straordinario di sabato. In quale riga del foglio finiscono?", ["STRAORDINARI SETT 30%", "STRAORDINARI DOMENICALI 65%", "MAGGIORAZIONE 50%"], 0, "Il sabato non è domenica né festivo: lo straordinario resta al 30%."),
-          scelta("Un driver ha 5 ore nella riga Straordinario di domenica. In quale riga del foglio finiscono?", ["STRAORDINARI SETT 30%", "STRAORDINARI DOMENICALI 65%", "MAGGIORAZIONE 50%"], 1, "Lo straordinario di domenica o festivo va nella riga al 65%.")),
+        g("b", scelta("Un autista ha 6 ore nella riga Standard di domenica. In quale riga del foglio finiscono?", ["STANDARD", "MAGGIORAZIONE 50%", "STRAORDINARI DOMENICALI 65%"], 1, "Lo Standard di domenica o festivo va in Maggiorazione 50%: è la stessa ora, ma costa di più."),
+          scelta("Un autista ha 7,8 ore nella riga Standard il giorno del patrono della sua station (un mercoledì, 3° giorno lavorato). In quale riga finiscono?", ["STANDARD", "MAGGIORAZIONE 50%", "SUPPLEMENTARI 18%"], 1, "Il patrono è un festivo: lo Standard di quel giorno va in Maggiorazione 50%.")),
+        g("c", scelta("Un autista ha 4 ore nella riga Straordinario di sabato. In quale riga del foglio finiscono?", ["STRAORDINARI SETT 30%", "STRAORDINARI DOMENICALI 65%", "MAGGIORAZIONE 50%"], 0, "Il sabato non è domenica né festivo: lo straordinario resta al 30%."),
+          scelta("Un autista ha 5 ore nella riga Straordinario di domenica. In quale riga del foglio finiscono?", ["STRAORDINARI SETT 30%", "STRAORDINARI DOMENICALI 65%", "MAGGIORAZIONE 50%"], 1, "Lo straordinario di domenica o festivo va nella riga al 65%.")),
         g("d", scelta("Nelle righe TRASFERTE cosa c'è scritto?", ["Le ore di viaggio", "Il numero di giorni con la trasferta", "I chilometri"], 1, "Le trasferte si contano a giorni: un giorno lavorato con trasferta vale 1.")),
-        g("e", scelta("Un festivo di giovedì è il 6° giorno lavorato della settimana di un driver. Le sue ore Standard di quel giorno vanno:", ["al 50%", "al 65%", "in Standard normale"], 1, "Il festivo lavorato come 6° giorno non va al 50% ma al 65%.")),
+        g("e", scelta("Un festivo di giovedì è il 6° giorno lavorato della settimana di un autista. Le sue ore Standard di quel giorno vanno:", ["al 50%", "al 65%", "in Standard normale"], 1, "Il festivo lavorato come 6° giorno non va al 50% ma al 65%.")),
         g("f", { tipo: "numeri", domanda: "Nella riga Malattie una station ha 62,4 ore. Il foglio le scrive in giornate (ore ÷ 8). Che numero trovi?", campi: [{ nome: "Giornate", valore: 7.8 }], perche: "62,4 ÷ 8 = 7,8 giornate di malattia." },
           { tipo: "numeri", domanda: "Nella riga Ferie, ROL, ExFest una station ha 520 ore. Il foglio le scrive in giornate (ore ÷ 8). Che numero trovi?", campi: [{ nome: "Giornate", valore: 65 }], perche: "520 ÷ 8 = 65 giornate di assenza." }),
       ],
@@ -191,7 +191,7 @@ Il file è qui: ${PERCORSO}.
 | La colonna gialla GLS | Piena, se hai caricato le presenze GLS |
 | Il mese intero | Vicino a quello del foglio del mese prima. Se è molto diverso, cerca il perché prima di avvisare |
 
-**Poi** avvisi che la stima è pronta. Il file si allega alla mail mensile, insieme al costo dei furgoni per noleggiatore (**Mezzi → Stima costi dei mezzi**; la stessa tabella è in fondo a **Situazione per stazione**).
+**Poi** avvisi che la stima è pronta. Il file si allega alla mail mensile, insieme al costo dei furgoni per noleggiatore (**Mezzi → Stima costi dei mezzi**; la stessa tabella è in fondo a **Situazione per station**).
 
 **Regola da ricordare:** il giorno della stima è l'ultimo giorno pieno dei tracking, non la data di oggi.`,
       esercizi: [

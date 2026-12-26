@@ -22,7 +22,7 @@ describe("sintesi di Archivio → Caricamenti (titolare 18/12/2026: prima la sin
     const s = sintesiRegistro(righe, "2026-12");
     expect(s).toMatchObject({ righe: 6, ciechi: 2, inRegola: 4, attesi: 3, utili: 1 });
     // i dati con un punto cieco, con il nome del registro e nel suo ordine (prima le presenze, poi il carburante)
-    expect(s.datiCiechi).toEqual(["Presenze SIC (tracking)", "Carburante Q8"]);
+    expect(s.datiCiechi).toEqual(["Tracking dei dipendenti", "Gasolio Q8"]);
   });
   it("le parti del sito sommate danno il totale, e in regola + punti ciechi dà le righe", () => {
     const s = sintesiRegistro(righe, "2026-12");

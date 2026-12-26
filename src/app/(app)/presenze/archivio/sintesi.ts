@@ -104,7 +104,7 @@ export function fraseFile(s: SintesiGriglia, nomeMese: string): { testo: string;
   const sic = quali("Tracking SIC"), std = quali("Tracking STD"), zuc = quali("Zucchetti"), n = sic.length + std.length;
   if (n === tutte * 2) return { testo: `Per ${nomeMese} non c'è ancora nessun tracking.`, pronti: false };
   if (n) return { testo: `${n === 1 ? "Manca ancora un tracking" : `Mancano ancora ${n} tracking`} di ${nomeMese}: ${[sic.length && `dipendenti (SIC) di ${di(sic)}`, std.length && `somministrati (STD) di ${di(std)}`].filter(Boolean).join("; ")}.`, pronti: false };
-  return { testo: `I tracking di ${nomeMese} ci sono tutti.${zuc.length ? ` Per il Fine mese ${zuc.length === 1 ? "manca ancora l'export Zucchetti" : "mancano ancora gli export Zucchetti"} di ${di(zuc)}.` : ""}`, pronti: true };
+  return { testo: `I tracking di ${nomeMese} ci sono tutti.${zuc.length ? ` Per il Fine mese ${zuc.length === 1 ? "manca ancora il file di Zucchetti" : "mancano ancora i file di Zucchetti"} di ${di(zuc)}.` : ""}`, pronti: true };
 }
 
 /**
@@ -116,8 +116,8 @@ export function fraseFile(s: SintesiGriglia, nomeMese: string): { testo: string;
 export function rispostaArchivio(x: { sito: "leggo" | "errore" | "ok"; leggibili: SintesiGriglia; registro: SintesiGriglia; nomeMese: string }): { testo: string; tono: "attesa" | "avviso" | "manca" | "ok"; pronti: boolean } {
   if (x.sito === "leggo") return { testo: "Controllo i file sul sito…", tono: "attesa", pronti: false };
   const f = fraseFile(x.leggibili, x.nomeMese), n = nonPiuQui(x.leggibili, x.registro);
-  if (x.sito === "errore") return { testo: `Il controllo dei file sul sito non è riuscito fino in fondo: vedo solo i file di questo PC. ${f.testo}`, tono: "avviso", pronti: false };
-  const persi = !n ? "" : n === 1 ? " Un file del mese risulta caricato in passato, ma adesso sul sito non c'è più: i controlli non lo possono leggere." : ` ${n} file del mese risultano caricati in passato, ma adesso sul sito non ci sono più: i controlli non li possono leggere.`;
+  if (x.sito === "errore") return { testo: `Il controllo dei file sul sito non è finito bene: conto solo quelli arrivati su questo computer. ${f.testo}`, tono: "avviso", pronti: false };
+  const persi = !n ? "" : n === 1 ? " Un file del mese era stato caricato, ma sul sito non c'è più: trascinalo di nuovo." : ` ${n} file del mese erano stati caricati, ma sul sito non ci sono più: trascinali di nuovo.`;
   return { testo: `${f.testo}${persi}`, tono: f.pronti ? "ok" : "manca", pronti: f.pronti };
 }
 /** Quanti file attesi sono scritti nel registro ma non si possono leggere da nessuna parte. */

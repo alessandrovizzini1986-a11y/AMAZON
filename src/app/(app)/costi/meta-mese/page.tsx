@@ -17,8 +17,8 @@ export default async function MetaMesePage({ searchParams }: { searchParams: Pro
   return (
     <div className="flex flex-col gap-6">
       <PageHeader pagina="/costi/meta-mese" title="Stima di metà mese"
-        subtitle="Il terzo lunedì del mese, dopo la verifica dei tracking: le ore per categoria fino al giorno della stima, per station e per GLS, proiettate sul mese intero. Scarichi il foglio già compilato da copiare nel file Stima Costi che alleghi alla mail." />
-      <p className="text-sm text-ink-muted">Prima volta? Comincia dalla lezione <Link className="underline" href="/corsi/stima-meta-mese/la-giornata">La giornata dalla A alla Z</Link>, del corso «La stima di metà mese»: spiega tutti i passi, le altre spiegano il file.</p>
+        subtitle="Il foglio con le ore del mese da allegare alla mail della stima." />
+      <p className="text-sm text-ink-muted">Prima volta? <Link className="underline" href="/corsi/stima-meta-mese/la-giornata">Leggi la lezione</Link>.</p>
       <MetaMeseClient mese={mese} oggi={oggi} canRun={can(user, "costi.run")} tariffe={tar} festivi={fest}
         puoArchivio={can(user, "presenze.run") && puoAprire(user, "/presenze/archivio")} />
     </div>

@@ -64,7 +64,7 @@ export function excelTagli(d: DatiExcelTagli): ExcelJS.Workbook {
   const wb = new ExcelJS.Workbook();
   wb.creator = "FleetDSP"; wb.created = new Date(d.scaricatoIl);
   const giorni = perGiornoSettimana(d.righe), mesi = perMese(d.righe), settimane = perSettimana(d.righe), station = perStation(d.righe), tot = totaleTagli(d.righe);
-  const frase = (g: GruppoTagli | null) => (g ? `${g.nome}: ${g.tagliate} rotte tagliate in ${g.volte} volte${g.pct !== null ? ` (${(g.pct * 100).toLocaleString("it-IT", { maximumFractionDigits: 1 })}% delle rotte previste)` : ""}` : "nessun taglio");
+  const frase = (g: GruppoTagli | null) => (g ? `${g.nome}: ${g.tagliate} rotte tagliate in ${g.volte} volte${g.pct !== null ? ` (${(g.pct * 100).toLocaleString("it-IT", { maximumFractionDigits: 1, useGrouping: "always" })}% delle rotte previste)` : ""}` : "nessun taglio");
 
   const recap = wb.addWorksheet("Recap", { views: [{ showGridLines: false }] });
   const fMese = wb.addWorksheet("Per mese", { views: [{ showGridLines: false }] });
@@ -89,7 +89,7 @@ export function excelTagli(d: DatiExcelTagli): ExcelJS.Workbook {
   recap.addRow([`Dalle fatture Amazon (voce «AMZL Late Cancel»)${d.fino ? `, complete fino al ${dataIt(d.fino)}` : ""}. Scaricato il ${new Date(d.scaricatoIl).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Rome" })}${d.chi ? ` da ${d.chi}` : ""}.`]).font = { color: { argb: MUTO } };
   recap.addRow([]);
   for (const [t, v] of [
-    ["In tutto", tot ? `${tot.tagliate} rotte tagliate in ${tot.volte} volte (giorni × station), in ${tot.giorni} giorni su ${tot.giorniTotali} in fattura${tot.pct !== null ? `: ${(tot.pct * 100).toLocaleString("it-IT", { maximumFractionDigits: 1 })}% delle rotte previste` : ""}` : "nessun dato"],
+    ["In tutto", tot ? `${tot.tagliate} rotte tagliate in ${tot.volte} volte (giorni × station), in ${tot.giorni} giorni su ${tot.giorniTotali} in fattura${tot.pct !== null ? `: ${(tot.pct * 100).toLocaleString("it-IT", { maximumFractionDigits: 1, useGrouping: "always" })}% delle rotte previste` : ""}` : "nessun dato"],
     ["Giorno della settimana più frequente", frase(peggiore(giorni))], ["Settimana peggiore", frase(peggiore(settimane))], ["Mese peggiore", frase(peggiore(mesi))], ["Station con più tagli", frase(peggiore(station))],
   ] as const) { const r = recap.addRow([t, v]); r.getCell(1).font = { bold: true }; }
   recap.addRow(["«Peggiore» = con più rotte tagliate; accanto c'è la percentuale sulle rotte previste (fatturate + tagliate). I numeri delle tabelle sono formule sul foglio «Dati»."]).font = { color: { argb: MUTO } };

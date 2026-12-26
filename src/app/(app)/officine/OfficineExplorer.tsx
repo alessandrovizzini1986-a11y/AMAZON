@@ -105,7 +105,7 @@ export function OfficineExplorer({ centri }: { centri: Centro[] }) {
   const reset = () => {
     // come il RESET dell'Excel: tendine vuote e caselle senza spunta; con Annulla tornano quelli di prima
     const vecchi = filtri, vecchioSort = sort;
-    conAnnulla({ testo: "Filtri azzerati", avvisoUscita: false, esegui: async () => {}, prima: () => { update({ ...DEFAULT_FILTRI, officina: false }); setSort(null); }, ripristina: () => { update(vecchi); setSort(vecchioSort); } });
+    conAnnulla({ testo: "Filtri tolti", avvisoUscita: false, esegui: async () => {}, prima: () => { update({ ...DEFAULT_FILTRI, officina: false }); setSort(null); }, ripristina: () => { update(vecchi); setSort(vecchioSort); } });
   };
 
   const attivi =
@@ -126,7 +126,7 @@ export function OfficineExplorer({ centri }: { centri: Centro[] }) {
     <div className="flex flex-col gap-6">
       <section className="card flex flex-col gap-5 p-5 md:p-[26px]">
         <div className="flex flex-wrap items-center gap-2 text-sm">
-          <h2 className="w-full text-[17px] font-semibold">Vicino a quale station?<Guida cosa="Ogni pulsante tiene solo i centri della provincia di quella station. Toccandolo di nuovo si torna a tutti." da="Il file «Lista centri autorizzati» di Ayvens caricato nel sito." perche="Per trovare in fretta un centro autorizzato vicino a una station." /></h2>
+          <h2 className="w-full text-[17px] font-semibold">Vicino a quale station?<Guida cosa="Le officine nella provincia di quella station. Tocca di nuovo per vederle tutte." da="Il file «Lista centri autorizzati» di Ayvens caricato nel sito." perche="Per trovare in fretta un'officina vicina." /></h2>
           {STATION_PROVINCE.map((s) => {
             const on = filtri.provincia.length === 1 && filtri.provincia[0] === s.provincia;
             return (
@@ -134,13 +134,13 @@ export function OfficineExplorer({ centri }: { centri: Centro[] }) {
                 key={s.station}
                 type="button"
                 onClick={() => update({ ...filtri, provincia: on ? [] : [s.provincia], localita: [], regione: [] })}
-                className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors ${
-                  on ? "border-brand bg-brand text-white" : "border-[#d5dbe3] bg-surface-raised text-ink hover:border-brand hover:text-brand"
+                className={`inline-flex h-10 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors ${
+                  on ? "border-brand bg-brand-light text-brand" : "border-[#d5dbe3] bg-surface-raised text-ink hover:border-brand hover:text-brand"
                 }`}
                 title={`Provincia di ${s.provincia}`}
               >
                 <span className="font-mono">{s.station}</span>
-                <span className={on ? "text-white/80" : "text-ink-muted"}>{s.provincia}</span>
+                <span className="text-ink-muted">{s.provincia}</span>
               </button>
             );
           })}
@@ -148,22 +148,22 @@ export function OfficineExplorer({ centri }: { centri: Centro[] }) {
         <div className="flex flex-wrap items-center gap-3 border-t border-line pt-5">
           <div className="mr-auto">
             <div className="text-[26px] font-bold leading-tight tabular-nums">
-              {countCentri(filtered)} <span className="text-base font-semibold text-ink-muted">centri</span><Guida cosa="Quanti centri restano con i filtri scelti. Sotto c'è l'elenco: l'indirizzo apre Google Maps." da="Il file «Lista centri autorizzati» di Ayvens caricato nel sito." come="Lo stesso centro ha una riga per ogni marchio: qui si conta una volta sola, per nome, indirizzo e località." perche="Per sapere quante scelte ci sono davvero in una zona." />
+              {countCentri(filtered)} <span className="text-base font-semibold text-ink-muted">centri</span><Guida cosa="Quanti centri ci sono con i filtri scelti. Nell'elenco l'indirizzo apre Google Maps." da="Il file «Lista centri autorizzati» di Ayvens caricato nel sito." come="Lo stesso centro ha una riga per ogni marchio: qui si conta una volta sola, per nome, indirizzo e località." perche="Per sapere quante scelte ci sono davvero in una zona." />
             </div>
             <div className="text-[13px] text-ink-muted">
-              {filtered.length} righe (una per marchio) · {attivi} {attivi === 1 ? "filtro attivo" : "filtri attivi"}
+              {filtered.length} righe, una per marchio{attivi ? ` · ${attivi} ${attivi === 1 ? "filtro" : "filtri"}` : ""}
             </div>
           </div>
-          <button type="button" onClick={reset} className="btn-secondary h-11">Reset</button>
-          <a href={`${exportHref}${query ? "&" : "?"}tutto=1`} className="btn-secondary h-11">Scarica tutto</a>
-          <a href={exportHref} className="btn-primary h-11 px-[18px] text-[15px]">Scarica Excel</a> <Aiuto k="officine.excel" />
+          <button type="button" onClick={reset} className="btn-secondary h-11">Togli i filtri</button>
+          <a href={`${exportHref}${query ? "&" : "?"}tutto=1`} className="btn-secondary h-11">Scarica tutti i centri</a>
+          <a href={exportHref} className="btn-primary h-11 px-[18px] text-[15px]">Scarica in Excel</a> <Aiuto k="officine.excel" />
         </div>
       </section>
 
       <Esplodi titolo="Altri filtri: nome, zona, servizio, marchio" riassunto={filtriAccesi(filtri)} aperto={conFiltri} id="filtri">
         <div className="flex flex-col gap-6 pt-1">
           <div>
-            <h2 className="mb-3 text-[13px] font-semibold uppercase tracking-[0.08em] text-ink-muted">Trova centro<Guida cosa="I filtri per cercare un centro per nome, regione, località o provincia." da="Il file «Lista centri autorizzati» di Ayvens caricato nel sito." perche="Per cercare un centro preciso o una zona lontana dalle nostre station." /></h2>
+            <h2 className="mb-3 text-[13px] font-semibold uppercase tracking-[0.08em] text-ink-muted">Nome e zona<Guida cosa="I filtri per cercare un centro per nome, regione, località o provincia." da="Il file «Lista centri autorizzati» di Ayvens caricato nel sito." perche="Per cercare un centro preciso o una zona lontana dalle nostre station." /></h2>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {multi("ragioneSociale")}
               {multi("regione")}
@@ -174,17 +174,17 @@ export function OfficineExplorer({ centri }: { centri: Centro[] }) {
 
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <div>
-              <h2 className="mb-3 text-[13px] font-semibold uppercase tracking-[0.08em] text-ink-muted">Servizio offerto<Guida cosa="Filtri sul servizio: tengono solo i centri che fanno officina o carrozzeria." da="Il file «Lista centri autorizzati» di Ayvens caricato nel sito." perche="Un guasto va in officina, un danno in carrozzeria: non tutti i centri fanno tutte e due le cose." /></h2>
+              <h2 className="mb-3 text-[13px] font-semibold uppercase tracking-[0.08em] text-ink-muted">Cosa fa<Guida cosa="Solo i centri che fanno officina, o carrozzeria." da="Il file «Lista centri autorizzati» di Ayvens caricato nel sito." perche="Un guasto va in officina, un danno in carrozzeria: non tutti i centri fanno tutte e due le cose." /></h2>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <Toggle label="Officina" checked={filtri.officina} onChange={(v) => setFlag("officina", v)} />
                 <Toggle label="Carrozzeria" checked={filtri.carrozzeria} onChange={(v) => setFlag("carrozzeria", v)} />
               </div>
             </div>
             <div>
-              <h2 className="mb-3 text-[13px] font-semibold uppercase tracking-[0.08em] text-ink-muted">Rete assistenza per veicoli commerciali<Guida cosa="Filtri sulla rete: la rete ufficiale di un marchio, i centri che assistono tutti i brand e i Transit Center Ford." da="Il file «Lista centri autorizzati» di Ayvens caricato nel sito." perche="Per mandare il furgone in un centro che lavora sul suo marchio." /></h2>
+              <h2 className="mb-3 text-[13px] font-semibold uppercase tracking-[0.08em] text-ink-muted">Per quale marchio<Guida cosa="La rete ufficiale di un marchio, i centri che assistono tutti i marchi e i Transit Center Ford." da="Il file «Lista centri autorizzati» di Ayvens caricato nel sito." perche="Per mandare il furgone in un centro che lavora sul suo marchio." /></h2>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <div className="sm:col-span-2">{multi("rete")}</div>
-                <Toggle label="Assistenza su tutti i brand" checked={filtri.tuttiBrand} onChange={(v) => setFlag("tuttiBrand", v)} />
+                <Toggle label="Tutti i marchi" checked={filtri.tuttiBrand} onChange={(v) => setFlag("tuttiBrand", v)} />
                 <Toggle label="Transit Center (Ford)" checked={filtri.transit} onChange={(v) => setFlag("transit", v)} />
               </div>
             </div>
@@ -193,7 +193,7 @@ export function OfficineExplorer({ centri }: { centri: Centro[] }) {
       </Esplodi>
 
       {filtered.length === 0 ? (
-        <div className="card p-10 text-center text-sm text-ink-muted">Nessun centro con questi filtri.</div>
+        <div className="card flex flex-col items-center gap-3 p-10 text-center text-sm text-ink-muted">Nessun centro con questi filtri.<button type="button" onClick={reset} className="btn-secondary">Togli i filtri</button></div>
       ) : (
         <div className="card overflow-x-auto">
           <table className="table-base text-sm">
@@ -207,7 +207,7 @@ export function OfficineExplorer({ centri }: { centri: Centro[] }) {
                       onClick={() => setSort((s) => (s?.key === c.key ? (s.dir === 1 ? { key: c.key, dir: -1 } : null) : { key: c.key, dir: 1 }))}
                       title="Ordina"
                     >
-                      {c.key === "rete" ? "Rete ufficiale" : c.key === "tuttiBrand" ? "Tutti i brand" : c.key === "transit" ? "Transit Center" : LABELS[c.key]}
+                      {c.key === "rete" ? "Rete ufficiale" : c.key === "tuttiBrand" ? "Tutti i marchi" : c.key === "transit" ? "Transit Center" : LABELS[c.key]}
                       {sort?.key === c.key && <span aria-hidden>{sort.dir === 1 ? "▲" : "▼"}</span>}
                     </button>
                   </th>

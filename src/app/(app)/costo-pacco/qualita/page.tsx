@@ -11,11 +11,12 @@ import { intervalloPeriodo } from "@/lib/costo-pacco/periods";
 import { ThSpiegato } from "@/components/ThSpiegato";
 import { Esplodi } from "@/components/Esplodi";
 import { int, dataIt } from "../comune";
+import { settimanaScritta } from "@/lib/mesi";
 import { giorniDalGiro, quantoFa } from "@/domain/costoPacco/giroFermo";
 import { datiVecchi, NOMI_ANOMALIE, perTipo, rispostaDati } from "./sintesi";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Dati del portale: tornano? — FleetDSP" };
+export const metadata = { title: "Dati di Amazon: manca qualcosa? — FleetDSP" };
 
 const it = (d: string) => d.split("-").reverse().join("/");
 
@@ -23,8 +24,8 @@ export default async function QualitaPage() {
   const user = await requireUser();
   if (!can(user, "costi.view")) redirect("/");
   const [cop, ultimo, imp] = await Promise.all([copertura(), ultimoImport(), db.portaleImport.findMany({ where: { completato: true }, orderBy: { creatoIl: "desc" }, take: 8, select: { creatoIl: true, periodoDa: true, periodoA: true, nuove: true, aggiornate: true, invariate: true, righeDriver: true, righeRotte: true } })]);
-  const testa = <PageHeader pagina="/costo-pacco/qualita" title="Dati del portale: tornano?" subtitle="I pacchi e le rotte che arrivano da Amazon: cosa non torna, e fino a che giorno ci sono." />;
-  if (!cop) return <div className="flex flex-col gap-5">{testa}<EmptyState message="Nessun dato del portale Amazon." /></div>;
+  const testa = <PageHeader pagina="/costo-pacco/qualita" title="Dati di Amazon: manca qualcosa?" subtitle="I pacchi e le rotte di Amazon: cosa non torna e fino a che giorno ci sono." />;
+  if (!cop) return <div className="flex flex-col gap-5">{testa}<EmptyState message="Mancano i pacchi di Amazon: arrivano con il giro del portale." /></div>;
   const [q, rotte, rotteRange] = await Promise.all([qualita(cop.da, cop.a), rotteFatturaPortale(new Date(Date.parse(`${cop.a}T00:00:00Z`) - 70 * 864e5).toISOString().slice(0, 10), cop.a), db.rottaGiorno.aggregate({ _min: { data: true }, _max: { data: true }, _count: { _all: true } })]);
   const stazioni = [...new Set(q.volumi.map((v) => v.stazione))].sort();
   const mesi = [...new Set(q.volumi.map((v) => v.data.slice(0, 7)))].sort();
@@ -42,51 +43,48 @@ export default async function QualitaPage() {
       <section className="card p-4 md:p-5">
         <p className={`text-lg font-semibold ${risposta.torna ? "text-ok" : "text-warn"}`}>{risposta.frase}</p>
         {risposta.segnali && <p className="mt-1 text-sm text-ink-muted">{risposta.segnali}</p>}
-        {risposta.prima > 0 && <p className="mt-1 text-sm text-ink-muted">Più indietro {risposta.prima === 1 ? "c'è 1 giorno che non torna" : `ci sono ${risposta.prima.toLocaleString("it-IT")} casi che non tornano`}: sono nell&apos;elenco qui sotto.</p>}
+        {risposta.prima > 0 && <p className="mt-1 text-sm text-ink-muted">Nei mesi prima {risposta.prima === 1 ? "c'è un caso che non torna" : `ci sono ${risposta.prima.toLocaleString("it-IT", { useGrouping: "always" })} casi che non tornano`}: li trovi qui sotto.</p>}
         <p className="mt-1 text-sm">I pacchi arrivano fino al <b>{it(cop.a)}</b>. Ultimo giro del portale: {quantoFa(giorniDa)}.</p>
-        {vecchi && <p className="mt-3 rounded-control border border-warn bg-warn-soft px-3 py-2 text-sm"><b>I dati sono vecchi.</b> {vecchi === "pacchi" ? `I pacchi si fermano al ${it(cop.a)}, anche se il giro è stato fatto: forse le letture dei pacchi non sono riuscite. Rifai il giro del portale` : "Serve il giro del portale"}{user.fuoriMenu?.includes("/portale-amazon") ? " (chiedilo a chi lo segue)" : <> (<Link className="underline" href="/portale-amazon#giro">Rotte fatte</Link>)</>}: Amazon cancella le rotte dopo circa 92 giorni e non si recuperano più.</p>}
+        {vecchi && <p className="mt-3 rounded-control border border-warn bg-warn-soft px-3 py-2 text-sm"><b>I dati sono vecchi.</b> {vecchi === "pacchi" ? `I pacchi si fermano al ${it(cop.a)} anche se il giro è stato fatto: rifai il giro del portale` : "Serve il giro del portale"}{user.fuoriMenu?.includes("/portale-amazon") ? " (chiedilo a chi lo segue)" : <> (<Link className="underline" href="/portale-amazon#giro">Rotte fatte</Link>)</>}. Dopo circa 92 giorni Amazon cancella le rotte e non si recuperano più.</p>}
       </section>
 
       <section className="card p-4 md:p-5">
-        <h2 className="mb-2 text-[19px] font-semibold">Cosa non torna nei dati<Guida cosa="I controlli di qualità del kit sui dati del portale, raggruppati." da="Il portale Amazon (pacchi per station e per driver) e i collegamenti dei driver." come="Consegnati più degli spediti; pacchi senza rotte; giorni in cui le altre station hanno lavorato e questa no; pacchi a rotta oltre il 40 % lontani dalla mediana della station; somma dei driver diversa dalla station oltre il 2 %; driver senza persona." perche="Sono segnali da guardare, non errori certi: i pacchi a rotta lontani dalla mediana, per esempio, sono spesso giorni con molte rotte brevi." /></h2>
-        {tipi.length === 0 ? <p className="text-sm text-ok">Nessun problema trovato.</p> : tipi.map(({ codice: c, righe: l, quante, conta }) => (
+        <h2 className="mb-2 text-[19px] font-semibold">Che cosa non torna<Guida cosa="I giorni in cui i dati di Amazon non tornano tra loro." da="Il portale Amazon, pacchi per station e per autista." come="Il sito controlla i pacchi di ogni station e giorno contro le rotte, contro la somma degli autisti e contro i giorni normali." perche="Sono segnali da guardare, non errori certi: pochi pacchi a rotta, per esempio, vuol dire spesso molte rotte brevi." /></h2>
+        {tipi.length === 0 ? <p className="text-sm text-ok">✓ Non ho trovato niente che non torni.</p> : tipi.map(({ codice: c, righe: l, quante, conta }) => (
           <details key={c} className="border-t border-line py-2 text-sm">
             <summary className="cursor-pointer"><strong>{NOMI_ANOMALIE[c]?.titolo ?? c}</strong>: {int(quante)}{!conta && <span className="text-ink-muted"> (da sapere, non è un errore)</span>}</summary>
-            <ul className="mt-1 list-disc pl-5 text-xs">{l.slice(0, 40).map((a, i) => <li key={i}>{a.stazione ? `${a.stazione} ` : ""}{a.data ? `${dataIt(a.data)}: ` : ""}{a.dettaglio}</li>)}{l.length > 40 && <li>… e altri {l.length - 40}</li>}</ul>
+            <ul className="mt-1 list-disc pl-5 text-xs">{l.slice(0, 40).map((a, i) => <li key={i}>{a.stazione ? `${a.stazione} ` : ""}{a.data ? `${dataIt(a.data)}: ` : ""}{a.dettaglio}</li>)}{l.length > 40 && <li>… e altri {int(l.length - 40)}</li>}</ul>
           </details>
         ))}
       </section>
 
-      <Esplodi titolo="Giorni coperti per station e mese" riassunto={`Pacchi dal ${it(cop.da)} al ${it(cop.a)}, ${stazioni.length} station del portale`}>
-        <p className="mb-2 text-sm text-ink-muted">In giallo i mesi a cui mancano più di 5 giorni.<Guida cosa="Per ogni codice del portale e mese, quanti giorni hanno pacchi." da="Il portale Amazon, pacchi per station e giorno." come="Codici del portale come sono: nei conti DLZ3 va in DLZ2, DVN5 e DVN6 in DVN1. Un mese è completo per il costo per pacco se il portale copre tutti i suoi giorni." perche="Per vedere a colpo d'occhio se manca qualche giorno." /></p>
+      <Esplodi titolo="Di quali giorni ci sono i pacchi?" riassunto={`Dal ${it(cop.da)} al ${it(cop.a)}, ${stazioni.length} station`}>
+        <p className="mb-2 text-sm text-ink-muted">In giallo i mesi a cui mancano più di 5 giorni.<Guida cosa="Per ogni station e mese, quanti giorni hanno pacchi." da="Il portale Amazon." come="DLZ3, DVN5 e DVN6 sono a parte come nel portale: nei conti stanno in DLZ2 e DVN1." perche="Per vedere se manca qualche giorno." /></p>
         <div className="overflow-x-auto">
         <table className="table-base text-sm">
-          <thead><tr><ThSpiegato cosa="Codice della station nel portale." come="Codici come nel portale." da="Il portale Amazon.">Station</ThSpiegato>{mesi.map((m) => <ThSpiegato key={m} className="text-right" cosa={`Giorni di ${m.slice(5)}/${m.slice(0, 4)} con pacchi.`} come="Giorni con almeno un pacco spedito; in giallo se mancano più di 5 giorni." da="Il portale Amazon.">{`${m.slice(5)}/${m.slice(2, 4)}`}</ThSpiegato>)}</tr></thead>
+          <thead><tr><ThSpiegato cosa="La station, come nel portale." da="Il portale Amazon.">Station</ThSpiegato>{mesi.map((m) => <ThSpiegato key={m} className="text-right" cosa={`Giorni di ${m.slice(5)}/${m.slice(0, 4)} con pacchi.`} come="Giorni con almeno un pacco affidato; in giallo se ne mancano più di 5." da="Il portale Amazon.">{`${m.slice(5)}/${m.slice(2, 4)}`}</ThSpiegato>)}</tr></thead>
           <tbody>{stazioni.map((s) => <tr key={s}><td>{s}</td>{mesi.map((m) => { const g = giorni.get(`${s}|${m}`) ?? 0, tot = Number(intervalloPeriodo(m, "mese").a.slice(8)); return <td key={m} className={`text-right font-mono ${g && g < tot - 5 && !["DLZ3", "DVN5", "DVN6"].includes(s) ? "text-warn" : ""}`}>{g || "·"}</td>; })}</tr>)}</tbody>
         </table>
         </div>
       </Esplodi>
 
-      <Esplodi titolo="Aggiornamento" riassunto={`Ultimo caricamento ${quantoFa(giorniDa)}; pacchi fino al ${it(cop.a)}, rotte fino al ${rotteRange._max.data ? it(rotteRange._max.data) : "—"}`}>
-        <p className="mb-2 text-sm text-ink-muted">Gli ultimi caricamenti e fino a che giorno arrivano.<Guida cosa="Quando sono stati caricati i dati del portale e fino a che giorno arrivano." da="Il giro del portale di ogni giorno (Amazon → Rotte fatte)." come="Il portale tiene i pacchi per driver circa 53 settimane e le rotte circa 92 giorni: ogni caricamento aggiunge e aggiorna, non cancella mai." perche="Se passano più di 60 giorni tra due giri le rotte più vecchie spariscono dal portale e non si recuperano più." /></p>
-        <p className="text-sm">Pacchi dal {it(cop.da)} al {it(cop.a)}. Rotte dal {rotteRange._min.data ? it(rotteRange._min.data) : "—"} al {rotteRange._max.data ? it(rotteRange._max.data) : "—"} ({int(rotteRange._count._all)}). Ultimo caricamento: {ultimo ? `${ultimo.creatoIl.toLocaleDateString("it-IT", { timeZone: "Europe/Rome" })} (${quantoFa(giorniDa)})` : "mai"}.</p>
-        <p className="mt-1 text-sm text-ink-muted">Il giro di ogni giorno rilegge da solo i giorni recenti: DNR e resi si assestano in circa due settimane. Oltre 60 giorni senza un giro si perdono rotte.</p>
+      <Esplodi titolo="Quando sono arrivati i dati?" riassunto={`Ultimo giro ${quantoFa(giorniDa)}: pacchi fino al ${it(cop.a)}, rotte fino al ${rotteRange._max.data ? it(rotteRange._max.data) : "—"}`}>
+        <p className="text-sm">Pacchi dal {it(cop.da)} al {it(cop.a)}. Rotte dal {rotteRange._min.data ? it(rotteRange._min.data) : "—"} al {rotteRange._max.data ? it(rotteRange._max.data) : "—"}: {int(rotteRange._count._all)}.<Guida cosa="Gli ultimi giri del portale e i giorni che hanno portato." da="Il giro del portale, che si fa in Amazon → Rotte fatte." come="Ogni giro aggiunge i giorni nuovi e corregge quelli recenti: pacchi non ricevuti e resi cambiano per circa due settimane. Non cancella mai niente." perche="Se passano più di 60 giorni tra due giri si perdono delle rotte." /></p>
         {imp.length > 0 && (
           <div className="overflow-x-auto">
           <table className="table-base mt-3 text-sm">
-            <thead><tr><ThSpiegato cosa="Quando è stato fatto il giro (o caricato il file)." come="—" da="Il giro del portale.">Caricato il</ThSpiegato><ThSpiegato cosa="I giorni letti in quel giro." come="—" da="Il giro del portale.">Periodo</ThSpiegato><ThSpiegato className="text-right" cosa="Righe che il sito non aveva." come="Station, driver e rotte insieme." da="Il giro del portale.">Righe nuove</ThSpiegato><ThSpiegato className="text-right" cosa="Righe già presenti con numeri cambiati (DNR e resi si assestano)." come="Vince il caricamento più recente." da="Il giro del portale.">Aggiornate</ThSpiegato><ThSpiegato className="text-right" cosa="Righe già presenti e uguali." come="Non si toccano." da="Il giro del portale.">Invariate</ThSpiegato></tr></thead>
+            <thead><tr><ThSpiegato cosa="Quando è stato fatto il giro." da="Il giro del portale.">Quando</ThSpiegato><ThSpiegato cosa="I giorni letti in quel giro." da="Il giro del portale.">Giorni letti</ThSpiegato><ThSpiegato className="text-right" cosa="Righe che il sito non aveva." come="Station, autisti e rotte insieme." da="Il giro del portale.">Righe nuove</ThSpiegato><ThSpiegato className="text-right" cosa="Righe che il sito aveva già e che Amazon ha cambiato." come="Vale il giro più recente." da="Il giro del portale.">Corrette</ThSpiegato><ThSpiegato className="text-right" cosa="Righe che il sito aveva già, senza cambi." da="Il giro del portale.">Uguali a prima</ThSpiegato></tr></thead>
             <tbody>{imp.map((i) => <tr key={i.creatoIl.toISOString()}><td>{i.creatoIl.toLocaleString("it-IT", { timeZone: "Europe/Rome" })}</td><td>{it(i.periodoDa)} – {it(i.periodoA)}</td><td className="text-right font-mono">{int(i.nuove)}</td><td className="text-right font-mono">{int(i.aggiornate)}</td><td className="text-right font-mono">{int(i.invariate)}</td></tr>)}</tbody>
           </table>
           </div>
         )}
       </Esplodi>
 
-      <Esplodi titolo="Rotte in fattura e rotte del portale" riassunto="Un confronto, non un controllo: i due numeri si contano in modo diverso">
-        <p className="mb-1 text-sm text-ink-muted">Conta se la differenza cambia molto da una settimana all&apos;altra.<Guida cosa="Per DS e settimana Amazon: le rotte contate dalle fatture e le rotte completate secondo il portale." da="Fatture Amazon (stessa regola di Fatturato) e portale Amazon." come="Fattura: rotte ND più rotte SD (giro A più il maggiore tra B e C), come nel Fatturato. Portale: rotte completate della Performance. I due numeri non si contano allo stesso modo (rotte brevi, cargo bike, rotte del giorno dopo): la differenza tra le due colonne non è per forza un errore." perche="Per accorgersi di una settimana in cui la differenza cambia molto rispetto alle altre: lì può esserci una rotta non pagata." /></p>
-        <p className="mb-3 text-xs text-ink-muted">Fattura / portale. Le ultime settimane possono non essere ancora fatturate.</p>
+      <Esplodi titolo="Rotte in fattura e rotte del portale" riassunto="Si contano in modo diverso: una differenza non è per forza un errore">
+        <p className="mb-3 text-sm text-ink-muted">Prima le rotte in fattura, poi quelle del portale. Guarda se la differenza cambia molto da una settimana all&apos;altra.<Guida cosa="Per station e settimana: le rotte in fattura e quelle completate secondo il portale." da="Fatture Amazon e portale Amazon." come="In fattura il same day conta, ogni giorno, il giro del mattino più il maggiore dei due del pomeriggio; il portale conta ogni rotta completata. Le ultime settimane possono non essere ancora in fattura." perche="Dove la differenza cambia di colpo può esserci una rotta non pagata." /></p>
         <div className="overflow-x-auto">
         <table className="table-base text-sm">
-          <thead><tr><ThSpiegato cosa="La delivery station." come="DLZ3 in DLZ2, DVN5 e DVN6 in DVN1." da="Fatture e portale Amazon.">DS</ThSpiegato>{settimane.map((w) => <ThSpiegato key={w} className="text-right" cosa={`Settimana Amazon ${w.slice(5)}: rotte in fattura / rotte completate del portale.`} come="Fattura: regola di Fatturato. Portale: rotte completate della Performance. Nel costo per pacco valgono quelle della fattura." da="Fatture Amazon e portale Amazon.">{w.slice(5)}</ThSpiegato>)}</tr></thead>
+          <thead><tr><ThSpiegato cosa="La station." come="DLZ3 in DLZ2, DVN5 e DVN6 in DVN1." da="Fatture e portale Amazon.">Station</ThSpiegato>{settimane.map((w) => <ThSpiegato key={w} className="text-right" cosa={`${settimanaScritta(w)[0].toUpperCase()}${settimanaScritta(w).slice(1)}: rotte in fattura e rotte completate del portale.`} come="Nel costo per pacco valgono quelle in fattura." da="Fatture Amazon e portale Amazon.">{settimanaScritta(w)}</ThSpiegato>)}</tr></thead>
           <tbody>{dsR.map((d) => <tr key={d}><td>{d}</td>{settimane.map((w) => { const r = rotte.find((x) => x.ds === d && x.settimana === w); return <td key={w} className="whitespace-nowrap text-right font-mono">{r ? `${int(r.fattura)} / ${int(r.portale)}` : "·"}</td>; })}</tr>)}</tbody>
         </table>
         </div>

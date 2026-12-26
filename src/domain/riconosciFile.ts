@@ -47,22 +47,22 @@ export const ZONA_PRESENZE = "Presenze";
 export const ZONA_HARMONY = "Trascina qui lo ZIP settimanale di Harmony";
 
 export const DESTINAZIONI: Record<string, Destinazione> = {
-  adit: { id: "adit", nome: "Fattura ADIT di Adecco", href: "/costi/consuntivo", zona: "Trascina qui la fattura ADIT o i Costi del personale PS", pagina: percorsoMenu("/costi/consuntivo", "Consuntivo") },
+  adit: { id: "adit", nome: "Fattura dell'agenzia (ADIT di Adecco)", href: "/costi/consuntivo", zona: "Trascina qui la fattura ADIT o i Costi del personale PS", pagina: percorsoMenu("/costi/consuntivo", "Consuntivo") },
   "ore-adecco": { id: "ore-adecco", nome: "Report ore lavorate di Adecco", href: "/costi/consuntivo", zona: "Trascina qui la fattura ADIT o i Costi del personale PS", pagina: percorsoMenu("/costi/consuntivo", "Consuntivo") },
-  payroll: { id: "payroll", nome: "Report «Costi del personale PS» (payroll)", href: "/costi/consuntivo", zona: "Trascina qui la fattura ADIT o i Costi del personale PS", pagina: percorsoMenu("/costi/consuntivo", "Consuntivo") },
-  cdl: { id: "cdl", nome: "Anagrafica CDL", href: "/costi/parametri#anagrafica", zona: "Trascina qui l'anagrafica CDL", pagina: percorsoMenu("/costi/parametri", "Parametri e anagrafica") },
+  payroll: { id: "payroll", nome: "Paghe («Costi del personale PS», il payroll)", href: "/costi/consuntivo", zona: "Trascina qui la fattura ADIT o i Costi del personale PS", pagina: percorsoMenu("/costi/consuntivo", "Consuntivo") },
+  cdl: { id: "cdl", nome: "File dei costi delle persone (CDL)", href: "/costi/parametri#anagrafica", zona: "Trascina qui l'anagrafica CDL", pagina: percorsoMenu("/costi/parametri", "Parametri e anagrafica") },
   mog: { id: "mog", nome: "File MOG di Adecco", href: "/costi/parametri#mog", zona: "Trascina qui il file MOG di Adecco", pagina: percorsoMenu("/costi/parametri", "Parametri e anagrafica") },
   "mog-aumenti": { id: "mog-aumenti", nome: "Aumenti MOG", href: "/costi/parametri#mog", zona: "Trascina qui gli aumenti MOG (PDF e/o Excel)", pagina: percorsoMenu("/costi/parametri", "Parametri e anagrafica") },
   std: { id: "std", nome: "Query STD-SL dell'agenzia", href: "/personale-buste?scheda=organico#std-carica", zona: "Trascina qui la Query STD-SL dell'agenzia", pagina: percorsoMenu("/personale-buste", "Organico e somministrati") },
   "certificati-malattia": { id: "certificati-malattia", nome: "Registro dei certificati di malattia", href: "/personale-assenze/certificati#carica", zona: null, pagina: percorsoMenu("/personale-assenze/certificati", "Certificati di malattia") },
   leogruppo: { id: "leogruppo", nome: "Anagrafica HR completa (LeogruppoCompleto)", href: "/personale-buste/anagrafica#carica", zona: null, pagina: percorsoMenu("/personale-buste/anagrafica") },
-  consuntivo: { id: "consuntivo", nome: "Consuntivo contabile (FO PER VALERIO)", href: "/fatture-amazon/rimborsi/consuntivo", zona: "Consuntivo contabile", pagina: percorsoMenu("/fatture-amazon/rimborsi", "Carica consuntivo contabile") },
-  forecast: { id: "forecast", nome: "Forecast Amazon", href: "/fatture-amazon/forecast", zona: "Trascina qui i forecast Amazon", pagina: percorsoMenu("/fatture-amazon/forecast") },
+  consuntivo: { id: "consuntivo", nome: "Dati della contabilità (FO PER VALERIO)", href: "/fatture-amazon/rimborsi/consuntivo", zona: "Consuntivo contabile", pagina: percorsoMenu("/fatture-amazon/rimborsi", "Dati della contabilità") },
+  forecast: { id: "forecast", nome: "Rotte previste da Amazon (forecast)", href: "/fatture-amazon/forecast", zona: "Trascina qui i forecast Amazon", pagina: percorsoMenu("/fatture-amazon/forecast") },
   fatture: { id: "fatture", nome: "Fatture Amazon (PDF)", href: "/fatture-amazon/importa", zona: "Trascina qui i PDF delle fatture", pagina: percorsoMenu("/fatture-amazon/importa", "Importa PDF") },
-  q8: { id: "q8", nome: "Export Q8", href: "/carburante-telepass/q8", zona: "Trascina qui l'export Q8", pagina: percorsoMenu("/carburante-telepass/q8") },
-  telepass: { id: "telepass", nome: "CSV Telepass", href: "/carburante-telepass/telepass", zona: "Trascina qui il CSV Telepass", pagina: percorsoMenu("/carburante-telepass/telepass") },
+  q8: { id: "q8", nome: "File di Q8 (gasolio)", href: "/carburante-telepass/q8", zona: "Trascina qui l'export Q8", pagina: percorsoMenu("/carburante-telepass/q8") },
+  telepass: { id: "telepass", nome: "File di Telepass del mese", href: "/carburante-telepass/telepass", zona: "Trascina qui il CSV Telepass", pagina: percorsoMenu("/carburante-telepass/telepass") },
   areac: { id: "areac", nome: "Scarico Area C di Telepass", href: "/carburante-telepass/area-c", zona: "Trascina qui lo scarico Area C di Telepass", pagina: percorsoMenu("/carburante-telepass/area-c") },
-  anagrafiche: { id: "anagrafiche", nome: "Mappa Telepass o censimento fuel card", href: "/carburante-telepass/anagrafiche", zona: "Trascina qui i file delle anagrafiche", pagina: percorsoMenu("/carburante-telepass/anagrafiche") },
+  anagrafiche: { id: "anagrafiche", nome: "Elenco dei Telepass o delle fuel card", href: "/carburante-telepass/anagrafiche", zona: "Trascina qui i file delle anagrafiche", pagina: percorsoMenu("/carburante-telepass/anagrafiche") },
   "lista-targhe": { id: "lista-targhe", nome: "Lista Targhe", href: "/vehicles/aggiorna", zona: "File della flotta", pagina: percorsoMenu("/vehicles/aggiorna") },
   "fattura-europcar": { id: "fattura-europcar", nome: "Fattura del mese di Europcar", href: "/vehicles/aggiorna", zona: "Trascina qui la fattura Europcar del mese", pagina: percorsoMenu("/vehicles/aggiorna") },
   wind: { id: "wind", nome: "File Wind delle SIM", href: "/telefoni", zona: "File Wind e file delle station", pagina: percorsoMenu("/telefoni") },
@@ -75,7 +75,7 @@ export const DESTINAZIONI: Record<string, Destinazione> = {
   "badgebox-gls": { id: "badgebox-gls", nome: `${NOME_BADGEBOX} di GLS`, href: "/presenze/gls", zona: "File GLS del mese", pagina: percorsoMenu("/presenze/gls") },
   "zucchetti-gls": { id: "zucchetti-gls", nome: "Zucchetti di GLS vuoto, da compilare", href: "/presenze/gls/zucchetti", zona: null, pagina: percorsoMenu("/presenze/gls", "Compila lo Zucchetti") },
   rmpp: { id: "rmpp", nome: "File RMPP del mese (mancati pagamenti di pedaggio)", href: "/carburante-telepass/telepass", zona: "File RMPP del mese (facoltativo)", pagina: percorsoMenu("/carburante-telepass/telepass") },
-  "dpi-form": { id: "dpi-form", nome: "Form di inventario di divise e DPI", href: "/divise-dpi#carica", zona: "Trascina qui l'export del form di inventario", pagina: percorsoMenu("/divise-dpi") },
+  "dpi-form": { id: "dpi-form", nome: "Inventario di divise e DPI", href: "/divise-dpi#carica", zona: "Trascina qui l'export del form di inventario", pagina: percorsoMenu("/divise-dpi") },
   "censimento-sim": { id: "censimento-sim", nome: "File del censimento SIM compilato", href: "/telefoni/censimento", zona: "File del censimento compilato", pagina: percorsoMenu("/telefoni", "Censimento SIM") },
   presenze: { id: "presenze", nome: "Presenze (tracking, CSV Amazon, Zucchetti)", href: "/presenze/archivio", zona: ZONA_PRESENZE, pagina: percorsoMenu("/presenze/archivio", "Archivio file") },
   harmony: { id: "harmony", nome: "Report settimanale di Harmony (rotte e km pagati)", href: "/portale-amazon#harmony", zona: ZONA_HARMONY, pagina: percorsoMenu("/portale-amazon") },
@@ -197,7 +197,7 @@ export function riconosciLettura(l: Lettura): Riconosciuto | null {
   if (si(() => isPayroll(f))) return r("payroll", "c'è il foglio «Det» con la colonna IMPORTO");
   if (si(() => isAnagraficaCDL(f))) return r("cdl", "c'è il foglio «SIC Amazon TR»");
   if (si(() => f.some((s) => s.name.trim().toUpperCase() === "PS" && s.rows.slice(0, 15).some((x) => isIntestazioneMog((x ?? []) as never))))) return r("mog", "c'è il foglio PS con Codice fiscale e % MOG");
-  if (f.some((s) => FOGLI_CONSUNTIVO.includes(s.name.trim().toUpperCase()))) return r("consuntivo", "c'è il foglio Outsourcing o SOLITO del consuntivo contabile");
+  if (f.some((s) => FOGLI_CONSUNTIVO.includes(s.name.trim().toUpperCase()))) return r("consuntivo", "c'è il foglio Outsourcing o SOLITO della contabilità");
   if (f.some((s) => s.name.trim().toUpperCase() === "PROF")) return r("forecast", "c'è il foglio PROF del forecast Amazon");
   if (si(() => isMappaTelepass(f) || isCensimento(f))) return r("anagrafiche", isMappaTelepass(f) ? "c'è il foglio TELEPASS FINALE" : "c'è il foglio Carte Q8 Flotte del censimento");
   // il «GLS Log Giornaliero» ha anche un foglio con l'export Q8 incollato: è il log, non il file Q8 del mese

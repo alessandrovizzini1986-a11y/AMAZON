@@ -14,6 +14,8 @@ export const metadata = { title: "Scheda dei dipendenti — FleetDSP" };
 type Dati = Record<string, string | number>;
 const s = (d: Dati, k: string) => (d[k] === undefined ? "" : String(d[k]));
 const data = (v: string) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? v.split("-").reverse().join("/") : v);
+/** Filtri su una riga che sul telefono scorre di lato. */
+const RIGA = "flex gap-1.5 overflow-x-auto py-1 [scrollbar-width:none] sm:flex-wrap [&::-webkit-scrollbar]:hidden [&>a]:shrink-0";
 const MESI = ["", "gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
 
 export default async function AnagraficaHrPage({ searchParams }: { searchParams: Promise<{ versione?: string; station?: string; q?: string; cf?: string; filtro?: string; ordine?: string }> }) {
@@ -25,23 +27,22 @@ export default async function AnagraficaHrPage({ searchParams }: { searchParams:
   const q = (sp.q ?? "").trim().slice(0, 60);
   const adesso = new Date(), oggi = adesso.toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
   const base = `/personale-buste/anagrafica?versione=${versione}`;
-  const pill = (attivo: boolean) => `inline-flex h-10 items-center rounded-full border px-4 text-sm font-semibold ${attivo ? "border-brand bg-brand text-white" : "border-[#d5dbe3] bg-surface-raised text-ink hover:border-brand hover:text-brand"}`;
+  const pill = (attivo: boolean) => `inline-flex h-10 items-center rounded-full border px-4 text-sm font-semibold ${attivo ? "border-brand bg-brand-light text-brand" : "border-[#d5dbe3] bg-surface-raised text-ink hover:border-brand hover:text-brand"}`;
 
   // scheda di una persona: tutti i campi del file e le sue buste in archivio
   if (sp.cf && versione) {
     const p = await db.organicoScheda.findUnique({ where: { versione_cf: { versione, cf: sp.cf } } }).catch(() => null);
-    if (!p) return <p className="text-sm">Scheda non trovata. <Link className="underline" href={base}>Torna all&apos;elenco</Link></p>;
+    if (!p) return <p className="text-sm">Non trovo questa scheda. <Link className="text-brand underline" href={base}>Tutti i dipendenti</Link></p>;
     const d = p.dati as Dati;
     const buste = await db.bustaCedolino.findMany({ where: { cf: p.cf }, orderBy: { meseBusta: "asc" }, select: { id: true, meseBusta: true, netto: true, station: true } }).catch(() => []);
     return (
       <div className="flex flex-col gap-5">
-        <PageHeader eyebrow={`Scheda dei dipendenti · file di ${MESI[Number(versione.slice(5, 7))]} ${versione.slice(0, 4)}`} title={`${p.cognome} ${p.nome}`} subtitle={`${s(d, "Mansione: descrizione")} · ${p.station || "—"} · matricola ${p.matricola}`} />
+        <PageHeader backHref={`${base}&station=${station || "tutte"}`} backLabel="Scheda dei dipendenti" eyebrow={`file HR di ${MESI[Number(versione.slice(5, 7))]} ${versione.slice(0, 4)}`} title={`${p.cognome} ${p.nome}`} subtitle={`${s(d, "Mansione: descrizione")} · ${p.station || "—"} · matricola ${p.matricola}`} />
         <div className="flex flex-wrap gap-2 text-sm print:hidden">
-          <Link href={`${base}&station=${station || "tutte"}`} className="btn-secondary">← Elenco</Link>
           {buste.map((b) => <Link key={b.id} href={`/personale-buste/archivio?id=${b.id}`} className="inline-flex h-9 items-center rounded-full border border-[#d5dbe3] bg-surface-raised px-3 text-xs font-semibold hover:border-brand">busta {MESI[Number(b.meseBusta.slice(5, 7))].slice(0, 3)}</Link>)}
         </div>
         <section className="card p-4 md:p-5">
-          <h2 className="text-[19px] font-semibold">Tutti i dati del file<Guida cosa={"Tutti i campi della persona come sono nel file HR, compresi contatti personali e collocamento obbligatorio."} da={"il file HR \"LeogruppoCompleto\" che carichi qui ogni mese"} come={"Nessun calcolo: i valori del file; l'età è calcolata dalla data di nascita."} perche={"È la scheda completa della persona, visibile solo a te."} /></h2>
+          <h2 className="text-[19px] font-semibold">Tutti i dati del file<Guida cosa={"Tutti i campi della persona come sono nel file HR, compresi contatti personali e collocamento obbligatorio."} da={"il file HR \"LeogruppoCompleto\" che carichi qui ogni mese"} come={"Nessun calcolo: i valori del file; l'età è calcolata dalla data di nascita."} perche={"È la scheda completa della persona."} /></h2>
           <table className="table-base mt-2 text-sm"><tbody>{Object.entries(d).map(([k, v]) => <tr key={k}><td className="text-ink-muted">{k.replace(/\s+/g, " ")}</td><td>{data(String(v))}</td></tr>)}</tbody></table>
         </section>
       </div>
@@ -84,46 +85,45 @@ export default async function AnagraficaHrPage({ searchParams }: { searchParams:
   return (
     <div className="flex flex-col gap-5">
       <PageHeader pagina="/personale-buste/anagrafica" title="Scheda dei dipendenti"
-        subtitle="La scheda completa di ogni dipendente dal file HR del mese: contratto, livello, part-time, anzianità, contatti, dati di nascita, collocamento obbligatorio. La vedi solo tu."
+        subtitle="Contratto, scadenza e contatti di ogni dipendente."
         action={versione ? <a href="#carica" className="btn-secondary print:hidden">Carica il file nuovo</a> : undefined} />
-      <div className="flex flex-wrap items-end gap-3 text-sm print:hidden">
-        <Link href="/personale-buste" className="btn-secondary">← Buste paga</Link>
-        {versioni.map((v) => <Link key={v.versione} href={`/personale-buste/anagrafica?versione=${v.versione}&station=${station || "tutte"}`} className={pill(v.versione === versione)}>{MESI[Number(v.versione.slice(5, 7))]} {v.versione.slice(0, 4)} ({v._count._all})</Link>)}
-        <form action="/personale-buste/anagrafica" className="flex items-end gap-2">
+      {versione && <div className="flex flex-col gap-2 text-sm print:hidden">
+        <form action="/personale-buste/anagrafica" className="flex flex-wrap items-end gap-2">
           <input type="hidden" name="versione" value={versione} /><input type="hidden" name="station" value={station || "tutte"} />
-          <label className="flex flex-col gap-1 text-xs font-semibold text-ink-muted">Cerca<input name="q" defaultValue={q} placeholder="nome, matricola o codice fiscale" className="input h-10 w-56" /></label>
-          <button className="btn-secondary h-10">Cerca</button>
+          <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs font-semibold text-ink-muted sm:max-w-sm">Cerca una persona<input name="q" defaultValue={q} placeholder="nome, matricola o codice fiscale" className="input h-11 w-full" /></label>
+          <button className="btn-secondary h-11">Cerca</button>
         </form>
-      </div>
-      {!versione ? <><p className="text-sm text-ink-muted">Nessun file HR caricato: mettilo qui.</p><CaricaHr vuota /></> : (
+        {versioni.length > 1 && <div className={RIGA} role="group" aria-label="Mese del file">{versioni.map((v) => <Link key={v.versione} href={`/personale-buste/anagrafica?versione=${v.versione}&station=${station || "tutte"}`} className={pill(v.versione === versione)}>{MESI[Number(v.versione.slice(5, 7))]} {v.versione.slice(0, 4)} ({v._count._all})</Link>)}</div>}
+      </div>}
+      {!versione ? <><p className="text-sm text-ink-muted">Non trovo nessun file HR. Se l&apos;hai già caricato ricarica la pagina, se no mettilo qui.</p><CaricaHr vuota /></> : (
         <>
-          <div className="flex flex-wrap gap-1.5 print:hidden" role="group" aria-label="Station">
+          <div className={`${RIGA} print:hidden`} role="group" aria-label="Station">
             <Link href={`${base}&station=tutte`} className={pill(!station)}>Tutte</Link>
             {DS_FATTURATO.map((ds) => <Link key={ds} href={`${base}&station=${ds}`} className={pill(station === ds)}>{ds}</Link>)}
           </div>
           <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-            <NumeroDettaglio etichetta="Persone" valore={tutti.length} href={link({})} attivo={!filtro && !perEta} guida={{ cosa: "Persone nel file HR della versione e station scelte.", da: fonte, come: "Una riga del file per persona. Tocca il numero per l'elenco completo.", perche: "Per avere il quadro dell'organico prima dell'elenco." }} />
+            <NumeroDettaglio etichetta="Persone" valore={tutti.length} href={link({})} attivo={!filtro && !perEta} guida={{ cosa: "Persone nel file HR del mese e della station scelti.", da: fonte, come: "Una riga del file per persona. Tocca il numero per l'elenco completo.", perche: "Per sapere quante sono prima di guardare l'elenco." }} />
             <NumeroDettaglio etichetta="In forza" valore={conta(FILTRI.forza.f)} href={link({ filtro: "forza" })} attivo={filtro === "forza"} sotto={`oggi, sul file di ${nomeMese(versione)}`} guida={{ cosa: "Persone del file che oggi sono ancora in azienda.", da: fonte, come: "Chi non ha una data di cessazione, o ce l'ha dopo oggi: la stessa regola di Buste paga → Organico e somministrati. Tocca il numero per l'elenco.", perche: "Il file ha anche chi è appena uscito: qui si contano solo quelli che ci sono." }} />
             {(() => { const a = anteprima(FILTRI.pieno.f, (d) => s(d, "Mansione: descrizione")); return <NumeroDettaglio etichetta="Tempo pieno" valore={a.n} href={link({ filtro: "pieno" })} attivo={filtro === "pieno"} anteprima={a.righe} totaleRighe={a.n} guida={{ cosa: "Persone a tempo pieno.", da: fonte, come: "«Tipo Part Time» = FULL TIME. Tocca il numero per l'elenco.", perche: "Per sapere quante persone lavorano a orario pieno." }} />; })()}
             {(() => { const a = anteprima(FILTRI.pt.f, (d) => `${s(d, "% Part Time")} %`); return <NumeroDettaglio etichetta="Part-time" valore={a.n} href={link({ filtro: "pt" })} attivo={filtro === "pt"} anteprima={a.righe} totaleRighe={a.n} guida={{ cosa: "Persone part-time, con la percentuale.", da: fonte, come: "«Tipo Part Time» compilato e diverso da FULL TIME. Tocca il numero per l'elenco.", perche: "Per sapere quante persone lavorano a orario ridotto." }} />; })()}
-            <NumeroDettaglio etichetta="A termine" valore={termine.n} href={link({ filtro: "termine" })} attivo={filtro === "termine"} anteprima={termine.righe} totaleRighe={termine.n} tono={termine.righe.some(([, d]) => { const g = giorniA(d.replace("scade ", "").split("/").reverse().join("-")); return g !== null && g <= 60; }) ? "warn" : undefined} guida={{ cosa: "Persone con contratto a tempo determinato e la data in cui scade.", da: fonte, come: "«Tipo Contratto» a tempo determinato; scadenza = «Data Scadenza T/D». In giallo se una scade entro 60 giorni. Tocca il numero per l'elenco ordinato per scadenza.", perche: "Per decidere in tempo proroghe o sostituzioni." }} />
-            <NumeroDettaglio etichetta="Età media" valore={etaMedia ?? "—"} href={link({ ordine: "eta" })} attivo={perEta} guida={{ cosa: "Età media delle persone.", da: fonte, come: "Media delle età calcolate dalla data di nascita, a una cifra decimale. Tocca il numero per l'elenco dal più anziano.", perche: "Per conoscere la composizione dell'organico." }} />
+            <NumeroDettaglio etichetta="A termine" valore={termine.n} href={link({ filtro: "termine" })} attivo={filtro === "termine"} anteprima={termine.righe} totaleRighe={termine.n} tono={termine.righe.some(([, d]) => { const g = giorniA(d.replace("scade ", "").split("/").reverse().join("-")); return g !== null && g <= 60; }) ? "warn" : undefined} guida={{ cosa: "Persone con contratto a tempo determinato e la data in cui scade.", da: fonte, come: "«Tipo Contratto» a tempo determinato; scadenza = «Data Scadenza T/D». In giallo se una scade entro 60 giorni. Tocca il numero per l'elenco ordinato per scadenza.", perche: "Per decidere in tempo se rinnovare." }} />
+            <NumeroDettaglio etichetta="Età media" valore={etaMedia ?? "—"} href={link({ ordine: "eta" })} attivo={perEta} guida={{ cosa: "Età media delle persone.", da: fonte, come: "Media delle età calcolate dalla data di nascita, a una cifra decimale. Tocca il numero per l'elenco dal più anziano.", perche: "Per sapere che età hanno le persone." }} />
           </div>
           <section className="card p-4 md:p-5">
-            <h2 className="text-[19px] font-semibold">{station || "Tutte le station"}{filtro ? ` · ${FILTRI[filtro].nome}` : ""}{perEta ? " · dal più anziano" : ""} — {dati.length} persone{(filtro || perEta) && <Link href={link({})} className="ml-3 text-sm font-normal text-brand underline">togli il filtro</Link>}<Guida cosa={`Le persone del file HR di ${MESI[Number(versione.slice(5, 7))]} ${versione.slice(0, 4)} (la versione scelta in alto), per station.`} da={"il file HR \"LeogruppoCompleto\" che carichi qui ogni mese"} come={"Nessun calcolo: una riga per persona del file."} perche={"Per trovare una persona e aprire la sua scheda completa. La vedi solo tu."} /></h2>
-            {organico && organico.versione !== versione && <p className="mt-1 text-sm text-warn">L&apos;elenco è del file di {nomeMese(versione)}; il numero di Buste paga viene dal file di {nomeMese(organico.versione)}: possono non coincidere.</p>}
+            <h2 className="text-[19px] font-semibold">{station || "Tutte le station"}{filtro ? ` · ${FILTRI[filtro].nome}` : ""}{perEta ? " · dal più anziano" : ""}: {dati.length === 1 ? "una persona" : `${dati.length} persone`}{(filtro || perEta) && <Link href={link({})} className="ml-3 text-sm font-normal text-brand underline">Togli il filtro</Link>}<Guida cosa={`Le persone del file HR di ${MESI[Number(versione.slice(5, 7))]} ${versione.slice(0, 4)} (il mese scelto in alto), per station.`} da={"il file HR \"LeogruppoCompleto\" che carichi qui ogni mese"} come={"Nessun calcolo: una riga per persona del file."} perche={"Per trovare una persona e aprire la sua scheda."} /></h2>
+            {organico && organico.versione !== versione && <p className="mt-1 text-sm text-warn">L&apos;elenco è del file di {nomeMese(versione)}; quello di Buste paga è di {nomeMese(organico.versione)}: i due numeri possono essere diversi.</p>}
             <div className="mt-2 overflow-x-auto"><table className="table-base text-sm">
               <thead><tr><th>Nome</th><th>Station</th><th>Mansione</th><th>Livello</th><th>Contratto</th><th>Scade il</th><th className="text-right">Part-time %</th><th>Assunto il</th><th className="text-right">Età</th><th>Email</th><th>Cellulare</th></tr></thead>
               <tbody>
                 {dati.map(({ r, d }) => (
                   <tr key={r.cf}>
-                    <td><Link className="font-semibold text-brand underline" href={`${base}&station=${station || "tutte"}&cf=${r.cf}`}>{r.cognome} {r.nome}</Link>{s(d, "Data Cessazione") && <span className="ml-1 text-xs text-ink-muted">cessato {data(s(d, "Data Cessazione"))}</span>}</td>
+                    <td><Link className="font-semibold text-brand underline" href={`${base}&station=${station || "tutte"}&cf=${r.cf}`}>{r.cognome} {r.nome}</Link>{s(d, "Data Cessazione") && <span className="ml-1 text-xs text-ink-muted">uscito il {data(s(d, "Data Cessazione"))}</span>}</td>
                     <td>{r.station}</td><td>{s(d, "Mansione: descrizione")}</td><td>{s(d, "Livello")}</td><td>{s(d, "Tipo Contratto").toLowerCase()}</td><td className="whitespace-nowrap">{scade(d) ? <>{data(scade(d))}{(() => { const g = giorniA(scade(d)); return g === null ? null : <span className={`ml-1 text-xs ${g <= 60 ? "font-semibold text-warn" : "text-ink-muted"}`}>{g < 0 ? "scaduto" : `tra ${g} gg`}</span>; })()}</> : ""}</td>
                     <td className="text-right font-mono">{s(d, "Tipo Part Time") === "FULL TIME" ? "" : s(d, "% Part Time")}</td><td>{data(s(d, "Data Assunzione"))}</td><td className="text-right font-mono">{eta(s(d, "Nascita: Data"), oggi) ?? ""}</td>
                     <td className="break-all">{s(d, "Email Personale")}</td><td className="font-mono">{s(d, "Nr. Cellulare")}</td>
                   </tr>
                 ))}
-                {!dati.length && <tr><td colSpan={11} className="text-ink-muted">Nessuna persona.</td></tr>}
+                {!dati.length && <tr><td colSpan={11} className="text-ink-muted">{filtro || station || q ? <>Niente con questi filtri. <Link className="text-brand underline" href={`${base}&station=tutte`}>Togli i filtri</Link></> : "Non riesco a leggere le schede adesso. Ricarica la pagina."}</td></tr>}
               </tbody>
             </table></div>
           </section>

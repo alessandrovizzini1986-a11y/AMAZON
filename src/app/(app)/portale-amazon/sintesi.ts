@@ -7,14 +7,29 @@ import { periodiDisponibili } from "@/lib/portale-sync/pianificatore";
 import { dsAmazon } from "@/domain/fatture/fatturato";
 import { settimaneDaLeggere, type ModoHarmony, type SettimanaNelSito } from "@/domain/harmonyGiro";
 
+type GiroOggi = { fattoAlle: string | null; nonFinitoAlle: string | null; orario: string };
 /**
- * «Sì, il giro di oggi è fatto: alle 14:32.» `fattoAlle` = ora dell'ultimo giro finito bene oggi (`giroDiOggi`);
+ * La risposta sotto «Il giro del portale di oggi è fatto?». `fattoAlle` = ora dell'ultimo giro finito bene oggi (`giroDiOggi`);
  * `nonFinitoAlle` = ora di un giro cominciato oggi che non risulta finito (fermato, o ancora in corso).
  */
-export function rispostaGiro(g: { fattoAlle: string | null; nonFinitoAlle: string | null; orario: string }): string {
-  if (g.fattoAlle) return `Sì, il giro di oggi è fatto: alle ${g.fattoAlle}.`;
-  if (g.nonFinitoAlle) return `No, il giro di oggi non è finito: quello delle ${g.nonFinitoAlle} si è fermato, o è ancora in corso. Se si è fermato rifallo: riparte da dove era arrivato.`;
-  return `No, il giro di oggi è ancora da fare: si fa alle ${g.orario}, pochi minuti.`;
+export function rispostaGiro(g: GiroOggi): string {
+  if (g.fattoAlle) return `Sì, è fatto: alle ${g.fattoAlle}.`;
+  if (g.nonFinitoAlle) return `No, non è finito: quello delle ${g.nonFinitoAlle} si è fermato, o è ancora in corso. Se si è fermato rifallo: riparte da dove era arrivato.`;
+  return `No, è ancora da fare: dalle ${g.orario}, pochi minuti.`;
+}
+
+/** La stessa cosa in una riga, sotto il titolo della pagina: lì la domanda non c'è. */
+export function rigaGiro(g: GiroOggi): string {
+  if (g.fattoAlle) return `Giro del portale di oggi: fatto alle ${g.fattoAlle}.`;
+  if (g.nonFinitoAlle) return `Il giro del portale di oggi non è finito: quello delle ${g.nonFinitoAlle} si è fermato, o è ancora in corso.`;
+  return `Il giro del portale di oggi è ancora da fare, dalle ${g.orario}.`;
+}
+
+/** Il numero grande delle rotte, in parole: «2,3% in meno del previsto». null = niente di previsto con cui confrontare. */
+export function quantoDalPrevisto(pct: number | null): string {
+  if (pct === null) return "—";
+  const x = Math.round(Math.abs(pct) * 10) / 10;
+  return x === 0 ? "Come previsto" : `${x.toLocaleString("it-IT", { useGrouping: "always" })}% in ${pct > 0 ? "più" : "meno"} del previsto`;
 }
 
 /** I passi stanno chiusi solo per chi li conosce già: oggi il giro è fatto e il suo ultimo giro era con il preferito aggiornato. */
@@ -68,7 +83,7 @@ export function daRiprovare<T extends LetturaFallita>(letture: T[], x: { oggi: s
   });
 }
 
-const quante = (n: number, una: string, tante: string) => `${n.toLocaleString("it-IT")} ${n === 1 ? una : tante}`;
+const quante = (n: number, una: string, tante: string) => `${n.toLocaleString("it-IT", { useGrouping: "always" })} ${n === 1 ? una : tante}`;
 
 /** Cosa resta dopo il giro. `fatture` null = non si è riusciti a leggerle; assente = chi guarda non è chi le prende. */
 export type Resta = { fatture?: number | null; letture: number; inScadenza: number };
@@ -78,9 +93,9 @@ export type VoceResta = { chiave: "fatture" | "ignoto" | "letture" | "scadenze";
 export function vociResta(r: Resta): VoceResta[] {
   return [
     ...(r.fatture ? [{ chiave: "fatture" as const, testo: `${quante(r.fatture, "fattura nuova da prendere", "fatture nuove da prendere")} in Fatture → Importa` }] : []),
-    ...(r.fatture === null ? [{ chiave: "ignoto" as const, testo: "le fatture: adesso non riesco a leggere se ce ne sono di nuove, riprova tra poco" }] : []),
-    ...(r.letture ? [{ chiave: "letture" as const, testo: `${quante(r.letture, "lettura non riuscita: la riprova", "letture non riuscite: le riprova")} da solo il prossimo giro` }] : []),
-    ...(r.inScadenza ? [{ chiave: "scadenze" as const, testo: `${quante(r.inScadenza, "dato che il portale sta per cancellare e che il sito non ha", "dati che il portale sta per cancellare e che il sito non ha")}: serve un altro giro` }] : []),
+    ...(r.fatture === null ? [{ chiave: "ignoto" as const, testo: "non riesco a leggere se ci sono fatture nuove, ricarica la pagina" }] : []),
+    ...(r.letture ? [{ chiave: "letture" as const, testo: `${quante(r.letture, "lettura non riuscita: la rifà", "letture non riuscite: le rifà")} il prossimo giro` }] : []),
+    ...(r.inScadenza ? [{ chiave: "scadenze" as const, testo: `${quante(r.inScadenza, "dato che Amazon sta per cancellare e che il sito non ha", "dati che Amazon sta per cancellare e che il sito non ha")}: serve un altro giro` }] : []),
   ];
 }
 
@@ -95,9 +110,9 @@ export function riassuntoDati(d: { pacchi: string; rotte: string; fatturate: str
 /** L'ultimo giorno con le rotte in fattura in almeno una station; null = nessuna fattura letta. */
 export const ultimoFatturato = (finoAl: Record<string, string>): string | null => Object.values(finoAl).sort().at(-1) ?? null;
 
-/** Il riassunto di «Dati in scadenza e letture non riuscite». `errori` = tutte quelle nell'elenco, `riprova` = quelle ancora da fare. */
+/** Il riassunto di «Dati che Amazon sta per cancellare». `errori` = tutte quelle nell'elenco, `riprova` = quelle ancora da fare. */
 export function riassuntoScadenze(inScadenza: number, errori: number, riprova: number): string {
   const a = inScadenza ? quante(inScadenza, "dato in scadenza", "dati in scadenza") : "Nessun dato in scadenza";
-  const b = !errori ? "nessuna lettura non riuscita" : `${quante(errori, "lettura non riuscita", "letture non riuscite")} nel registro, ${riprova ? `${riprova.toLocaleString("it-IT")} da riprovare` : "nessuna da riprovare"}`;
+  const b = !errori ? "letture tutte riuscite" : `${quante(errori, "lettura non riuscita", "letture non riuscite")}, ${riprova ? `${riprova.toLocaleString("it-IT", { useGrouping: "always" })} da rifare` : "nessuna da rifare"}`;
   return `${a} · ${b}`;
 }

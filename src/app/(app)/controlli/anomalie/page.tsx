@@ -8,13 +8,13 @@ import { Esplodi } from "@/components/Esplodi";
 import { anomalieRotte } from "@/lib/anomalie";
 import { NOME_METRICA, SOGLIE_ANOMALIA } from "@/domain/anomalie";
 import { DS_FATTURATO } from "@/domain/fatture/fatturato";
-import { etichettaMese } from "@/lib/mesi";
+import { etichettaMese, meseScritto } from "@/lib/mesi";
 import { fraseAnomalie } from "./sintesi";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Anomalie dei numeri per rotta — FleetDSP" };
 
-const eur = (x: number) => `${x.toLocaleString("it-IT", { maximumFractionDigits: 0 })} €`;
+const eur = (x: number) => `${x.toLocaleString("it-IT", { maximumFractionDigits: 0, useGrouping: "always" })} €`;
 const pct = (x: number) => `${x > 0 ? "+" : ""}${Math.round(x * 100)}%`;
 
 /**
@@ -30,26 +30,26 @@ export default async function AnomaliePage() {
   const prova = r.mesi.slice(0, -1);
   const provati = prova.filter((m) => r.giudicate[m].length > 0); // un mese che non si può giudicare non entra nella media
   const nBt = provati.reduce((a, m) => a + r.perMese[m].length, 0);
-  const come = `Per ogni DS e mese chiuso: ricavo, personale, furgoni e carburante divisi per le rotte fatturate. Anomalia = scostamento di almeno ${Math.round(SOGLIE_ANOMALIA.storico * 100)}% dalla mediana degli ultimi ${SOGLIE_ANOMALIA.finestra} mesi della stessa DS (ne servono almeno ${SOGLIE_ANOMALIA.mesiStorico}) e di almeno ${Math.round(SOGLIE_ANOMALIA.station * 100)}% dalla mediana delle altre DS nello stesso mese, nello stesso verso. Soglie proposte, da confermare. Mesi parziali o con una voce mancante esclusi.`;
-  const da = "Conto economico (stesse voci e stessa regola della pagina) e fatture Amazon (rotte fatturate, regola di Fatturato)";
-  const guidaMese = (m: string) => <Guida cosa={`Le anomalie di ${etichettaMese(m).toLowerCase()}, calcolate con la storia fino al mese prima.`} da={da} come={come} perche="Ogni anomalia dice da cosa viene (costo o rotte) e con quali numeri: se non si spiega in una riga, non è un'anomalia." />;
-  const tabella = (m: string) => !r.giudicate[m].length ? <p className="mt-2 text-sm text-ink-muted">Non si può dire: troppo poche station hanno i dati completi, di questo mese e dei mesi prima, per fare il confronto.</p>
-    : r.perMese[m].length === 0 ? <p className="mt-2 text-sm text-ok">Niente fuori dal solito{r.giudicate[m].length < DS_FATTURATO.length ? ` nelle station che si possono giudicare (${r.giudicate[m].join(", ")})` : ""}.</p> : (
+  const come = `Ricavo, personale, furgoni e carburante divisi per le rotte in fattura. Un numero è fuori dal solito se è lontano almeno ${Math.round(SOGLIE_ANOMALIA.storico * 100)}% dagli ultimi ${SOGLIE_ANOMALIA.finestra} mesi della station (ne servono almeno ${SOGLIE_ANOMALIA.mesiStorico}) e almeno ${Math.round(SOGLIE_ANOMALIA.station * 100)}% dalle altre station dello stesso mese. Le soglie sono proposte: nessun avviso parte da solo finché non le confermi.`;
+  const da = "Quanto ci resta e le fatture di Amazon.";
+  const guidaMese = (m: string) => <Guida cosa={`I numeri fuori dal solito di ${meseScritto(m)}.`} da={da} come={come} perche="Per ogni numero c'è scritto da cosa viene: dal costo o dalle rotte." />;
+  const tabella = (m: string) => !r.giudicate[m].length ? <p className="mt-2 text-sm text-ink-muted">Non lo so dire: troppo poche station hanno i dati completi per fare il confronto.</p>
+    : r.perMese[m].length === 0 ? <p className="mt-2 text-sm text-ok">✓ Niente fuori dal solito{r.giudicate[m].length < DS_FATTURATO.length ? ` tra le station con i dati completi (${r.giudicate[m].join(", ")})` : ""}.</p> : (
             <div className="mt-2"><table className="table-base text-sm">
               <thead><tr>
-                <ThSpiegato cosa="La station.">DS</ThSpiegato>
+                <ThSpiegato cosa="La station.">Station</ThSpiegato>
                 <ThSpiegato cosa="Il numero per rotta che esce dal solito.">Numero</ThSpiegato>
-                <ThSpiegato className="text-right" cosa="Il valore del mese." come="Voce del Conto economico ÷ rotte fatturate.">Mese</ThSpiegato>
-                <ThSpiegato className="text-right" cosa="Il solito della station." come={`Mediana degli ultimi ${SOGLIE_ANOMALIA.finestra} mesi completi della stessa DS.`}>Di solito</ThSpiegato>
-                <ThSpiegato className="text-right" cosa="Le altre station nello stesso mese." come="Mediana delle altre DS.">Altre DS</ThSpiegato>
+                <ThSpiegato className="text-right" cosa="Il valore del mese." come="Il costo o il ricavo ÷ le rotte in fattura.">Mese</ThSpiegato>
+                <ThSpiegato className="text-right" cosa="Il solito della station." come={`Il valore di mezzo degli ultimi ${SOGLIE_ANOMALIA.finestra} mesi completi della station.`}>Di solito</ThSpiegato>
+                <ThSpiegato className="text-right" cosa="Le altre station nello stesso mese." come="Il valore di mezzo delle altre station.">Le altre</ThSpiegato>
                 <ThSpiegato cosa="Il perché in una riga, con i numeri.">Perché</ThSpiegato>
               </tr></thead>
               <tbody>{r.perMese[m].map((a) => (
                 <tr key={a.ds + a.metrica}>
                   <td className="font-semibold">{a.ds}</td><td>{NOME_METRICA[a.metrica]}</td>
                   <td className="text-right font-mono">{eur(a.valore)}</td>
-                  <td className="text-right font-mono">{eur(a.storico)} <span className="block text-[11px] text-ink-muted">{pct(a.scostStorico)}</span></td>
-                  <td className="text-right font-mono">{eur(a.altre)} <span className="block text-[11px] text-ink-muted">{pct(a.scostAltre)}</span></td>
+                  <td className="text-right font-mono">{eur(a.storico)} <span className="block text-xs text-ink-muted">{pct(a.scostStorico)}</span></td>
+                  <td className="text-right font-mono">{eur(a.altre)} <span className="block text-xs text-ink-muted">{pct(a.scostAltre)}</span></td>
                   <td className="text-xs">{a.perche} <Link className="text-brand underline" href={`/conto-economico?mese=${m}#per-ds`}>Quanto ci resta</Link></td>
                 </tr>
               ))}</tbody>
@@ -58,15 +58,15 @@ export default async function AnomaliePage() {
   return (
     <div className="flex flex-col gap-5">
       <PageHeader pagina="/controlli/anomalie" title="Anomalie dei numeri per rotta"
-        subtitle="Costi e ricavi per rotta che escono dal solito della station e insieme da quello delle altre station, con il perché in una riga e i numeri che lo reggono. Il sito segnala, non decide: le soglie sono proposte e nessun avviso parte da solo finché non le hai confermate. La vedi solo tu." />
-      <p className="-mt-3 text-base font-semibold">{fraseAnomalie(ultimo ? { mese: etichettaMese(ultimo).toLowerCase(), quante: r.perMese[ultimo].length, giudicate, nonGiudicate: DS_FATTURATO.length - giudicate } : null)}</p>
+        subtitle="Le station con un costo o un ricavo per rotta lontano dal solito, e perché." />
+      <p className="text-base font-semibold">{fraseAnomalie(ultimo ? { mese: etichettaMese(ultimo).toLowerCase(), quante: r.perMese[ultimo].length, giudicate, nonGiudicate: DS_FATTURATO.length - giudicate } : null)}</p>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
         <NumeroDettaglio etichetta={ultimo ? `Fuori dal solito a ${etichettaMese(ultimo).toLowerCase()}` : "Fuori dal solito"} valore={ultimo && giudicate ? r.perMese[ultimo].length : "—"} href={ultimo ? "#ultimo" : "#esclusi"} tono={ultimo && giudicate ? (r.perMese[ultimo].length ? "warn" : "ok") : undefined}
-          anteprima={ultimo && giudicate ? r.perMese[ultimo].map((a) => [`${a.ds} · ${NOME_METRICA[a.metrica]}`, pct(a.scostStorico)]) : undefined} guida={{ cosa: "Le anomalie dell'ultimo mese chiuso con dati completi.", da, come }} />
-        <NumeroDettaglio etichetta="Mesi di prova" valore={provati.length ? nBt : "—"} href="#backtest" sotto={provati.length ? `segnalazioni in ${provati.length} ${provati.length === 1 ? "mese" : "mesi"}, ${(nBt / provati.length).toLocaleString("it-IT", { maximumFractionDigits: 1 })} al mese` : undefined}
-          guida={{ cosa: "Quante anomalie il sito avrebbe segnalato nei mesi prima, ognuno con la sola storia di allora.", da, come: "Stessa regola, mese per mese. Quali sono falsi allarmi lo decidi tu guardando il perché: serve a tarare le soglie prima di attivare gli avvisi." }} />
-        <NumeroDettaglio etichetta="Non giudicati" valore={r.esclusi.length} href="#esclusi"
-          guida={{ cosa: "Quante volte una station non si giudica in un mese perché i dati non sono completi.", da: "il Conto economico (completezza della riga)", come: "Mese non ancora fatturato tutto, o una voce mancante: un numero a metà non è un'anomalia." }} />
+          anteprima={ultimo && giudicate ? r.perMese[ultimo].map((a) => [`${a.ds} · ${NOME_METRICA[a.metrica]}`, pct(a.scostStorico)]) : undefined} guida={{ cosa: "I numeri lontani dal solito nell'ultimo mese con i dati completi.", da, come }} />
+        <NumeroDettaglio etichetta="Prova sui mesi passati" valore={provati.length ? nBt : "—"} href="#backtest" sotto={provati.length ? `casi in ${provati.length} ${provati.length === 1 ? "mese" : "mesi"}, ${(nBt / provati.length).toLocaleString("it-IT", { maximumFractionDigits: 1, useGrouping: "always" })} al mese` : undefined}
+          guida={{ cosa: "Quanti casi il sito avrebbe trovato nei mesi prima, con quello che sapeva allora.", da, come: "Stessa regola, mese per mese. Serve a capire se le soglie vanno bene." }} />
+        <NumeroDettaglio etichetta="Non lo so dire" valore={r.esclusi.length} href="#esclusi"
+          guida={{ cosa: "Quante volte di una station non si può dire niente, perché i dati del mese non sono completi.", da: "Quanto ci resta.", come: "Mese non ancora tutto in fattura, o un costo che manca." }} />
       </div>
 
       {ultimo && (
@@ -75,8 +75,8 @@ export default async function AnomaliePage() {
           {tabella(ultimo)}
         </section>
       )}
-      <Esplodi id="backtest" titolo="Mesi di prova" riassunto={provati.length ? `${nBt} ${nBt === 1 ? "segnalazione" : "segnalazioni"} in ${provati.length} ${provati.length === 1 ? "mese" : "mesi"}: cosa avrebbe segnalato il sito nei mesi prima` : "non c'è ancora un mese prima che si possa giudicare"}>
-        <p className="text-sm text-ink-muted">Servono a provare le soglie: guarda il perché e di&apos; quali erano falsi allarmi. Le soglie sono proposte, da confermare, e finché non le confermi nessun avviso parte da solo.</p>
+      <Esplodi id="backtest" titolo="Prova sui mesi passati" riassunto={provati.length ? `${nBt} ${nBt === 1 ? "caso" : "casi"} in ${provati.length} ${provati.length === 1 ? "mese" : "mesi"}` : "non c'è ancora un mese prima con i dati completi"}>
+        <p className="text-sm text-ink-muted">Serve a capire se le soglie vanno bene: guarda il perché e di&apos; quali erano falsi allarmi.</p>
         {prova.slice().reverse().map((m) => (
           <section key={m} className="mt-4">
             <h2 className="text-[17px] font-semibold">{etichettaMese(m)}{guidaMese(m)}</h2>
@@ -84,9 +84,8 @@ export default async function AnomaliePage() {
           </section>
         ))}
       </Esplodi>
-      <Esplodi id="esclusi" titolo="Non giudicati" riassunto={r.esclusi.length ? `${r.esclusi.length} ${r.esclusi.length === 1 ? "volta" : "volte"} una station non si giudica in un mese, perché i dati non sono completi` : "nessuno"}>
-        <p className="flex items-center text-sm text-ink-muted">Come si legge<Guida cosa="Station e mesi esclusi dal confronto." da="il Conto economico" come="Mese parziale o con una voce mancante." /></p>
-        <p className="mt-1 text-sm">{r.esclusi.length ? r.esclusi.map((e) => `${e.ds} ${etichettaMese(e.mese).toLowerCase()}: ${e.motivo}`).join(" · ") : "Nessuno."}</p>
+      <Esplodi id="esclusi" titolo="Non lo so dire" riassunto={r.esclusi.length ? `${r.esclusi.length} ${r.esclusi.length === 1 ? "volta" : "volte"} i dati di una station non erano completi` : "i dati ci sono tutti"}>
+        <p className="mt-1 text-sm">{r.esclusi.length ? r.esclusi.map((e) => `${e.ds} ${meseScritto(e.mese)}: ${e.motivo}`).join(" · ") : "I dati ci sono tutti."}</p>
       </Esplodi>
     </div>
   );

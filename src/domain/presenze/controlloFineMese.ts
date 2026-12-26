@@ -56,7 +56,7 @@ export function leggiZucchetti(sheets: SheetGrid[], station: Station, anno: numb
   const g = sheets.find((s) => s.name === "ORARI") ?? sheets[0];
   if (!g) throw new Error("file vuoto");
   const hr = g.rows.slice(0, 5).findIndex((r) => (r ?? []).some((v) => text(v).trim().toUpperCase() === "MATR"));
-  if (hr < 0) throw new Error('riga di intestazione con "MATR" non trovata nel foglio ORARI');
+  if (hr < 0) throw new Error("nel foglio ORARI non trovo la riga dei titoli con la colonna «MATR»");
   const hdr = g.rows[hr] ?? [];
   const prefix = `${anno}-${String(mese).padStart(2, "0")}-`;
   const daymap: { col: number; date: string }[] = [];
@@ -139,11 +139,11 @@ export function controlloFineMese(input: InputFineMese): EsitoFineMese {
 
   for (const st of STATIONS) {
     const trkSheets = input.trackingSic[st];
-    if (!trkSheets) { mancanti.push(`${st}: manca tracking SIC`); continue; }
+    if (!trkSheets) { mancanti.push(`${st}: manca il tracking dei dipendenti`); continue; }
     const lav = leggiLavoratori(trkSheets, anno, mese).lavoratori;
     for (const w of lav) domSicL.push({ station: st, l: w });
     const zSheets = input.zucchetti[st];
-    if (!zSheets) { mancanti.push(`${st}: manca file Zucchetti`); continue; }
+    if (!zSheets) { mancanti.push(`${st}: manca il file di Zucchetti`); continue; }
     const Z = leggiZucchetti(zSheets, st, anno, mese).lavoratori;
     const zByName = new Map<string, string>();
     for (const [k, z] of Z) zByName.set(nk(z.nome), k);

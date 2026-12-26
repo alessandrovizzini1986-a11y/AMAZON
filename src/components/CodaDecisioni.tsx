@@ -25,10 +25,11 @@ function Voce({ v, oggi }: { v: VoceMostrata; oggi: string }) {
         <span className={CLASSE[v.gravitaVera]}>{ETICHETTA[v.gravitaVera]}</span>
       </div>
       <p className="text-sm">{v.contesto}</p>
-      <dl className="grid grid-cols-1 gap-x-4 gap-y-0.5 text-xs text-ink-muted sm:grid-cols-3">
-        <div><dt className="inline">In gioco: </dt><dd className="inline font-medium text-ink">{v.impattoTesto}</dd></div>
+      {/* senza un importo «in gioco» ripeterebbe i casi già scritti nella frase sopra; senza una data «entro» non dice niente */}
+      <dl className="flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-ink-muted">
+        {!!v.impattoEuro && <div><dt className="inline">In gioco: </dt><dd className="inline font-medium text-ink">{v.impattoTesto}</dd></div>}
         <div><dt className="inline">Chi: </dt><dd className="inline font-medium text-ink">{v.responsabile}</dd></div>
-        <div><dt className="inline">Entro: </dt><dd className={`inline font-medium ${tardi ? "text-danger" : "text-ink"}`}>{v.scadenza ? `${gma(v.scadenza)}${tardi ? " (passata)" : ""}` : "—"}</dd></div>
+        {v.scadenza && <div><dt className="inline">Entro: </dt><dd className={`inline font-medium ${tardi ? "text-danger" : "text-ink"}`}>{gma(v.scadenza)}</dd></div>}
       </dl>
       <ul className="flex flex-col gap-1 text-sm">
         {v.opzioni.map((o) => (
@@ -36,7 +37,7 @@ function Voce({ v, oggi }: { v: VoceMostrata; oggi: string }) {
         ))}
       </ul>
       {v.nota && <p className="rounded-control bg-warn-soft px-3 py-1.5 text-xs text-warn">{v.nota}</p>}
-      <p className="text-xs text-ink-muted">{v.perche}</p>
+      {v.perche && <p className="text-xs text-ink-muted">{v.perche}</p>}
       <BottoniDecisione chiave={v.chiave} tipo={v.tipo} impronta={v.impronta} />
     </article>
   );
@@ -51,11 +52,11 @@ export function CodaDecisioni({ oggi, c }: { oggi: string; c: CodaLetta }) {
     <section aria-labelledby="decisioni-titolo" id="decisioni" data-tour="decisioni" className="scroll-mt-28">
       <h2 id="decisioni-titolo" className="mb-3 text-[19px] font-semibold">Decisioni di oggi {c.inVista.length > 0 && <span className="ml-1 rounded-full bg-brand px-2 py-0.5 align-middle text-xs font-semibold text-white">{c.inVista.length + c.altre.length}</span>}
         <Guida cosa="Le cose che chiedono una tua decisione, ognuna con il contesto, chi la deve fare, entro quando, i soldi in gioco e cosa succede con ogni scelta."
-          da="Quello che il sito sa già: semafori di Cosa non torna, registro di completezza (punti ciechi), Totali a confronto, anomalie per rotta, persone per le rotte, carico delle scadenze e doppioni."
-          come={`Ordine: gravità (urgente, importante, quando puoi), poi quelle con la scadenza passata, poi i soldi in gioco, poi la scadenza più vicina. In vista le prime ${MAX_VOCI}. «Fatto» non nasconde la voce: sparisce solo quando il dato cambia davvero. «Rimanda» la nasconde fino alla data scelta. «Non serve» la nasconde per ${GIORNI_NON_SERVE} giorni, ma torna se il dato cambia; ${NON_SERVE_PER_DECLASSARE} «non serve» dello stesso tipo in 90 giorni ne abbassano la gravità di un gradino (il sito lo dice sulla voce). Il sito propone, tu decidi: nessuna voce cambia i dati da sola, e le decisioni restano registrate.`}
+          da="Quello che il sito sa già: i controlli di Cosa non torna, i dati che mancano, Totali a confronto, anomalie per rotta, persone per le rotte, scadenze e doppioni."
+          come={`Ordine: urgente, importante, quando puoi; poi quelle con la scadenza passata, poi i soldi in gioco, poi la scadenza più vicina. In vista le prime ${MAX_VOCI}. «L'ho fatto» non nasconde la voce: sparisce solo quando il dato cambia davvero. «Rimanda» la nasconde fino alla data scelta. «Non serve» la nasconde per ${GIORNI_NON_SERVE} giorni, ma torna se il dato cambia; dopo ${NON_SERVE_PER_DECLASSARE} «non serve» in 90 giorni le voci di quel tipo scendono più in basso. Nessuna voce cambia i dati da sola, e le decisioni restano registrate.`}
           perche="Per partire ogni giorno da poche decisioni, le più importanti, invece che da tutte le pagine." />
       </h2>
-      {c.nonLette.length > 0 && <p role="status" className="mb-3 rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">Non riesco a leggere: {c.nonLette.join(", ")}. Le decisioni che vengono da lì non ci sono: riprova tra poco.</p>}
+      {c.nonLette.length > 0 && <p role="status" className="mb-3 rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">Non riesco a leggere: {c.nonLette.join(", ")}. Le decisioni che vengono da lì non ci sono. Ricarica la pagina.</p>}
       {c.inVista.length === 0 ? c.nonLette.length > 0 ? null : c.senzaDato > 0 ? (
         <p className="rounded-control bg-surface px-4 py-3 text-sm">{NIENTE_NEI_CONTROLLI_FATTI}: <Link href="/controlli" className="text-brand underline">{sonoSenzaDato(c.senzaDato)}</Link>{c.parte.length ? ` (${c.parte.length} messe da parte)` : ""}.</p>
       ) : (

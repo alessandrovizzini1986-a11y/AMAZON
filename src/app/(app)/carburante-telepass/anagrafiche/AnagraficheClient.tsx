@@ -11,6 +11,8 @@ import { leggiFile, PAGINA } from "@/lib/telepass/riconosci";
 import { aggiornaCarta, aggiornaDispositivo, importaCarte, importaDispositivi, mostraPinCarta, type RisultatoImport } from "../actions";
 import { Dropzone } from "@/components/Dropzone";
 import { Aiuto } from "@/components/Aiuto";
+import { nomeVoce } from "@/components/navModel";
+import { erroreSalvando } from "@/lib/erroreClient";
 import { NonAncoraSalvato, useDaConfermare } from "@/components/InVista";
 
 type DispRiga = Dispositivo & { note: string | null; nonPiuInFile: boolean; aggiornatoIl: string; aggiornatoDa: string | null };
@@ -29,6 +31,7 @@ function MostraTutte({ totale, onClick }: { totale: number; onClick: () => void 
 }
 
 const data = fmtDateTime;
+const SCELTA = "border-brand bg-brand-light text-brand";
 
 export function AnagraficheClient({ canEdit, puoPin, dispositivi, carte, imports }: { canEdit: boolean; puoPin: boolean; dispositivi: DispRiga[]; carte: CartaRiga[]; imports: ImportRiga[] }) {
   const router = useRouter();
@@ -53,7 +56,7 @@ export function AnagraficheClient({ canEdit, puoPin, dispositivi, carte, imports
           const righe = leggiCensimento(f.sheets);
           out.push({ tipo: "CENSIMENTO", nome: f.nome, hash: f.hash, righe, conteggi: confrontaImport(carte, righe, "pan", ["numeroCarta", "identificativo", "targa", "bloccata", "dataBlocco", "centroCosto", "appalto", "ds"]) });
         } else {
-          err.push(<>{f.nome} è un {PAGINA[f.tipo].descr}: va nella pagina <Link className="font-semibold underline" href={PAGINA[f.tipo].href}>{PAGINA[f.tipo].nome}</Link>.</>);
+          err.push(<>{f.nome} è un {PAGINA[f.tipo].descr}: va nella pagina <Link className="font-semibold underline" href={PAGINA[f.tipo].href}>{nomeVoce(PAGINA[f.tipo].href)}</Link>.</>);
         }
       } catch (e) {
         err.push(e instanceof Error ? e.message : String(e));
@@ -73,7 +76,7 @@ export function AnagraficheClient({ canEdit, puoPin, dispositivi, carte, imports
       setAnteprime((x) => x.filter((y) => y !== a));
       router.refresh();
     } catch (e) {
-      setErrori([e instanceof Error ? e.message : "Errore durante l'import"]);
+      setErrori([erroreSalvando(e)]);
     } finally {
       setLavoro(false);
     }
@@ -84,7 +87,7 @@ export function AnagraficheClient({ canEdit, puoPin, dispositivi, carte, imports
       {canEdit && (
         <Dropzone compatta
           titolo="Trascina qui i file delle anagrafiche" tipi={["anagrafiche"]} aiuto="telepass.anagrafiche"
-          testo={<><code>TBusiness_carica_veicoli.xlsx</code> (foglio TELEPASS FINALE) e/o il censimento <code>AAMM_Censimento_fuel_card.xlsx</code> (foglio Carte Q8 Flotte). Il tipo si riconosce dal contenuto.</>}
+          testo={<>Arriva una mail con un Telepass o una carta nuova? Trascina il file: <code>TBusiness_carica_veicoli.xlsx</code> o <code>AAMM_Censimento_fuel_card.xlsx</code>. Capisco da solo qual è.</>}
           accept=".xlsx,.xlsm" multiple lavoro={lavoro} onFiles={carica}
         />
       )}
@@ -93,9 +96,9 @@ export function AnagraficheClient({ canEdit, puoPin, dispositivi, carte, imports
 
       {anteprime.length > 0 && <div ref={daConfermare} tabIndex={-1} className="flex scroll-mt-24 flex-col gap-6 outline-none">{anteprime.map((a) => (
         <section key={a.hash} className="card border-2 border-warn p-4 md:p-5">
-          <NonAncoraSalvato bottone="Conferma import" />
-          <h2 className="mt-1 text-[19px] font-semibold">{a.tipo === "MAPPA" ? "Mappa Telepass" : "Censimento fuel card"}: {a.nome}<Guida cosa={"Il riepilogo di cosa cambierebbe con il file appena letto: quanti nuovi, aggiornati, invariati e spariti."} da={"il file della mappa Telepass o del censimento fuel card appena trascinato (non ancora salvato)"} come={"Ogni riga del file è confrontata con quella già sul sito. Chi non è più nel file non si cancella: viene segnato come non più nel file."} perche={"Per controllare prima di confermare l'import."} /></h2>
-          <p className="mb-3 text-sm text-ink-muted">{a.righe.length} {a.tipo === "MAPPA" ? "dispositivi" : "carte"} nel file. Controlla il riepilogo e conferma: i record assenti dal file non si cancellano, vengono segnati &quot;non più nel file&quot;.</p>
+          <NonAncoraSalvato bottone="Conferma e salva" />
+          <h2 className="mt-1 text-[19px] font-semibold">{a.tipo === "MAPPA" ? "Telepass" : "Fuel card"}: {a.nome}<Guida cosa={"Cosa cambia con il file appena letto: quanti nuovi, cambiati, uguali e spariti."} da={"il file dei Telepass o delle fuel card appena trascinato (non ancora salvato)"} come={"Ogni riga del file è confrontata con quella già sul sito. Chi non è più nel file non si cancella: viene segnato come non più nel file."} perche={"Per controllare prima di salvare."} /></h2>
+          <p className="mb-3 text-sm text-ink-muted">{a.righe.length} {a.tipo === "MAPPA" ? "Telepass" : "carte"} nel file. Chi nel file non c&apos;è più non si cancella: resta, segnato &quot;non più nel file&quot;.</p>
           <Conteggi c={a.conteggi} />
           {a.conteggi.dettaglio.filter((d) => d.esito === "aggiornato").length > 0 && (
             <details className="mt-3 text-sm">
@@ -106,7 +109,7 @@ export function AnagraficheClient({ canEdit, puoPin, dispositivi, carte, imports
             </details>
           )}
           <div className="mt-4 flex gap-2">
-            <button type="button" className="btn-primary" disabled={lavoro} onClick={() => conferma(a)}>Conferma import</button> <Aiuto k="telepass.anagrafiche.conferma" />
+            <button type="button" className="btn-primary" disabled={lavoro} onClick={() => conferma(a)}>Conferma e salva</button> <Aiuto k="telepass.anagrafiche.conferma" />
             <button type="button" className="btn-secondary" disabled={lavoro} onClick={() => setAnteprime((x) => x.filter((y) => y !== a))}>Annulla</button>
           </div>
         </section>
@@ -114,23 +117,23 @@ export function AnagraficheClient({ canEdit, puoPin, dispositivi, carte, imports
 
       {esiti.map((x, i) => (
         <section key={i} className="card bg-ok-soft p-4 text-sm">
-          <p className="font-semibold text-ok">Import di {x.nome} completato</p>
+          <p className="font-semibold text-ok">✓ {x.nome} salvato</p>
           <Conteggi c={x.r} />
         </section>
       ))}
 
       <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={() => setVista("TELEPASS")} className={vista === "TELEPASS" ? "btn-primary" : "btn-secondary"}>Dispositivi Telepass ({dispositivi.length})</button>
-        <button type="button" onClick={() => setVista("CARTE")} className={vista === "CARTE" ? "btn-primary" : "btn-secondary"}>Fuel card ({carte.length})</button>
+        <button type="button" onClick={() => setVista("TELEPASS")} className={`btn-secondary ${vista === "TELEPASS" ? SCELTA : ""}`} aria-pressed={vista === "TELEPASS"}>Telepass ({dispositivi.length})</button>
+        <button type="button" onClick={() => setVista("CARTE")} className={`btn-secondary ${vista === "CARTE" ? SCELTA : ""}`} aria-pressed={vista === "CARTE"}>Fuel card ({carte.length})</button>
       </div>
 
       {vista === "TELEPASS" ? <TabellaDispositivi righe={dispositivi} canEdit={canEdit} /> : <TabellaCarte righe={carte} canEdit={canEdit} puoPin={puoPin} />}
 
       <section className="card overflow-x-auto p-4 md:p-5">
-        <h2 className="mb-3 text-[19px] font-semibold">Storico import<Guida cosa={"L'elenco dei caricamenti delle anagrafiche: quando, quale file, da chi e quante righe nuove, aggiornate, invariate e sparite."} da={"gli import della mappa Telepass e del censimento fuel card confermati in questa pagina"} perche={"Per sapere quanto è vecchia un'anagrafica e cosa è cambiato l'ultima volta."} /></h2>
-        {imports.length === 0 ? <p className="text-sm text-ink-muted">Nessun import ancora.</p> : (
+        <h2 className="mb-3 text-[19px] font-semibold">File già caricati<Guida cosa={"I file caricati: quando, quale, da chi e quante righe nuove, cambiate, uguali e sparite."} da={"i file dei Telepass e delle fuel card salvati in questa pagina"} perche={"Per sapere quanto è vecchio un elenco e cosa è cambiato l'ultima volta."} /></h2>
+        {imports.length === 0 ? <p className="text-sm text-ink-muted">Non c&apos;è ancora nessun file caricato.</p> : (
           <table className="table-base text-sm">
-            <thead><tr><th>Quando</th><th>Anagrafica</th><th>File</th><th>Righe</th><th>Nuovi</th><th>Aggiornati</th><th>Invariati</th><th>Spariti</th><th>Da</th></tr></thead>
+            <thead><tr><th>Quando</th><th>Elenco</th><th>File</th><th>Righe</th><th>Nuovi</th><th>Cambiati</th><th>Uguali</th><th>Spariti</th><th>Da</th></tr></thead>
             <tbody>{imports.map((r) => <tr key={r.id}><td>{data(r.eseguitoIl)}</td><td>{r.tipo === "TELEPASS" ? "Telepass" : "Fuel card"}</td><td className="text-xs">{r.nomeFile}</td><td>{r.righe}</td><td>{r.nuovi}</td><td>{r.aggiornati}</td><td>{r.invariati}</td><td className={r.spariti ? "font-semibold text-warn" : ""}>{r.spariti}</td><td>{r.eseguitoDa}</td></tr>)}</tbody>
           </table>
         )}
@@ -140,10 +143,10 @@ export function AnagraficheClient({ canEdit, puoPin, dispositivi, carte, imports
 }
 
 function Conteggi({ c }: { c: { nuovi: number; aggiornati: number; invariati: number; spariti: number } }) {
-  const box = (l: string, n: number, cosa: string, cls = "") => <div className="rounded-control border border-line bg-surface-raised px-3 py-2"><div className="text-xs text-ink-muted">{l}<Guida cosa={cosa} da={"il file caricato, confrontato riga per riga con l'anagrafica già sul sito"} perche={"Per capire a colpo d'occhio quanto cambia l'anagrafica con questo file."} /></div><div className={`text-xl font-bold ${n ? cls : ""}`}>{n}</div></div>;
+  const box = (l: string, n: number, cosa: string, cls = "") => <div className="rounded-control border border-line bg-surface-raised px-3 py-2"><div className="text-xs text-ink-muted">{l}<Guida cosa={cosa} da={"il file caricato, confrontato con l'elenco già sul sito"} perche={"Per capire quanto cambia con questo file."} /></div><div className={`text-xl font-bold ${n ? cls : ""}`}>{n}</div></div>;
   return (
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-      {box("Nuovi", c.nuovi, "Quanti dispositivi o carte del file non erano ancora sul sito.", "text-ok")}{box("Aggiornati", c.aggiornati, "Quanti erano già sul sito ma nel file hanno almeno un dato diverso.", "text-info")}{box("Invariati", c.invariati, "Quanti sono uguali a come erano già sul sito.")}{box("Spariti dal file", c.spariti, "Quanti sono sul sito ma non sono più nel file: restano, segnati come non più nel file.", "text-warn")}
+      {box("Nuovi", c.nuovi, "Quanti Telepass o carte del file non erano ancora sul sito.", "text-ok")}{box("Cambiati", c.aggiornati, "Quanti erano già sul sito ma nel file hanno almeno un dato diverso.", "text-info")}{box("Uguali", c.invariati, "Quanti sono uguali a come erano già sul sito.")}{box("Spariti dal file", c.spariti, "Quanti sono sul sito ma non sono più nel file: restano, segnati come non più nel file.", "text-warn")}
     </div>
   );
 }
@@ -162,16 +165,16 @@ function TabellaDispositivi({ righe, canEdit }: { righe: DispRiga[]; canEdit: bo
   return (
     <section className="card p-4 md:p-5">
       <div className="mb-3 flex flex-wrap items-end gap-3">
-        <h2 className="mr-auto text-[19px] font-semibold">Dispositivi Telepass ({vis.length})<Guida cosa={"I dispositivi Telepass con la station a cui sono assegnati; il numero conta quelli che passano i filtri."} da={"il file della mappa Telepass caricato qui sopra, più le correzioni fatte a mano"} come={"All'inizio si vedono le prime righe: le altre si aprono con «Mostra tutte» in fondo. Ricerca e filtri lavorano sempre su tutti i dispositivi."} perche={"È da qui che ogni pedaggio prende la sua station."} /></h2>
+        <h2 className="mr-auto text-[19px] font-semibold">Telepass ({vis.length})<Guida cosa={"I Telepass con la loro station; il numero conta quelli che passano i filtri."} da={"il file dei Telepass caricato qui sopra, più le correzioni fatte a mano"} come={"Si vedono le prime righe: le altre si aprono in fondo. Ricerca e filtri guardano sempre tutto l'elenco."} perche={"È da qui che ogni pedaggio prende la sua station."} /></h2>
         <input className="input h-10 w-56" placeholder="Cerca codice, targa, note" value={q} onChange={(e) => setQ(e.target.value)} />
         <select className="input h-10 w-48" value={st} onChange={(e) => setSt(e.target.value)}><option value="TUTTE">Tutte le station</option>{stazioni.map((s) => <option key={s}>{s}</option>)}</select>
         <select className="input h-10 w-56" value={filtro} onChange={(e) => setFiltro(e.target.value)}>
-          <option value="TUTTI">Tutti</option><option value="NONSTD">STATION non standard</option><option value="SPARITI">Non più nel file</option><option value="NONATTIVI">Bloccati / disattivi</option>
+          <option value="TUTTI">Tutti</option><option value="NONSTD">Station che non riconosco</option><option value="SPARITI">Non più nel file</option><option value="NONATTIVI">Bloccati o spenti</option>
         </select>
       </div>
       <div className="max-h-[70vh] overflow-auto">
         <table className="table-base text-sm">
-          <thead className="sticky top-0 bg-surface-raised"><tr><th>Dispositivo</th><th>Station</th><th>Targa (Area C)</th><th>Progetto</th><th>Check</th><th>Note</th><th>Aggiornato</th>{canEdit && <th></th>}</tr></thead>
+          <thead className="sticky top-0 bg-surface-raised"><tr><th>Telepass</th><th>Station</th><th>Targa (Area C)</th><th>Progetto</th><th>Stato</th><th>Note</th><th>Aggiornato</th>{canEdit && <th></th>}</tr></thead>
           <tbody>
             {(tutte ? vis : vis.slice(0, RIGHE_SUBITO)).map((r) => edit === r.codice
               ? <RigaEdit key={r.codice} chiave={r.codice} valore={r.station} opzioni={STATION_TELEPASS} note={r.note}
@@ -180,7 +183,7 @@ function TabellaDispositivi({ righe, canEdit }: { righe: DispRiga[]; canEdit: bo
               : (
                 <tr key={r.codice} className={r.nonPiuInFile ? "opacity-60" : ""}>
                   <td className="font-mono">{r.codice}{r.nonPiuInFile && <span className="ml-2 badge-warn">non più nel file</span>}</td>
-                  <td className={STATION_TELEPASS.includes(r.station) ? "font-semibold" : "font-semibold text-warn"} title={STATION_TELEPASS.includes(r.station) ? "" : "station non standard: nelle elaborazioni diventa GLS - CASTEL MAGGIORE"}>{r.station || "—"}</td>
+                  <td className={STATION_TELEPASS.includes(r.station) ? "font-semibold" : "font-semibold text-warn"} title={STATION_TELEPASS.includes(r.station) ? "" : "non è una nostra station: la spesa va su GLS - CASTEL MAGGIORE"}>{r.station || "—"}</td>
                   <td>{r.targa ?? "—"}</td><td>{r.progetto ?? ""}</td><td>{r.check ?? ""}</td><td className="text-ink-muted">{r.note ?? ""}</td>
                   <td className="text-xs text-ink-muted">{data(r.aggiornatoIl)}{r.aggiornatoDa ? ` · ${r.aggiornatoDa}` : ""}</td>
                   {canEdit && <td><button type="button" className="btn-secondary px-2 py-1 text-xs" onClick={() => setEdit(r.codice)}>Modifica</button></td>}
@@ -224,16 +227,16 @@ function TabellaCarte({ righe, canEdit, puoPin }: { righe: CartaRiga[]; canEdit:
   return (
     <section className="card p-4 md:p-5">
       <div className="mb-3 flex flex-wrap items-end gap-3">
-        <h2 className="mr-auto text-[19px] font-semibold">Fuel card ({vis.length})<Guida cosa={"Le carte carburante con la station a cui sono assegnate; il numero conta quelle che passano i filtri."} da={"il file del censimento fuel card caricato qui sopra, più le correzioni fatte a mano"} come={"All'inizio si vedono le prime righe: le altre si aprono con «Mostra tutte» in fondo. Ricerca e filtri lavorano sempre su tutte le carte."} perche={"È da qui che ogni rifornimento prende la sua station."} />{nonAttr > 0 && <button type="button" onClick={() => setFiltro("NONATTR")} className="ml-3 badge-warn align-middle">{nonAttr} non attribuite</button>}</h2>
-        <input className="input h-10 w-56" placeholder="Cerca PAN, identificativo, targa" value={q} onChange={(e) => setQ(e.target.value)} />
-        <select className="input h-10 w-40" value={ds} onChange={(e) => setDs(e.target.value)}><option value="TUTTE">Tutte le DS</option>{dss.map((s) => <option key={s} value={s}>{s || "(vuoto)"}</option>)}</select>
+        <h2 className="mr-auto text-[19px] font-semibold">Fuel card ({vis.length})<Guida cosa={"Le carte carburante con la loro station; il numero conta quelle che passano i filtri."} da={"il file delle fuel card caricato qui sopra, più le correzioni fatte a mano"} come={"Si vedono le prime righe: le altre si aprono in fondo. Ricerca e filtri guardano sempre tutto l'elenco."} perche={"È da qui che ogni rifornimento prende la sua station."} />{nonAttr > 0 && <button type="button" onClick={() => setFiltro("NONATTR")} className="ml-3 badge-warn align-middle">{nonAttr} senza station</button>}</h2>
+        <input className="input h-10 w-56" placeholder="Cerca carta, identificativo, targa" value={q} onChange={(e) => setQ(e.target.value)} />
+        <select className="input h-10 w-40" value={ds} onChange={(e) => setDs(e.target.value)}><option value="TUTTE">Tutte le station</option>{dss.map((s) => <option key={s} value={s}>{s || "(vuoto)"}</option>)}</select>
         <select className="input h-10 w-52" value={filtro} onChange={(e) => setFiltro(e.target.value)}>
-          <option value="TUTTI">Tutte</option><option value="NONATTR">Non attribuite (DS vuoto / da verificare)</option><option value="SPARITI">Non più nel file</option><option value="BLOCCATE">Bloccate</option>
+          <option value="TUTTI">Tutte</option><option value="NONATTR">Senza station</option><option value="SPARITI">Non più nel file</option><option value="BLOCCATE">Bloccate</option>
         </select>
       </div>
       <div className="max-h-[70vh] overflow-auto">
         <table className="table-base text-sm">
-          <thead className="sticky top-0 bg-surface-raised"><tr><th>PAN</th><th>Identificativo</th><th>DS</th><th>Appalto</th><th>Targa</th><th>PIN</th><th>Bloccata</th><th>Centro di costo</th><th>Note</th>{canEdit && <th></th>}</tr></thead>
+          <thead className="sticky top-0 bg-surface-raised"><tr><th>Numero della carta</th><th>Identificativo</th><th>Station</th><th>Appalto</th><th>Targa</th><th>PIN</th><th>Bloccata</th><th>Centro di costo</th><th>Note</th>{canEdit && <th></th>}</tr></thead>
           <tbody>
             {(tutte ? vis : vis.slice(0, RIGHE_SUBITO)).map((r) => edit === r.pan
               ? <RigaCartaEdit key={r.pan} r={r} onDone={() => setEdit(null)} />
@@ -260,6 +263,7 @@ function RigaEdit({ chiave, valore, opzioni, note, prima, onSave, onCancel }: {
   const [v, setV] = useState(valore);
   const [n, setN] = useState(note ?? "");
   const [busy, setBusy] = useState(false);
+  const [errore, setErrore] = useState<string | null>(null);
   const opz = opzioni.includes(valore) || !valore ? opzioni : [valore, ...opzioni];
   return (
     <tr className="bg-brand-light">
@@ -268,9 +272,9 @@ function RigaEdit({ chiave, valore, opzioni, note, prima, onSave, onCancel }: {
       {prima}
       <td><input className="input h-9 w-56" value={n} onChange={(e) => setN(e.target.value)} placeholder="Note" maxLength={500} /></td>
       <td colSpan={2}><div className="flex gap-2">
-        <button type="button" className="btn-primary px-3 py-1 text-xs" disabled={busy} onClick={async () => { setBusy(true); try { await onSave(v, n); } finally { setBusy(false); } }}>Salva</button>
+        <button type="button" className="btn-primary px-3 py-1 text-xs" disabled={busy} onClick={async () => { setBusy(true); setErrore(null); try { await onSave(v, n); } catch (e) { setErrore(erroreSalvando(e)); } finally { setBusy(false); } }}>Salva</button>
         <button type="button" className="btn-secondary px-3 py-1 text-xs" onClick={onCancel}>Annulla</button>
-      </div></td>
+      </div>{errore && <p role="alert" className="mt-1 text-xs text-warn">{errore}</p>}</td>
     </tr>
   );
 }
@@ -280,6 +284,7 @@ function RigaCartaEdit({ r, onDone }: { r: CartaRiga; onDone: () => void }) {
   const [app, setApp] = useState(r.appalto ?? "");
   const [n, setN] = useState(r.note ?? "");
   const [busy, setBusy] = useState(false);
+  const [errore, setErrore] = useState<string | null>(null);
   const opz = ["", "Da verificare", ...DS_CARTA];
   return (
     <tr className="bg-brand-light">
@@ -289,9 +294,9 @@ function RigaCartaEdit({ r, onDone }: { r: CartaRiga; onDone: () => void }) {
       <td>{r.targa ?? ""}</td><td className="font-mono">{r.haPin ? "****" : "—"}</td><td>{r.bloccata ?? ""}</td><td>{r.centroCosto ?? ""}</td>
       <td><input className="input h-9 w-48" value={n} onChange={(e) => setN(e.target.value)} placeholder="Note" maxLength={500} /></td>
       <td><div className="flex gap-2">
-        <button type="button" className="btn-primary px-3 py-1 text-xs" disabled={busy} onClick={async () => { setBusy(true); try { await aggiornaCarta(r.pan, { ds, appalto: app, note: n }); onDone(); } finally { setBusy(false); } }}>Salva</button>
+        <button type="button" className="btn-primary px-3 py-1 text-xs" disabled={busy} onClick={async () => { setBusy(true); setErrore(null); try { await aggiornaCarta(r.pan, { ds, appalto: app, note: n }); onDone(); } catch (e) { setErrore(erroreSalvando(e)); } finally { setBusy(false); } }}>Salva</button>
         <button type="button" className="btn-secondary px-3 py-1 text-xs" onClick={onDone}>Annulla</button>
-      </div></td>
+      </div>{errore && <p role="alert" className="mt-1 text-xs text-warn">{errore}</p>}</td>
     </tr>
   );
 }

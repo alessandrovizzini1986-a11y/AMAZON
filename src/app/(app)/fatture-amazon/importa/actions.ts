@@ -54,7 +54,7 @@ export async function rottePagateMenoIn(numeri: string[]): Promise<{ casi: numbe
   ]);
   const c = meno.filter((x) => n.has(x.numero) && x.daRecuperare > 0);
   const da = periodo._min.periodoDa?.toISOString().slice(0, 10);
-  const eur = (x: number) => x.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const eur = (x: number) => x.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: "always" });
   return {
     casi: c.length, euro: c.reduce((s, x) => s + x.daRecuperare, 0), esempi: c.slice(0, 3).map((x) => `${x.ds}, ${x.numero}: ${x.rotte} × «${x.descrizione}» a ${eur(x.pagato)} € invece di ${eur(x.giusto)} €`),
     tariffe: da ? tariffeCambiate(tariffe).filter((x) => x.dal >= da).map(testoCambioTariffa) : [],
@@ -63,7 +63,7 @@ export async function rottePagateMenoIn(numeri: string[]): Promise<{ casi: numbe
 
 /**
  * Le fatture scaricate dal giro del portale e non ancora date per fatt_2026: fatture e righe (stesse colonne di Importa),
- * e le segna esportate. Le chiama il riquadro «Arrivate dal giro del portale» con Scarica Excel o Copia righe.
+ * e le segna esportate. Le chiama il riquadro «Arrivate dal giro del portale» con «Scarica in Excel» o «Copia le righe».
  */
 export async function esportaDalGiro(input: { numeri: string[]; precompila: boolean }): Promise<{ fatture: FatturaExcel[]; righe: RigaFatt[] }> {
   const user = await requireUser();

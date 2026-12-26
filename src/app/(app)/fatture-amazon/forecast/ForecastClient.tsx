@@ -11,12 +11,15 @@ import { workbookToGrids } from "@/lib/presenze/excelGrid";
 import { sha256 } from "@/lib/presenze/riconosci";
 import { scarica } from "@/lib/presenze/excelUtil";
 import { aggiungiRigheForecast, avvisaForecastNonSalvato, concludiForecast, creaForecastFile, fogliExcelForecast, forecastInUso } from "./actions";
-import { SETTIMANE_FORECAST } from "@/domain/forecast/promemoria";
+import { PASSI_FORECAST, SETTIMANE_FORECAST } from "@/domain/forecast/promemoria";
+import { erroreLeggendo, erroreSalvando } from "@/lib/erroreClient";
+import { Esplodi } from "@/components/Esplodi";
 import { Aiuto } from "@/components/Aiuto";
 import { useDaConfermare } from "@/components/InVista";
 
 type Pronto = { file: File; nome: string; linea: "ND" | "SD"; sha: string; righe: RigaProf[]; settimane: number[]; nm: RigaProf[]; inUso: { station: string; data: string; routes: number }[] | null };
 const gm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
+const LINEA = { ND: "Next day", SD: "Same day" } as const;
 
 /**
  * Caricamento dei forecast: ogni file si legge, si confronta con il forecast in uso per le stesse date (rotte per station,
@@ -49,7 +52,7 @@ export function ForecastUpload({ regole, compatta = false }: { regole: RegolaMap
     for (const f of files) {
       const l = linea ?? lineaDaNome(f.name);
       if (!l) { senza.push(f); continue; }
-      try { letti.push(await leggi(f, l)); } catch (e) { setErrori((m) => [...m, `${f.name}: non letto, ${e instanceof Error ? e.message : String(e)}`]); }
+      try { letti.push(await leggi(f, l)); } catch (e) { setErrori((m) => [...m, `${f.name}: non letto. ${erroreLeggendo(e)}`]); }
     }
     setPronti((p) => [...p, ...letti]); setChiedi((c) => [...c, ...senza]);
   };
@@ -66,8 +69,8 @@ export function ForecastUpload({ regole, compatta = false }: { regole: RegolaMap
           if ("errore" in f) { setErrori((m) => [...m, `${p.nome}: non salvato, ${f.errore}`]); continue; }
           for (let i = 0; i < p.righe.length; i += 500) await aggiungiRigheForecast(f.id, p.righe.slice(i, i + 500));
           await concludiForecast(f.id, { righe: p.righe.length, nonMappate: p.nm.length, settimane: p.settimane });
-          setMsg((m) => [...m, `${p.nome} (${p.linea}): salvato, ${p.righe.length} righe, settimane ${p.settimane.join(", ")}${p.nm.length ? ` · ${p.nm.length} righe NON_MAPPATO (${[...new Set(p.nm.map((x) => x.serviceType))].join(", ")}): aggiungi la regola nella mappa delle classi` : ""}`]);
-        } catch (e) { setErrori((m) => [...m, `${p.nome}: non salvato, ${e instanceof Error ? e.message : String(e)}`]); }
+          setMsg((m) => [...m, `${p.nome} (${LINEA[p.linea]}): salvato ✓ Settimane ${p.settimane.join(", ")}.${p.nm.length ? ` ${p.nm.length} righe hanno un tipo di rotta che il sito non conosce (${[...new Set(p.nm.map((x) => x.serviceType))].join(", ")}): aggiungi la regola in «Come si calcola».` : ""}`]);
+        } catch (e) { setErrori((m) => [...m, `${p.nome}: ${erroreSalvando(e)}`]); }
       }
       setPronti([]); router.refresh();
     } finally { setLavoro(false); }
@@ -76,17 +79,17 @@ export function ForecastUpload({ regole, compatta = false }: { regole: RegolaMap
   return (
     <div className="flex flex-col gap-3">
       <Dropzone compatta={compatta} titolo="Trascina qui i forecast Amazon" tipi={["forecast"]} aiuto="forecast.carica" accept=".xlsx" multiple lavoro={lavoro} onFiles={onFiles}
-        testo={<><code>PROF_&lt;settimana&gt;_next.xlsx</code> (ND) e <code>PROF_&lt;settimana&gt;_same.xlsx</code> (SD), foglio PROF. Prima di salvare vedi il confronto con il forecast in uso; ogni nuovo file sostituisce il precedente per le stesse date, i vecchi restano in elenco.</>} />
+        testo={<>I due file della settimana: <code>PROF_52_next.xlsx</code> (Next day) e <code>PROF_52_same.xlsx</code> (Same day). Prima di salvare vedi cosa cambia.</>} />
+      <Esplodi dentro titolo="Come si fa" riassunto="Dove trovare i due file, ogni venerdì"><ol className="list-decimal pl-5 text-sm">{PASSI_FORECAST.map((x) => <li key={x} className="mb-1">{x}</li>)}</ol></Esplodi>
       {chiedi.map((f) => (
         <div key={f.name} className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">
-          Dal nome di <b>{f.name}</b> non si capisce la linea. È un forecast
-          <button type="button" className="btn-secondary mx-2 px-2 py-1 text-xs" disabled={lavoro} onClick={async () => { setChiedi((c) => c.filter((x) => x !== f)); setLavoro(true); try { await prepara([f], "ND"); } finally { setLavoro(false); } }}>ND</button>
-          o
-          <button type="button" className="btn-secondary mx-2 px-2 py-1 text-xs" disabled={lavoro} onClick={async () => { setChiedi((c) => c.filter((x) => x !== f)); setLavoro(true); try { await prepara([f], "SD"); } finally { setLavoro(false); } }}>SD</button>?
+          Dal nome di <b>{f.name}</b> non capisco se è il Next o il Same day. Quale dei due è?
+          <button type="button" className="btn-secondary mx-2 px-2 py-1 text-xs" disabled={lavoro} onClick={async () => { setChiedi((c) => c.filter((x) => x !== f)); setLavoro(true); try { await prepara([f], "ND"); } finally { setLavoro(false); } }}>Next</button>
+          <button type="button" className="btn-secondary px-2 py-1 text-xs" disabled={lavoro} onClick={async () => { setChiedi((c) => c.filter((x) => x !== f)); setLavoro(true); try { await prepara([f], "SD"); } finally { setLavoro(false); } }}>Same day</button>
         </div>
       ))}
       {pronti.length > 0 && <div ref={anteprima} tabIndex={-1} role="status" className="flex scroll-mt-24 flex-col gap-3 rounded-card border-2 border-warn bg-warn-soft p-3 outline-none">
-      <p className="text-sm font-semibold text-warn">{pronti.length > 1 ? `${pronti.length} file letti, non ancora salvati` : "File letto, non ancora salvato"}: il sito usa ancora il forecast di prima finché non premi «Conferma e salva».</p>
+      <p className="text-sm font-semibold text-warn">{pronti.length > 1 ? `${pronti.length} file letti, non ancora salvati` : "File letto, non ancora salvato"}: finché non premi «Conferma e salva» il sito usa quello di prima.</p>
         {/* i pulsanti stanno in cima: sul telefono il confronto è più lungo dello schermo */}
         <div className="flex flex-wrap gap-2">
           <button type="button" className="btn-primary" disabled={lavoro} onClick={() => void salva()}>{lavoro ? "Salvo…" : pronti.length > 1 ? `Conferma e salva i ${pronti.length} file` : "Conferma e salva"}</button>
@@ -101,14 +104,14 @@ export function ForecastUpload({ regole, compatta = false }: { regole: RegolaMap
         const stazioni = [...new Set([...Object.keys(prima), ...Object.keys(adesso)])].sort();
         return (
           <div key={p.sha} className="flex flex-col gap-2 rounded-control bg-surface p-3">
-            <p className="text-sm"><b>{p.nome}</b> ({p.linea}): {p.righe.length} righe, settimane {p.settimane.join(", ")}. <b>Non ancora salvato.</b></p>
-            {p.settimane.length < SETTIMANE_FORECAST && <p className="text-sm text-warn">⚠ Copre solo {p.settimane.length} settimane: il forecast giusto è quello a {SETTIMANE_FORECAST} settimane (nella mail: &quot;forecast per le prossime 13 settimane&quot;).</p>}
-            {p.nm.length > 0 && <p className="text-sm text-warn">⚠ {p.nm.length} righe NON_MAPPATO ({[...new Set(p.nm.map((x) => x.serviceType))].join(", ")}): dopo il salvataggio aggiungi la regola nella mappa delle classi.</p>}
-            {p.inUso === null ? <p className="text-sm text-ink-muted">Non riesco a leggere il forecast in uso: il confronto non c&apos;è, puoi salvare lo stesso.</p>
-              : comuni.length === 0 ? <p className="text-sm text-ink-muted">Nessun giorno in comune con il forecast in uso ({p.linea}): niente da confrontare.</p>
-              : <ConfrontoPrima titolo={`Rotte ${p.linea} per station: forecast in uso e file nuovo`} prima="in uso" adesso="file nuovo" unita=""
+            <p className="text-sm"><b>{p.nome}</b> ({LINEA[p.linea]}): settimane {p.settimane.join(", ")}.</p>
+            {p.settimane.length < SETTIMANE_FORECAST && <p className="text-sm text-warn">⚠ Copre solo {p.settimane.length} settimane: quello giusto ne copre {SETTIMANE_FORECAST}.</p>}
+            {p.nm.length > 0 && <p className="text-sm text-warn">⚠ {p.nm.length} righe hanno un tipo di rotta che il sito non conosce ({[...new Set(p.nm.map((x) => x.serviceType))].join(", ")}): dopo aver salvato, aggiungi la regola in «Come si calcola».</p>}
+            {p.inUso === null ? <p className="text-sm text-ink-muted">Non riesco a leggere quello in uso, quindi non vedi cosa cambia. Puoi salvare lo stesso.</p>
+              : comuni.length === 0 ? <p className="text-sm text-ink-muted">Nessun giorno in comune con quello in uso: niente da confrontare.</p>
+              : <ConfrontoPrima titolo={`Rotte ${LINEA[p.linea]} per station: prima e adesso`} prima="in uso" adesso="file nuovo" unita=""
                   righe={stazioni.map((st) => ({ voce: st, prima: prima[st] ?? null, adesso: adesso[st] ?? null }))}
-                  nota={`Solo i ${comuni.length} giorni che ci sono in tutti e due (dal ${gm(comuni[0])} al ${gm(comuni[comuni.length - 1])})${nuoveDate ? `; il file aggiunge ${nuoveDate} giorni nuovi, che non si confrontano` : ""}. Le rotte sono la somma delle righe del foglio PROF, tutte le classi.`} />}
+                  nota={`Solo i ${comuni.length} giorni che ci sono in tutti e due (dal ${gm(comuni[0])} al ${gm(comuni[comuni.length - 1])})${nuoveDate ? `; il file aggiunge anche ${nuoveDate} giorni nuovi` : ""}.`} />}
           </div>
         );
       })}
@@ -143,8 +146,8 @@ export function ExportForecast({ n, oggi, nome }: { n: number; oggi: string; nom
   };
   return (
     <span className="inline-flex items-center gap-1">
-      {errore && <span className="text-xs text-danger" role="alert">Non sono riuscito a preparare l&apos;Excel: riprova.</span>}
-      <button type="button" className="btn-secondary h-10" onClick={go} disabled={lavoro}>{lavoro ? "Preparo l\u2019Excel…" : "Scarica Excel"}</button><Aiuto k="forecast.excel" />
+      {errore && <span className="text-xs text-danger" role="alert">L&apos;Excel non è pronto: riprova.</span>}
+      <button type="button" className="btn-secondary h-10" onClick={go} disabled={lavoro}>{lavoro ? "Preparo l\u2019Excel…" : "Scarica in Excel"}</button><Aiuto k="forecast.excel" />
     </span>
   );
 }

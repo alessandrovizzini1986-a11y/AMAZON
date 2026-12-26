@@ -40,7 +40,7 @@ export async function previewImportAction(formData: FormData): Promise<PreviewRe
   try {
     const entity = String(formData.get("entity"));
     const file = formData.get("file") as File | null;
-    if (!file || file.size === 0) return emptyPreview("Nessun file caricato");
+    if (!file || file.size === 0) return emptyPreview("Scegli prima il file.");
     const mappingJson = formData.get("mapping") ? String(formData.get("mapping")) : undefined;
 
     const { parsed, mapping, results } = await parseAndValidate(entity, file, mappingJson);
@@ -67,7 +67,7 @@ export async function previewImportAction(formData: FormData): Promise<PreviewRe
       issues: issues.slice(0, 100),
     };
   } catch (e) {
-    return emptyPreview(e instanceof Error ? e.message : "Errore di analisi del file");
+    return emptyPreview(e instanceof Error ? e.message : "Non riesco a leggere il file. Controlla che sia un Excel (.xlsx) o un CSV.");
   }
 }
 
@@ -90,7 +90,7 @@ export async function commitImportAction(formData: FormData): Promise<CommitResu
   const file = formData.get("file") as File | null;
   const mode = String(formData.get("mode") ?? "partial"); // partial | strict
   if (!file || file.size === 0) {
-    return { ok: false, message: "Nessun file caricato", imported: 0, skipped: 0, notes: [] };
+    return { ok: false, message: "Scegli prima il file.", imported: 0, skipped: 0, notes: [] };
   }
 
   try {
@@ -107,7 +107,7 @@ export async function commitImportAction(formData: FormData): Promise<CommitResu
     if (mode === "strict" && (formatErrors.length > 0 || dryBad.length > 0)) {
       return {
         ok: false,
-        message: `Import bloccato (modalità blocco totale): ${formatErrors.length + dryBad.length} righe con errori o duplicati su ${results.length}. Correggere il file e riprovare.`,
+        message: `Non ho salvato niente: ${formatErrors.length + dryBad.length} ${formatErrors.length + dryBad.length === 1 ? "riga" : "righe"} su ${results.length} non ${formatErrors.length + dryBad.length === 1 ? "va" : "vanno"} bene. Correggi il file e ricaricalo.`,
         imported: 0,
         skipped: results.length,
         notes: [],
@@ -167,7 +167,7 @@ export async function commitImportAction(formData: FormData): Promise<CommitResu
 
     return {
       ok: true,
-      message: `Import completato: ${imported} righe importate, ${skipped} scartate su ${results.length} totali.`,
+      message: `Salvato ✓ ${imported} righe su ${results.length}${skipped ? `, ${skipped} lasciate fuori` : ""}.`,
       imported,
       skipped,
       notes,
@@ -175,7 +175,7 @@ export async function commitImportAction(formData: FormData): Promise<CommitResu
   } catch (e) {
     return {
       ok: false,
-      message: e instanceof Error ? e.message : "Errore durante l'import",
+      message: e instanceof Error ? e.message : "Non ho salvato. Riprova.",
       imported: 0,
       skipped: 0,
       notes: [],

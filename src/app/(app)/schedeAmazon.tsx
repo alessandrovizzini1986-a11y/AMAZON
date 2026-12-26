@@ -27,12 +27,12 @@ const SOTTO: Record<string, Pagina[]> = {
     { href: "/fatture-amazon/tariffe", label: "Tariffe", perm: "fatturato.view" },
     { href: "/fatture-amazon/rimborsi", label: "Rimborsi", perm: "fatturato.view" },
   ],
-  // Driver e Collegamento sono solo del super admin (nomi dei driver): per gli altri stanno tra le pagine nascoste
+  // Autisti e Autisti da collegare sono solo del super admin (nomi dei driver): per gli altri stanno tra le pagine nascoste
   "/costo-pacco": [
     { href: "/costo-pacco", label: "Costo di un pacco", exact: true, perm: "costi.view" },
-    { href: "/costo-pacco/driver", label: "Driver", perm: "costi.view" },
-    { href: "/costo-pacco/collegamento", label: "Collegamento driver", perm: "costi.view" },
-    { href: "/costo-pacco/qualita", label: "Dati del portale: tornano?", perm: "costi.view" },
+    { href: "/costo-pacco/driver", label: "Autisti", perm: "costi.view" },
+    { href: "/costo-pacco/collegamento", label: "Autisti da collegare", perm: "costi.view" },
+    { href: "/costo-pacco/qualita", label: "Dati di Amazon: manca qualcosa?", perm: "costi.view" },
   ],
 };
 /** Le voci del menu che stanno già nella seconda riga di un'altra. */

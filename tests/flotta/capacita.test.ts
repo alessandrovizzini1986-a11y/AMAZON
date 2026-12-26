@@ -25,10 +25,10 @@ describe("furgoni in tutto: la somma delle station", () => {
     expect(settimanaPiuPiena([s("2026-12-27", 9, true)])!.picco).toBe(9);
     expect(settimanaPiuPiena([])).toBeNull();
   });
-  it("Storico forecast: «Ne servono» guarda le stesse tre settimane del Cruscotto, «Max» dice quante ne guarda", () => {
+  it("Quanto sono giuste le rotte previste: «Ne servono» guarda le stesse tre settimane del Cruscotto, «Al massimo» dice quante ne guarda", () => {
     expect(SETTIMANE_ROTTA_MAX).toBe(3);
     const t = readFileSync("src/app/(app)/fatture-amazon/forecast/storico/StoricoClient.tsx", "utf8");
-    expect(t).toContain("Ne servono, {SETTIMANE_ROTTA_MAX} sett."); expect(t).toContain("`Max ${settFut.length} sett.`");
+    expect(t).toContain("Ne servono, {SETTIMANE_ROTTA_MAX} sett."); expect(t).toContain("`Al massimo, ${settFut.length} sett.`");
     for (const f of ["src/lib/cruscotto.ts", "src/domain/forecast/storico.ts"]) expect(readFileSync(f, "utf8"), f).toContain("7 * SETTIMANE_ROTTA_MAX");
   });
   it("una regola sola: la usano Cruscotto, In breve, Totali a confronto e Storico forecast", () => {
@@ -69,7 +69,7 @@ describe("il giorno più pieno, da oggi in avanti", () => {
   });
 });
 
-describe("Storico forecast: «Ne servono» è il numero del Cruscotto", () => {
+describe("Quanto sono giuste le rotte previste: «Ne servono» è il numero del Cruscotto", () => {
   const oggi = "2026-12-24", files = [{ id: "f", linea: "ND", versione: "2026-12-20", caricatoIl: "2026-12-18" }];
   const r = (data: string, classe: string, routes: number): RigaStorico => ({ fileId: "f", data, station: "DER1", cycle: "CYCLE_1", classe, routes });
   // next fino al 9/1 con il giorno più pieno il 6/1; i ritiri SWA Amazon li scrive solo fino al 2/1

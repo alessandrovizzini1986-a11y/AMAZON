@@ -33,6 +33,8 @@ import { salvaCostiGls, salvaPayrollGls } from "../actions";
 import { OPEN_BOOK } from "@/domain/conto/economico";
 import { domandaPayrollGls, esitoPayrollGls, frasePresenzeFerme, payrollConservato } from "./sintesi";
 import { riprendiPresenzeGls } from "@/lib/gls/ultimiFile";
+import { erroreLeggendo, erroreSalvando } from "@/lib/erroreClient";
+import { etichettaMese, meseScritto } from "@/lib/mesi";
 
 type Props = {
   mese: string; fineMese: string; canRun: boolean; /** può aprire la Verifica GLS, dove si controlla chi timbra: se no il controllo resta qui */ puoVerifica: boolean; /** può aprire Consuntivo, dove si carica il payroll: se no lo trascina qui */ puoConsuntivo: boolean; payrollSalvato: { righe: RigaPayroll[]; dipendenti: number } | null; tariffe: ValorePerData[]; parametri: ValorePerData[]; festivi: Festivo[];
@@ -44,8 +46,8 @@ type Props = {
 
 const FOGLIO_CDL_GLS = "SIC GLS BO";
 const MESI3 = ["GEN", "FEB", "MAR", "APR", "MAG", "GIU", "LUG", "AGO", "SET", "OTT", "NOV", "DIC"];
-const eur = (v: number) => v.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const h1 = (v: number) => v.toLocaleString("it-IT", { maximumFractionDigits: 1 });
+const eur = (v: number) => v.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: "always" });
+const h1 = (v: number) => v.toLocaleString("it-IT", { maximumFractionDigits: 1, useGrouping: "always" });
 const it = (m: string) => m.split("-").reverse().join("/");
 /** Peso in piccolo accanto a un importo: « (4,2 % della fattura)», niente se la fattura stimata non c'è. */
 const pesoTesto = (v: number | null | undefined, base: number | null) => { const t = fmtQuota(quota(v, base), "della fattura"); return t ? ` (${t})` : ""; };
@@ -110,7 +112,7 @@ export function GlsClient(p: Props) {
       usaPayroll(daConservare);
       setMsg((m) => [...m, esitoPayrollGls({ righe: daConservare.righe.length, dipendenti: daConservare.dipendenti, meseFile: p.mese, mesePagina: p.mese, puoSalvare: true, cera: !!p.payrollSalvato }).frase]);
       setDaConservare(null);
-    } catch (e) { setErrore((e as Error).message); } finally { setLavoro(false); }
+    } catch (e) { setErrore(erroreSalvando(e)); } finally { setLavoro(false); }
   };
 
   const aggiungi = async (files: File[]) => {
@@ -118,36 +120,37 @@ export function GlsClient(p: Props) {
     const out: string[] = [];
     let domandare: typeof daConservare = null;
     for (const f of files) {
+      let salvo = false; // solo le paghe vanno al sito: per gli altri file «non so se è stato salvato» non vorrebbe dire niente
       try {
         const g = await workbookToGrids(await f.arrayBuffer());
         if (isPresenzeGls(g)) {
           const m = mesePresenzeGls(g);
-          if (!m) throw new Error("mese del file presenze non riconosciuto");
+          if (!m) throw new Error("Non capisco di che mese è questo file: serve quello con il foglio che si chiama come il mese, per esempio NOVEMBRE.");
           const dati = leggiPresenzeGls(g, m);
           setPres((x) => ({ ...x, [m]: { nome: f.name, dati } }));
-          out.push(`${f.name}: presenze GLS di ${it(m)} (${dati.griglia.length} persone nella griglia, ${testeAttive(dati.anagrafica)} attive in anagrafica)`);
+          out.push(`${f.name}: presenze GLS di ${meseScritto(m)}, ${dati.griglia.length} persone`);
         } else if (g.some((w) => w.name.trim().toLowerCase() === FOGLIO_CDL_GLS.toLowerCase())) {
           const r = leggiAnagraficaCDL(g, FOGLIO_CDL_GLS);
           setCdl({ nome: f.name, righe: r.righe, versione: r.meseVersione });
-          out.push(`${f.name}: CDL GLS (${r.righe.length} righe, ${eur(r.righe.reduce((a, x) => a + x.cdl, 0))} €)`);
+          out.push(`${f.name}: costi delle persone (CDL), ${r.righe.length} persone, ${eur(r.righe.reduce((a, x) => a + x.cdl, 0))} €`);
         } else if (isBadgebox(g)) {
-          if (p.puoVerifica) throw new Error(`è l'export ${NOME_BADGEBOX}: chi timbra si controlla in GLS → Presenze GLS, qui non serve`);
+          if (p.puoVerifica) throw new Error(`è il file ${NOME_BADGEBOX}. Chi timbra si controlla in GLS → Presenze GLS, qui non serve.`);
           const dati = leggiBadgebox(g, p.mese);
           setBb({ nome: f.name, dati });
-          out.push(`${f.name}: ${NOME_BADGEBOX}, ${dati.persone.length} persone nel gruppo GLS; ${dati.altriGruppi} di altri gruppi ignorate`);
+          out.push(`${f.name}: ${NOME_BADGEBOX}, ${dati.persone.length} persone di GLS`);
         } else if (isPayroll(g)) {
           const r = leggiPayroll(g, CDC_GLS);
           setPay({ nome: f.name, righe: r.righe, dipendenti: r.dipendenti });
-          out.push(`${f.name}: payroll, CDC ${CDC_GLS}: ${r.dipendenti} dipendenti, ${eur(totalePayroll(r.righe))} €`);
+          out.push(`${f.name}: paghe GLS, ${r.dipendenti} dipendenti, ${eur(totalePayroll(r.righe))} €`);
           // il sito conserva le righe GLS solo se il file è del mese della pagina (dal nome: …_MMAA_…)
           const meseFile = meseDaNomePayroll(f.name);
           const e = esitoPayrollGls({ righe: r.righe.length, dipendenti: r.dipendenti, meseFile, mesePagina: p.mese, puoSalvare: p.canRun, cera: !!p.payrollSalvato });
-          if (e.conserva) await conservaPayroll(r.righe);
+          if (e.conserva) { salvo = true; await conservaPayroll(r.righe); }
           if (e.chiedi) domandare = { nome: f.name, meseFile, righe: r.righe, dipendenti: r.dipendenti };
           out.push(e.frase);
-        } else if (isAnagraficaCDL(g)) throw new Error(`è un DB_CDL_base senza il foglio "${FOGLIO_CDL_GLS}"`);
-        else throw new Error(`file non riconosciuto (presenze GLS, DB_CDL_base${p.puoVerifica ? "" : `, ${NOME_BADGEBOX}`} o Costi del personale)`);
-      } catch (e) { out.push(`${f.name}: ${(e as Error).message}`); }
+        } else if (isAnagraficaCDL(g)) throw new Error(`Nel file dei costi delle persone manca il foglio «${FOGLIO_CDL_GLS}». Chiedi a HR quello con GLS.`);
+        else throw new Error(`Non riconosco questo file. Qui servono le presenze GLS, il file dei costi delle persone (CDL)${p.puoVerifica ? "" : `, ${NOME_BADGEBOX}`} o le paghe.`);
+      } catch (e) { out.push(`${f.name}: ${salvo ? erroreSalvando(e) : erroreLeggendo(e)}`); }
     }
     setMsg(out); setDaConservare(domandare); setLavoro(false);
   };
@@ -210,9 +213,9 @@ export function GlsClient(p: Props) {
         { voce: "DANNI", importo: n(danni), quantita: null },
         { voce: "ALTRI", importo: Math.round((n(elettrico) + n(wind) + n(elmec)) * 100) / 100, quantita: null },
       ] });
-      setSalvato(`Costi GLS di ${it(p.mese)} salvati: li trovi in «Quanto ci resta».`);
-      avvisa(`Costi GLS di ${it(p.mese)} salvati`);
-    } catch (e) { setErrore((e as Error).message); } finally { setLavoro(false); }
+      setSalvato(`Costi GLS di ${meseScritto(p.mese)} salvati.`);
+      avvisa(`Costi GLS di ${meseScritto(p.mese)} salvati`);
+    } catch (e) { setErrore(erroreSalvando(e)); } finally { setLavoro(false); }
   };
 
   const scaricaPersonale = async () => {
@@ -261,27 +264,27 @@ export function GlsClient(p: Props) {
       <section className="card p-4 md:p-5">
         <div className="flex flex-wrap items-end gap-3 text-sm">
           <SelettoreMese value={p.mese} href="/costi/gls" />
-          <span className="pb-3 text-ink-muted">busta SIC pagata il 27/{p.mese.slice(5, 7)} con le variabili di {it(mPrec)}</span>
+          <span className="pb-3 text-ink-muted">busta dei dipendenti pagata il 27 {meseScritto(p.mese)}</span>
         </div>
         <ul className="mt-3 flex flex-col gap-1 text-sm">
-          <Semaforo ok={!!presM && !fermaM} warn={!!fermaM}>Presenze di {it(p.mese)} {presM ? `— ${daDove(p.mese)}${fermaM ? `. ${fermaM}` : ""}` : `— servono per STD, accantonamenti, teste del foglio _ft${p.puoVerifica ? "" : ` e ${NOME_BADGEBOX}`}`}</Semaforo>
-          <Semaforo ok={!!presP && !fermaP} warn={!!fermaP}>Presenze di {it(mPrec)} {presP ? `— ${daDove(mPrec)}${fermaP ? `. ${fermaP}` : ""}` : "— servono per le variabili della busta del mese"}</Semaforo>
-          <Semaforo ok={!!cdl}>CDL GLS (DB_CDL_base, foglio SIC GLS BO) {cdl ? `— ${cdl.nome}` : ""}</Semaforo>
-          <Semaforo ok={!!p.tariffeStd} warn>Tariffe STD dall&apos;ADIT {p.meseTariffe ? it(p.meseTariffe) : "— non caricato"} (Amazon, finché non arriva l&apos;ADIT CDC 5565)</Semaforo>
-          <Semaforo ok={p.fo.carburante !== null} warn>Q8 di {it(p.mese)} {p.fo.carburante !== null ? `— ${eur(p.fo.carburante)} €${pesoTesto(p.fo.carburante, p.fatturaOb)}` : "non elaborato"}</Semaforo>
-          <Semaforo ok={p.fo.autostrade !== null} warn>Telepass di {it(p.mese)} {p.fo.autostrade !== null ? `— ${eur(p.fo.autostrade)} €${pesoTesto(p.fo.autostrade, p.fatturaOb)}` : "non elaborato"}</Semaforo>
-          <Semaforo ok={p.fatturaOb !== null} warn>Fattura open book GLS stimata di {it(p.mese)} {p.fatturaOb !== null ? `— ${eur(p.fatturaOb)} €: è la base delle percentuali «della fattura» della pagina` : "— mancano i costi GLS salvati del mese prima: niente percentuali sulla fattura"}</Semaforo>
-          {!p.puoVerifica && <Semaforo ok={!!bb} warn>{NOME_BADGEBOX} {bb ? `— ${bb.nome}` : "(facoltativo: controllo di chi timbra)"}</Semaforo>}
-          <Semaforo ok={!!pay} warn>Payroll del mese {pay ? `— ${pay.nome}` : <>(facoltativo: se c&apos;è, la busta vera sostituisce la stima; {p.puoConsuntivo ? <>si carica in <Link className="underline" href="/costi/consuntivo#carica">Consuntivo</Link>, che salva insieme Amazon e GLS</> : "si trascina qui sotto"})</>}</Semaforo>
+          <Semaforo ok={!!presM && !fermaM} warn={!!fermaM}>Presenze di {meseScritto(p.mese)}: {presM ? `${daDove(p.mese)}${fermaM ? `. ${fermaM}` : ""}` : "mancano"}</Semaforo>
+          <Semaforo ok={!!presP && !fermaP} warn={!!fermaP}>Presenze di {meseScritto(mPrec)}: {presP ? `${daDove(mPrec)}${fermaP ? `. ${fermaP}` : ""}` : "mancano, servono per gli straordinari e le assenze della busta"}</Semaforo>
+          <Semaforo ok={!!cdl}>File dei costi delle persone (DB_CDL_base, con il foglio SIC GLS BO): {cdl ? cdl.nome : "manca"}</Semaforo>
+          <Semaforo ok={!!p.tariffeStd} warn>Tariffe dei somministrati: {p.meseTariffe ? `dalla fattura dell'agenzia di ${meseScritto(p.meseTariffe)} (sono quelle di Amazon)` : "manca la fattura dell'agenzia (ADIT)"}</Semaforo>
+          <Semaforo ok={p.fo.carburante !== null} warn>Gasolio Q8 di {meseScritto(p.mese)}: {p.fo.carburante !== null ? `${eur(p.fo.carburante)} €${pesoTesto(p.fo.carburante, p.fatturaOb)}` : "non ancora salvato"}</Semaforo>
+          <Semaforo ok={p.fo.autostrade !== null} warn>Telepass di {meseScritto(p.mese)}: {p.fo.autostrade !== null ? `${eur(p.fo.autostrade)} €${pesoTesto(p.fo.autostrade, p.fatturaOb)}` : "non ancora salvato"}</Semaforo>
+          <Semaforo ok={p.fatturaOb !== null} warn>Fattura a GLS di {meseScritto(p.mese)}, stima: {p.fatturaOb !== null ? `${eur(p.fatturaOb)} €` : "mancano i costi GLS salvati del mese prima"}</Semaforo>
+          {!p.puoVerifica && <Semaforo ok={!!bb} warn>{NOME_BADGEBOX}: {bb ? bb.nome : "facoltativo, dice chi timbra"}</Semaforo>}
+          <Semaforo ok={!!pay} warn>Paghe del mese: {pay ? pay.nome : <>facoltative, se ci sono la busta vera prende il posto della stima. {p.puoConsuntivo ? <>Si caricano in <Link className="underline" href="/costi/consuntivo#carica">Consuntivo</Link></> : "Si trascinano qui sotto"}</>}</Semaforo>
         </ul>
-        {p.puoVerifica && <p className="mt-3 text-sm">Chi timbra e chi no: <Link className="font-semibold text-brand underline" href="/presenze/gls">Verifica presenze GLS</Link>, con l&apos;export {NOME_BADGEBOX} e la tabella da mandare alla sede.</p>}
+        {p.puoVerifica && <p className="mt-3 text-sm">Chi timbra e chi no si vede in <Link className="font-semibold text-brand underline" href="/presenze/gls">Presenze GLS</Link>.</p>}
         {ripresa.cerco && !(presM && presP) && <p className="mt-2 text-sm text-ink-muted" role="status">Cerco i file presenze tra quelli già caricati…</p>}
-        {(pres[p.mese]?.chi || pres[mPrec]?.chi) && <p className="mt-2 text-sm text-ink-muted">Le presenze già caricate le ho aperte da solo: se trascini un file nuovo dello stesso mese, prende il suo posto.</p>}
-        {!(presM && presP) && ripresa.nonAperti.map((x) => <p key={x} role="alert" className="mt-2 text-sm text-warn [overflow-wrap:anywhere]">C&apos;è già il file «{x}», ma non sono riuscito ad aprirlo: trascinalo qui sotto.</p>)}
+        {(pres[p.mese]?.chi || pres[mPrec]?.chi) && <p className="mt-2 text-sm text-ink-muted">Le presenze già caricate le ho aperte da solo. Se trascini un file nuovo, vale quello.</p>}
+        {!(presM && presP) && ripresa.nonAperti.map((x) => <p key={x} role="alert" className="mt-2 text-sm text-warn [overflow-wrap:anywhere]">C&apos;è già il file «{x}», ma non riesco ad aprirlo: trascinalo qui sotto.</p>)}
       </section>
 
       <Dropzone compatta riservato titolo="File GLS del mese" tipi={p.puoVerifica ? ["gls-mese", "cdl", "payroll"] : ["gls-mese", "cdl", "payroll", "badgebox-gls"]} aiuto="costi.gls.file" multiple accept=".xlsx,.xlsm" lavoro={lavoro} onFiles={aggiungi}
-        testo={<>Trascina qui insieme: <b>presenze Castel Maggiore</b> di {it(p.mese)} e {it(mPrec)}, il <b>DB_CDL_base</b>{!p.puoVerifica && <>, l&apos;export <b>{NOME_BADGEBOX}</b></>}{!p.puoConsuntivo && <> e, se c&apos;è, il file dei <b>Costi del personale</b></>}. Il tipo si riconosce dal contenuto.{p.puoConsuntivo && <> I <b>Costi del personale</b> si caricano in Consuntivo, che salva anche la parte GLS: qui servono solo se quel mese lì non è stato caricato.</>}</>} />
+        testo={<>Tutti insieme: <b>presenze Castel Maggiore</b> di {meseScritto(p.mese)} e {meseScritto(mPrec)}, il <b>DB_CDL_base</b>{!p.puoVerifica && <>, il file <b>{NOME_BADGEBOX}</b></>}{!p.puoConsuntivo && <> e, se ci sono, le paghe (<b>Costi del personale</b>)</>}.</>} />
       {msg.length > 0 && <ul ref={rifEsito} tabIndex={-1} className="scroll-mt-28 text-sm text-ink-muted outline-none [overflow-wrap:anywhere]">{msg.map((m) => <li key={m}>{m}</li>)}</ul>}
       {domanda && (
         <div ref={rifDomanda} tabIndex={-1} className="flex scroll-mt-28 flex-col gap-2 rounded-control border-2 border-warn bg-warn-soft px-4 py-3 text-sm outline-none [overflow-wrap:anywhere]">
@@ -289,7 +292,7 @@ export function GlsClient(p: Props) {
           <p>{domanda.domanda}</p>
           <div className="flex flex-wrap gap-2">
             <button type="button" className="btn-primary" disabled={lavoro} onClick={() => void conservaQui()}>{domanda.bottone}</button>
-            <button type="button" className="btn-secondary" disabled={lavoro} onClick={() => { if (daConservare) usaPayroll(daConservare); setDaConservare(null); }}>No, usalo solo adesso</button>
+            <button type="button" className="btn-secondary" disabled={lavoro} onClick={() => { if (daConservare) usaPayroll(daConservare); setDaConservare(null); }}>No, usale solo adesso</button>
           </div>
         </div>
       )}
@@ -297,52 +300,52 @@ export function GlsClient(p: Props) {
 
       {b && (
         <section className="card p-4 md:p-5">
-          <h2 className="text-[19px] font-semibold">Busta SIC GLS pagata a {it(p.mese)} (stima)<Guida cosa={"La stima della busta dei dipendenti GLS pagata nel mese, voce per voce."} da={"Il file presenze di Castel Maggiore del mese prima e l'anagrafica CDL di HR (foglio GLS). Se hai caricato il payroll del mese, in fondo c'è anche la paga vera."} come={"Totale = costo mensile di base + trasferte, straordinari, festività non godute, malattia, assenze non pagate e ferie godute del mese prima. Percentuali in piccolo: «della fattura» = l'importo sulla fattura open book GLS stimata dello stesso mese (la stessa del Conto economico, calcolata dai costi GLS salvati del mese prima; se manca non c'è percentuale); «della busta» = la voce sul totale della busta stimata."} perche={"È il costo dei dipendenti GLS che va nel file dei costi e nel conto economico."} /></h2>
+          <h2 className="text-[19px] font-semibold">Busta dei dipendenti del 27 {meseScritto(p.mese)}, stima<Guida cosa={"La stima della busta dei dipendenti GLS pagata nel mese, voce per voce."} da={"Il file presenze di Castel Maggiore del mese prima e il file dei costi delle persone (CDL, foglio GLS). Se ci sono le paghe del mese, in fondo c'è anche la paga vera."} come={"Totale = costo mensile di base + trasferte, straordinari, festività non godute, malattia, assenze non pagate e ferie godute del mese prima. Percentuali in piccolo: «della fattura» = l'importo sulla fattura a GLS stimata per lo stesso mese, calcolata dai costi GLS salvati del mese prima (se manca non c'è percentuale); «della busta» = la voce sul totale della busta stimata."} perche={"È il costo dei dipendenti GLS che va nel file dei costi e in «Quanto ci resta»."} /></h2>
           <div className="mt-2 overflow-x-auto">
             <table className="table-base text-sm">
               <thead><tr><th>Voce</th><th className="text-right">Quantità</th><th className="text-right">€</th></tr></thead>
               <tbody>
-                <tr><td>Base CDL ({b.totali.teste} SIC attivi{b.totali.cdlStimati ? `, ${b.totali.cdlStimati} con CDL stimato` : ""})</td><td /><td className="text-right">{eur(b.totali.base)}{peso(b.totali.base)}</td></tr>
-                <tr><td>Trasferte di {it(mPrec)}</td><td className="text-right">{b.totali.trasfGg} gg</td><td className="text-right">{eur(b.totali.trasferta)}{peso(b.totali.trasferta)}</td></tr>
-                <tr><td>Straordinari × €/h SIC × oneri</td><td className="text-right">{h1(b.totali.oreStraord)} h</td><td className="text-right">{eur(b.totali.straordinari)}{peso(b.totali.straordinari)}</td></tr>
-                <tr><td>Festività non godute</td><td className="text-right">{b.totali.festGg} gg</td><td className="text-right">{eur(b.totali.festivita)}{peso(b.totali.festivita)}</td></tr>
-                <tr><td>Malattia {parS.MALATTIA_H} €/h, netta della carenza {Math.round(parS.CARENZA_PCT * 1000) / 10}%</td><td className="text-right">{h1(b.totali.oreMalattia)} h</td><td className="text-right">{eur(b.totali.malattia)}{peso(b.totali.malattia)}</td></tr>
-                <tr><td>Assenze non pagate (PNR, 104, altri giustificativi)</td><td className="text-right">{h1(b.totali.oreAssenze)} h</td><td className="text-right">{eur(b.totali.altreAssenze)}{peso(b.totali.altreAssenze)}</td></tr>
-                <tr><td>Ferie, ROL ed ExF godute (saving CDL)</td><td /><td className="text-right">{eur(b.totali.ferieGodute)}{peso(b.totali.ferieGodute)}</td></tr>
+                <tr><td>Base ({b.totali.teste} persone{b.totali.cdlStimati ? `, ${b.totali.cdlStimati} con il costo stimato` : ""})</td><td /><td className="text-right">{eur(b.totali.base)}{peso(b.totali.base)}</td></tr>
+                <tr><td>Trasferte di {meseScritto(mPrec)}</td><td className="text-right">{b.totali.trasfGg} giorni</td><td className="text-right">{eur(b.totali.trasferta)}{peso(b.totali.trasferta)}</td></tr>
+                <tr><td>Straordinari, con gli oneri</td><td className="text-right">{h1(b.totali.oreStraord)} h</td><td className="text-right">{eur(b.totali.straordinari)}{peso(b.totali.straordinari)}</td></tr>
+                <tr><td>Festività non godute</td><td className="text-right">{b.totali.festGg} giorni</td><td className="text-right">{eur(b.totali.festivita)}{peso(b.totali.festivita)}</td></tr>
+                <tr><td>Malattia, tolta la carenza</td><td className="text-right">{h1(b.totali.oreMalattia)} h</td><td className="text-right">{eur(b.totali.malattia)}{peso(b.totali.malattia)}</td></tr>
+                <tr><td>Assenze non pagate</td><td className="text-right">{h1(b.totali.oreAssenze)} h</td><td className="text-right">{eur(b.totali.altreAssenze)}{peso(b.totali.altreAssenze)}</td></tr>
+                <tr><td>Ferie e permessi goduti</td><td /><td className="text-right">{eur(b.totali.ferieGodute)}{peso(b.totali.ferieGodute)}</td></tr>
                 <tr className="font-semibold"><td>Totale busta stimata</td><td /><td className="text-right">{eur(b.totali.totale)}<Quota valore={b.totali.totale} base={p.fatturaOb} su="della fattura" className="block" /></td></tr>
-                {payTot !== null && <tr className="font-semibold"><td>Payroll {it(p.mese)} CDC 5565 ({pay!.dipendenti} dipendenti) — usato nel F.O.</td><td /><td className="text-right">{eur(payTot)} ({payTot ? `${((b.totali.totale / payTot - 1) * 100).toFixed(1)}%` : ""})<Quota valore={payTot} base={p.fatturaOb} su="della fattura" className="block" /></td></tr>}
+                {payTot !== null && <tr className="font-semibold"><td>Busta vera, dalle paghe di {meseScritto(p.mese)} ({pay!.dipendenti} dipendenti)</td><td /><td className="text-right">{eur(payTot)} ({payTot ? `stima ${((b.totali.totale / payTot - 1) * 100).toLocaleString("it-IT", { maximumFractionDigits: 1, signDisplay: "exceptZero", useGrouping: "always" })}%` : ""})<Quota valore={payTot} base={p.fatturaOb} su="della fattura" className="block" /></td></tr>}
               </tbody>
             </table>
           </div>
-          {b.senzaCdl.length > 0 && <p className="mt-2 text-sm text-warn">Senza riga nel CDL: {b.senzaCdl.map((x) => `${x.nome} (dal ${x.inizio ? it(x.inizio) : "?"}, ${x.contato ? `stimato ${eur(x.cdl)} €` : "non contato: attivo da prima del mese, da verificare"})`).join("; ")}.</p>}
-          {b.cessati.length > 0 && <p className="mt-1 text-sm text-ink-muted">Esclusi perché non più attivi a {it(p.mese)} (busta di chiusura già pagata): {b.cessati.length}.</p>}
+          {b.senzaCdl.length > 0 && <p className="mt-2 text-sm text-warn">Non sono nel file dei costi: {b.senzaCdl.map((x) => `${x.nome} (dal ${x.inizio ? it(x.inizio) : "?"}, ${x.contato ? `stimato ${eur(x.cdl)} €` : "non contato: c'era già prima del mese, da controllare"})`).join("; ")}.</p>}
+          {b.cessati.length > 0 && <p className="mt-1 text-sm text-ink-muted">Fuori dal conto perché già usciti: {b.cessati.length}.</p>}
         </section>
       )}
 
       {ris && (
         <section className="card p-4 md:p-5">
-          <h2 className="text-[19px] font-semibold">Mese di competenza {it(p.mese)}<Guida cosa={"I numeri del mese per GLS: persone, ore ordinarie e straordinarie, trasferte, accantonamenti e stima dei somministrati."} da={"Il file presenze di Castel Maggiore del mese, l'anagrafica CDL di HR e le tariffe dell'ultimo ADIT"} come={"Teste = persone attive nell'anagrafica del file presenze; voci b e c = teste × la quota per persona del foglio open book (la stessa del conto economico). Ore e trasferte = somma delle griglie del file presenze, separate tra SIC e STD. Accantonamenti SIC: straordinari × tariffa oraria dei Parametri (piena o part-time) più giorni di festività × retribuzione lorda mensile dell'anagrafica CDL ÷ 22 (in proporzione al part-time), il tutto × moltiplicatore oneri; ferie, ROL ed ex festività × il risparmio per giorno o per ora dell'anagrafica CDL. Stima STD = stessa regola della stima STD di Fine mese, con le tariffe dell'ultimo ADIT e senza integrazione MOG. La percentuale tra parentesi è l'importo sulla fattura open book GLS stimata dello stesso mese (la stessa del Conto economico); se la fattura non si può stimare non c'è."} perche={"Sono i dati che finiscono nei fogli da scaricare qui sotto e nel conto economico."} /></h2>
+          <h2 className="text-[19px] font-semibold">{etichettaMese(p.mese)}: ore, somministrati e altri costi<Guida cosa={"I numeri del mese per GLS: persone, ore ordinarie e straordinarie, trasferte, accantonamenti e stima dei somministrati."} da={"Il file presenze di Castel Maggiore del mese, il file dei costi delle persone (CDL) e le tariffe dell'ultima fattura dell'agenzia (ADIT)"} come={"Persone attive = quelle dell'anagrafica del file presenze; accessori e attrezzature = persone × la quota per persona che va in fattura a GLS. Ore e trasferte = somma delle griglie del file presenze, separate tra dipendenti e somministrati. Accantonamenti dei dipendenti: straordinari × tariffa oraria dei Parametri (piena o part-time) più giorni di festività × retribuzione lorda mensile del file CDL ÷ 22 (in proporzione al part-time), il tutto × moltiplicatore oneri; ferie, ROL ed ex festività × il risparmio per giorno o per ora del file CDL. Somministrati = stessa regola di Fine mese, con le tariffe dell'ultima fattura dell'agenzia e senza integrazione MOG. La percentuale tra parentesi è il peso sulla fattura a GLS stimata per lo stesso mese; se la fattura non si può stimare non c'è."} perche={"Sono i dati che finiscono nei fogli da scaricare qui sotto e in «Quanto ci resta»."} /></h2>
           <ul className="mt-2 flex flex-col gap-1 text-sm">
-            <li>Teste attive in anagrafica (foglio _ft, voci b e c): <b>{ris.testeFt}</b> → b {eur(ris.testeFt * OPEN_BOOK.accessoriPerTesta)} €{pesoTesto(ris.testeFt * OPEN_BOOK.accessoriPerTesta, p.fatturaOb)}, c {eur(ris.testeFt * OPEN_BOOK.attrezzaturePerTesta)} €{pesoTesto(ris.testeFt * OPEN_BOOK.attrezzaturePerTesta, p.fatturaOb)}</li>
-            <li>SIC: {ris.oreSic.teste} persone, ordinarie {h1(ris.oreSic.standard)} h, straordinari {h1(ris.oreSic.straord)} h, trasferte {ris.oreSic.trasfGg} gg</li>
-            {ris.acc && <li>Accantonamenti SIC del mese (F.O. righe 60–61): straordinari e festività {eur(ris.acc.straord)} €{pesoTesto(ris.acc.straord, p.fatturaOb)}, ferie/ROL/ExF {eur(ris.acc.ferie)} €{pesoTesto(ris.acc.ferie, p.fatturaOb)}</li>}
-            <li>STD: {ris.oreStd.teste} persone ({ris.testeStd.ft} FT, {ris.testeStd.pt} PT attivi), ordinarie {h1(ris.oreStd.standard)} h, straordinari {h1(ris.oreStd.straord)} h, trasferte {ris.oreStd.trasfGg} gg{ris.std ? <> → stima STD <b>{eur(ris.std.totale)} €</b>{pesoTesto(ris.std.totale, p.fatturaOb)}</> : " — stima STD: mancano le tariffe ADIT"}</li>
+            <li>Persone attive: <b>{ris.testeFt}</b>. Accessori {eur(ris.testeFt * OPEN_BOOK.accessoriPerTesta)} €{pesoTesto(ris.testeFt * OPEN_BOOK.accessoriPerTesta, p.fatturaOb)}, attrezzature {eur(ris.testeFt * OPEN_BOOK.attrezzaturePerTesta)} €{pesoTesto(ris.testeFt * OPEN_BOOK.attrezzaturePerTesta, p.fatturaOb)}</li>
+            <li>Dipendenti: {ris.oreSic.teste} persone, ordinarie {h1(ris.oreSic.standard)} h, straordinari {h1(ris.oreSic.straord)} h, trasferte {ris.oreSic.trasfGg} giorni</li>
+            {ris.acc && <li>Da mettere da parte per i dipendenti: straordinari e festività {eur(ris.acc.straord)} €{pesoTesto(ris.acc.straord, p.fatturaOb)}, ferie e permessi {eur(ris.acc.ferie)} €{pesoTesto(ris.acc.ferie, p.fatturaOb)}</li>}
+            <li>Somministrati: {ris.oreStd.teste} persone ({ris.testeStd.ft} a tempo pieno, {ris.testeStd.pt} part-time), ordinarie {h1(ris.oreStd.standard)} h, straordinari {h1(ris.oreStd.straord)} h, trasferte {ris.oreStd.trasfGg} giorni{ris.std ? <>. Costo stimato <b>{eur(ris.std.totale)} €</b>{pesoTesto(ris.std.totale, p.fatturaOb)}</> : ". Costo non stimato: manca la fattura dell'agenzia (ADIT)"}</li>
           </ul>
           <div className="mt-3 flex flex-wrap gap-3 text-sm">
-            <label className="flex items-center gap-1">Carburante elettrico € <input className="input w-28" inputMode="decimal" value={elettrico} onChange={(e) => setElettrico(e.target.value)} /></label>
-            <label className="flex items-center gap-1">Danni forfait € <input className="input w-28" inputMode="decimal" value={danni} onChange={(e) => setDanni(e.target.value)} /></label>
+            <label className="flex items-center gap-1">Elettricità dei furgoni € <input className="input w-28" inputMode="decimal" value={elettrico} onChange={(e) => setElettrico(e.target.value)} /></label>
+            <label className="flex items-center gap-1">Danni, a forfait € <input className="input w-28" inputMode="decimal" value={danni} onChange={(e) => setDanni(e.target.value)} /></label>
             <label className="flex items-center gap-1">Wind € <input className="input w-24" inputMode="decimal" value={wind} onChange={(e) => setWind(e.target.value)} /></label>
             <label className="flex items-center gap-1">Elmec € <input className="input w-24" inputMode="decimal" value={elmec} onChange={(e) => setElmec(e.target.value)} /></label>
           </div>
           <div className="mt-4 flex flex-wrap items-center gap-2">
-            <button type="button" className="btn-primary" onClick={scaricaFO}>Fogli {foglioFOGls(p.mese).trim()} e {p.mese.slice(5, 7)}{p.mese.slice(2, 4)}_ft (Costi F.O. GLS)</button><Aiuto k="costi.gls.fo" />
-            <button type="button" className="btn-secondary" disabled={!cdl || !p.tariffeStd} onClick={scaricaPersonale}>Foglio GLS_{MESI3[Number(p.mese.slice(5, 7)) - 1]}_{p.mese.slice(2, 4)} (Stima costo personale)</button><Aiuto k="costi.gls.personale" />
-            {p.canRun && <><button type="button" className="btn-secondary" disabled={lavoro || bustaSic === null} onClick={salvaConto}>Salva nel conto economico</button><Aiuto k="costi.gls.conto" /></>}
+            {p.canRun && <><button type="button" className="btn-primary" disabled={lavoro || bustaSic === null} onClick={salvaConto}>Salva i costi GLS di {meseScritto(p.mese)}</button><Aiuto k="costi.gls.conto" /></>}
+            <button type="button" className="btn-secondary" onClick={scaricaFO}>Scarica i fogli per Costi F.O. GLS</button><Aiuto k="costi.gls.fo" />
+            <button type="button" className="btn-secondary" disabled={!cdl || !p.tariffeStd} onClick={scaricaPersonale}>Scarica il foglio per Stima costo personale</button><Aiuto k="costi.gls.personale" />
           </div>
           {/* le presenze del mese prima servono solo alla busta stimata: con il payroll non contano */}
           {[fermaM, pay ? "" : fermaP].filter(Boolean).map((x) => <p key={x} role="alert" className="mt-2 text-sm text-warn">{x}</p>)}
-          {p.canRun && bustaSic !== null && !ris.acc && <p className="mt-2 text-sm text-warn">Manca il CDL GLS: se salvi adesso, gli accantonamenti di straordinari e ferie restano a zero.</p>}
-          {salvato && <p className="mt-2 text-sm text-ok">✓ {salvato} <a className="underline" href={`/conto-economico?mese=${p.mese}`}>Apri</a></p>}
+          {p.canRun && bustaSic !== null && !ris.acc && <p className="mt-2 text-sm text-warn">Manca il file dei costi delle persone (CDL): se salvi adesso, straordinari e ferie da mettere da parte restano a zero.</p>}
+          {salvato && <p className="mt-2 text-sm text-ok">✓ {salvato} <a className="underline" href={`/conto-economico?mese=${p.mese}`}>Quanto ci resta →</a></p>}
         </section>
       )}
 

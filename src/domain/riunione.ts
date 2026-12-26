@@ -36,7 +36,7 @@ export function euroPer(righe: readonly RigaEuro[]): { settimana: Map<string, Eu
 /** Somma solo se c'è per tutte le station chieste: un pezzo non è il totale. */
 export const tutte = (xs: readonly (number | null | undefined)[]): number | null => (xs.length && xs.every((x) => x !== null && x !== undefined) ? (xs as number[]).reduce((a, x) => a + x, 0) : null);
 
-// ───────────────────────── furgoni: adesso e dopo le riconsegne ─────────────────────────
+// ───────────────────────── furgoni: adesso e dopo le restituzioni ─────────────────────────
 export type FurgoniDs = {
   ds: string; ho: number | null; servono: number | null; avanza: number | null;
   /** da restituire da oggi in avanti */ daRestituire: number;
@@ -75,7 +75,7 @@ export function testeInsieme(per: readonly TesteSettimana[][]): TesteSettimana[]
 
 // ───────────────────────── cosa decidere ─────────────────────────
 export type Proposta = { id: string; /** cosa si potrebbe decidere, da leggere ad alta voce */ testo: string; perche: string; href: string };
-const n = (x: number) => Math.round(x).toLocaleString("it-IT");
+const n = (x: number) => Math.round(x).toLocaleString("it-IT", { useGrouping: "always" });
 const MESI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
 export const giornoMese = (d: string) => `${Number(d.slice(8, 10))} ${MESI[Number(d.slice(5, 7)) - 1]}`;
 /** «il 2 gennaio», «l'8 gennaio» */
@@ -88,7 +88,7 @@ export function proposte(x: { furgoni: readonly FurgoniDs[]; teste: readonly { d
   const mancano = x.furgoni.filter((f) => manca(f) < 0).sort((a, b) => manca(a) - manca(b)), avanzano = x.furgoni.filter((f) => f.avanzaDopo !== null && Math.min(f.avanzaDopo, f.peggio?.avanza ?? f.avanzaDopo) > 0).sort((a, b) => Math.min(b.avanzaDopo!, b.peggio?.avanza ?? b.avanzaDopo!) - Math.min(a.avanzaDopo!, a.peggio?.avanza ?? a.avanzaDopo!));
   for (const f of mancano) {
     const chi = avanzano[0], peggio = f.peggio && f.peggio.avanza < (f.avanzaDopo ?? 0) ? f.peggio : null, q = -manca(f), servono = peggio ? peggio.servono : f.servono!, via = f.daRestituire + f.senzaEsito;
-    out.push({ id: `furgoni-${f.ds}`, testo: `${f.ds}: ${via ? "dopo le riconsegne " : ""}${q === 1 ? "manca 1 furgone" : `mancano ${n(q)} furgoni`}${peggio ? ` nella settimana del ${giornoMese(peggio.domenica)}` : ""}. ${via ? "Restituirne di meno" : chi ? "Prenderli" : "Vanno noleggiati"}${chi ? `${via ? ", o prenderli" : ""} da ${chi.ds}, che ne avrebbe ${n(Math.min(chi.avanzaDopo!, chi.peggio?.avanza ?? chi.avanzaDopo!))} in più` : ""}.`,
+    out.push({ id: `furgoni-${f.ds}`, testo: `${f.ds}: ${via ? "dopo le restituzioni " : ""}${q === 1 ? "manca 1 furgone" : `mancano ${n(q)} furgoni`}${peggio ? ` nella settimana del ${giornoMese(peggio.domenica)}` : ""}. ${via ? "Restituirne di meno" : chi ? "Prenderli" : "Vanno noleggiati"}${chi ? `${via ? ", o prenderli" : ""} da ${chi.ds}, che ne avrebbe ${n(Math.min(chi.avanzaDopo!, chi.peggio?.avanza ?? chi.avanzaDopo!))} in più` : ""}.`,
       perche: `Oggi ne ha ${n(f.ho!)}${via ? `, ne tornano ai noleggiatori ${n(via)}` : ""}${f.spostati ? `, ne vanno in un'altra station ${n(f.spostati)}` : ""}${f.arrivi ? `, ne arrivano ${n(f.arrivi)}` : ""}: ne restano ${n(f.dopo!)}. Nel giorno più pieno ne servono ${n(servono)}.`, href: "/vehicles/riconsegne" });
   }
   const aperte = x.furgoni.filter((f) => f.senzaEsito > 0);

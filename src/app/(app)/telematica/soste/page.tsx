@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { requireSuperAdmin } from "@/lib/auth";
 import { PageHeader } from "@/components/ui";
 import { percorsoMenu } from "@/components/navModel";
@@ -7,7 +8,7 @@ import { SelettoreMese } from "@/components/SelettoreMese";
 import { ThSpiegato } from "@/components/ThSpiegato";
 import { giornoRoma } from "@/domain/telematica";
 import { festiviGls } from "@/lib/gls/file";
-import { isMese } from "@/lib/mesi";
+import { isMese, meseScritto, meseSpostato } from "@/lib/mesi";
 import { datiSoste } from "@/lib/telematica/soste";
 import { quante } from "@/domain/righeTotale";
 import { SosteClient, type RigaSosta } from "./SosteClient";
@@ -29,13 +30,17 @@ export default async function SosteGiroPage({ searchParams }: { searchParams: Pr
   const righe: RigaSosta[] = d.soste.map(({ creatoIl: _c, aggiornatoDa: _a, ...s }) => s);
   const ignoti = [...new Set(d.ignoti.map((x) => x.targa ?? ""))].map((targa) => { const sue = d.ignoti.filter((x) => (x.targa ?? "") === targa); return { targa, giorni: [...new Set(sue.map((x) => x.data))], uscite: sue.length }; }).sort((a, b) => b.uscite - a.uscite || a.targa.localeCompare(b.targa));
   const amazon = d.stations.filter((s) => s !== "GLS");
+  const frase = fraseSoste({ mese, oggi, soste: d.soste, giorni: d.giorni, scaricati: d.scaricati, ieriLavorativo });
+  // se di questo mese non lo so dire, un tocco porta al mese prima
+  const prima = meseSpostato(mese, -1), offriPrima = frase.startsWith("Non so dirlo") && !!d.primoMese && prima >= d.primoMese;
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader pagina="/telematica/soste" title="Soste del giro" subtitle="Chi durante il giro si ferma vicino a casa sua, e i furgoni fermi a lungo in un altro posto. La vedi solo tu." />
+      <PageHeader pagina="/telematica/soste" title="Soste del giro" subtitle="Chi durante il giro si ferma vicino a casa sua, e chi sta fermo a lungo altrove." />
       <SelettoreMese value={mese} href="/telematica/soste" da={d.primoMese ?? "2026-08"} mesiAvanti={0} ricorda={false} />
       <div className="flex flex-col gap-1.5">
-        <p className="text-[19px] font-bold leading-snug md:text-[22px]">{fraseSoste({ mese, oggi, soste: d.soste, giorni: d.giorni, scaricati: d.scaricati, ieriLavorativo })}</p>
-        <div className="text-sm">{fraseCopertura(d.giorni)}<Guida cosa="Quante uscite dei furgoni di GLS hanno anche il percorso del GPS." da={`${DA_LOG} (una riga per palmare e giro) e la telematica dei furgoni.`} come="Un'uscita è vista se quel giorno la targa scritta nel log ha un percorso di almeno un chilometro." perche="Le soste si trovano solo dove il GPS c'è. Un autista che non compare in questa pagina può semplicemente guidare un furgone senza GPS." /></div>
+        <p className="text-[19px] font-bold leading-snug md:text-[22px]">{frase}</p>
+        {offriPrima && <p className="text-sm"><Link href={`/telematica/soste?mese=${prima}`} className="font-semibold text-brand underline">Guarda {meseScritto(prima)} →</Link></p>}
+        <div className="text-sm">{fraseCopertura(d.giorni)}<Guida cosa="Di quante uscite dei furgoni di GLS il sito ha anche il percorso del GPS." da={`${DA_LOG} (una riga per palmare e giro) e la telematica dei furgoni.`} come="Un'uscita è vista se quel giorno la targa scritta nel log ha un percorso di almeno un chilometro." perche="Le soste si trovano solo dove il GPS c'è. Un autista che non compare in questa pagina può semplicemente guidare un furgone senza GPS." /></div>
         <p className="text-sm text-ink-muted">È un segnale, non una colpa: a metà giornata può essere la pausa. Guarda l&apos;ora prima di parlarne.</p>
       </div>
       <SosteClient key={mese} righe={righe} mese={mese} conCasa={d.conCasa} sa={{ casa: d.giorni.some((g) => g.conCasa > 0), lunghe: d.cercate }} />
@@ -61,9 +66,9 @@ export default async function SosteGiroPage({ searchParams }: { searchParams: Pr
           <li>La casa la conosco solo per i dipendenti, dalle buste: via e comune, senza numero civico. Dei somministrati vedo solo le soste lunghe.</li>
           <li>Chi guidava lo dice il log di GLS, non il GPS. Se quel giorno il furgone ha avuto due autisti, vale quello del giro in corso a quell&apos;ora; se non si capisce, la sosta resta senza nome.</li>
           {amazon.length > 0 && <li>Per {amazon.join(", ")} non so chi guidava: lì trovo solo le soste lunghe.</li>}
-          <li>Le cerco ogni notte negli ultimi 7 giorni, e di nuovo ogni volta che arriva il log di GLS. Se il log arriva tardi o viene corretto rifaccio anche i giorni più vecchi, un mese per volta, finché ho i loro percorsi (120 giorni). Le soste restano qui 24 mesi.</li>
-          <li>Di quelle che hai giustificato o confermato non cambio chi guidava, il posto, lo stato e la nota, nemmeno se poi il log viene corretto: al massimo aggiorno gli orari.</li>
-          <li>Minuti e metri si cambiano in Impostazioni → Configurazione, «Soste del giro».</li>
+          <li>Le cerco ogni notte negli ultimi 7 giorni, e ogni volta che arriva il log di GLS. Se il log arriva tardi rifaccio anche i giorni vecchi, fino a 120. Le soste restano qui 24 mesi.</li>
+          <li>Di quelle che hai già guardato non cambio niente, tranne gli orari, nemmeno se poi il log viene corretto.</li>
+          <li>Minuti e metri si cambiano in Configurazione, «Soste del giro».</li>
         </ul>
       </Esplodi>
     </div>

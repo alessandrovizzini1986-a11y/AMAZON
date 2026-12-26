@@ -22,7 +22,7 @@ export function ExportArchivio({ filtro, voci, nome }: { filtro: FiltroArchivio;
       if (voci) tabella(wb.addWorksheet("Totali per voce"), "Voci", [{ name: "Sezione" }, { name: "Voce" }, { name: "Descrizione", width: 40 }, { name: "Persone" }, { name: "Ore o giorni", numFmt: eur }, { name: "Competenze", numFmt: eur }, { name: "Trattenute", numFmt: eur }],
         voci.map((v) => [v.sezione, v.codice, v.descrizione, v.persone, v.quantita, v.competenze, v.trattenute]));
       await scarica(wb, `Archivio_buste_${nome.replace(/[^\w-]+/g, "_")}.xlsx`);
-    } catch { avvisa("Excel non riuscito: riprova tra poco.", { tipo: "errore" }); } finally { setLavoro(false); }
+    } catch { avvisa("Non riesco a preparare il file Excel. Ricarica la pagina e riprova.", { tipo: "errore" }); } finally { setLavoro(false); }
   };
-  return <button type="button" className="btn-secondary h-10" onClick={vai} disabled={lavoro}>{lavoro ? "Preparo l'Excel…" : "Scarica Excel"}</button>;
+  return <button type="button" className="btn-secondary h-10" onClick={vai} disabled={lavoro}>{lavoro ? "Preparo l'Excel…" : "Scarica in Excel"}</button>;
 }

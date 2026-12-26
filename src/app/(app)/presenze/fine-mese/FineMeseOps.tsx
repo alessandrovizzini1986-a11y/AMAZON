@@ -15,10 +15,11 @@ import { STATIONS, type Station } from "@/domain/presenze/regole";
 import { etichettaMese } from "@/lib/mesi";
 import { caricaDatiMese } from "@/lib/presenze/carica";
 import { scarica } from "@/lib/presenze/excelUtil";
+import { erroreLeggendo } from "@/lib/erroreClient";
 import { registraControlloZucchetti } from "./opsActions";
 
 const oggiIso = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
-const n2 = (x: number) => (Math.round(x * 100) / 100).toLocaleString("it-IT");
+const n2 = (x: number) => (Math.round(x * 100) / 100).toLocaleString("it-IT", { useGrouping: "always" });
 const elenco = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} e ${xs[xs.length - 1]}`);
 const somma = (xs: number[]) => xs.reduce((s, x) => s + x, 0);
 
@@ -58,7 +59,7 @@ export function FineMeseOps({ stations, ultimo = null }: { stations: string[]; /
       // resta scritto che il controllo è stato fatto e com'è andato (solo conteggi): se non riesce, il controllo vale lo stesso
       void registraControlloZucchetti({ mese, stations: righe.map((r) => ({ station: r.station as Station, torna: r.torna, giorniDiversi: r.giorniDiversi, soloTracking: r.soloTracking, soloZucchetti: r.soloZucchetti })) }).then(() => router.refresh()).catch(() => undefined);
     } catch (e) {
-      setAvvisi([e instanceof Error ? e.message : "Non sono riuscito a leggere i file"]); setStato("");
+      setAvvisi([erroreLeggendo(e)]); setStato("");
     } finally {
       setLavoro(false);
     }

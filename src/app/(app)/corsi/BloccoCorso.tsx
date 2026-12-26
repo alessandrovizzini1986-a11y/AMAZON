@@ -11,7 +11,7 @@ export function BloccoCorso({ userId, corso, bloccato, nome }: { userId: string;
   return (
     <button type="button" onClick={cambia} disabled={attesa} aria-pressed={chiuso} title={chiuso ? `Apri il corso a ${nome}` : `Chiudi il corso a ${nome}`}
       className={`rounded-full px-2 py-0.5 text-xs font-semibold ${chiuso ? "bg-red-100 text-red-800" : "bg-surface-sunken text-ink-muted hover:text-ink"}`}>
-      {chiuso ? "chiuso · apri" : "aperto · chiudi"}
+      {chiuso ? "Chiuso: aprilo" : "Aperto: chiudilo"}
     </button>
   );
 }

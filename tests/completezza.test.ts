@@ -68,7 +68,7 @@ describe("registro di completezza: riepiloghi", () => {
   it("la frase del mese dice fin dove arrivano i dati e cosa è atteso", () => {
     const f = fraseMese(righe, "2026-12", ["fatturato", "presenze-sic"]).map((x) => x.testo);
     expect(f[0]).toBe("Fatture Amazon fino al 05/12, in ritardo (DER1)");
-    expect(f[1]).toBe("Presenze SIC (tracking): atteso entro il 05/01/2027");
+    expect(f[1]).toBe("Tracking dei dipendenti: atteso entro il 05/01/2027");
   });
   it("i responsabili vengono dalla configurazione «id: nome»; gli id sconosciuti si ignorano", () => {
     expect(responsabili(["portale: Persona A", "boh: X", "fatturato:", "adit : Persona B"])).toEqual({ portale: "Persona A", adit: "Persona B" });

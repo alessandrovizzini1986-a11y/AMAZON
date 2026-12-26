@@ -76,13 +76,15 @@ describe("panoramiche: regole", () => {
     expect(contaLivelli([{ livello: "rosso" }, { livello: "ok" }, { livello: "ok" }, { livello: "nd" }])).toEqual({ ok: 2, guarda: 0, rosso: 1, nd: 1 });
   });
   it("la frase dell'azienda dice solo quello che c'è", () => {
-    expect(fraseAzienda({ meseNome: "ottobre", marginePct: 15.5, rottePct: -3.6, rossi: 7, puntiCiechi: 24 })).toBe("A ottobre il margine Amazon è stato del 15,5% sul fatturato; questa settimana le rotte, tutti i tipi insieme, sono sotto il forecast del 3,6%; 7 controlli sono rossi; 24 dati mancano oltre la scadenza.");
-    expect(fraseAzienda({ meseNome: "novembre", marginePct: 27.3, stima: true, rottePct: null, rossi: 0, puntiCiechi: 0 })).toBe("A novembre il margine Amazon è stimato al 27,3% del fatturato (alcuni costi sono ancora stime); nessun controllo è rosso.");
-    // senza i controlli (non disponibili) la frase non dice «nessun controllo è rosso»
-    expect(fraseAzienda({ meseNome: "ottobre", marginePct: 10, rottePct: null, rossi: null, puntiCiechi: 0 })).toBe("A ottobre il margine Amazon è stato del 10% sul fatturato.");
+    expect(fraseAzienda({ meseNome: "ottobre", marginePct: 15.5, rottePct: -3.6, rossi: 7, puntiCiechi: 24 })).toBe("Margine Amazon di ottobre: 15,5% dei ricavi. Le rotte di questa settimana sono meno del previsto (−3,6%, tutti i tipi insieme). 7 controlli da sistemare. Mancano 24 dati che dovevano già esserci.");
+    expect(fraseAzienda({ meseNome: "novembre", marginePct: 27.3, stima: true, rottePct: null, rossi: 0, puntiCiechi: 0 })).toBe("Margine Amazon di novembre: 27,3% dei ricavi (è una stima: alcuni costi non sono definitivi). Nessun controllo da sistemare.");
+    // con le rotte di una parte sola delle station la percentuale non si dice
+    expect(fraseAzienda({ meseNome: null, marginePct: null, rottePct: -87.2, station: { lette: 1, su: 7 }, rossi: null, puntiCiechi: 0 })).toBe("Le rotte della settimana non ci sono ancora per tutte le station.");
+    // senza i controlli (non disponibili) la frase non dice «nessun controllo da sistemare»
+    expect(fraseAzienda({ meseNome: "ottobre", marginePct: 10, rottePct: null, rossi: null, puntiCiechi: 0 })).toBe("Margine Amazon di ottobre: 10% dei ricavi.");
     expect(fraseAzienda({ meseNome: null, marginePct: null, rottePct: null, rossi: null, puntiCiechi: 0 })).toBe("");
-    expect(fraseAzienda({ meseNome: null, marginePct: null, rottePct: null, rossi: 0, puntiCiechi: 0 })).toBe("Nessun controllo è rosso.");
-    expect(fraseAzienda({ meseNome: "ottobre", marginePct: null, rottePct: 2, rossi: 1, puntiCiechi: 1 })).toBe("Questa settimana le rotte, tutti i tipi insieme, sono sopra il forecast del 2%; 1 controllo è rosso; 1 dato manca oltre la scadenza.");
+    expect(fraseAzienda({ meseNome: null, marginePct: null, rottePct: null, rossi: 0, puntiCiechi: 0 })).toBe("Nessun controllo da sistemare.");
+    expect(fraseAzienda({ meseNome: "ottobre", marginePct: null, rottePct: 2, rossi: 1, puntiCiechi: 1 })).toBe("Le rotte di questa settimana sono più del previsto (+2%, tutti i tipi insieme). 1 controllo da sistemare. Manca un dato che doveva già esserci.");
   });
 });
 
@@ -126,7 +128,7 @@ describe("panoramiche: accesso", () => {
   });
   it("nella panoramica dei Mezzi i costi stanno solo dentro il blocco del super admin, e i driver non la vedono", () => {
     const t = readFileSync(`${base}/mezzi/page.tsx`, "utf8");
-    for (const etichetta of ["Costo dei furgoni per rotta", "Carburante per rotta, dopo il rimborso"]) expect(t).toMatch(new RegExp(`\\{titolare && <>[\\s\\S]{0,400}${etichetta}|${etichetta}[\\s\\S]{0,2500}<\\/>\\}`));
+    for (const etichetta of ["Costo dei furgoni per rotta", "Gasolio per rotta, dopo il rimborso"]) expect(t).toMatch(new RegExp(`\\{titolare && <>[\\s\\S]{0,400}${etichetta}|${etichetta}[\\s\\S]{0,2500}<\\/>\\}`));
     expect(t).toMatch(/\{titolare && \(\s+<Riquadro domanda="Dove un furgone costa di più/);
     expect(menuPer("DRIVER").flatMap((g) => g.items.map((v) => v.href))).not.toContain("/panoramica/mezzi");
     expect(menuPer("RESP_MEZZI", SOLO_SUPER).flatMap((g) => g.items.map((v) => v.href))).toContain("/panoramica/mezzi");
@@ -141,11 +143,11 @@ describe("panoramiche: porte", () => {
     // senza un mese l'anno lo sceglie la pagina di arrivo
     expect(versoRotta(null)).toBe("/conto-economico/rotta?cliente=amazon#mesi");
     expect(readFileSync("src/app/(app)/conto-economico/rotta/page.tsx", "utf8")).toContain('id="mesi"');
-    expect(pagina("soldi")).toMatch(/href=\{versoRotta\(ultimo\?\.mese, ds\)\} vai="Apri Quanto costa una rotta"/);
+    expect(pagina("soldi")).toMatch(/href=\{versoRotta\(ultimo\?\.mese, ds\)\} vai="Vedi quanto costa una rotta"/);
   });
   it("i DNR per driver aprono la pagina dei driver, e lo stato del mese lascia il posto a Caricamenti", () => {
-    expect(pagina("amazon")).toContain('{ href: "/costo-pacco/driver", testo: "DNR per driver" }');
-    expect(pagina("station")).toContain("{ href: `/costo-pacco/driver?ds=${ds}`, testo: \"Pacchi e DNR per driver\" }");
+    expect(pagina("amazon")).toContain('{ href: "/costo-pacco/driver", testo: "Pacchi non ricevuti (DNR), autista per autista" }');
+    expect(pagina("station")).toContain("{ href: `/costo-pacco/driver?ds=${ds}`, testo: \"Pacchi non ricevuti (DNR), autista per autista\" }");
     expect(pagina("soldi")).not.toContain('href: "/carburante-telepass",');
     expect(pagina("soldi")).toContain('href: "/caricamenti?sezione=registro#registro-mezzi"');
     expect(pagina("soldi")).toContain('{ href: "/controlli/anomalie", titolo: "Anomalie dei numeri per rotta"');
@@ -163,7 +165,7 @@ describe("panoramiche: menu", () => {
     const pan = voci.filter((v) => v.sez === "panoramica").map((v) => v.href);
     expect(pan).toEqual(["/cruscotto", "/panoramica", "/panoramica/soldi", "/panoramica/persone", "/panoramica/amazon", "/panoramica/controlli", "/panoramica/station"]);
     expect(SEZIONI.panoramica.label).toBe("Tutta l'azienda");
-    expect(comeVoceMenu(menuPer("ADMIN").find((g) => g.id === "home")!).items.map((v) => v.label)).toEqual(["Come va", "Numeri per la riunione", "Da fare", "Tutta l'azienda", "Situazione per stazione"]);
+    expect(comeVoceMenu(menuPer("ADMIN").find((g) => g.id === "home")!).items.map((v) => v.label)).toEqual(["Come va", "Numeri per la riunione", "Da fare", "Tutta l'azienda", "Situazione per station"]);
     // quella dei Mezzi ha la sua voce nel gruppo dei Mezzi, e resta una scheda delle altre
     expect(GRUPPI.find((g) => g.id === "flotta")!.voci.filter((v) => v.sez === "panoramica").map((v) => v.href)).toEqual(["/panoramica/mezzi"]);
     expect(schedeSezione("ADMIN", [], "panoramica")).toHaveLength(8);

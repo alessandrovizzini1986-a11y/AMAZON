@@ -113,7 +113,7 @@ describe("export", () => {
     expect(csv.startsWith("﻿Giorno;Ora Q8;")).toBe(true);
     const [testa, prima] = csv.slice(1).trim().split("\r\n");
     expect(testa.split(";")).toHaveLength(COLONNE_EXPORT.length);
-    expect(prima).toContain("07/10/2026;08:10;08:12;DER2;AA000AA;Discrepanza litri;62,5;50;-12,5;20,46;");
+    expect(prima).toContain("07/10/2026;08:10;08:12;DER2;AA000AA;Litri che non tornano;62,5;50;-12,5;20,46;");
     expect(prima).toContain('"Pagati 62,5 L; detto ""strano"""');
     expect(prima).toContain(";AMZ002;9999;BB111BB (4 su 5);");
   });

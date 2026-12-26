@@ -99,7 +99,7 @@ async function calcolaCruscotto(oggi: string): Promise<DatiCruscotto> {
   ]).filter((x) => x.importo !== 0);
   const code = new Map((stations ?? []).map((s) => [s.id, s.code]));
   const flotta: Record<string, Flotta> = {};
-  // GLS = le station dell'impostazione appalto.nonAmazon.stationCodes, come Situazione per stazione
+  // GLS = le station dell'impostazione appalto.nonAmazon.stationCodes, come Situazione per station
   const nonAmazon = await getConfigStringArray("appalto.nonAmazon.stationCodes").catch(() => [] as string[]);
   for (const v of veicoli ?? []) {
     const c = code.get(v.stationId); if (!c) continue;

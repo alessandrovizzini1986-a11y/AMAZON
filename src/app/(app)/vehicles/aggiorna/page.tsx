@@ -17,8 +17,8 @@ export default async function AggiornaFlottaPage() {
   return (
     <div className="flex flex-col gap-5">
       <PageHeader pagina="/vehicles/aggiorna" title="Aggiorna da Lista Targhe"
-        subtitle="Allinea il sito alla Lista Targhe: nuove targhe, riattivate, uscite (solo se sono nei Cessati), station, contratti e canoni. Con le fatture dei noleggiatori il canone diventa quello fatturato e trovi le targhe fatturate ma non più in flotta. Prima vedi l'anteprima, poi applichi." />
-      <p className="text-sm"><b>{ultima ? `Ultima Lista letta il ${fmtDate(ultima)}.` : "Non so dirti quando è stata letta l'ultima Lista."}</b></p>
+        subtitle="Carica la Lista Targhe: vedi cosa cambia, poi confermi." />
+      <p className="text-sm"><b>{ultima ? `L'ultima Lista è del ${fmtDate(ultima)}.` : "Non so quando è stata caricata l'ultima Lista."}</b></p>
       <DueParti riconsegne={can(user, "vehicle.manage") && puoAprire(user, "/vehicles/riconsegne")} costi={user.role === "ADMIN" && puoAprire(user, "/vehicles/costi")} />
     </div>
   );

@@ -56,7 +56,7 @@ export function SchedePagina({ schede, etichetta = "Parti della pagina" }: { sch
     <nav aria-label={etichetta} className="sticky top-14 z-10 -mx-4 flex gap-2 overflow-x-auto bg-surface/95 px-4 py-2 backdrop-blur md:top-[68px] md:mx-0 md:px-0 print:hidden">
       {schede.map((s) => (
         <button key={s.id} type="button" onClick={() => vai(s.id)} aria-current={attiva === s.id ? "true" : undefined}
-          className={`min-h-[40px] shrink-0 rounded-full border px-4 text-sm font-medium transition-colors ${attiva === s.id ? "border-brand bg-brand text-white" : "border-line bg-surface-raised text-ink hover:border-brand"}`}>
+          className={`min-h-[40px] shrink-0 rounded-full border px-4 text-sm font-medium transition-colors ${attiva === s.id ? "border-brand bg-brand-light text-brand" : "border-line bg-surface-raised text-ink hover:border-brand"}`}>
           {s.label}
         </button>
       ))}

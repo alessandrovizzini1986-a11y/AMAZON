@@ -1,5 +1,5 @@
 /**
- * Colonne dell'export "Carburante: Q8 e telematica" (Excel e CSV). Puro: il file Excel lo scrive la route con exceljs.
+ * Colonne dell'export "Gasolio pagato e gasolio messo" (Excel e CSV). Puro: il file Excel lo scrive la route con exceljs.
  */
 import { ETICHETTA_STATO, type EsitoLuogo } from "@/domain/carburante/riconciliazione";
 import type { RigaPagina } from "./riconciliazione";

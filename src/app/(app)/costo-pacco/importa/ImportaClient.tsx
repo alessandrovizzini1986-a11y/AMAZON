@@ -8,10 +8,11 @@ import { validaExport, type ExportPortale } from "@/lib/costo-pacco/export-schem
 import { controlliQualita } from "@/lib/costo-pacco/qualita";
 import { volumiDriverDaExport, volumiStazioneDaExport } from "@/lib/costo-pacco/mappers";
 import { righePerDb, transporterDaRighe, type TabellaPortale } from "@/domain/costoPacco/upsert";
+import { NOMI_ANOMALIE } from "../qualita/sintesi";
 import { caricaBlocco, caricaTransporter, chiudiImport, fileGiaImportato, iniziaImport } from "../actions";
 
 type Anteprima = { e: ExportPortale; nome: string; hash: string; avvisi: string[]; errori: string[]; anomalie: Record<string, number>; giaIl: string | null };
-const TAB: { id: TabellaPortale; label: string }[] = [{ id: "stazione_giorno", label: "Station per giorno" }, { id: "driver_giorno", label: "Driver per giorno" }, { id: "rotte_giorno", label: "Rotte" }];
+const TAB: { id: TabellaPortale; label: string }[] = [{ id: "stazione_giorno", label: "Station per giorno" }, { id: "driver_giorno", label: "Autisti per giorno" }, { id: "rotte_giorno", label: "Rotte" }];
 const BLOCCO = 2000;
 const it = (d: string) => d.split("-").reverse().join("/");
 
@@ -36,7 +37,7 @@ export function ImportaClient() {
       const anomalie: Record<string, number> = {};
       if (v.ok) for (const x of controlliQualita({ volumi: volumiStazioneDaExport(e), volumiDriver: volumiDriverDaExport(e), periodo: e.periodo })) anomalie[x.codice] = (anomalie[x.codice] ?? 0) + 1;
       setA({ e, nome: f.name, hash, avvisi: v.avvisi, errori: v.errori, anomalie, giaIl: v.ok ? await fileGiaImportato(hash) : null });
-    } catch (x) { setErrore(x instanceof Error && x.message.includes("JSON") ? "Il file non è un JSON dell'estrattore." : "Non riesco a leggere il file."); }
+    } catch (x) { setErrore(x instanceof Error && x.message.includes("JSON") ? "Questo non è il file del portale Amazon: si chiama «amazon_portale_….json»." : "Il file non si apre. Scaricalo di nuovo e riprova."); }
     finally { setLavoro(false); }
   }
 
@@ -51,17 +52,17 @@ export function ImportaClient() {
       for (const t of TAB) {
         const righe = righePerDb(t.id, e.tabelle[t.id]?.righe ?? []);
         for (let i = 0; i < righe.length; i += BLOCCO) {
-          setStato(`${t.label}: ${Math.min(i + BLOCCO, righe.length).toLocaleString("it-IT")} di ${righe.length.toLocaleString("it-IT")}`);
+          setStato(`${t.label}: ${Math.min(i + BLOCCO, righe.length).toLocaleString("it-IT", { useGrouping: "always" })} di ${righe.length.toLocaleString("it-IT", { useGrouping: "always" })}`);
           const r = await caricaBlocco(id, t.id, righe.slice(i, i + BLOCCO));
           tot.nuove += r.nuove; tot.aggiornate += r.aggiornate; tot.invariate += r.invariate;
         }
       }
       const tr = transporterDaRighe(e.tabelle.driver_giorno?.righe ?? []);
-      for (let i = 0; i < tr.length; i += BLOCCO) { setStato(`Anagrafica driver: ${Math.min(i + BLOCCO, tr.length)} di ${tr.length}`); await caricaTransporter(tr.slice(i, i + BLOCCO)); }
+      for (let i = 0; i < tr.length; i += BLOCCO) { setStato(`Nomi degli autisti: ${Math.min(i + BLOCCO, tr.length)} di ${tr.length}`); await caricaTransporter(tr.slice(i, i + BLOCCO)); }
       const { collegati } = await chiudiImport(id, tot);
-      setFatto(`Caricato. Righe nuove ${tot.nuove.toLocaleString("it-IT")}, aggiornate ${tot.aggiornate.toLocaleString("it-IT")}, invariate ${tot.invariate.toLocaleString("it-IT")}. Driver collegati in automatico: ${collegati}.`);
+      setFatto(`Salvato ✓ Righe nuove: ${tot.nuove.toLocaleString("it-IT", { useGrouping: "always" })}. Corrette: ${tot.aggiornate.toLocaleString("it-IT", { useGrouping: "always" })}. Uguali a prima: ${tot.invariate.toLocaleString("it-IT", { useGrouping: "always" })}. Autisti riconosciuti dal nome: ${collegati}.`);
       setA(null);
-    } catch { setErrore("Caricamento interrotto: riprova con lo stesso file (le righe già salvate restano e risulteranno invariate)."); }
+    } catch { setErrore("Il caricamento si è fermato a metà. Riprova con lo stesso file: quello che è già salvato non si perde."); }
     finally { setLavoro(false); setStato(null); }
   }
 
@@ -74,21 +75,21 @@ export function ImportaClient() {
       {fatto && <p className="rounded-control bg-ok-soft px-4 py-3 text-sm text-ok" role="status">{fatto}</p>}
       {a && (
         <section ref={daConfermare} tabIndex={-1} className={`card scroll-mt-24 p-4 outline-none md:p-5 ${a.errori.length === 0 ? "border-2 border-warn" : ""}`}>
-          <h2 className="mb-2 text-[19px] font-semibold">Anteprima: {a.nome}</h2>
+          <h2 className="mb-2 text-[19px] font-semibold">Che cosa c&apos;è in {a.nome}</h2>
           {a.errori.length > 0 ? (
             <div className="text-sm text-danger"><p className="font-semibold">Il file non si può caricare:</p><ul className="list-disc pl-5">{a.errori.map((x) => <li key={x}>{x}</li>)}</ul></div>
           ) : (
             <>
               <NonAncoraSalvato bottone="Conferma e carica" />
-              <p className="mt-1 text-sm">DSP {a.e.dsp.codice} · dal {it(a.e.periodo.da)} al {it(a.e.periodo.a)} · estrattore {a.e.versione_estrattore} · {st.length} station.</p>
-              {a.giaIl && <p className="mt-1 text-sm font-semibold text-warn">Questo file è già stato caricato il {fmtDateTime(a.giaIl)}: ricaricarlo non cambia niente.</p>}
+              <p className="mt-1 text-sm">Dal {it(a.e.periodo.da)} al {it(a.e.periodo.a)}, {st.length} station.</p>
+              {a.giaIl && <p className="mt-1 text-sm font-semibold text-warn">Questo file c&apos;è già, dal {fmtDateTime(a.giaIl)}: ricaricarlo non cambia niente.</p>}
               <table className="table-base mt-3 text-sm">
-                <thead><tr><ThSpiegato cosa="La parte del file." come="Station per giorno: pacchi, DNR e resi di ogni station. Driver per giorno: gli stessi numeri per driver (il nome resta nell'anagrafica dei driver). Rotte: una riga per rotta (il portale le tiene 92 giorni)." da="Il file dell'estrattore.">Tabella</ThSpiegato><ThSpiegato className="text-right" cosa="Quante righe ci sono nel file." come="Conteggio delle righe." da="Il file dell'estrattore.">Righe</ThSpiegato></tr></thead>
-                <tbody>{TAB.map((t) => <tr key={t.id}><td>{t.label}</td><td className="text-right font-mono">{(a.e.tabelle[t.id]?.righe.length ?? 0).toLocaleString("it-IT")}</td></tr>)}</tbody>
+                <thead><tr><ThSpiegato cosa="La parte del file." come="Station e autisti per giorno: pacchi, pacchi non ricevuti (DNR) e resi. Rotte: una riga per rotta." da="Il file del portale.">Che cosa</ThSpiegato><ThSpiegato className="text-right" cosa="Quante righe ci sono nel file." da="Il file del portale.">Righe</ThSpiegato></tr></thead>
+                <tbody>{TAB.map((t) => <tr key={t.id}><td>{t.label}</td><td className="text-right font-mono">{(a.e.tabelle[t.id]?.righe.length ?? 0).toLocaleString("it-IT", { useGrouping: "always" })}</td></tr>)}</tbody>
               </table>
-              <p className="mt-2 text-sm">Pacchi spediti per station: {st.map((s) => `${s.codice} ${s.spediti_periodo.toLocaleString("it-IT")}`).join(" · ")}.</p>
+              <p className="mt-2 text-sm">Pacchi affidati per station: {st.map((s) => `${s.codice} ${s.spediti_periodo.toLocaleString("it-IT", { useGrouping: "always" })}`).join(" · ")}.</p>
               {a.avvisi.length > 0 && <ul className="mt-2 list-disc pl-5 text-sm text-warn">{a.avvisi.map((x) => <li key={x}>{x}</li>)}</ul>}
-              {Object.keys(a.anomalie).length > 0 && <p className="mt-2 text-sm text-ink-muted">Segnali di qualità: {Object.entries(a.anomalie).map(([k, v]) => `${k.toLowerCase().replaceAll("_", " ")} ${v}`).join(" · ")} (dettaglio in «Dati del portale: tornano?», dopo il caricamento).</p>}
+              {Object.keys(a.anomalie).length > 0 && <p className="mt-2 text-sm text-ink-muted">Da guardare dopo in «Dati di Amazon: manca qualcosa?»: {Object.entries(a.anomalie).map(([k, v]) => `${NOMI_ANOMALIE[k]?.titolo.toLowerCase() ?? k} (${v})`).join(", ")}.</p>}
               <button className="btn-primary mt-3" disabled={lavoro} onClick={conferma}>Conferma e carica</button>
             </>
           )}

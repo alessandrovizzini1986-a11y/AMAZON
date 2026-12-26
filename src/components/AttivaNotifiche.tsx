@@ -7,7 +7,7 @@ const base64ToUint8 = (b: string) => { const p = "=".repeat((4 - (b.length % 4))
 
 /** Pulsante per ricevere gli avvisi del sito come notifiche su questo telefono o PC. */
 export function AttivaNotifiche() {
-  const [stato, setStato] = useState<"..." | "no" | "ios" | "spente" | "attive" | "negate">("...");
+  const [stato, setStato] = useState<"..." | "no" | "ios" | "spente" | "attive" | "negate" | "errore">("...");
   const [lavoro, setLavoro] = useState(false);
   useEffect(() => {
     (async () => {
@@ -30,7 +30,7 @@ export function AttivaNotifiche() {
       const j = sub.toJSON() as { endpoint: string; keys: { p256dh: string; auth: string } };
       await iscriviPush({ endpoint: j.endpoint, keys: j.keys, dove: navigator.userAgent.slice(0, 200) });
       setStato("attive");
-    } catch { setStato("no"); } finally { setLavoro(false); }
+    } catch { setStato("errore"); } finally { setLavoro(false); }
   };
   const spegni = async () => {
     setLavoro(true);
@@ -40,6 +40,7 @@ export function AttivaNotifiche() {
   if (stato === "attive") return <span className="text-sm text-ok">🔔 Notifiche attive su questo dispositivo <button type="button" className="ml-2 underline text-ink-muted" disabled={lavoro} onClick={spegni}>spegni</button></span>;
   if (stato === "ios") return <span className="text-sm text-ink-muted">Su iPhone le notifiche arrivano solo se il sito è sulla schermata Home: in Safari tocca Condividi → «Aggiungi alla schermata Home», apri il sito da lì e premi qui di nuovo.</span>;
   if (stato === "negate") return <span className="text-sm text-warn">Le notifiche sono bloccate per questo sito: riattivale nelle impostazioni del browser.</span>;
+  if (stato === "errore") return <span className="text-sm text-warn">Non sono riuscito ad attivare le notifiche: ricarica la pagina e riprova.</span>;
   if (stato === "no") return <span className="text-sm text-ink-muted">Questo browser non riceve notifiche.</span>;
   return <button type="button" className="btn-secondary" disabled={lavoro} onClick={attiva}>🔔 Ricevi gli avvisi su questo telefono o computer</button>;
 }

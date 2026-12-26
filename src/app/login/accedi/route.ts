@@ -20,12 +20,12 @@ export async function POST(req: NextRequest) {
     const qui = req.headers.get("x-forwarded-host") ?? req.headers.get("host");
     let host: string | null = null;
     try { host = new URL(origine).host; } catch { /* origine scritta male */ }
-    if (!host || host !== qui) return NextResponse.json({ ok: false, errore: "Richiesta non valida" }, { status: 403 });
+    if (!host || host !== qui) return NextResponse.json({ ok: false, errore: "L'accesso non è riuscito: ricarica la pagina e riprova." }, { status: 403 });
   }
   const b = (await req.json().catch(() => null)) as { email?: unknown; password?: unknown } | null;
   const email = typeof b?.email === "string" ? b.email : "", password = typeof b?.password === "string" ? b.password : "";
   const user = email && password ? await verifyCredentials(email, password) : null;
-  if (!user) return NextResponse.json({ ok: false, errore: "Credenziali non valide" }, { status: 401 });
+  if (!user) return NextResponse.json({ ok: false, errore: "Email o password sbagliate. Se non ricordi la password, chiedine una nuova a chi ti ha dato l'accesso." }, { status: 401 });
   await createSession({
     id: user.id,
     email: user.email,

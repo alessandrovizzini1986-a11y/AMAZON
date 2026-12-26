@@ -48,9 +48,9 @@ export async function segnaFaseSim(input: { numero: string; fase: Fase; nota?: s
   const v = z.object({ numero: z.string().regex(/^\d{9,10}$/), fase: z.enum(Object.keys(FASI) as [Fase, ...Fase[]]), nota: z.string().max(300).optional() }).parse(input);
   const q = await quadroCensimento();
   const n = q.numeri.find((x) => x.numero === v.numero);
-  if (!n) throw new Error("Numero non trovato tra le SIM del sito");
+  if (!n) throw new Error("Questo numero non è tra le SIM del sito.");
   const oggi = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
-  if (!fasiPossibili(n, { tutteComplete: q.tutteComplete, oggi, titolare: !!user.superAdmin }).includes(v.fase)) throw new Error("Questo passo non si può fare adesso: segui l'ordine (elenco a tutti, prova, sospensione, cessazione)");
+  if (!fasiPossibili(n, { tutteComplete: q.tutteComplete, oggi, titolare: !!user.superAdmin }).includes(v.fase)) throw new Error("Questo passo adesso non si può fare. L'ordine è: elenco a tutti, prova, sospensione, cessazione.");
   const chi = user.name || user.email;
   const dati = { fase: v.fase, faseIl: new Date(), faseDa: chi, faseNota: v.nota?.trim() || null };
   await db.simCensimento.upsert({ where: { numero: v.numero }, create: { numero: v.numero, station: n.station, caricatoDa: chi, ...dati }, update: dati });

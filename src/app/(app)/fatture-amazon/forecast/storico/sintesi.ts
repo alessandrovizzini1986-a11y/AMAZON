@@ -1,22 +1,22 @@
-/** Le frasi dello Storico forecast (ordine del sito, P82): nessun conto nuovo, solo numeri che la pagina mostra già. */
+/** Le frasi di «Quanto sono giuste le rotte previste» (ordine del sito, P82): nessun conto nuovo, solo numeri che la pagina mostra già. */
 
-const n1 = (x: number) => x.toLocaleString("it-IT", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const n1 = (x: number) => x.toLocaleString("it-IT", { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: "always" });
 
 /**
- * La risposta in testa: quanto sbaglia il forecast fatto due settimane prima (anticipo 2) e quello della settimana stessa
+ * La risposta in testa: quanto sbagliano le rotte previste due settimane prima (anticipo 2) e quelle della settimana stessa
  * (anticipo 0). Un errore che non si può ancora misurare si dice, senza percentuale.
  */
 export function fraseErrore(dueSettimane: number | null, settimanaStessa: number | null, station: string | null): string {
   const dove = station ? ` per ${station}` : "";
-  const stessa = settimanaStessa === null ? "" : ` Quello della settimana stessa sbaglia del ${n1(settimanaStessa)}%.`;
-  if (dueSettimane !== null) return `Due settimane prima il forecast di Amazon${dove} sbaglia in media del ${n1(dueSettimane)}%.${stessa}`;
+  const stessa = settimanaStessa === null ? "" : ` Nella settimana stessa ${n1(settimanaStessa)}%.`;
+  if (dueSettimane !== null) return `Due settimane prima Amazon${dove} sbaglia in media ${n1(dueSettimane)}%, in più o in meno.${stessa}`;
   return settimanaStessa !== null
-    ? `Il forecast della settimana stessa${dove} sbaglia in media del ${n1(settimanaStessa)}%. Quanto sbaglia due settimane prima non si può ancora dire: servono più versioni.`
-    : `Quanto sbaglia il forecast di Amazon${dove} non si può ancora dire: servono settimane già fatturate con il loro forecast.`;
+    ? `Nella settimana stessa Amazon${dove} sbaglia in media ${n1(settimanaStessa)}%, in più o in meno. Due settimane prima non si può ancora dire: servono più file.`
+    : `Di quanto sbaglia Amazon${dove} non si può ancora dire: servono settimane già in fattura con le loro rotte previste.`;
 }
 
 /** A cosa si riferiscono i numeri: i filtri stanno sotto. */
-export const fraseFiltri = (station: string | null, linea: string, misura: string) => `Qui sopra: ${station ?? "tutte le station"}, ${linea}, ${misura}. Gli errori medi sono sempre in euro, next day e same day insieme.`;
+export const fraseFiltri = (station: string | null, linea: string, misura: string) => `Qui sopra: ${station ?? "tutte le station"}, ${linea}, ${misura}. Gli errori medi sono sempre in euro, Next day e Same day insieme.`;
 
 /**
  * Il riassunto dei furgoni: in quali station la settimana più carica ne chiede più di quanti ce ne sono. `max` 0 = nessuna
@@ -24,10 +24,10 @@ export const fraseFiltri = (station: string | null, linea: string, misura: strin
  */
 export function riassuntoFurgoni(righe: { ds: string; flotta: number; max: number }[], periodo: { settimane: number; ultima: string }): string {
   const note = righe.filter((r) => r.max > 0), corte = note.filter((r) => r.flotta < r.max);
-  if (!note.length) return "Nessuna delle prossime settimane ha il forecast delle next";
-  const resto = note.length < righe.length ? ` (${righe.length - note.length} senza forecast)` : "";
+  if (!note.length) return "Mancano le Next previste per le prossime settimane: non so quanti furgoni servono";
+  const resto = note.length < righe.length ? ` (di ${righe.length - note.length} non lo so)` : "";
   // il periodo si dice: «Come va» e Cruscotto guardano solo tre settimane e possono rispondere il contrario
-  const quando = `Nelle prossime ${periodo.settimane} settimane (fino alla ${periodo.ultima})`;
-  if (!corte.length) return `${quando} bastano ${note.length === 1 ? `a ${note[0].ds}` : `in tutte le ${note.length} station`} anche nel giorno più carico${resto}`;
+  const quando = `Nelle prossime ${periodo.settimane} settimane (fino alla ${periodo.ultima})`; // «sett. 12»
+  if (!corte.length) return `${quando} bastano ${note.length === 1 ? `a ${note[0].ds}` : `in tutte le ${note.length} station`} anche nel giorno più pieno${resto}`;
   return `${quando} non bastano in ${corte.length} station su ${note.length}: ${corte.map((r) => `${r.ds} ne mancano ${r.max - r.flotta}`).join(", ")}${resto}`;
 }

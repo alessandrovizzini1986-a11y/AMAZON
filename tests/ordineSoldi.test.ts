@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { riassuntoNonAttribuito, righeNonAttribuite, riassuntoPerche, stimaDaContabilita } from "../src/app/(app)/conto-economico/sintesi";
 import { rispostaCarburante, senzaSpesaQ8, vistaCarburante } from "../src/app/(app)/fatture-amazon/carburante/sintesi";
 import { testaFatturato } from "../src/app/(app)/fatture-amazon/fatturato/sintesi";
-import { completoNelRegistro, costoIncompleto, fraseRimborsi, rispostaVoce } from "../src/app/(app)/fatture-amazon/rimborsi/sintesi";
+import { completoNelRegistro, costoIncompleto, finora, fonteInParole, fraseRimborsi, rispostaVoce } from "../src/app/(app)/fatture-amazon/rimborsi/sintesi";
 import { fraseTagli } from "../src/app/(app)/fatture-amazon/tagli/sintesi";
 import { rigaAvvisi, type Cella, type RigaRegistro, type StatoCella } from "@/domain/completezza";
 import { carburanteKm, type RigaFattura } from "@/domain/fatture/carburanteKm";
@@ -77,7 +77,7 @@ describe("Quanto ci resta: le sezioni chiuse", () => {
     const righe = righeNonAttribuite(null, conti);
     expect(righe).toMatchObject([{ importo: null, personale: -700, furgoni: -90, righe: null }]);
     const frase = riassuntoNonAttribuito(righe, "2026-03", false);
-    expect(frase).toContain("la contabilità non si legge"); expect(frase).not.toMatch(/\d/);
+    expect(frase).toContain("non riesco a leggere la contabilità"); expect(frase).not.toMatch(/\d/);
     const s = pagina("conto-economico/page.tsx");
     expect(s).toContain("riassuntoNonAttribuito(fuoriConto, mese, senzaDs !== null)"); expect(s).toContain("fuoriConto.length > 0 || senzaDs === null");
   });
@@ -88,7 +88,7 @@ describe("Quanto ci resta: le sezioni chiuse", () => {
   it("il collegamento al consuntivo solo dove la stima sparisce con quel file", () => {
     expect(stimaDaContabilita(["parcheggi (Parametri)"])).toBe(false);
     expect(stimaDaContabilita(["parcheggi (Parametri)", "mezzi (canoni, senza danni e multe)"])).toBe(true);
-    expect(stimaDaContabilita(["ricavi (fattura open book stimata)"])).toBe(true);
+    expect(stimaDaContabilita(["ricavi (fattura GLS stimata)"])).toBe(true);
   });
   it("i margini vengono prima di mese, pulsanti e avvisi; le ancore ci sono ancora", () => {
     const s = pagina("conto-economico/page.tsx");
@@ -172,9 +172,20 @@ describe("Rimborsi: «No» solo a dati completi", () => {
     const rr = [recap("PARCHEGGI", [100, 60], [0, 0]), recap("PEDAGGI", [0, 0], [500, 300])];
     const risp = rr.map((r) => rispostaVoce(r, { ...tutto, nonLetto: "le fatture Amazon" }));
     expect(risp.map((x) => x.stato)).toEqual(["non-si-sa", "non-si-sa"]);
-    expect(fraseRimborsi(risp, rr, M, null)).toBe("Non si può ancora dire: non riesco a leggere le fatture Amazon. Riprova tra poco.");
+    expect(fraseRimborsi(risp, rr, M, null)).toBe("Non si può ancora dire: non riesco a leggere le fatture Amazon. Ricarica la pagina.");
     const d = pagina("fatture-amazon/rimborsi/dati.ts");
     expect(d).not.toMatch(/catch\(\(\) => \[\]\)/);
+  });
+  it("finché non si può dire, il conto fatto finora si scrive in piccolo e senza segno", () => {
+    const r = recap("PEDAGGI", [0, 0], [500, 300]);
+    expect(finora(r, rispostaVoce(r, { ...tutto, fattureMese: false }))).toBe("Non si può ancora dire: le fatture Amazon del mese non sono ancora arrivate tutte. Finora: 800 € in meno.");
+    expect(finora(r, rispostaVoce(r, { ...tutto, nonLetto: "le fatture Amazon" }))).not.toContain("Finora");
+    expect(pagina("fatture-amazon/rimborsi/page.tsx")).toContain('nonLette[r.voce] || incerto ? "—"');
+  });
+  it("la fonte del costo in parole, senza cambiare quella che la pagina riconosce", () => {
+    expect(fonteInParole("atteso = nuovi STD del mese (inizio contratto nel file MOG 30/11/2026) × 55 €; i nuovi SIC non sono contati")).toBe("Atteso = nuovi somministrati del mese × 55 €. I nuovi dipendenti non sono contati.");
+    expect(fonteInParole("Telepass: file.csv")).toBe("Costo dal file Telepass del mese (file.csv).");
+    expect(fonteInParole("spesa Q8 fino all'ultimo giorno")).toBe("Spesa Q8 fino all'ultimo giorno.");
   });
   it("sì in totale ma non dappertutto si dice; zero spesa e zero rimborso non è né sì né no", () => {
     expect(rispostaVoce(recap("PEDAGGI", [500, 0], [100, 50]), tutto)).toMatchObject({ stato: "si", sotto: [{ ds: "DLO2", manca: 50 }] });
@@ -252,15 +263,14 @@ describe("Gasolio, rimborso e km: la risposta", () => {
 describe("Tagli della mattina: la frase e le tabelle chiuse", () => {
   const g = (nome: string, tagliate: number, pct: number | null): GruppoTagli => ({ chiave: nome, nome, tagliate, volte: 1, giorni: 1, giorniTotali: 1, importo: 0, fatturate: 0, pct });
   it("«delle rotte», mai «delle previste», che nel sito è il forecast", () => {
-    expect(fraseTagli({ anno: 2026, tot: g("Totale", 1234, 0.032), giorno: g("lunedì", 400, 0.05), station: null })).toBe("Nel 2026 Amazon ha tagliato la mattina 1.234 rotte, il 3,2% delle rotte. Il giorno in cui taglia di più è il lunedì.");
-    expect(fraseTagli({ anno: null, tot: g("Totale", 1, 0.08), giorno: g("domenica", 1, 0.1), station: "DER1" })).toBe("In tutti gli anni Amazon ha tagliato la mattina 1 rotta a DER1, l'8% delle rotte. Il giorno in cui taglia di più è la domenica.");
-    expect(fraseTagli({ anno: 2026, tot: g("Totale", 10, 0.004), giorno: null, station: null })).toContain(", lo 0,4% delle rotte.");
-    for (const [p, t] of [[0.014, "l'1,4%"], [0.01, "l'1%"], [0.11, "l'11%"], [0.12, "il 12%"], [0.1, "il 10%"]] as const) expect(fraseTagli({ anno: 2026, tot: g("Totale", 10, p), giorno: null, station: null })).toContain(`, ${t} delle rotte.`);
+    expect(fraseTagli({ anno: 2026, tot: g("Totale", 1234, 0.032), giorno: g("lunedì", 400, 0.05), station: null })).toBe("Nel 2026 Amazon ha tagliato la mattina 1.234 rotte (3,2% delle rotte). Taglia di più il lunedì.");
+    expect(fraseTagli({ anno: null, tot: g("Totale", 1, 0.08), giorno: g("domenica", 1, 0.1), station: "DER1" })).toBe("In tutti gli anni Amazon ha tagliato la mattina 1 rotta a DER1 (8% delle rotte). Taglia di più la domenica.");
+    expect(fraseTagli({ anno: 2026, tot: g("Totale", 10, 0.004), giorno: null, station: null })).toContain(" (0,4% delle rotte).");
     expect(pagina("fatture-amazon/tagli/page.tsx")).not.toMatch(/previste/);
   });
   it("i quattro numeri prima dei pulsanti; le ancore sulle sezioni con il grafico in vista", () => {
     const s = pagina("fatture-amazon/tagli/page.tsx");
-    expect(s.indexOf("<NumeroDettaglio ")).toBeLessThan(s.indexOf("Scarica Excel"));
+    expect(s.indexOf("<NumeroDettaglio ")).toBeLessThan(s.indexOf("Scarica in Excel"));
     for (const id of ["giorni", "mesi", "settimane", "station"]) expect(s).toContain(`<section id="${id}"`);
     expect(s.match(/<Esplodi /g)).toHaveLength(4); expect(s).toContain("aperto={tutteLeSettimane}");
   });

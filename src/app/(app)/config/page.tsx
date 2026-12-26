@@ -5,7 +5,7 @@ import { perGruppo } from "@/domain/impostazioni";
 import { IMPOSTAZIONI_PRESENZE, puoAprire } from "@/components/navModel";
 import { Esplodi } from "@/components/Esplodi";
 import Link from "next/link";
-import { PageHeader, SourceNote } from "@/components/ui";
+import { PageHeader } from "@/components/ui";
 import { fmtDateTime } from "@/lib/format";
 import { updateConfigAction } from "./actions";
 import { Guida } from "@/components/Guida";
@@ -18,12 +18,12 @@ export const dynamic = "force-dynamic";
 
 /** Le impostazioni che si cambiano dove si usano: qui solo il collegamento, per chi quella pagina la può aprire. */
 const ALTROVE: { href: string; nome: string; cosa: string; soloSuper?: boolean }[] = [
-  { href: "/presenze/configurazione", nome: IMPOSTAZIONI_PRESENZE, cosa: "giustificativi, dispatcher, referenti" },
-  { href: "/costi/parametri", nome: "Costo del personale Amazon", cosa: "tariffe, coefficienti, festivi, file MOG, anagrafica CDL" },
+  { href: "/presenze/configurazione", nome: IMPOSTAZIONI_PRESENZE, cosa: "giustificativi, dispatcher, chi compila i tracking" },
+  { href: "/costi/parametri", nome: "Costo del personale Amazon", cosa: "tariffe, coefficienti, festivi, file del monte ore (MOG), anagrafica CDL" },
   { href: "/incentivi-peak#impostazioni", nome: "Premi di Natale da Amazon", cosa: "regole della stagione, CR e correzioni", soloSuper: true },
   { href: "/compliance?vista=GESTIONE", nome: "Documenti da mandare", cosa: "elenco dei documenti, chi li fornisce, scadenze" },
-  { href: "/telematica", nome: "Collegamento GPS", cosa: "prova dell'accesso ai due portali della telematica" },
-  { href: "/users", nome: "Utenti e accessi", cosa: "chi entra, ruolo, password e voci che vede" },
+  { href: "/telematica", nome: "Collegamento GPS", cosa: "prova se il sito entra nei due portali GPS" },
+  { href: "/users", nome: "Utenti e accessi", cosa: "chi entra, ruolo, password e cosa vede" },
 ];
 
 export default async function ConfigPage({ searchParams }: { searchParams: Promise<{ salvato?: string; errore?: string; chiave?: string }> }) {
@@ -49,17 +49,16 @@ export default async function ConfigPage({ searchParams }: { searchParams: Promi
       <PageHeader
         pagina="/config"
         title="Configurazione"
-        subtitle="Soglie, termini e coefficienti usati dal sito: si cambiano qui, senza toccare il programma. Ogni modifica resta scritta in «Chi ha fatto cosa»."
+        subtitle="I valori che il sito usa nei conti e negli avvisi. Quando ne salvi uno, vale da subito."
         action={<a href="/portali" className="btn-secondary">Portali fornitori</a>}
       />
-      {q.salvato && <p className="mb-3 rounded border border-emerald-200 bg-emerald-50 p-2 text-sm text-emerald-800">Salvato: {parole(q.salvato)}. Vale da subito.</p>}
-      {q.errore && <p className="mb-3 rounded border border-red-200 bg-red-50 p-2 text-sm text-red-800">Non salvato{q.chiave ? `, ${parole(q.chiave)}` : ""}: {q.errore}</p>}
-      {user.superAdmin && <ConnettoreClaude indirizzo={indirizzo} dal={dal ? fmtDateTime(dal) : null} />}
+      {q.salvato && <p className="mb-3 rounded border border-emerald-200 bg-emerald-50 p-2 text-sm text-emerald-800">Salvato ✓ {parole(q.salvato)}. Vale da subito.</p>}
+      {q.errore && <p className="mb-3 rounded border border-red-200 bg-red-50 p-2 text-sm text-red-800">Non ho salvato{q.chiave ? `, ${parole(q.chiave)}` : ""}: {q.errore}</p>}
       <div className="mb-2 flex items-center gap-1 text-sm font-semibold">Impostazioni <Guida
         cosa="Le impostazioni divise per argomento: tocca un gruppo per aprirlo. Ogni riga è un valore che il sito usa nei calcoli, negli avvisi o nei controlli: nome (in piccolo quello tecnico), a cosa serve, valore attuale, chi l'ha cambiato e quando."
         da="Le impostazioni salvate nel sito; se ne manca una, all'apertura della pagina si crea con il valore di partenza."
-        come="Mentre scrivi un valore nuovo, sotto la riga compare cosa cambierebbe: utenti aggiunti e tolti con il nome, station che non esistono, e per le soglie l'effetto sui dati di oggi (per esempio quante notti o quante rotte). Un valore sbagliato non si salva. Il valore salvato vale da subito."
-        perche="Per cambiare una soglia o un termine senza chiedere una modifica al programma."
+        come="Mentre scrivi un valore nuovo, sotto la riga compare cosa cambierebbe: utenti aggiunti e tolti con il nome, station che non esistono, e quante notti o rotte cambiano. Un valore sbagliato non si salva. Ogni modifica resta scritta in «Chi ha fatto cosa»."
+        perche="Per cambiare un valore da soli, senza chiedere una modifica al sito."
         fonte={{ href: "/audit?entity=AppConfig", nome: "Storico delle modifiche" }}
       /></div>
       <div className="space-y-3">
@@ -70,9 +69,9 @@ export default async function ConfigPage({ searchParams }: { searchParams: Promi
                 <form key={c.key} action={updateConfigAction.bind(null, c.key)} className="flex flex-wrap items-center gap-3 py-4">
                   <div className="min-w-0 flex-[1_1_16rem]">
                     <div className="text-sm font-semibold">{c.nome}</div>
-                    {c.nome !== c.key && <div className="break-all font-mono text-[11px] text-ink-faint">{c.key}</div>}
+                    {c.nome !== c.key && <div className="break-all font-mono text-xs text-ink-faint">{c.key}</div>}
                     <div className="text-xs text-ink-muted">{Object.hasOwn(CONFIG_DEFAULTS, c.key) ? CONFIG_DEFAULTS[c.key].description : c.description}</div>
-                    <div className="mt-0.5 text-[11px] text-ink-faint">
+                    <div className="mt-0.5 text-xs text-ink-faint">
                       ultima modifica {fmtDateTime(c.updatedAt)}{c.updatedById ? ` di ${chi.get(c.updatedById) ?? "utente non più presente"}` : ""} · <a href={`/audit?entity=AppConfig&id=${encodeURIComponent(c.key)}`} className="underline">storico</a>
                     </div>
                   </div>
@@ -91,7 +90,7 @@ export default async function ConfigPage({ searchParams }: { searchParams: Promi
           </ul>
         </section>
       )}
-      <SourceNote>impostazioni del sito: le modifiche valgono da subito su avvisi, scadenze e riconciliazioni</SourceNote>
+      {user.superAdmin && <div className="mt-6"><ConnettoreClaude indirizzo={indirizzo} dal={dal ? fmtDateTime(dal) : null} /></div>}
     </div>
   );
 }

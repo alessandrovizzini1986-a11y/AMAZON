@@ -75,7 +75,7 @@ export const stationDa = (s: string) => { const c = s.split(/\s*-\s*/)[0].trim()
 /** Foglio `Attivi` della Lista Targhe. Righe senza station (solo targa) scartate. */
 export function leggiListaAttivi(m: Matrice): ListaRiga[] {
   const h = intestazione(m, ["Targa", "Nuova DS", "Stato", "Società noleggio"]);
-  if (!h) throw new Error("Foglio Attivi: intestazione non trovata (Targa, Nuova DS, Stato, Società noleggio)");
+  if (!h) throw new Error("Questo file non sembra la Lista Targhe: nel foglio Attivi non trovo le colonne Targa, Nuova DS, Stato e Società noleggio.");
   const c = { targa: h.col("Targa"), ds: h.col("Nuova DS"), marca: h.col("Marca"), modello: h.col("Modello"), stato: h.col("Stato"), soc: h.col("Società noleggio"), tipo: h.col("Tipo"), ra: h.col("N° RA"), inizio: h.col("Data inizio"), fine: h.col("Data Fine"), note: h.col("Note"), tariffa: h.col("Tariffa"), frDanni: h.col("FR.DANNI") };
   const out: ListaRiga[] = [];
   for (const r of m.slice(h.riga + 1)) {
@@ -96,7 +96,7 @@ export function leggiListaAttivi(m: Matrice): ListaRiga[] {
 /** Foglio `Cessati`: una riga per periodo concluso. */
 export function leggiListaCessati(m: Matrice): CessatoRiga[] {
   const h = intestazione(m, ["Targa", "Nuova DS", "Data inizio"]);
-  if (!h) throw new Error("Foglio Cessati: intestazione non trovata");
+  if (!h) throw new Error("Questo file non sembra la Lista Targhe: nel foglio Cessati non trovo le colonne Targa, Nuova DS e Data inizio.");
   const c = { targa: h.col("Targa"), ds: h.col("Nuova DS"), inizio: h.col("Data inizio"), fine: h.col("Data Fine"), soc: h.col("Società noleggio") };
   const out: CessatoRiga[] = [];
   for (const r of m.slice(h.riga + 1)) {
@@ -113,7 +113,7 @@ const mesePieno = (dal: string | null, al: string | null) => !!dal && !!al && da
 /** Fatture ALD / Ayvens (YTD): TARGA, DAL, AL, CANONE (imponibile), TIPOLOGIA DI COSTO, CDC. */
 export function leggiFattureAld(m: Matrice): FatturaRiga[] {
   const h = intestazione(m, ["Numero fattura", "TARGA", "DAL", "CANONE", "TIPOLOGIA DI COSTO"]);
-  if (!h) throw new Error("ALD: intestazione non trovata");
+  if (!h) throw new Error("Questo file non sembra la fattura di ALD: non trovo le colonne Numero fattura, TARGA, DAL, CANONE e TIPOLOGIA DI COSTO.");
   const c = { nf: h.col("Numero fattura"), targa: h.col("TARGA"), dal: h.col("DAL"), al: h.col("AL"), imp: h.col("CANONE"), tip: h.col("TIPOLOGIA DI COSTO"), cdc: h.col("CDC") };
   return m.slice(h.riga + 1).flatMap((r): FatturaRiga[] => {
     const targa = normTarga(testo(r[c.targa]));
@@ -127,7 +127,7 @@ export function leggiFattureAld(m: Matrice): FatturaRiga[] {
 /** Fatture Arval (mese): Targa, DAL, AL, Imponibile, TIPOLOGIA COSTO, CDC (spesso #ERROR!: si filtra per targa). */
 export function leggiFattureArval(m: Matrice): FatturaRiga[] {
   const h = intestazione(m, ["N.Fattura", "Imponibile", "Targa", "TIPOLOGIA COSTO"]);
-  if (!h) throw new Error("Arval: intestazione non trovata");
+  if (!h) throw new Error("Questo file non sembra la fattura di Arval: non trovo le colonne N.Fattura, Imponibile, Targa e TIPOLOGIA COSTO.");
   const c = { nf: h.col("N.Fattura"), targa: h.col("Targa"), dal: h.col("DAL"), al: h.col("AL"), imp: h.col("Imponibile"), tip: h.col("TIPOLOGIA COSTO"), cdc: h.col("CDC") };
   return m.slice(h.riga + 1).flatMap((r): FatturaRiga[] => {
     const targa = normTarga(testo(r[c.targa]));
@@ -141,7 +141,7 @@ export function leggiFattureArval(m: Matrice): FatturaRiga[] {
 /** Fatture Avis / Amicoblu (YTD): targa in ANNOTAZIONI, IMPONIBILE, DATA EMISSIONE, TIPOLOGIA COSTO, CDC. */
 export function leggiFattureAvis(m: Matrice): FatturaRiga[] {
   const h = intestazione(m, ["TIPO DOC", "NUMERO FATT", "IMPONIBILE", "TIPOLOGIA COSTO"]);
-  if (!h) throw new Error("Avis: intestazione non trovata");
+  if (!h) throw new Error("Questo file non sembra la fattura di Avis: non trovo le colonne TIPO DOC, NUMERO FATT, IMPONIBILE e TIPOLOGIA COSTO.");
   const c = { nf: h.col("NUMERO FATT"), data: h.col("DATA EMISSIONE"), imp: h.col("IMPONIBILE"), tip: h.col("TIPOLOGIA COSTO"), cdc: h.col("CDC"), ann: h.col("ANNOTAZIONI") };
   return m.slice(h.riga + 1).flatMap((r): FatturaRiga[] => {
     const targa = normTarga(testo(r[c.ann]));
@@ -157,7 +157,7 @@ export function leggiFattureAvis(m: Matrice): FatturaRiga[] {
 /** Fatture Europcar (mese): TARGA, GG FT, noleggio base, DAL, AL, gruppo auto fatturato. */
 export function leggiFattureEuropcar(m: Matrice): FatturaRiga[] {
   const h = intestazione(m, ["Fattura", "TARGA", "GG FT", "noleggio base"]);
-  if (!h) throw new Error("Europcar: intestazione non trovata");
+  if (!h) throw new Error("Questo file non sembra la fattura di Europcar: non trovo le colonne Fattura, TARGA, GG FT e noleggio base.");
   const c = { nf: h.col("Fattura"), targa: h.col("TARGA"), gg: h.col("GG FT"), base: h.col("noleggio base"), dal: h.col("DAL"), al: h.col("AL"), gruppo: h.col("gruppo auto fatturato") };
   return m.slice(h.riga + 1).flatMap((r): FatturaRiga[] => {
     const targa = normTarga(testo(r[c.targa]));
@@ -180,7 +180,7 @@ const somma = (r: unknown[], cols: number[]) => cols.reduce((t, c) => t + (c >= 
  */
 export function leggiFattureNoleggiare(m: Matrice): FatturaRiga[] {
   const h = intestazione(m, ["Invoice number", "TARGA", "GG FT", "IMPONIBILE", "TIPOLOGIA COSTO"]);
-  if (!h) throw new Error("Noleggiare: intestazione non trovata");
+  if (!h) throw new Error("Questo file non sembra la fattura di Noleggiare: non trovo le colonne Invoice number, TARGA, GG FT, IMPONIBILE e TIPOLOGIA COSTO.");
   const c = { nf: h.col("Invoice number"), targa: h.col("TARGA"), dal: h.col("DAL"), al: h.col("AL"), gg: h.col("GG FT"), imp: h.col("IMPONIBILE"), can: h.col("CANONE"), tip: h.col("TIPOLOGIA COSTO"), cdc: h.col("CDC") };
   return m.slice(h.riga + 1).flatMap((r): FatturaRiga[] => {
     const targa = normTarga(testo(r[c.targa]).split(/[,;/]/)[0]);
@@ -202,7 +202,7 @@ export function leggiFattureNoleggiare(m: Matrice): FatturaRiga[] {
  */
 export function leggiFattureHertz(m: Matrice): FatturaRiga[] {
   const h = intestazione(m, ["Invoice Number", "Rented On", "TARGA", "Rental Total"]);
-  if (!h) throw new Error("Hertz: intestazione non trovata");
+  if (!h) throw new Error("Questo file non sembra la fattura di Hertz: non trovo le colonne Invoice Number, Rented On, TARGA e Rental Total.");
   const c = { nf: h.col("Invoice Number"), targa: h.col("TARGA"), dal: h.col("Rented On"), al: h.col("Returned On"), tot: h.col("Rental Total"), giorni: h.col("Days"), extra: h.col("Extra Days"), sett: h.col("Weeks"), mesi: h.col("Months"), cdc: h.col("CDC"), mod: h.col("Vehicle Description") };
   return m.slice(h.riga + 1).flatMap((r): FatturaRiga[] => {
     const targa = normTarga(testo(r[c.targa]));

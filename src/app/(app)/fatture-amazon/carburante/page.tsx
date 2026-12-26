@@ -19,7 +19,7 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Gasolio: spesa e rimborso — FleetDSP" };
 
 const MESI = ["", "gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
-const num = (x: number | null, d = 0) => (x === null ? "—" : x.toLocaleString("it-IT", { minimumFractionDigits: d, maximumFractionDigits: d }));
+const num = (x: number | null, d = 0) => (x === null ? "—" : x.toLocaleString("it-IT", { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: "always" }));
 const eur = (x: number | null) => num(x, 0);
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 
@@ -43,7 +43,7 @@ function SceltaUnita({ unita, mese, ds }: { unita: Unita; mese: string; /** la s
       <div className="flex gap-1">
         {op.map((o) => (
           <Link key={o.u} href={`/fatture-amazon/carburante?mese=${mese}${ds ? `&ds=${ds}` : ""}${o.u === "kml" ? "&unita=kml" : ""}`} aria-current={unita === o.u ? "true" : undefined} scroll={false}
-            className={`inline-flex h-10 items-center rounded-full border px-4 text-sm font-semibold ${unita === o.u ? "border-brand bg-brand text-white" : "border-[#d5dbe3] bg-surface-raised text-ink hover:border-brand hover:text-brand"}`}>{o.l}</Link>
+            className={`inline-flex h-10 items-center rounded-full border px-4 text-sm font-semibold ${unita === o.u ? "border-brand bg-brand-light text-brand" : "border-[#d5dbe3] bg-surface-raised text-ink hover:border-brand hover:text-brand"}`}>{o.l}</Link>
         ))}
       </div>
     </div>
@@ -105,18 +105,18 @@ export default async function CarburanteKmPage({ searchParams }: { searchParams:
   return (
     <div className="flex flex-col gap-6">
       <PageHeader pagina="/fatture-amazon/carburante" title="Gasolio: spesa e rimborso"
-        subtitle="Per ogni DS: km che Amazon paga, rimborso carburante, spesa Q8 negli stessi giorni, costo al km e fatturato. IVA esclusa." />
+        subtitle="Quello che Amazon rimborsa di gasolio e quello che paghiamo a Q8, negli stessi giorni. Senza IVA." />
       <p className={`text-[17px] font-semibold ${risposta.stato === "no" ? "text-danger" : risposta.stato === "si" ? "text-ok" : ""}`}>{risposta.testo}</p>
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
         {[
-          { l: "Km pagati", v: conFatture ? num(t.kmPagati) : "—", href: puoRegistro ? registro() : undefined, g: { cosa: "I km che Amazon ha pagato in fattura nel mese, tutte le station insieme.", da: "le fatture Amazon (righe del rimborso carburante)", come: "Somma delle quantità delle righe di carburante pagate a km, fino all'ultimo giorno fatturato.", perche: "Sono i km su cui si misura se il rimborso basta." } },
-          { l: "Rimborso carburante", v: conFatture ? `${eur(t.rimborso)} €` : "—", peso: fmtQuota(quota(t.rimborso, t.fatturato.totale)), href: puoRegistro ? registro() : undefined, g: { cosa: "Quanto Amazon ha rimborsato di carburante nel mese, senza IVA.", da: "le fatture Amazon (righe del rimborso carburante)", come: "Somma delle righe di carburante in fattura. La percentuale in piccolo è il rimborso sul fatturato di tutte le station negli stessi giorni (la tessera Fatturato).", perche: "È l'entrata da confrontare con la spesa Q8." } },
-          { l: "Spesa Q8", v: haQ8 ? `${eur(t.q8Euro)} €` : "—", peso: haQ8 ? fmtQuota(quota(t.q8Euro, t.fatturato.totale)) : "", nota: haQ8 && senzaQ8.length ? "non è completa" : "", href: puoQ8 ? "/carburante-telepass/q8" : undefined, g: { cosa: "Quanto hai pagato di carburante a Q8 negli stessi giorni, senza IVA.", da: "le fatture Q8", come: "Somma dei rifornimenti di ogni station fino al suo ultimo giorno fatturato da Amazon. La percentuale in piccolo è la spesa sul fatturato degli stessi giorni (la tessera Fatturato).", perche: "È il costo da confrontare con il rimborso." } },
-          { l: "Rimborso − Q8", v: diffTotale === null ? "—" : `${diffTotale > 0 ? "+" : ""}${eur(diffTotale)} €`, peso: fmtQuota(quota(diffTotale, t.fatturato.totale)), nota: diffTotale === null ? "" : "Spesa presa dalle fatture Q8", tone: diffTotale === null ? "" : diffTotale < 0 ? "text-danger" : "text-ok", href: "#rimborso-q8",
+          { l: "Km pagati", v: conFatture ? num(t.kmPagati) : "—", href: puoRegistro ? registro() : undefined, g: { cosa: "I km che Amazon ci ha pagato nel mese.", da: "le fatture Amazon (righe del rimborso carburante)", come: "Somma dei km in fattura, fino all'ultimo giorno fatturato.", perche: "Sono i km su cui si misura se il rimborso basta." } },
+          { l: "Rimborso carburante", v: conFatture ? `${eur(t.rimborso)} €` : "—", peso: fmtQuota(quota(t.rimborso, t.fatturato.totale)), href: puoRegistro ? registro() : undefined, g: { cosa: "Quanto Amazon ha rimborsato di carburante nel mese, senza IVA.", da: "le fatture Amazon (righe del rimborso carburante)", come: "Somma delle righe di carburante in fattura. In piccolo, quanto pesa sul fatturato degli stessi giorni.", perche: "È l'entrata da confrontare con la spesa Q8." } },
+          { l: "Spesa Q8", v: haQ8 ? `${eur(t.q8Euro)} €` : "—", peso: haQ8 ? fmtQuota(quota(t.q8Euro, t.fatturato.totale)) : "", nota: haQ8 && senzaQ8.length ? "non è completa" : "", href: puoQ8 ? "/carburante-telepass/q8" : undefined, g: { cosa: "Quanto abbiamo pagato di carburante a Q8 negli stessi giorni, senza IVA.", da: "le fatture Q8", come: "Somma dei rifornimenti di ogni station fino al suo ultimo giorno fatturato da Amazon. In piccolo, quanto pesa sul fatturato degli stessi giorni.", perche: "È il costo da confrontare con il rimborso." } },
+          { l: "Rimborso meno spesa", v: diffTotale === null ? "—" : `${diffTotale > 0 ? "+" : ""}${eur(diffTotale)} €`, peso: fmtQuota(quota(diffTotale, t.fatturato.totale)), nota: "", tone: diffTotale === null ? "" : diffTotale < 0 ? "text-danger" : "text-ok", href: "#rimborso-q8",
             anteprima: righe.filter((r) => r.ds !== "Totale").map((r): [string, string] => { const d = r.differenza; return [r.ds, d === null ? "—" : `${d > 0 ? "+" : ""}${eur(d)} €`]; }),
-            g: { cosa: "Quanto avanza o manca tra il rimborso di Amazon e la spesa Q8.", da: "le fatture Amazon e le fatture Q8", come: "Rimborso carburante − spesa Q8, sugli stessi giorni; la percentuale in piccolo è la differenza sul fatturato degli stessi giorni. Tocca il numero per la tabella station per station; col mouse sopra vedi la differenza di ogni station.", perche: "Rosso = il rimborso non copre il carburante." } },
-          { l: "Fatturato", v: conFatture ? `${eur(t.fatturato.totale)} €` : "—", href: puoRegistro ? registro() : undefined, g: { cosa: "Il fatturato Amazon del mese, senza IVA, tutte le station insieme.", da: "le fatture Amazon del mese", come: "Somma delle righe di fattura fino all'ultimo giorno fatturato.", perche: "Per pesare il carburante sul fatturato degli stessi giorni." } },
+            g: { cosa: "Quanto avanza o manca tra il rimborso di Amazon e la spesa Q8.", da: "le fatture Amazon e le fatture Q8", come: "Rimborso meno spesa Q8, sugli stessi giorni. In piccolo, quanto pesa sul fatturato. Tocca il numero per vederlo station per station.", perche: "In rosso il rimborso non copre la spesa." } },
+          { l: "Fatturato", v: conFatture ? `${eur(t.fatturato.totale)} €` : "—", href: puoRegistro ? registro() : undefined, g: { cosa: "Il fatturato Amazon del mese, senza IVA.", da: "le fatture Amazon del mese", come: "Somma delle righe di fattura fino all'ultimo giorno fatturato.", perche: "Per pesare il carburante sul fatturato degli stessi giorni." } },
         ].map((k) => (
           <div key={k.l} className="group card relative p-4">
             <div className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{k.l}<Guida {...k.g} /></div>
@@ -140,19 +140,19 @@ export default async function CarburanteKmPage({ searchParams }: { searchParams:
       {!dsUtente && <FiltroDs base="/fatture-amazon/carburante" parametri={{ mese, unita: kml ? "kml" : undefined }} attiva={scelta} />}
 
       <div role="note" className="rounded-lg border border-brand/30 bg-brand/5 p-3 text-sm">
-        {!lineeLette ? <>Non riesco a leggere le fatture Amazon: ricarica la pagina tra poco.</> : !c.taglioMax ? <>Nessuna fattura di carburante per {nomeMese}: il confronto parte quando arrivano le fatture.</> : tagliUguali
-          ? <>Confronto allineato: fatture e spesa Q8 dal 1° al <b>{etichettaTaglio(c.taglioMin)}</b>{c.taglioMin! < fine ? <> (ultimo giorno fatturato). I rifornimenti dopo questa data aspettano le prossime fatture.</> : <> (mese intero).</>}</>
-          : <>Confronto allineato station per station, fino all&apos;ultimo giorno fatturato: {c.righe.map((r) => `${r.ds} ${etichettaTaglio(r.taglio)}`).join(" · ")}.</>}
+        {!lineeLette ? <>Non riesco a leggere le fatture Amazon. Ricarica la pagina.</> : !c.taglioMax ? <>Manca ancora la fattura del carburante di {nomeMese.toLowerCase()}: il confronto parte quando arriva.</> : tagliUguali
+          ? <>Fatture e spesa Q8 sono contate negli stessi giorni, dal 1° al <b>{etichettaTaglio(c.taglioMin)}</b>{c.taglioMin! < fine ? <>, ultimo giorno in fattura. I rifornimenti dopo entrano con le prossime fatture.</> : <>: il mese intero.</>}</>
+          : <>Fatture e spesa Q8 sono contate negli stessi giorni, fino all&apos;ultimo in fattura: {c.righe.map((r) => `${r.ds} ${etichettaTaglio(r.taglio)}`).join(" · ")}.</>}
       </div>
 
-      <SchedePagina schede={[{ id: "carburante", label: "Carburante" }, { id: "perche", label: "Perché" }, { id: "fatturato", label: "Fatturato e km" }, { id: "telematica", label: "Telematica" }, { id: "settimane", label: "Settimane" }]} />
+      <SchedePagina schede={[{ id: "carburante", label: "Station per station" }, { id: "perche", label: "Perché" }, { id: "fatturato", label: "Fatturato e km" }, { id: "telematica", label: "Km fatti davvero" }, { id: "settimane", label: "Settimane" }]} />
 
       <section id="rimborso-q8" data-scheda="carburante" className="card scroll-mt-28 p-4 md:p-5">
-        <h2 className="text-[19px] font-semibold">Rimborso carburante contro spesa Q8 — {nomeMese}<Guida cosa={"Per ogni station quanto Amazon rimborsa di carburante e quanto hai pagato a Q8, negli stessi giorni."} da={"le fatture Amazon (righe Fuel Allowance) e le fatture Q8"} come={"Il Q8 si conta fino all'ultimo giorno fatturato da Amazon per quella station. Litri ogni 100 km = litri Q8 ÷ km pagati. Il nome della DS apre le sue fatture del mese nel registro; i rifornimenti sono in Soldi → Gasolio → Spesa Q8 del mese. La percentuale in piccolo sotto rimborso, Q8 e differenza è il loro peso sul fatturato della stessa station negli stessi giorni (colonna Fatturato € della scheda Fatturato e km)."} perche={"Per vedere dove il rimborso non copre la spesa."} /></h2>
-        <p className="mt-1 text-xs text-ink-muted">Km pagati = quantità delle righe FuelAllowance. {kml ? <>Km per litro = km pagati ÷ litri Q8. Pareggio = km con un litro sotto i quali il rimborso non copre la spesa (€ al litro ÷ € al km pagato).</> : <>Pareggio = litri ogni 100 km a cui il rimborso copre la spesa (€ al km pagato ÷ € al litro).</>} In rosso i consumi oltre il pareggio e le differenze negative. In piccolo sotto rimborso, Q8 e differenza: % del fatturato della stessa DS negli stessi giorni.</p>
+        <h2 className="text-[19px] font-semibold">Il rimborso copre la spesa? {nomeMese}<Guida cosa={"Per ogni station quanto Amazon rimborsa di carburante e quanto abbiamo pagato a Q8, negli stessi giorni."} da={"le fatture Amazon (righe Fuel Allowance) e le fatture Q8"} come={kml ? "Q8 si conta fino all'ultimo giorno fatturato da Amazon per quella station. Km pagati per litro = km pagati ÷ litri Q8. Pareggio = quanti km bisogna fare con un litro perché il rimborso copra la spesa. In piccolo, il peso sul fatturato della station negli stessi giorni." : "Q8 si conta fino all'ultimo giorno fatturato da Amazon per quella station. Litri per 100 km = litri Q8 ÷ km pagati. Pareggio = quanti litri ogni 100 km si possono consumare perché il rimborso copra la spesa. In piccolo, il peso sul fatturato della station negli stessi giorni."} perche={"Per vedere dove il rimborso non copre la spesa."} /></h2>
+        <p className="mt-1 text-xs text-ink-muted">In rosso dove il rimborso non copre la spesa. In piccolo, il peso sul fatturato della station.{puoRegistro && " Tocca una station per le sue fatture."}</p>
         <div className="mt-2 overflow-x-auto">
           <table className="table-base text-sm">
-            <thead><tr><th>DS</th><th>Fino al</th><th className="text-right">Km pagati</th><th className="text-right">Rimborso €</th><th className="text-right">€/km pagato</th><th className="text-right">Q8 €</th><th className="text-right">Litri</th><th className="text-right">€/litro</th><th className="text-right">Rimborso − Q8</th><th className="text-right">Q8 €/km pagato</th><th className="text-right">{kml ? "Km pagati per litro" : "L/100 km pagati"}</th><th className="text-right">{kml ? "Pareggio km/litro" : "Pareggio L/100"}</th></tr></thead>
+            <thead><tr><th>Station</th><th>Fino al</th><th className="text-right">Km pagati</th><th className="text-right">Rimborso €</th><th className="text-right">Rimborso al km €</th><th className="text-right">Spesa Q8 €</th><th className="text-right">Litri</th><th className="text-right">€ al litro</th><th className="text-right">Rimborso meno spesa €</th><th className="text-right">Spesa al km pagato €</th><th className="text-right">{kml ? "Km pagati per litro" : "Litri per 100 km pagati"}</th><th className="text-right">{kml ? "Pareggio (km per litro)" : "Pareggio (litri per 100 km)"}</th></tr></thead>
             <tbody>
               {righe.map((r) => (
                 <tr key={r.ds} className={r.ds === "Totale" ? "font-semibold" : ""}>
@@ -169,12 +169,12 @@ export default async function CarburanteKmPage({ searchParams }: { searchParams:
       </section>
 
       <section data-scheda="perche" className="card p-4 md:p-5">
-        <h2 className="text-[19px] font-semibold">Perché, station per station<Guida cosa={"Le ragioni, in parole, per cui una station è sopra o sotto il pareggio."} da={"le fatture Amazon (righe Fuel Allowance) e le fatture Q8, più la telematica"} come={"Confronto tra prezzo al litro, litri per km pagato e km fatti contro km pagati."} perche={"Per capire se il problema è il prezzo, il consumo o i km non pagati."} /></h2>
-        <p className="mt-1 text-xs text-ink-muted">Amazon paga la stessa cifra al km a tutte le DS: la differenza la fanno i litri consumati per ogni km pagato e il prezzo al litro. Dove c&apos;è la telematica con i litri, il consumo reale dice se i km in più sono fatti davvero o se il furgone consuma tanto.</p>
+        <h2 className="text-[19px] font-semibold">Perché, station per station<Guida cosa={"Perché in una station il rimborso basta e in un'altra no."} da={"le fatture Amazon (righe Fuel Allowance) e le fatture Q8, più la telematica"} come={"Confronto tra prezzo al litro, litri per km pagato e km fatti contro km pagati."} perche={"Per capire se il problema è il prezzo, il consumo o i km non pagati."} /></h2>
+        <p className="mt-1 text-xs text-ink-muted">Amazon paga la stessa cifra al km a tutte: la differenza la fanno i litri consumati e il prezzo al litro.</p>
         <ul className="mt-3 flex flex-col gap-3">
           {[...v.righe].sort((x, y) => (x.differenza ?? 1e12) - (y.differenza ?? 1e12)).map((r) => (
             <li key={r.ds} className="rounded-lg border border-[#e3e8ef] p-3">
-              <div className="flex flex-wrap items-baseline gap-x-3"><b>{r.ds}</b><span className="text-sm">rimborso − Q8: <Diff v={r.differenza} />{r.differenza !== null && " €"}</span><span className="text-xs text-ink-muted">costo al km pagato {num(r.q8EuroKm, 3)} € · rimborso {num(r.euroKmPagato, 3)} €</span></div>
+              <div className="flex flex-wrap items-baseline gap-x-3"><b>{r.ds}</b><span className="text-sm">rimborso meno spesa: <Diff v={r.differenza} />{r.differenza !== null && " €"}</span><span className="text-xs text-ink-muted">per ogni km pagato spendiamo {num(r.q8EuroKm, 3)} € e ne riceviamo {num(r.euroKmPagato, 3)}</span></div>
               <ul className="mt-1 list-disc pl-5 text-sm">{r.motivi.map((m) => <li key={m}>{m}</li>)}</ul>
             </li>
           ))}
@@ -182,11 +182,11 @@ export default async function CarburanteKmPage({ searchParams }: { searchParams:
       </section>
 
       <section data-scheda="fatturato" className="card p-4 md:p-5">
-        <h2 className="text-[19px] font-semibold">Fatturato e km — {nomeMese}, stessi giorni<Guida cosa={"Il fatturato della station diviso per tipo (rotte, premi, carburante, rimborsi) e rapportato a rotte e km."} da={"le fatture Amazon del mese"} come={"Somma delle righe di fattura fino all'ultimo giorno fatturato; € per rotta = rotte € ÷ numero di rotte. Le rotte si contano come in Fatturato → Rotte e € per rotta: next tutte, same day A più il maggiore tra B e C per giorno. Percentuale in piccolo: sotto il fatturato di una station = la station sul fatturato di tutte le station; sotto rotte, premi, carburante, rimborsi, cancellazioni e altro = quella parte sul fatturato della stessa station negli stessi giorni."} perche={"Per pesare il carburante sul fatturato della stessa station e degli stessi giorni."} /></h2>
-        <p className="mt-1 text-xs text-ink-muted">Fatturato = tutte le righe di fattura fino all&apos;ultimo giorno fatturato. Premi = Premio di Risultato e bonus; Rimborsi = pedaggi, parcheggi, OTR e tutti gli altri incentivi tranne il Premio di Risultato (classe della riga in fattura: è più largo della pagina Rimborsi, che conta solo parcheggi, pedaggi e OTR riconoscendoli dalla descrizione); Altro = training, note credito e il resto.</p>
+        <h2 className="text-[19px] font-semibold">Fatturato e km, {nomeMese}<Guida cosa={"Il fatturato di ogni station diviso per tipo e confrontato con rotte e km, negli stessi giorni della spesa Q8."} da={"le fatture Amazon del mese"} come={"Somma delle righe di fattura fino all'ultimo giorno fatturato. Le rotte si contano come in Fatturato: del same day, ogni giorno, il giro del mattino più il maggiore dei due del pomeriggio. «Rimborsi» qui comprende anche gli altri incentivi: è più largo della pagina Rimborsi, che conta solo parcheggi, pedaggi e OTR. In piccolo, il peso sul fatturato della station."} perche={"Per pesare il carburante sul fatturato della stessa station e degli stessi giorni."} /></h2>
+        <p className="mt-1 text-xs text-ink-muted">Premi = premio di risultato e bonus. Rimborsi = pedaggi, parcheggi, OTR e altri incentivi. Altro = formazione, note di credito e il resto.</p>
         <div className="mt-2 overflow-x-auto">
           <table className="table-base text-sm">
-            <thead><tr><th>DS</th><th className="text-right">Fatturato €</th><th className="text-right">Rotte €</th><th className="text-right">Rotte</th><th className="text-right">€/rotta</th><th className="text-right">Premi €</th><th className="text-right">Carburante €</th><th className="text-right">Rimborsi €</th><th className="text-right">Cancellazioni €</th><th className="text-right">Altro €</th><th className="text-right">Fatturato/km</th><th className="text-right">Km/rotta</th><th className="text-right">Q8 €/rotta</th><th className="text-right">Q8 % fatturato</th></tr></thead>
+            <thead><tr><th>Station</th><th className="text-right">Fatturato €</th><th className="text-right">Dalle rotte €</th><th className="text-right">Rotte</th><th className="text-right">€ per rotta</th><th className="text-right">Premi €</th><th className="text-right">Carburante €</th><th className="text-right">Rimborsi €</th><th className="text-right">Tagliate la mattina €</th><th className="text-right">Altro €</th><th className="text-right">Fatturato per km €</th><th className="text-right">Km per rotta</th><th className="text-right">Spesa Q8 per rotta €</th><th className="text-right">Spesa Q8 sul fatturato</th></tr></thead>
             <tbody>
               {righe.map((r) => { const f = r.fatturato; return (
                 <tr key={r.ds} className={r.ds === "Totale" ? "font-semibold" : ""}>
@@ -201,11 +201,11 @@ export default async function CarburanteKmPage({ searchParams }: { searchParams:
       </section>
 
       <section data-scheda="telematica" className="card p-4 md:p-5">
-        <h2 className="text-[19px] font-semibold">Km fatti e consumo reale (telematica)<Guida cosa={"I km davvero percorsi dai furgoni e il loro consumo, per station."} da={"la telematica dei furgoni (solo quelli che la hanno)"} come={"Km e litri letti dai furgoni negli stessi giorni. Km per furgone al giorno = km fatti ÷ giorni in cui un furgone si è mosso. Consumo = litri ÷ km × 100, solo sui furgoni che mandano i litri e solo se questi hanno fatto più di 500 km; sotto la soglia c'è un trattino."} perche={"I km pagati da Amazon sono meno di quelli fatti: qui vedi la differenza."} /></h2>
-        <p className="mt-1 text-xs text-ink-muted">Solo i furgoni con la telematica collegata, negli stessi giorni. Consumo reale = {kml ? "km fatti ÷ litri riforniti" : "litri riforniti ÷ km fatti"}, contato solo sui furgoni che mandano i litri. Dove la telematica copre pochi furgoni i km fatti non si possono confrontare con quelli pagati.</p>
+        <h2 className="text-[19px] font-semibold">Quanti km hanno fatto davvero i furgoni?<Guida cosa={"I km davvero percorsi dai furgoni e il loro consumo, per station."} da={"la telematica dei furgoni (solo quelli che la hanno)"} come={"Km e litri letti dai furgoni negli stessi giorni. Km per furgone al giorno = km fatti ÷ giorni in cui un furgone si è mosso. Consumo = litri ÷ km × 100, solo sui furgoni che mandano i litri e solo se questi hanno fatto più di 500 km; sotto la soglia c'è un trattino."} perche={"I km pagati da Amazon sono meno di quelli fatti: qui vedi la differenza."} /></h2>
+        <p className="mt-1 text-xs text-ink-muted">Solo i furgoni con il GPS collegato: dove sono pochi, i km fatti non si possono confrontare con quelli pagati.</p>
         <div className="mt-2 overflow-x-auto">
           <table className="table-base text-sm">
-            <thead><tr><th>DS</th><th className="text-right">Furgoni con telematica</th><th className="text-right">Km fatti</th><th className="text-right">Km per furgone al giorno</th><th className="text-right">{kml ? "Km con un litro (reale)" : "Consumo reale L/100"}</th><th className="text-right">{kml ? "Km pagati per litro" : "L/100 km pagati"}</th><th className="text-right">Ore a motore acceso da fermo</th></tr></thead>
+            <thead><tr><th>Station</th><th className="text-right">Furgoni con il GPS</th><th className="text-right">Km fatti</th><th className="text-right">Km per furgone al giorno</th><th className="text-right">{kml ? "Km fatti per litro" : "Litri per 100 km fatti"}</th><th className="text-right">{kml ? "Km pagati per litro" : "Litri per 100 km pagati"}</th><th className="text-right">Ore a motore acceso da fermo</th></tr></thead>
             <tbody>
               {righe.map((r) => (
                 <tr key={r.ds} className={r.ds === "Totale" ? "font-semibold" : ""}>
@@ -219,16 +219,16 @@ export default async function CarburanteKmPage({ searchParams }: { searchParams:
       </section>
 
       <section data-scheda="settimane" className="card p-4 md:p-5">
-        <h2 className="text-[19px] font-semibold">Settimana per settimana: rimborso − Q8<Guida cosa={"Per ogni settimana Amazon la differenza tra rimborso e spesa Q8, per station."} da={"le fatture Amazon (righe Fuel Allowance) e le fatture Q8"} come={"Rimborso della settimana meno Q8 dei giorni della stessa settimana."} perche={"Per vedere se il risultato del mese viene da una settimana sola."} /></h2>
-        <p className="mt-1 text-xs text-ink-muted">Settimane Amazon (domenica–sabato), solo i giorni del mese già fatturati per ogni DS. Il trattino vuol dire che per quei giorni mancano le fatture o la spesa Q8.</p>
+        <h2 className="text-[19px] font-semibold">Il rimborso copre la spesa, settimana per settimana?<Guida cosa={"Per ogni settimana Amazon la differenza tra rimborso e spesa Q8, per station."} da={"le fatture Amazon (righe Fuel Allowance) e le fatture Q8"} come={"Rimborso della settimana meno Q8 dei giorni della stessa settimana."} perche={"Per vedere se il risultato del mese viene da una settimana sola."} /></h2>
+        <p className="mt-1 text-xs text-ink-muted">Settimane da domenica a sabato. Il trattino vuol dire che per quei giorni mancano le fatture o la spesa Q8.</p>
         <div className="mt-2 overflow-x-auto">
           <table className="table-base text-sm">
-            <thead><tr><th>Sett.</th><th>Giorni</th><th className="text-right">Km pagati</th><th className="text-right">Rimborso €</th><th className="text-right">Q8 €</th><th className="text-right">Diff.</th>{dsList.map((d) => <th key={d} className="text-right">{d}</th>)}</tr></thead>
+            <thead><tr><th>Settimana</th><th>Giorni</th><th className="text-right">Km pagati</th><th className="text-right">Rimborso €</th><th className="text-right">Spesa Q8 €</th><th className="text-right">Differenza €</th>{dsList.map((d) => <th key={d} className="text-right">{d}</th>)}</tr></thead>
             <tbody>
               {v.settimane.map((w) => (
                 <tr key={w.week}><td>{w.week}</td><td className="whitespace-nowrap">{etichettaTaglio(w.dal)}–{etichettaTaglio(w.al)}</td><td className="text-right font-mono">{num(w.km)}</td><td className="text-right font-mono">{eur(w.rimborso)}</td><td className="text-right font-mono">{eur(w.q8)}</td><td className="text-right font-mono"><Diff v={w.diff} /></td>{dsList.map((d) => <td key={d} className="text-right font-mono"><Diff v={w.perDs[d].diff} /></td>)}</tr>
               ))}
-              {!c.settimane.length && <tr><td colSpan={6 + dsList.length} className="text-ink-muted">Nessuna settimana fatturata nel mese.</td></tr>}
+              {!c.settimane.length && <tr><td colSpan={6 + dsList.length} className="text-ink-muted">Di questo mese non c&apos;è ancora nessuna settimana in fattura.</td></tr>}
             </tbody>
           </table>
         </div>

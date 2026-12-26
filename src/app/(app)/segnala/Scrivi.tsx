@@ -60,7 +60,7 @@ export function Scrivi({ da }: { da: string }) {
       if (!r.ok) { setErrore(r.errore); return; }
       setFatto(r.numero); setTesto(""); setFile([]);
       router.refresh();
-    } catch { setErrore("Non sono riuscito a mandarlo. Può essere la connessione, o gli allegati troppo pesanti: riprova, magari con un allegato in meno. Il testo è ancora qui."); }
+    } catch { setErrore("Non ho avuto risposta: non so se il messaggio è partito. Ricarica la pagina e guarda se è qui sotto. Se non c'è, riprova con un allegato in meno."); }
   });
 
   return (
@@ -68,7 +68,7 @@ export function Scrivi({ da }: { da: string }) {
       <fieldset className="flex flex-wrap gap-2">
         <legend className="mb-1 text-xs font-semibold text-ink-muted">Di cosa si tratta?</legend>
         {(Object.keys(TIPI_MESSAGGIO) as TipoMessaggio[]).map((t) => (
-          <label key={t} className={`inline-flex min-h-10 cursor-pointer items-center rounded-full border px-3 text-sm font-semibold ${tipo === t ? "border-brand bg-brand text-white" : "border-[#d5dbe3] bg-surface-raised"}`}>
+          <label key={t} className={`inline-flex min-h-10 cursor-pointer items-center rounded-full border px-3 text-sm font-semibold ${tipo === t ? "border-brand bg-brand-light text-brand" : "border-[#d5dbe3] bg-surface-raised"}`}>
             <input type="radio" name="tipo" value={t} checked={tipo === t} onChange={() => setTipo(t)} className="sr-only" />{TIPI_MESSAGGIO[t]}
           </label>
         ))}
@@ -95,7 +95,7 @@ export function Scrivi({ da }: { da: string }) {
       )}
       {errore && <p role="alert" className="rounded-control bg-danger-soft px-3 py-2 text-sm text-danger">{errore}</p>}
       {fatto !== null && <p role="status" className="rounded-control bg-ok-soft px-3 py-2 text-sm text-ok">Mandato: è il messaggio n. {fatto}. Lo ritrovi qui sopra, con la risposta quando arriva.</p>}
-      <span><button type="button" className="btn-primary h-11" onClick={manda} disabled={attesa || testo.trim().length < 10}>{attesa ? "Lo sto mandando…" : "Manda all'ufficio"}</button></span>
+      <span><button type="button" className="btn-primary h-11" onClick={manda} disabled={attesa || testo.trim().length < 10}>{attesa ? "Lo mando…" : "Manda all'ufficio"}</button></span>
     </section>
   );
 }

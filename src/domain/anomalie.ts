@@ -17,7 +17,7 @@ export type Anomalia = { ds: string; mese: string; metrica: Metrica; rotte: numb
 
 const mediana = (xs: number[]) => { const s = [...xs].sort((a, b) => a - b), n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : NaN; };
 const pct = (x: number) => `${x > 0 ? "+" : ""}${Math.round(x * 100)}%`;
-const eur = (x: number) => `${Math.round(x).toLocaleString("it-IT")} €`;
+const eur = (x: number) => `${Math.round(x).toLocaleString("it-IT", { useGrouping: "always" })} €`;
 const val = (p: Punto) => p.num / p.rotte;
 
 /**

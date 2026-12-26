@@ -59,13 +59,13 @@ export async function createVehicleAction(formData: FormData) {
   // il responsabile mezzi crea solo nella propria stazione
   const scope = stationScope(user);
   if (scope.stationId && data.stationId !== scope.stationId) {
-    throw new Error("Non puoi creare veicoli in un'altra stazione");
+    throw new Error("Puoi aggiungere furgoni solo nella tua station");
   }
 
   const existing = await db.vehicle.findFirst({
     where: { targa: data.targa, stato: { not: "DISMESSO" } },
   });
-  if (existing) redirect(`/vehicles?error=${encodeURIComponent(`Targa ${data.targa} già presente tra i veicoli attivi`)}`);
+  if (existing) redirect(`/vehicles?error=${encodeURIComponent(`La targa ${data.targa} c'è già nell'elenco.`)}`);
 
   const vehicle = await db.vehicle.create({
     data: {
@@ -85,7 +85,7 @@ export async function updateVehicleAction(vehicleId: string, formData: FormData)
 
   const scope = stationScope(user);
   if (scope.stationId && before.stationId !== scope.stationId) {
-    throw new Error("Veicolo di un'altra stazione");
+    throw new Error("Questo furgone è di un'altra station");
   }
 
   const data = parseVehicleForm(formData);

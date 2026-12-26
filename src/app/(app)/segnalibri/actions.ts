@@ -15,12 +15,12 @@ export async function caricaPagina(form: FormData): Promise<{ errore: string } |
   const user = await requireUser();
   assertCan(user, "config.manage");
   const file = form.get("file"), id = z.string().optional().parse(form.get("id") || undefined);
-  if (!(file instanceof File) || !file.size) return { errore: "Scegli un file" };
-  if (!/\.html?$/i.test(file.name)) return { errore: "Serve un file .html" };
-  if (file.size > MAX) return { errore: "Il file supera 2 MB" };
+  if (!(file instanceof File) || !file.size) return { errore: "Prima scegli un file." };
+  if (!/\.html?$/i.test(file.name)) return { errore: "Questo file non va: serve una pagina .html." };
+  if (file.size > MAX) return { errore: "Il file è troppo grande: al massimo 2 MB." };
   const dati = Buffer.from(await file.arrayBuffer());
   const letto = leggiPagina(dati.toString("utf8"));
-  if (!letto.pulsanti.length) return { errore: "In questa pagina non ho trovato segnalibri (link che cominciano con javascript:)" };
+  if (!letto.pulsanti.length) return { errore: "In questa pagina non trovo nessun preferito." };
   const comune = { pulsanti: letto.pulsanti, istruzioni: letto.istruzioni, nomeFile: file.name.slice(0, 200), pagina: dati, aggiornatoIl: new Date(), aggiornatoDa: user.name };
   if (id) await db.segnalibro.update({ where: { id }, data: comune });
   else {

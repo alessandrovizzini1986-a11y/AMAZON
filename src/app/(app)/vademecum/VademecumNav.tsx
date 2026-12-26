@@ -13,7 +13,7 @@ export function VademecumNav({ groups }: { groups: NavGroup[] }) {
   return (
     <>
       <label className="flex flex-col gap-1 text-xs font-semibold text-ink-muted lg:hidden">
-        Pagina
+        Scegli una pagina
         <select className="input h-11 text-[15px] font-normal text-ink" value={pathname} onChange={(e) => router.push(e.target.value)}>
           {groups.map((g) => (
             <optgroup key={g.category} label={g.category}>
@@ -28,7 +28,7 @@ export function VademecumNav({ groups }: { groups: NavGroup[] }) {
       <nav aria-label="Pagine delle istruzioni" className="hidden flex-col gap-5 lg:flex">
         {groups.map((g) => (
           <div key={g.category}>
-            <div className="mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">{g.category}</div>
+            <div className="mb-1.5 px-3 text-xs font-semibold uppercase tracking-[0.08em] text-ink-muted">{g.category}</div>
             <ul className="flex flex-col gap-0.5">
               {g.pages.map((p) => {
                 const active = pathname === p.href;

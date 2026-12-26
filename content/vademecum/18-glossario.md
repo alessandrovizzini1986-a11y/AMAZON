@@ -2,10 +2,10 @@
 title: "Glossario"
 order: 18
 category: "Il sito"
-updated: "2026-12-24"
+updated: "2026-12-26"
 ---
 
-Le sigle e le parole che si incontrano nel sito e nei file. Nel sito, le sigle sottolineate a puntini mostrano la spiegazione al passaggio del mouse e portano qui.
+Le sigle e le parole che si incontrano nel sito e nei file. Nel sito, se tocchi una sigla sottolineata a puntini arrivi qui.
 
 ### Persone e costi
 
@@ -33,26 +33,26 @@ Le sigle e le parole che si incontrano nel sito e nei file. Nel sito, le sigle s
 | **SIC** | Dipendenti interni | Autisti assunti da Professional Solutions (contratti CTI FT, CTI PT, Dispatcher). La busta del mese M si paga il 27 del mese dopo. |
 | **CTI** | Contratto dei dipendenti SIC | Il contratto dei SIC: FT a tempo pieno, PT part-time (anche 32 ore a settimana). |
 | **STD** | Somministrati | Autisti in somministrazione tramite Adecco: il costo arriva nella fattura ADIT del mese di competenza. |
-| **MOG** | Monte ore garantito | STD con un minimo di ore pagate al mese anche se ne lavorano meno (file ADECCO_PS). Per le multe si trattano come STD. |
-| **ADIT** | Fattura Adecco degli STD | La fattura mensile della somministrazione: arriva circa 5 settimane dopo il mese ed è il consuntivo del costo STD. |
+| **MOG** | Monte ore garantito | Le ore al mese che un somministrato ha pagate anche se ne lavora meno (file ADECCO_PS): se non le raggiunge, Adecco ci addebita la differenza. Per le multe chi ha il MOG si tratta come gli altri somministrati. |
+| **ADIT** | Fattura dell'agenzia Adecco | La fattura mensile dei somministrati: arriva circa 5 settimane dopo la fine del mese e dice il loro costo vero. |
 | **CDL** | Costo del lavoro base | Il costo mensile di base di ogni dipendente SIC, dal file HR DB_CDL_base. Senza CDL il sito usa la media del contratto nella station. |
-| **Payroll** | Costi del personale PS | Il file con la busta vera dei SIC per CDC: quando arriva sostituisce la stima. |
+| **Payroll** | Costi del personale PS | Il file con le paghe vere dei dipendenti: quando arriva sostituisce la stima. |
 | **F.O.** | Foglio mensile dei costi per cliente | I file Costi F.O. (uno Amazon, uno GLS) con tutti i costi del mese per voce: il sito prepara i fogli da spostarci dentro. |
 | **Open book** | Fatturazione a costi documentati | Il contratto GLS: ogni mese si fatturano a GLS i costi del mese prima (pedaggi di due mesi prima) più costi accessori, 7 % di struttura e 6,5 % di margine. |
 | **Accantonamenti** | Costi maturati non ancora pagati | Straordinari, ferie e permessi del mese che verranno pagati dopo: nel F.O. si tolgono quelli del mese prima e si aggiungono quelli del mese. |
 | **Competenza** | Mese di competenza | Il mese in cui il lavoro è stato fatto, diverso dal mese in cui arriva la fattura o si paga la busta (registrazione). |
-| **Tracking** | Fogli presenze delle station | I file con ore e giornate di ogni autista, SIC e STD separati: base delle stime dei costi. |
+| **Tracking** | Fogli presenze delle station | I file con le ore di ogni autista, giorno per giorno, dipendenti e somministrati separati: da lì nascono buste e stime dei costi. |
 | **Badgebox** | Timbrature GLS | L'app con cui il personale GLS timbra: il sito la confronta con le presenze per trovare chi non timbra. |
 | **Teste** | Persone | Numero di persone (per contratto o station), da non confondere con le ore o le giornate. |
 | **OS** | Operation Supervisor | Chi segue una station e ne corregge il tracking. Nei testi si trova anche «Ops» o «operations»: sono le stesse persone. |
-| **Rischio** | Punteggio di rischio delle assenze | Da 0 a 100: 50 = come tutte le station insieme, 100 = il doppio o più. Media pesata di malattia (50%), numero di infortuni (25%) e durata degli infortuni (25%), dalle buste. |
+| **Rischio** | Punteggio di rischio delle assenze | Da 0 a 100: 50 = come tutte le station insieme, 100 = il doppio o più. Conta insieme malattia (50%), numero di infortuni (25%) e durata degli infortuni (25%), dalle buste. |
 
 ### Sito
 
 | Sigla | Significato | In pratica |
 |---|---|---|
 | **CSV** | File di dati a colonne | Un file di testo con i dati separati da virgole o punti e virgola (per esempio gli «Addetti alla consegna» del portale Amazon): si apre con Excel. |
-| **Audit** | Registro delle modifiche | Chi ha fatto cosa e quando sul sito: ogni salvataggio importante lascia una riga. |
+| **Audit** | Registro delle modifiche | Nel menu si chiama «Chi ha fatto cosa»: ogni salvataggio importante lascia una riga, con chi e quando. |
 | **Anteprima** | Prova prima di salvare | Il sito mostra cosa cambierebbe: nulla si scrive finché non premi Applica o Salva. |
 
 ### Amazon
@@ -66,24 +66,24 @@ Le sigle e le parole che si incontrano nel sito e nei file. Nel sito, le sigle s
 | **AVERE** | Imponibile | L'importo senza IVA di una riga di fattura. |
 | **Week** | Settimana Amazon | Le settimane Amazon vanno da domenica a sabato: la numerazione può differire da quella del calendario. |
 | **Block** | Rotta | "Block of 8 Hours 24 Minutes": una rotta di un furgone per un giorno, pagata a tariffa fissa per tipo di rotta. |
-| **Forecast** | Previsione delle rotte | Le rotte che Amazon prevede per ogni DS e giorno: servono a stimare il fatturato del mese e i furgoni necessari. |
+| **Forecast** | Previsione delle rotte | Le rotte che Amazon prevede per ogni station e giorno: servono a stimare quanto entrerà e quanti furgoni servono. |
 | **FuelAllowance** | Rimborso carburante | La riga di fattura con cui Amazon rimborsa il carburante: si confronta con la spesa Q8 della stessa settimana. |
-| **DNR** | Consegnato ma non ricevuto | Pacco segnato consegnato che il cliente dice di non aver ricevuto. Si misura ogni mille consegnati; il sito segnala i driver con DNR in salita. |
+| **DNR** | Consegnato ma non ricevuto | Pacco segnato consegnato che il cliente dice di non aver ricevuto. Si misura ogni mille consegnati; il sito segnala gli autisti con più DNR del solito. |
 | **DCR** | Tasso di completamento delle consegne (Delivery Completion Rate) | Pacchi consegnati su quelli usciti in consegna, in percentuale. È una metrica della scorecard di Amazon. |
 | **DPMO** | Difetti ogni milione di occasioni (Defects Per Million Opportunities) | Quante volte succede una cosa ogni milione di occasioni: Amazon misura così DNR, DSC, LoR e giudizi negativi, per confrontare station grandi e piccole. |
 | **DSC** | Delivery Success Conditions | Metrica della scorecard di Amazon: i difetti sulle condizioni di riuscita della consegna, contati ogni milione di occasioni (DSC DPMO). Più basso è meglio. |
 | **LoR** | Lost On Road | Pacchi persi per strada: Amazon li conta ogni milione di occasioni (LoR DPMO). Nei dati che il sito scarica dal portale questa metrica non c'è. |
-| **Contact Compliance** | Conformità dei contatti (CC %) | Le volte in cui il driver ha contattato il cliente prima di riportare il pacco, su quelle in cui doveva. È una metrica della scorecard di Amazon. |
+| **Contact Compliance** | Conformità dei contatti (CC %) | Le volte in cui l'autista ha contattato il cliente prima di riportare il pacco, su quelle in cui doveva. È una metrica della scorecard di Amazon. |
 | **AMZL** | Programma Amazon Logistics | Il programma di Amazon delle nostre station: le metriche della scorecard che il sito scarica (DCR, CC, DNR, DSC) sono di questo programma. |
 | **AMXL** | Altro programma di Amazon | Ha metriche sue: KPU % (concessioni per unità), DSLP % (performance a livello di slot di consegna), NFPS DPMO (Negative Feedback Per Service). Nel sito non ci sono dati di questo programma. |
 | **CDF** | Customer Delivery Feedback | I giudizi negativi dei clienti sulla consegna. Nella scorecard di Amazon si contano ogni milione di pacchi (CDF DPMO). |
 | **POD** | Photo On Delivery | La foto del pacco consegnato: la scorecard di Amazon misura quante consegne hanno la foto valida. |
-| **DVIC** | Daily Vehicle Inspection Checklist | Il controllo giornaliero del furgone che il driver fa nell'app di Amazon: la scorecard misura quanti sono fatti bene. |
+| **DVIC** | Daily Vehicle Inspection Checklist | Il controllo giornaliero del furgone che l'autista fa nell'app di Amazon: la scorecard misura quanti sono fatti bene. |
 | **VSA** | Vehicle Safety Audit | Le verifiche di sicurezza dei furgoni fatte da Amazon: la scorecard misura quante sono superate. |
 | **RTS** | Ritorno in station | Pacco riportato in station non consegnato (cliente assente, attività chiusa, accesso o indirizzo). Dal portale Amazon. |
-| **Costo per pacco** | Costi ÷ pacchi spediti | Quanto costa un pacco Amazon: i costi del mese (gli stessi di Quanto ci resta) divisi per i pacchi spediti del portale. Pagina Amazon → Costo di un pacco Amazon. |
+| **Costo per pacco** | Costi ÷ pacchi affidati | Quanto costa un pacco Amazon: i costi del mese (gli stessi di Quanto ci resta) divisi per i pacchi affidati, dal portale. Pagina Amazon → Costo di un pacco Amazon. |
 | **Giro portale** | Preferito «FleetDSP – Giro portale» | L'unico preferito del browser per il portale logistics.amazon.it: premuto sul portale, il sito scarica da solo pacchi, DNR, rotte, qualità e fatture nuove. Ogni giorno alle 14; si trova in Amazon → Rotte fatte. |
-| **Transporter ID** | Codice del driver Amazon | Il codice con cui Amazon riconosce ogni driver (ID addetto alla consegna); il sito lo collega alla persona SIC o STD. |
+| **Transporter ID** | Codice autista di Amazon | Il codice con cui Amazon riconosce ogni autista (ID addetto alla consegna); il sito lo collega alla persona, dipendente o somministrato. |
 | **Settimana Amazon** | Settimana domenica–sabato | Come le fatture e il portale: ha lo stesso numero della settimana ISO (lunedì–domenica) ma comincia un giorno prima. |
 | **OTR Services** | Rimborso pedaggi | Da aprile 2025 la riga dei pedaggi in fattura Amazon si chiama così. |
 
@@ -122,7 +122,7 @@ Le sigle e le parole che si incontrano nel sito e nei file. Nel sito, le sigle s
 | **Telepass** | Pedaggi | I dispositivi sui furgoni: il file mensile dà i pedaggi per station e settimana. |
 | **RMPP** | Mancato pagamento pedaggio | Lettera dell'autostrada per un pedaggio non pagato: non è una multa, si paga e si aggiunge ai pedaggi del mese. |
 | **ZTL** | Zona a traffico limitato | Accessi alle ZTL (per esempio Rimini) pagati come pedaggi, aggiunti al Telepass del mese. |
-| **Lista Targhe** | Elenco dei mezzi | Il file di riferimento della flotta: foglio Attivi (targa, station, contratto) e Cessati (mezzi riconsegnati). |
+| **Lista Targhe** | Elenco dei mezzi | Il file di riferimento della flotta: foglio Attivi (targa, station, contratto) e Cessati (mezzi restituiti). |
 | **LT** | Noleggio a lungo termine | Contratto di noleggio di più anni, con canone mensile fisso: è il contratto normale dei furgoni. |
 | **MT** | Noleggio a medio termine | Noleggio di alcuni mesi, più caro al mese del lungo termine: si usa per coprire i picchi o in attesa dei mezzi nuovi (per esempio ALD MT). |
 | **BT** | Noleggio a breve termine | Noleggio di giorni o settimane, il più caro al giorno: per le emergenze. |

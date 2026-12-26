@@ -25,8 +25,8 @@ describe("Configurazione: le impostazioni per gruppo", () => {
 describe("Utenti: la frase in testa", () => {
   const u = (active: boolean, deveCambiarePassword: boolean) => ({ active, deveCambiarePassword });
   it("contano solo gli attivi", () => {
-    expect(fraseUtenti([u(true, true), u(true, false), u(false, true)])).toBe("2 utenti attivi, 1 deve ancora cambiare la password.");
-    expect(fraseUtenti([u(true, false)], true)).toBe("1 utente attivo tra quelli trovati, e nessuno deve ancora cambiare la password.");
+    expect(fraseUtenti([u(true, true), u(true, false), u(false, true)])).toBe("2 persone possono entrare, 1 deve ancora cambiare la password.");
+    expect(fraseUtenti([u(true, false)], true)).toBe("1 persona può entrare tra quelle trovate, e nessuno deve ancora cambiare la password.");
     expect(fraseUtenti([], true)).toBe("Nessun utente con questi filtri.");
   });
 });

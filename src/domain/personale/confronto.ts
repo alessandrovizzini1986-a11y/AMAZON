@@ -41,7 +41,7 @@ const TOLL = 0.26; // un quarto d'ora: sotto è arrotondamento
 const oreT = (t: OreTracking): Record<VoceConfronto, number> => ({ ferie: t.oreFerie, rol: t.oreRol, exf: t.oreExf, straord: t.oreStraord, suppl: t.oreSuppl, malattia: t.oreMalattia });
 const oreB = (b: OreBusta): Record<VoceConfronto, number> => ({ ferie: b.oreFerie, rol: b.oreRol, exf: b.oreExf, straord: b.oreStraord, suppl: b.oreSuppl, malattia: b.oreMalattia });
 const zero = (): Record<VoceConfronto, number> => ({ ferie: 0, rol: 0, exf: 0, straord: 0, suppl: 0, malattia: 0 });
-const h = (x: number) => `${r2(Math.abs(x)).toLocaleString("it-IT")} h`;
+const h = (x: number) => `${r2(Math.abs(x)).toLocaleString("it-IT", { useGrouping: "always" })} h`;
 
 /** Gruppi di voci che si possono scambiare tra loro: se il totale del gruppo torna, le ore ci sono ma sotto un'altra voce. */
 const GRUPPI: VoceConfronto[][] = [["ferie", "rol", "exf", "malattia"], ["straord", "suppl"]];

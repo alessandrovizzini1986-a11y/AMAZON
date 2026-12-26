@@ -8,7 +8,7 @@ import type { Salute } from "@/domain/panoramica";
  * titolo, e le «porte» verso le pagine che ci sono già. Prima l'impatto, poi l'approfondimento.
  */
 
-const n1 = (x: number) => Math.abs(x).toLocaleString("it-IT", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const n1 = (x: number) => Math.abs(x).toLocaleString("it-IT", { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: "always" });
 
 /** Di quanto è cambiato un numero rispetto a un periodo confrontabile: freccia, percentuale e rispetto a cosa. */
 export function Variazione({ pct, rispetto, buonoSe = "sale" }: { pct: number | null; rispetto: string; buonoSe?: "sale" | "scende" | "neutro" }) {
@@ -65,7 +65,7 @@ export function Riquadro({ id, domanda, risposta, guida, children, approfondisci
 }
 
 const PALLINO: Record<Salute, { classe: string; testo: string }> = {
-  ok: { classe: "bg-ok", testo: "in ordine" }, guarda: { classe: "bg-warn", testo: "da guardare" }, rosso: { classe: "bg-danger", testo: "da sistemare" }, nd: { classe: "bg-ink-faint", testo: "dato mancante" },
+  ok: { classe: "bg-ok", testo: "a posto" }, guarda: { classe: "bg-warn", testo: "da guardare" }, rosso: { classe: "bg-danger", testo: "da sistemare" }, nd: { classe: "bg-ink-faint", testo: "dato mancante" },
 };
 /** Lo stato di un'area: pallino e parola (mai solo il colore). */
 export function StatoArea({ salute, testo }: { salute: Salute; testo?: string }) {
@@ -80,8 +80,8 @@ export type Porta = { href: string; titolo: string; descr: string };
 export function Porte({ titolo = "Approfondisci", gruppi }: { titolo?: string; gruppi: { domanda: string; porte: Porta[] }[] }) {
   return (
     <section aria-label={titolo} className="mt-2">
-      <h2 className="mb-1 text-[13px] font-semibold uppercase tracking-[0.08em] text-ink-muted">{titolo}</h2>
-      <p className="mb-4 text-sm text-ink-muted">Le pagine di sempre, in ordine di domanda. Qui sopra c&apos;è la sintesi; lì dentro ci sono tutte le righe.</p>
+      <h2 className="mb-3 text-[13px] font-semibold uppercase tracking-[0.08em] text-ink-muted">{titolo}</h2>
+
       <div className="grid gap-x-8 gap-y-6 md:grid-cols-2 xl:grid-cols-3">
         {gruppi.filter((g) => g.porte.length).map((g) => (
           <div key={g.domanda}>
@@ -106,12 +106,12 @@ export function Porte({ titolo = "Approfondisci", gruppi }: { titolo?: string; g
 /** Le letture che in questo momento non sono riuscite: una riga in testa alla pagina, mai uno zero al loro posto. */
 export function NonLetti({ nomi, className = "" }: { nomi?: string[]; className?: string }) {
   if (!nomi?.length) return null;
-  return <p role="status" className={`max-w-3xl rounded-control bg-warn-soft px-3 py-2 text-sm text-warn ${className}`}>In questo momento non si riesce a leggere: {nomi.join(", ")}. I numeri che ne dipendono sono vuoti: mancano, non sono a zero. Ricarica la pagina tra poco.</p>;
+  return <p role="status" className={`max-w-3xl rounded-control bg-warn-soft px-3 py-2 text-sm text-warn ${className}`}>Adesso non riesco a leggere: {nomi.join(", ")}. I numeri che ne dipendono mancano, non sono a zero. Ricarica la pagina.</p>;
 }
 
 /**
  * Testa di una panoramica: la domanda dell'area in grande e la risposta in una frase. Sul telefono è più bassa (giro del
- * 18/12/2026: nella prima schermata non c'era nessun numero): titolo e frase più piccoli, e «Conti fatti alle…» diventa
+ * 18/12/2026: nella prima schermata non c'era nessun numero): titolo e frase più piccoli, e «Conti delle…» diventa
  * una scritta corta sulla riga dell'area, che al tocco si apre con la frase intera.
  */
 export function Testa({ area, domanda, frase, alle, falliti }: { area: string; domanda: string; frase?: string; alle?: string; /** pezzi che in questo momento non si riescono a leggere */ falliti?: string[] }) {
@@ -120,16 +120,16 @@ export function Testa({ area, domanda, frase, alle, falliti }: { area: string; d
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <div className="text-[13px] font-semibold uppercase tracking-[0.08em] text-ink-muted">{area}</div>
         {alle && (
-          <details className="text-[11px] leading-[18px] text-ink-faint open:basis-full sm:hidden">
+          <details className="text-xs leading-[18px] text-ink-muted open:basis-full sm:hidden">
             {/* il bersaglio resta di 44 px (regola del telefono), ma con i margini negativi la riga non si alza */}
             <summary className="-my-[13px] flex min-h-[44px] cursor-pointer list-none items-center whitespace-nowrap [&::-webkit-details-marker]:hidden">Conti delle {alle}<span aria-hidden className="ml-1">▾</span></summary>
-            <p className="mt-0.5">Conti fatti alle {alle}: si rifanno quando cambiano i dati. Importi IVA esclusa.</p>
+            <p className="mt-0.5">Conti delle {alle}: si rifanno quando cambiano i dati. Importi senza IVA.</p>
           </details>
         )}
       </div>
       <h1 className="mt-1 text-[24px] font-bold leading-[1.1] tracking-[-0.02em] sm:mt-1.5 sm:text-[28px] md:text-[40px]">{domanda}</h1>
       {frase && <p className="mt-1.5 max-w-3xl text-sm leading-snug text-ink sm:mt-2.5 sm:text-[15px] sm:leading-relaxed md:text-[17px]">{frase}</p>}
-      {alle && <p className="mt-1.5 hidden text-xs text-ink-faint sm:block">Conti fatti alle {alle}: si rifanno quando cambiano i dati. Importi IVA esclusa.</p>}
+      {alle && <p className="mt-1.5 hidden text-xs text-ink-muted sm:block">Conti delle {alle}: si rifanno quando cambiano i dati. Importi senza IVA.</p>}
       <NonLetti nomi={falliti} className="mt-2" />
     </header>
   );

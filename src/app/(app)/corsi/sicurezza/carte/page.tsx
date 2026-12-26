@@ -16,17 +16,17 @@ export default async function CartePage() {
   const s = await statoGiro(user.id);
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-3">
-      <PageHeader eyebrow={`${P.titolo} · il mazzo`} title="Le Golden Rule" subtitle="Sei carte, una per regola. Le prendi lungo il giro e restano qui: tocca una carta per rileggerla. È il testo dei fogli di QHSE, parola per parola." backHref="/corsi/sicurezza" backLabel="La mappa del giro" />
+      <PageHeader eyebrow={`${P.titolo} · il mazzo`} title="Le Golden Rule" subtitle="Sei carte, una per regola: le prendi lungo il giro. Tocca una carta per rileggerla." backHref="/corsi/sicurezza" backLabel="La mappa del giro" />
       {P.carte.map((k) => {
         const f = P.fermate.find((x) => x.carte?.includes(k.id)), presa = !!f && s.fatte.has(f.slug), firma = s.firme.get(k.id);
         if (!presa) return (
           <section key={k.id} id={k.id} className="card scroll-mt-28 px-4 py-3 md:px-5 md:py-4" aria-disabled="true">
             <h2 className="text-[17px] font-semibold text-ink-faint">{k.titolo}</h2>
-            <p className="mt-0.5 text-sm text-ink-muted">Da prendere: è alla fermata «{f?.titolo}».</p>
+            <p className="mt-0.5 text-sm text-ink-muted">La prendi alla fermata «{f?.titolo}».</p>
           </section>
         );
         return (
-          <Esplodi key={k.id} id={k.id} titolo={k.titolo} riassunto={firma ? <span className="font-medium text-ok">Firmata il {quando(firma)}</span> : "Presa"}>
+          <Esplodi key={k.id} id={k.id} titolo={k.titolo} riassunto={firma ? <span className="font-medium text-ok">Firmata il {quando(firma)}</span> : "Presa: si firma alla fine"}>
           <div className="flex flex-col gap-3">
             <span className="text-xs text-ink-muted">Golden Rule · {k.rev}</span>
             <ol className="grid gap-2 md:grid-cols-2">

@@ -39,7 +39,7 @@ export async function novita(giorni = 3): Promise<Novita[]> {
   const mese = (a: number, m: number) => `${String(m).padStart(2, "0")}/${a}`;
   for (const x of q8) n.push({ giorno: giornoIt(x.eseguitoIl), tipo: "file", testo: `Carburante Q8 di ${mese(x.anno, x.mese)} elaborato`, href: "/carburante-telepass/q8" });
   for (const x of telepass) n.push({ giorno: giornoIt(x.eseguitoIl), tipo: "file", testo: `Telepass di ${mese(x.anno, x.mese)} elaborato`, href: "/carburante-telepass/telepass" });
-  for (const [g, q] of conta(consuntivo.filter((x) => x._max.caricatoIl), (x) => giornoIt(x._max.caricatoIl!))) n.push({ giorno: g, tipo: "file", testo: `Consuntivo contabile caricato (${q} ${q === 1 ? "mese" : "mesi"})`, href: "/fatture-amazon/rimborsi/consuntivo" });
+  for (const [g, q] of conta(consuntivo.filter((x) => x._max.caricatoIl), (x) => giornoIt(x._max.caricatoIl!))) n.push({ giorno: g, tipo: "file", testo: `Dati della contabilità caricati (${q} ${q === 1 ? "mese" : "mesi"})`, href: "/fatture-amazon/rimborsi/consuntivo" });
   for (const x of std) if (x._max.caricatoIl) n.push({ giorno: giornoIt(x._max.caricatoIl), tipo: "file", testo: `File dei somministrati al ${x.versione.split("-").reverse().join("/")} caricato`, href: "/personale-buste?scheda=organico#std" });
   for (const [g, q] of conta(presenze, (x) => giornoIt(x.caricatoIl))) n.push({ giorno: g, tipo: "file", testo: `${q} file di presenze caricati`, href: "/presenze/archivio" });
   // dal più recente; a parità di giorno prima i controlli

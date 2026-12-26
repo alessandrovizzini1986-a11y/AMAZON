@@ -17,11 +17,11 @@ export default async function AccountPage() {
   if (dbUser.deveCambiarePassword) {
     return (
       <div className="mx-auto max-w-md">
-        <PageHeader title={`Ciao ${dbUser.firstName}, scegli la tua password`} subtitle="È il tuo primo accesso con una password che ti è stata data da altri. Per sicurezza scegline una tua: la conosci solo tu. Poi entri nel sito." />
+        <PageHeader title={`Ciao ${dbUser.firstName}, scegli la tua password`} subtitle="Quella di prima te l'ha data un altro: scegline una che conosci solo tu." />
         <section className="card p-5">
           <PasswordForm obbligato />
         </section>
-        <p className="mt-3 text-[13px] text-ink-muted">Finché non la cambi le altre pagine restano chiuse. Se non ricordi la password che ti è stata data, chiedine una nuova a chi ti ha creato l&apos;utenza.</p>
+        <p className="mt-3 text-[13px] text-ink-muted">Finché non la cambi le altre pagine restano chiuse. Se non ricordi la password che ti è stata data, chiedine una nuova a chi te l&apos;ha data.</p>
       </div>
     );
   }
@@ -29,7 +29,7 @@ export default async function AccountPage() {
 
   return (
     <div>
-      <PageHeader title="Il mio account" subtitle="Qui cambi la password e scegli se ricevere gli avvisi del sito su questo telefono o computer." />
+      <PageHeader title="Il mio account" subtitle="La tua password e gli avvisi su questo telefono o computer." />
 
       <section className="card p-5 mb-6 max-w-sm">
         <dl className="text-sm space-y-3">
@@ -53,7 +53,7 @@ export default async function AccountPage() {
           )}
           {dbUser.station && (
             <div>
-              <dt className="text-ink-muted text-xs uppercase tracking-wide">Stazione</dt>
+              <dt className="text-ink-muted text-xs uppercase tracking-wide">Station</dt>
               <dd>{dbUser.station.code} — {dbUser.station.name}</dd>
             </div>
           )}
@@ -67,7 +67,7 @@ export default async function AccountPage() {
       </section>
 
       <section id="password" className="card max-w-sm scroll-mt-28 p-5">
-        <h2 className="font-semibold mb-3">Cambia password</h2>
+        <h2 className="font-semibold mb-3">Cambia la password</h2>
         <PasswordForm />
       </section>
     </div>

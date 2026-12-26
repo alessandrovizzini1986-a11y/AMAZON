@@ -106,7 +106,7 @@ export async function riscaricaRifornimenti(mese: string, quante = 60): Promise<
 export type EsitoScarico = { giorno: string; mezzi: number; errori: number; messaggi: string[] };
 
 export async function scaricaGiorno(giorno: string): Promise<EsitoScarico> {
-  if (!/^\d{4}-\d\d-\d\d$/.test(giorno) || giorno > giornoRoma(new Date())) throw new Error("Giorno non valido");
+  if (!/^\d{4}-\d\d-\d\d$/.test(giorno) || giorno > giornoRoma(new Date())) throw new Error("Scegli oggi o un giorno già passato.");
   const esito: EsitoScarico = { giorno, mezzi: 0, errori: 0, messaggi: [] };
   for (const fonte of ["TARGA", "FLOTTAWEB"] as Fonte[]) {
     let token: string, elenco: Mezzo[];

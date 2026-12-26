@@ -39,7 +39,7 @@ function aOcchio(nome: string, b: Uint8Array): { cosa: string; scarto: string | 
   const t = classificaTesto(decodificaGls(b.subarray(0, 12000)).testo);
   if (t === "RITIRI_ALTRA_STAMPA") return { cosa: "Ritiri (stampa sbagliata)", scarto: FRASE_STAMPA_SBAGLIATA };
   if (t) return { cosa: NOME_TIPO[t as TipoFile], scarto: null };
-  return { cosa: "Non lo riconosco", scarto: "Non è un file GLS che conosco: non lo carico." };
+  return { cosa: "Non lo riconosco", scarto: "Non è un file di GLS che conosco: non lo carico." };
 }
 
 const COLORE: Record<EsitoFile, string> = {
@@ -48,8 +48,8 @@ const COLORE: Record<EsitoFile, string> = {
   NON_RICONOSCIUTO: "border-danger bg-danger-soft", NON_ENTRATO: "border-danger bg-danger-soft",
 };
 const TITOLO: Record<EsitoFile, string> = {
-  CARICATO: "Caricato", SOSTITUITO: "Caricato al posto di quello di prima", GIA_CARICATO: "Già caricato", DA_VERIFICARE: "Da verificare",
-  STAMPA_SBAGLIATA: "Stampa sbagliata: non caricato", NON_CONSERVATO: "Non conservato", NON_RICONOSCIUTO: "Non riconosciuto: non caricato", NON_ENTRATO: "Non entrato",
+  CARICATO: "Salvato ✓", SOSTITUITO: "Salvato ✓ al posto di quello di prima", GIA_CARICATO: "C'era già", DA_VERIFICARE: "Da guardare",
+  STAMPA_SBAGLIATA: "Stampa sbagliata: non salvato", NON_CONSERVATO: "Non conservato", NON_RICONOSCIUTO: "Non salvato", NON_ENTRATO: "Non salvato",
 };
 const DA_GUARDARE: EsitoFile[] = ["DA_VERIFICARE", "STAMPA_SBAGLIATA", "NON_RICONOSCIUTO", "NON_ENTRATO", "NON_CONSERVATO"];
 
@@ -83,7 +83,7 @@ export function CaricaFileGls() {
           }
         } else grezzi.push({ nome: f.name, bytes });
       }
-      if (!grezzi.length) { setErrore("Qui dentro non ho trovato file di testo o di Excel."); return; }
+      if (!grezzi.length) { setErrore("Qui dentro non trovo file di GLS: servono file di testo (.txt) o di Excel."); return; }
       if (grezzi.length > 2000) { setErrore(`Sono ${n(grezzi.length)} file: caricane al massimo 2.000 per volta.`); return; }
       setLavoro(`Guardo ${n(grezzi.length)} file…`);
       const visti = new Set<string>(), lista: InAttesa[] = [];
@@ -108,7 +108,7 @@ export function CaricaFileGls() {
         buoni.forEach((b, i) => { b.x.mandato = { sintesi: b.sintesi, effetto: effetti ? effetti[i] : null }; });
       }
       setAttesa(tutti);
-    } catch { setErrore("Non riesco ad aprire questi file. Se è uno zip molto grande, prova a caricare una cartella per volta."); }
+    } catch { setErrore("Non riesco ad aprire questi file. Se è uno zip molto grande, prova con una cartella per volta."); }
     finally { setLavoro(""); }
   };
 
@@ -145,9 +145,9 @@ export function CaricaFileGls() {
             const r = await caricaParteGls(fd);
             if ("esito" in r) v = r; else fileId = r.fileId;
           }
-          out.push(v ?? { esito: "NON_RICONOSCIUTO", nome: f.nome, tipo: null, dal: null, al: null, giorni: 0, righe: 0, frasi: ["Il sito non ha risposto per questo file: trascinalo di nuovo."] });
+          out.push(v ?? { esito: "NON_RICONOSCIUTO", nome: f.nome, tipo: null, dal: null, al: null, giorni: 0, righe: 0, frasi: ["Non ho avuto risposta: trascinalo di nuovo. Se era già entrato, il sito se ne accorge."] });
         } catch {
-          out.push({ esito: "NON_RICONOSCIUTO", nome: f.nome, tipo: null, dal: null, al: null, giorni: 0, righe: 0, frasi: ["Non è arrivato al sito: trascinalo di nuovo."] });
+          out.push({ esito: "NON_RICONOSCIUTO", nome: f.nome, tipo: null, dal: null, al: null, giorni: 0, righe: 0, frasi: ["Non ho avuto risposta: trascinalo di nuovo. Se era già entrato, il sito se ne accorge."] });
         }
         setEsiti([...out]); setFatti({ di: lista.length, n: i + 1 });
       }
@@ -170,7 +170,7 @@ export function CaricaFileGls() {
         onDrop={(e) => { e.preventDefault(); setSopra(false); void leggi([...e.dataTransfer.files]); }}
         className={`flex flex-col items-center gap-2 rounded-card border-2 border-dashed px-4 py-8 text-center ${sopra ? "border-brand bg-surface-sunken" : "border-line"}`}>
         <p className="text-base font-semibold">{ZONA}</p>
-        <p className="max-w-xl text-sm text-ink-muted">Anche tanti insieme, anche uno zip con le cartelle. Non serve dire che cosa sono né rinominarli: il sito li riconosce da quello che c&apos;è dentro.</p>
+        <p className="max-w-xl text-sm text-ink-muted">Anche tanti insieme, anche uno zip. Non serve rinominarli: il sito capisce da solo che file sono.</p>
         <button type="button" className="btn-secondary h-11" disabled={!!lavoro} onClick={() => input.current?.click()}>Scegli i file</button>
         <input ref={input} type="file" multiple accept=".txt,.xlsx,.xlsm,.zip" className="hidden" onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ""; void leggi(f); }} />
       </div>
@@ -187,13 +187,13 @@ export function CaricaFileGls() {
           </div>
           <p className="text-sm">
             {daCaricare.length ? <>Da caricare: <b>{n(daCaricare.length)}</b> ({perTipo.map(([k, v]) => `${n(v)} ${k.toLowerCase()}`).join(", ")}). </> : <>Non c&apos;è niente di nuovo da caricare. </>}
-            {gia.length > 0 && <>Già nel sito, uguali: <b>{n(gia.length)}</b> (non li ricarico). </>}
+            {gia.length > 0 && <>C&apos;erano già: <b>{n(gia.length)}</b>. </>}
             {scarti.length > 0 && <>Che non carico: <b>{n(scarti.length)}</b>.</>}
           </p>
           {scarti.length > 0 && <ul className="flex flex-col gap-1 text-sm">{scarti.slice(0, 20).map((x) => <li key={x.sha} className="rounded-control bg-danger-soft px-3 py-2 text-danger"><b>{x.nome}</b>: {x.scarto}</li>)}{scarti.length > 20 && <li className="text-ink-muted">…e altri {n(scarti.length - 20)}.</li>}</ul>}
           {rotti.length > 0 && (
             <div role="alert" className="flex flex-col gap-1 rounded-control bg-danger-soft px-3 py-2 text-sm text-danger">
-              <p className="font-semibold">{rotti.length === 1 ? "Un mandato non passa i controlli" : `${n(rotti.length)} mandati non passano i controlli`}: se {rotti.length === 1 ? "lo carichi resta scritto che non è entrato" : "li carichi resta scritto che non sono entrati"}, e nel sito non cambia niente.</p>
+              <p className="font-semibold">{rotti.length === 1 ? "Un mandato non passa i controlli" : `${n(rotti.length)} mandati non passano i controlli`}: {rotti.length === 1 ? "il sito non lo userà" : "il sito non li userà"}.</p>
               <ul>{rotti.slice(0, 5).map((x) => <li key={x.sha} className="[overflow-wrap:anywhere]"><b>{x.nome}</b>: {x.errori.slice(0, 3).join(" ")}</li>)}{rotti.length > 5 && <li>…e altri {n(rotti.length - 5)}.</li>}</ul>
             </div>
           )}
@@ -205,19 +205,19 @@ export function CaricaFileGls() {
             </div>
           )}
           {daCaricare.length > 0 && daCaricare.length <= 12 && <ul className="flex flex-col gap-0.5 text-sm text-ink-muted">{daCaricare.map((x) => <li key={x.sha}>{x.nome} · {x.cosa}</li>)}</ul>}
-          {daCaricare.length > 40 && <p className="text-sm text-ink-muted">Sono tanti: ci vorrà qualche minuto. Tieni aperta questa pagina finché non ha finito; se si interrompe, ritrascina gli stessi file: quelli già entrati non si ricaricano.</p>}
+          {daCaricare.length > 40 && <p className="text-sm text-ink-muted">Ci vorrà qualche minuto: non chiudere la pagina. Se si interrompe, trascina di nuovo gli stessi file: quelli già entrati non si ricaricano.</p>}
         </div>
       )}
 
       {fatti && (
         <div className="flex flex-col gap-2" aria-live="polite">
-          <p className="text-sm font-semibold">{finito ? `Finito: ${n(fatti.n)} di ${n(fatti.di)} file.` : `${n(fatti.n)} di ${n(fatti.di)} file…`} {esiti.length > 0 && <span className="font-normal text-ink-muted">Caricati {n(conta("CARICATO") + conta("SOSTITUITO"))}{conta("GIA_CARICATO") ? `, già nel sito ${n(conta("GIA_CARICATO"))}` : ""}{guardare.length ? `, da guardare ${n(guardare.length)}` : ""}.</span>}</p>
+          <p className="text-sm font-semibold">{finito ? `Finito: ${n(fatti.n)} di ${n(fatti.di)} file.` : `${n(fatti.n)} di ${n(fatti.di)} file…`} {esiti.length > 0 && <span className="font-normal text-ink-muted">Salvati {n(conta("CARICATO") + conta("SOSTITUITO"))}{conta("GIA_CARICATO") ? `, c'erano già ${n(conta("GIA_CARICATO"))}` : ""}{guardare.length ? `, da guardare ${n(guardare.length)}` : ""}.</span>}</p>
           {guardare.map((e, i) => <Esito key={`g${i}`} e={e} />)}
           {bene.length > 0 && bene.length <= 8 && bene.map((e, i) => <Esito key={`b${i}`} e={e} />)}
           {bene.length > 8 && (
             <details className="rounded-control border border-line px-3 py-2 text-sm">
               <summary className="cursor-pointer font-semibold">I {n(bene.length)} file andati bene</summary>
-              <div className="mt-2 flex flex-col gap-2">{bene.slice(-60).reverse().map((e, i) => <Esito key={`b${i}`} e={e} />)}{bene.length > 60 && <p className="text-ink-muted">Qui gli ultimi 60: gli altri sono nell&apos;archivio, più sotto.</p>}</div>
+              <div className="mt-2 flex flex-col gap-2">{bene.slice(-60).reverse().map((e, i) => <Esito key={`b${i}`} e={e} />)}{bene.length > 60 && <p className="text-ink-muted">Qui gli ultimi 60.</p>}</div>
             </details>
           )}
         </div>

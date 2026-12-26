@@ -71,6 +71,6 @@ export function rispostaPersone(xs: StationPersone[], stdLetto = true): Risposta
 /** L'ultima frase del riassunto della tabella settimana per settimana: «nessuna» si dice solo di quello che si è guardato. */
 export function fraseScoperte(risposta: RispostaPersone, scoperte: number, senzaRotte: number): string {
   if (risposta.stato === "non-so") return "Non posso dire quali settimane sono scoperte.";
-  const manca = senzaRotte ? ` In ${uno(senzaRotte, "casella", "caselle")} mi mancano le rotte previste.` : "";
+  const manca = senzaRotte ? ` Dove c'è scritto «senza rotte previste» non lo so.` : "";
   return `${scoperte ? `In rosso ${scoperte === 1 ? "la settimana scoperta" : `le ${scoperte} settimane scoperte`}.` : senzaRotte || risposta.nota ? "Nessuna settimana scoperta tra quelle che posso guardare." : "Nessuna settimana scoperta."}${manca}`;
 }

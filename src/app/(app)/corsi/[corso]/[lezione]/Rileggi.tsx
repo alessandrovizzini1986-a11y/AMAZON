@@ -9,7 +9,7 @@ export function Rileggi({ corso, slug, conta, href }: { corso: string; slug: str
   const router = useRouter();
   const [attesa, parti] = useTransition();
   const vai = () => {
-    if (conta && !window.confirm("Torni a rileggere la lezione: quando rientri nel test le domande saranno diverse. Vuoi continuare?")) return;
+    if (conta && !window.confirm("Torni a rileggere la lezione: quando rientri nel test le domande saranno diverse. Lo faccio?")) return;
     parti(async () => { if (conta) await cambiaDomande({ corso, slug }).catch(() => undefined); router.push(href); });
   };
   return <button type="button" className="btn-secondary" disabled={attesa} onClick={vai}>← Rileggi la lezione</button>;

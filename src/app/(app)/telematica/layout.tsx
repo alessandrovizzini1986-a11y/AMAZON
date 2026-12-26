@@ -12,7 +12,7 @@ import { SuPagine } from "@/components/SuPagine";
 export default async function TelematicaLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
   const schede = schedeSezione(user.role, user.nascosti ?? [], "telematica");
-  // «Carburante: Q8 e telematica» sta nella sezione Gasolio: qui torna tra le schede solo per chi non vede le altre due pagine
+  // «Gasolio pagato e gasolio messo» sta nella sezione Gasolio: qui torna tra le schede solo per chi non vede le altre due pagine
   const carb = schedeCarburante(user);
   const tutte = [...schede.map((v) => ({ href: v.href, label: v.short ?? v.label })), ...carb.sola.filter((x) => x.href.startsWith("/telematica"))];
   return (

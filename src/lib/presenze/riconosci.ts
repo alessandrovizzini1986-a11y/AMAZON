@@ -120,9 +120,9 @@ export async function riconosci(file: File): Promise<FileLocale> {
   if (lower.endsWith(".csv")) {
     const text = new TextDecoder("utf-8").decode(buffer).replace(/^﻿/, "");
     const table = Papa.parse<string[]>(text, { skipEmptyLines: true }).data;
-    if (!table.length || !isFlexHeader(table[0])) throw new Error("CSV non riconosciuto: non è un export Amazon \"Addetti alla consegna\"");
+    if (!table.length || !isFlexHeader(table[0])) throw new Error("Non conosco questo CSV: qui serve il file «Addetti alla consegna» di Amazon.");
     const f = parseFlexRows(table, file.name);
-    if (!f.rows.length) throw new Error("CSV Amazon senza righe valide");
+    if (!f.rows.length) throw new Error("Il CSV di Amazon è vuoto: scaricalo di nuovo dal portale.");
     const per = new Map<string, { station: StationCsv; data: string; righe: number }>();
     for (const r of f.rows) {
       const k = `${r.station}|${r.data}`;
@@ -134,28 +134,29 @@ export async function riconosci(file: File): Promise<FileLocale> {
     return { ...base, kind: "FLEX", mesi: [...new Set(f.giorni.map((d) => d.slice(0, 7)))].sort(), giorniFlex, righe: f.rows.length, flexRows: f.rows, station: f.stations.length === 1 ? STATIONS.find((x) => x === f.stations[0]) : undefined };
   }
 
-  if (!/\.xls[xm]$/.test(lower)) throw new Error("formato non gestito: servono .xlsx, .xlsm o .csv");
-  const sheets = await workbookToGrids(buffer);
+  if (!/\.xls[xm]$/.test(lower)) throw new Error("Qui servono i file Excel dei tracking e di Zucchetti, o il CSV di Amazon.");
+  let sheets: Awaited<ReturnType<typeof workbookToGrids>>;
+  try { sheets = await workbookToGrids(buffer); } catch { throw new Error("Non riesco ad aprire questo file. Se è protetto da password o rovinato, aprilo in Excel, salvalo di nuovo e trascinalo qui."); }
 
   if (isZucchettiName(file.name)) {
     const station = stationFromZucchettiName(file.name)!;
     const m = meseFromZucchettiName(file.name)!;
     const orari = sheets.find((s) => s.name === "ORARI");
-    if (!orari) throw new Error("export Zucchetti senza foglio ORARI");
+    if (!orari) throw new Error("Nel file di Zucchetti manca il foglio ORARI: scaricalo di nuovo da Zucchetti.");
     const righe = orari.rows.filter((r) => String(r?.[5] ?? "").trim().toUpperCase() === "TOTALE").length;
-    if (!righe) throw new Error("export Zucchetti senza righe TOTALE");
+    if (!righe) throw new Error("Nel foglio ORARI non trovo le righe TOTALE: scarica di nuovo il file da Zucchetti.");
     return { ...base, kind: "ZUCCHETTI", station, mesi: [`${m.anno}-${String(m.mese).padStart(2, "0")}`], righe, buffer };
   }
 
   const station = stationFromName(file.name);
-  if (!station) throw new Error("station non trovata nel nome del file (deve contenere DER1, DLO2, …)");
+  if (!station) throw new Error("Non capisco di che station è: scrivila nel nome del file, per esempio DER1.");
   const tipo = tipoFromName(file.name);
-  if (!tipo) throw new Error("popolazione non trovata nel nome del file (deve contenere SIC o STD)");
+  if (!tipo) throw new Error("Non capisco se è dei dipendenti o dei somministrati: scrivi SIC o STD nel nome del file.");
   if (!sheets.some((g) => g.rows.slice(0, 8).some((r) => (r ?? []).some((v) => String(v ?? "").trim().toLowerCase() === "tipo")))) {
-    throw new Error('riga di intestazione con "Tipo" assente: non sembra un tracking');
+    throw new Error("Non sembra un tracking: manca la riga dei titoli con la colonna «Tipo».");
   }
   const { mesi, parziali } = mesiTracking(sheets, file.name);
-  if (!mesi.length) throw new Error(parziali.length ? `il foglio "${parziali[0].foglio}" contiene solo ${parziali[0].giorni} giorni del mese (dal ${parziali[0].dal.slice(8)}/${parziali[0].dal.slice(5, 7)} al ${parziali[0].al.slice(8)}/${parziali[0].al.slice(5, 7)}): serve il tracking con il mese intero` : "nessun foglio del mese riconosciuto (date o nome foglio tipo 10.26 / Ottobre)");
+  if (!mesi.length) throw new Error(parziali.length ? `Il foglio «${parziali[0].foglio}» ha solo ${parziali[0].giorni} giorni del mese (dal ${parziali[0].dal.slice(8)}/${parziali[0].dal.slice(5, 7)} al ${parziali[0].al.slice(8)}/${parziali[0].al.slice(5, 7)}). Serve il tracking con il mese intero.` : "Non trovo il foglio del mese: chiamalo per esempio «Ottobre» o «10.26».");
   const righe = sheets.reduce((s, g) => s + g.rows.length, 0);
   return { ...base, kind: "TRACKING", station, tipo, mesi, righe, buffer, ...(parziali.length ? { parziali } : {}) };
 }

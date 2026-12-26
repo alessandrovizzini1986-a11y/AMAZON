@@ -39,9 +39,9 @@ export default async function GiroSicuroPage() {
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-5">
-      <PageHeader pagina="/corsi/sicurezza" title={P.titolo} subtitle={`${P.descrizione} Circa ${minuti} minuti in tutto, anche a pezzi.`} backHref="/corsi" backLabel="Tutti i corsi" />
+      <PageHeader pagina="/corsi/sicurezza" title={P.titolo} subtitle={`Quindici fermate brevi sulla sicurezza, circa ${minuti} minuti in tutto, anche a pezzi. Le domande solo alla fine.`} backHref="/corsi" backLabel="Tutti i corsi" />
       <p className="rounded-control bg-surface-sunken px-4 py-3 text-sm">
-        Viene dalla riunione QHSE del 17 dicembre 2026 e dalle sei Golden Rule nuove. <b>Non sostituisce la formazione obbligatoria</b> né la spiegazione a voce in squadra: serve a far restare in mente le cose che contano.
+        <b>Non sostituisce la formazione obbligatoria</b> né la spiegazione a voce in squadra. Viene dalla riunione QHSE del 17 dicembre 2026.
       </p>
 
       <section className="card flex flex-col gap-3 p-4 md:p-6">
@@ -57,8 +57,8 @@ export default async function GiroSicuroPage() {
           <Link href="/corsi/sicurezza/carte" className="rounded-full bg-surface-sunken px-3 py-1 underline"><b>{cartePrese}</b> di {carte} carte nel mazzo</Link>
           <span className="rounded-full bg-surface-sunken px-3 py-1"><b>{s.firme.size}</b> di {carte} firme</span>
         </div>
-        {prossima && <Link href={`/corsi/sicurezza/${prossima.slug}`} className="btn-primary self-start">{fatte ? "Riparti" : "Parti"}: {prossima.titolo}</Link>}
-        {finito && !completo && <Link href="/corsi/sicurezza/verifica" className="btn-primary self-start">{s.verifica.superataIl ? "Firma le Golden Rule" : "Vai alla verifica"}</Link>}
+        {prossima && <Link href={`/corsi/sicurezza/${prossima.slug}`} className="btn-primary self-start">{fatte ? "Riprendi" : "Comincia"}: {prossima.titolo}</Link>}
+        {finito && !completo && <Link href="/corsi/sicurezza/verifica" className="btn-primary self-start">{s.verifica.superataIl ? "Firma le Golden Rule" : "Fai la verifica"}</Link>}
         {completo && <p className="rounded-control bg-ok-soft px-4 py-3 text-sm font-semibold text-ok">Giro completo: fermate, verifica e firme. Le carte restano nel mazzo.</p>}
         {ripassoPronto >= 0 && <Link href={`/corsi/sicurezza/ripasso?n=${ripassoPronto}`} className="btn-secondary self-start">Ripasso lampo: tre domande</Link>}
       </section>
@@ -95,19 +95,19 @@ export default async function GiroSicuroPage() {
         <section id="chi-ha-fatto-il-giro" className="card scroll-mt-28 overflow-x-auto p-4 md:p-6">
           <h2 className="flex items-center gap-1 text-[19px] font-semibold">Chi ha fatto il giro <Guida
             cosa="Per ogni persona che usa il sito: fermate fatte, verifica, firme sulle Golden Rule e ripassi."
-            da="L'avanzamento che il sito salva quando si consegna una fermata, si supera la verifica o si firma una Golden Rule."
+            da="Il sito lo segna quando si finisce una fermata, si supera la verifica o si firma una Golden Rule."
             come={`Giro completo = ${n} fermate, verifica superata e ${carte} firme. L'ultima riga conta le persone arrivate a ogni traguardo.`}
             perche="È la prova che il messaggio è arrivato: HSE chiede di consegnare, spiegare, verificare e far firmare."
             fonte={{ href: "/corsi", nome: "Corsi" }}
           /></h2>
-          <p className="mb-3 text-sm text-ink-muted">Lo vedono il titolare e chi fa da tutor. Giro completo: <b>{chiHaFinito}</b> su {tutti.length}.</p>
+          <p className="mb-3 text-sm text-ink-muted">Giro completo: <b>{chiHaFinito}</b> su {tutti.length}.</p>
           <table className="table-base text-sm">
             <thead><tr>
               <th>Persona</th>
-              <ThSpiegato className="text-right" cosa="Fermate consegnate sul totale." da="Avanzamento del giro.">Fermate</ThSpiegato>
-              <ThSpiegato cosa="Giorno in cui ha superato la verifica finale (10 risposte giuste su 12)." da="Avanzamento del giro.">Verifica</ThSpiegato>
-              <ThSpiegato className="text-right" cosa="Golden Rule firmate («ho ricevuto, letto e compreso») sul totale." da="Avanzamento del giro.">Firme</ThSpiegato>
-              <ThSpiegato className="text-right" cosa="Ripassi a distanza fatti: arrivano dopo 2, 7 e 30 giorni dalla verifica." da="Avanzamento del giro.">Ripassi</ThSpiegato>
+              <ThSpiegato className="text-right" cosa="Fermate finite sul totale." da="Quello che ha fatto nel giro.">Fermate</ThSpiegato>
+              <ThSpiegato cosa="Giorno in cui ha superato la verifica finale (10 risposte giuste su 12)." da="Quello che ha fatto nel giro.">Verifica</ThSpiegato>
+              <ThSpiegato className="text-right" cosa="Golden Rule firmate («ho ricevuto, letto e compreso») sul totale." da="Quello che ha fatto nel giro.">Firme</ThSpiegato>
+              <ThSpiegato className="text-right" cosa="Ripassi a distanza fatti: arrivano dopo 2, 7 e 30 giorni dalla verifica." da="Quello che ha fatto nel giro.">Ripassi</ThSpiegato>
               <th>Ultima volta</th>
             </tr></thead>
             <tbody>

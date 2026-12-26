@@ -6,9 +6,9 @@ export function Consegna({ biglietto }: { biglietto: string }) {
   const [msg, setMsg] = useState("Collego il giro…");
   useEffect(() => {
     const chi = window.opener as Window | null;
-    if (!chi) { setMsg("Questa scheda si apre dal pulsante «Collega» del giro, sulla pagina di Amazon. Se sei appena entrato nel sito: torna alla scheda di Amazon e premi di nuovo «Collega»."); return; }
+    if (!chi) { setMsg("Torna alla scheda di Amazon e premi di nuovo «Collega»."); return; }
     try { chi.postMessage({ tipo: "biglietto", biglietto }, window.location.origin); } catch { /* il riquadro non c'è più */ }
-    setMsg("Collegato. Torna alla scheda di Amazon: il giro è partito. Questa scheda si può chiudere.");
+    setMsg("Collegato ✓ Torna alla scheda di Amazon: il giro è partito.");
     const t = setTimeout(() => window.close(), 400);
     return () => clearTimeout(t);
   }, [biglietto]);

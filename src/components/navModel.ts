@@ -26,14 +26,14 @@ export const GRUPPI: Gruppo[] = [
       { href: "/riunione", label: "Numeri per la riunione", icon: "presenze", perm: "users.manage", descr: "la settimana scorsa, questa, la prossima e i mesi che vengono", prima: "Riunione", parole: "riunione settimanale rotte massime decisioni previsione prossima settimana prossimo mese anno scorso furgoni necessari teste stop medi penali" },
       { href: "/home", label: "Da fare", icon: "audit", perm: "home.view", descr: "cosa devi decidere e i lavori aperti" },
       // una voce sola per i riassunti, con le schede: prima Cruscotto e Panoramica per area erano due voci che sembravano uguali
-      { href: "/cruscotto", label: "Cruscotto", icon: "dashboard", perm: "home.view", descr: "capacità, fatturato, rotte e costi per rotta", sez: "panoramica" },
-      { href: "/panoramica", label: "Come sta andando", short: "Azienda", icon: "dashboard", perm: "users.manage", descr: "come sta andando, in una schermata", sez: "panoramica", prima: "Panoramica" },
-      { href: "/panoramica/soldi", label: "Panoramica dei soldi", short: "Soldi", icon: "euro", perm: "users.manage", descr: "ricavi, costi e margine: mese per mese e per DS", sez: "panoramica" },
+      { href: "/cruscotto", label: "Cruscotto", icon: "dashboard", perm: "home.view", descr: "furgoni, fatturato, rotte e costi per rotta", sez: "panoramica" },
+      { href: "/panoramica", label: "Come va l'azienda", short: "Azienda", icon: "dashboard", perm: "users.manage", descr: "soldi, rotte, persone e furgoni in una schermata", sez: "panoramica", prima: "Come sta andando / Panoramica" },
+      { href: "/panoramica/soldi", label: "Panoramica dei soldi", short: "Soldi", icon: "euro", perm: "users.manage", descr: "ricavi, costi e margine, mese per mese e station per station", sez: "panoramica" },
       { href: "/panoramica/persone", label: "Panoramica delle persone", short: "Persone", icon: "presenze", perm: "users.manage", descr: "chi c'è, chi manca per le rotte, quanto costa", sez: "panoramica" },
-      { href: "/panoramica/amazon", label: "Panoramica di rotte e qualità Amazon", short: "Rotte e qualità", icon: "refresh", perm: "users.manage", descr: "rotte contro forecast e scorecard di Amazon, per station", sez: "panoramica" },
-      { href: "/panoramica/controlli", label: "Panoramica di controlli e dati", short: "Controlli e dati", icon: "audit", perm: "users.manage", descr: "semafori, soldi in gioco e dati che mancano", sez: "panoramica" },
+      { href: "/panoramica/amazon", label: "Panoramica di rotte e qualità Amazon", short: "Rotte e qualità", icon: "refresh", perm: "users.manage", descr: "rotte fatte contro previste e voto di Amazon (scorecard), per station", sez: "panoramica" },
+      { href: "/panoramica/controlli", label: "Panoramica di controlli e dati", short: "Controlli e dati", icon: "audit", perm: "users.manage", descr: "cosa non torna, soldi in gioco e dati che mancano", sez: "panoramica" },
       { href: "/panoramica/station", label: "Una station in una schermata", short: "Station", icon: "dashboard", perm: "users.manage", descr: "come va una station: soldi, rotte, persone, furgoni, giudizio di Amazon", sez: "panoramica" },
-      { href: "/dashboard", label: "Situazione per stazione", icon: "dashboard", perm: "dashboard.station", descr: "furgoni e canoni per stazione" },
+      { href: "/dashboard", label: "Situazione per station", icon: "dashboard", perm: "dashboard.station", descr: "furgoni e canoni di ogni station", prima: "Situazione per stazione" },
     ],
   },
   {
@@ -43,7 +43,7 @@ export const GRUPPI: Gruppo[] = [
       { href: "/fatture-amazon/forecast", label: "Rotte previste", icon: "map", perm: "forecast.view", descr: "quante ne prevede Amazon nelle prossime settimane e nei mesi, e quanto entrerà", prima: "Forecast" },
       { href: "/portale-amazon", label: "Rotte fatte", icon: "refresh", perm: "forecast.view", descr: "giorno per giorno contro le previste; qui si fa il giro delle 14", prima: "Dati Amazon", parole: "harmony km pagati" },
       { href: "/fatture-amazon", label: "Fatture", icon: "receipt", perm: "fatture.registro", descr: "importa i PDF, registro e allineamento", sez: "amazon" },
-      { href: "/fatture-amazon/fatturato", label: "Fatturato", icon: "dashboard", perm: "fatturato.view", descr: "per mese, DS e classe", sez: "amazon" },
+      { href: "/fatture-amazon/fatturato", label: "Fatturato", icon: "dashboard", perm: "fatturato.view", descr: "mese per mese, station per station", sez: "amazon" },
       { href: "/fatture-amazon/rimborsi", label: "Rimborsi", icon: "euro", perm: "fatturato.view", descr: "parcheggi, pedaggi, carburante, training", sez: "amazon" },
       { href: "/incentivi-peak", label: "Premi di Natale da Amazon", short: "Premi di Natale", icon: "euro", perm: "forecast.view", descr: "quanto ci spetta, quanto è già pagato e cosa manca", prima: "Incentivi Peak" },
       { href: "/qualita-amazon", label: "Come ci giudica Amazon", short: "Come ci giudica", icon: "audit", perm: "forecast.view", descr: "il voto di ogni settimana, pacchi non ricevuti, sicurezza", prima: "Qualità e sicurezza", parole: "scorecard dcr dnr pod dvic" },
@@ -71,15 +71,15 @@ export const GRUPPI: Gruppo[] = [
       { href: "/conto-economico", label: "Quanto ci resta", icon: "euro", perm: "costi.view", descr: "ricavi, costi e guadagno del mese: Amazon e GLS", prima: "Conto economico" },
       // dal 23/12/2026 una voce sua (prima un pulsante nel Conto economico): vale per i due appalti, si sceglie nella pagina
       { href: "/conto-economico/rotta", label: "Quanto costa una rotta", short: "Costo di una rotta", icon: "map", perm: "costi.view", descr: "e di cosa è fatto quel costo: Amazon o GLS" },
-      { href: "/costi", label: "Costo del personale Amazon", icon: "users", perm: "costi.view", descr: "stima a metà e fine mese, consuntivo Amazon", sez: "costi", parole: "riepilogo mesi", prima: "Costi del personale / Costo del personale" },
+      { href: "/costi", label: "Costo del personale Amazon", icon: "users", perm: "costi.view", descr: "la stima a metà e a fine mese, poi il costo vero (consuntivo)", sez: "costi", parole: "riepilogo mesi", prima: "Costi del personale / Costo del personale" },
       // dal 17/12/2026 schede di «Costo del personale» (titolare: una porta sola per il costo delle persone)
-      { href: "/personale-rotta", label: "Costo per rotta", short: "Per rotta", icon: "euro", perm: "users.manage", descr: "quanto costa ogni driver SIC per rotta fatta, e quanto pesano le assenze", sez: "costi" },
-      { href: "/personale-malattia", label: "Costo della malattia", short: "Malattia", icon: "euro", perm: "users.manage", descr: "carenza e integrazione per persona: chi costa di più (SIC)", sez: "costi" },
+      { href: "/personale-rotta", label: "Quanto costa un autista per rotta", short: "Autista per rotta", icon: "euro", perm: "users.manage", descr: "quanto costa ogni autista dipendente per rotta fatta, e quanto pesano le assenze", sez: "costi", prima: "Costo per rotta" },
+      { href: "/personale-malattia", label: "Costo della malattia", short: "Malattia", icon: "euro", perm: "users.manage", descr: "quanto paghiamo noi per le malattie dei dipendenti, persona per persona", sez: "costi" },
       // dal 17/12/2026 una sezione sola per il carburante (titolare): quanto mi rimborsano, quanto spendo, se i rifornimenti sono veri
-      { href: "/fatture-amazon/carburante", label: "Gasolio: spesa e rimborso", short: "Rimborso e km", icon: "fuel", perm: "fatturato.view", descr: "rimborso al km contro Q8, stessi giorni", sez: "carburante", prima: "Carburante e km" },
-      { href: "/carburante-telepass/q8", label: "Carburante Q8 del mese", short: "Spesa Q8 del mese", icon: "fuel", perm: "telepass.run", descr: "elabora l'export Q8", sez: "carburante" },
-      { href: "/telematica/carburante", label: "Carburante: Q8 e telematica", short: "Q8 e telematica", icon: "fuel", perm: "users.manage", descr: "pagamenti Q8 contro rifornimenti visti dai furgoni", sez: "carburante" },
-      { href: "/carburante-telepass/telepass", label: "Telepass del mese", icon: "receipt", perm: "telepass.run", descr: "elabora il file del mese", sez: "spese" },
+      { href: "/fatture-amazon/carburante", label: "Gasolio: spesa e rimborso", short: "Rimborso e km", icon: "fuel", perm: "fatturato.view", descr: "quanto ci ridà Amazon al km e quanto paghiamo a Q8, stessi giorni", sez: "carburante", prima: "Carburante e km" },
+      { href: "/carburante-telepass/q8", label: "Carburante Q8 del mese", short: "Spesa Q8 del mese", icon: "fuel", perm: "telepass.run", descr: "carica il file di Q8 e dividi la spesa per station", sez: "carburante" },
+      { href: "/telematica/carburante", label: "Gasolio pagato e gasolio messo", short: "Pagato e messo", icon: "fuel", perm: "users.manage", descr: "quello pagato con Q8 contro i rifornimenti visti dai furgoni", sez: "carburante", prima: "Carburante: Q8 e telematica" },
+      { href: "/carburante-telepass/telepass", label: "Telepass del mese", icon: "receipt", perm: "telepass.run", descr: "carica il file del mese", sez: "spese" },
       { href: "/carburante-telepass/anagrafiche", label: "Fuel card e Telepass", icon: "fuel", perm: "telepass.view", descr: "station, targa e PIN di ogni carta", sez: "spese" },
       { href: "/carburante-telepass/area-c", label: "Area C", icon: "fuel", perm: "telepass.view", descr: "targhe restituite ancora attive e mezzi senza attivazione", sez: "spese" },
     ],
@@ -89,8 +89,8 @@ export const GRUPPI: Gruppo[] = [
       { href: "/presenze", label: "Presenze Amazon", icon: "presenze", perm: "presenze.view", descr: "carica i tracking, controllali e chiudi il mese", prima: "Presenze" },
       // dal 24/12/2026 le buste stanno tutte qui (prima l'archivio era in Archivio e i controlli in Controlli: tre persone su quattro sbagliavano)
       { href: "/personale-buste", label: "Buste paga", short: "Costi, ferie e multe", icon: "euro", perm: "users.manage", descr: "costo, straordinari, ferie e permessi, multe e danni", sez: "buste" },
-      { href: "/personale-buste/archivio", label: "Archivio buste", short: "Cedolini", icon: "import", perm: "users.manage", descr: "tutti i cedolini, voce per voce, e le persone per mese", sez: "buste" },
-      { href: "/personale-buste/controlli", label: "Controlli sulle buste", short: "Controlli", icon: "audit", perm: "users.manage", descr: "forfait, assenze non retribuite, trattenute, carenza", sez: "buste" },
+      { href: "/personale-buste/archivio", label: "Cedolini", icon: "import", perm: "users.manage", descr: "la busta di ogni persona, voce per voce, e le persone per mese", sez: "buste", prima: "Archivio buste" },
+      { href: "/personale-buste/controlli", label: "Controlli sulle buste", short: "Controlli", icon: "audit", perm: "users.manage", descr: "straordinario a forfait, assenze non pagate, trattenute, malattia", sez: "buste" },
       { href: "/costi/ferie", label: "Ferie e permessi", icon: "book", perm: "users.manage", descr: "quante ore restano da far fare, station per station", prima: "Ferie, ROL ed ex festività", parole: "rol debito euro 31 marzo" },
       { href: "/personale-assenze", label: "Malattie e infortuni", icon: "dashboard", perm: "users.manage", descr: "chi è a casa oggi e fino a quando", prima: "Assenze e infortuni" },
       { href: "/personale-fabbisogno", label: "Autisti e contratti in scadenza", short: "Autisti che servono", icon: "swap", perm: "users.manage", descr: "quante persone mancano e quali contratti rinnovare", prima: "Persone per le rotte" },
@@ -124,7 +124,7 @@ export const GRUPPI: Gruppo[] = [
     // dal 24/12/2026 un gruppo solo: prima «Controlli» e «Archivio», con le buste e i documenti di Amazon mescolati dentro
     id: "controlli", label: "File e controlli", icon: "import", descr: "carica un file, cosa non torna", voci: [
       { href: "/caricamenti", label: "Carica un file", icon: "import", perm: "import.run", descr: "trascinalo qui: il sito capisce dove va", prima: "Caricamenti del mese", parole: "registro di completezza punti ciechi cosa manca" },
-      { href: "/controlli", label: "Tutti i controlli", icon: "audit", perm: "users.manage", prima: "Controlli", descr: "cosa non va: una riga per controllo, con i casi aperti", sez: "controlli" },
+      { href: "/controlli", label: "Cosa non torna", short: "Tutti i controlli", icon: "audit", perm: "users.manage", prima: "Tutti i controlli / Controlli", descr: "tutti i controlli, uno per riga, con i casi aperti", sez: "controlli" },
       { href: "/controlli/anomalie", label: "Anomalie dei numeri per rotta", short: "Anomalie per rotta", icon: "audit", perm: "users.manage", descr: "costi e ricavi per rotta fuori dal solito, con il perché", sez: "controlli" },
       { href: "/controlli/totali", label: "Totali a confronto", icon: "audit", perm: "users.manage", descr: "persone e mezzi contati nelle varie pagine: perché i numeri sono diversi", sez: "controlli" },
       { href: "/archivio", label: "File già caricati", icon: "book", perm: "home.view", descr: "chi li ha messi e quando, da riscaricare", prima: "Archivio file" },
@@ -137,7 +137,7 @@ export const GRUPPI: Gruppo[] = [
       // una voce sola per i due giri guidati (giro del sito del 18/12/2026, punto 4): la pagina li fa partire
       { href: "/giri", label: "Tour del sito", icon: "refresh", perm: "home.view", descr: "il sito spiegato, e le novità", prima: "Giri guidati" },
       // strumenti di lavoro (non archivi): una voce sola nel menu, con le schede in cima alle tre pagine
-      { href: "/spedizioni-gls", label: "Spedizioni GLS", icon: "orders", perm: "spedizioni.view", sez: "strumenti", descr: "portale GLS e bollettino in PDF" },
+      { href: "/spedizioni-gls", label: "Spedire un pacco con GLS", icon: "orders", perm: "spedizioni.view", sez: "strumenti", descr: "il bollettino in PDF e il portale GLS", prima: "Spedizioni GLS" },
       { href: "/portali", label: "Portali fornitori", icon: "settings", perm: "users.manage", sez: "strumenti", descr: "indirizzi e accessi di noleggiatori, Telepass, Q8" },
       { href: "/segnalibri", label: "Segnalibri", icon: "wrench", perm: "home.view", sez: "strumenti", descr: "pulsanti per i preferiti del browser, da usare sui portali" },
     ],
@@ -162,7 +162,7 @@ export const SEZIONI: Record<string, { label: string; icon: IconName; descr: str
   mezzi: { label: "Elenco dei furgoni", icon: "fleet", descr: "targa, noleggiatore, scadenza, officina" },
   telematica: { label: "Dove sono i furgoni", icon: "map", descr: "adesso sulla mappa, la notte a casa, le soste lunghe" },
   amazon: { label: "Fatturato, fatture e rimborsi", icon: "receipt", descr: "quanto abbiamo fatturato, carica i PDF, cosa contestare" },
-  costi: { label: "Costo del personale Amazon", icon: "users", descr: "quanto costano le persone; qui si carica il payroll" },
+  costi: { label: "Costo del personale Amazon", icon: "users", descr: "quanto costano le persone; qui si caricano le paghe (payroll)" },
   gls: { label: "Com'è andata GLS", icon: "dashboard", descr: "Castel Maggiore giorno per giorno: rotte, pacchi, consegnati" },
   carburante: { label: "Gasolio", icon: "fuel", descr: "quanto spendiamo e quanto ci rimborsa Amazon" },
   spese: { label: "Telepass e Area C", icon: "receipt", descr: "pedaggi del mese, carte e targhe" },
@@ -247,7 +247,7 @@ const TUTTI_GLI_HREF = GRUPPI.flatMap((g) => g.voci.map((v) => v.href)).filter((
 export const SOLO_SUPER = ["/riunione", "/gls/controllo", "/gls/giornata", "/cruscotto", "/panoramica", "/panoramica/soldi", "/panoramica/persone", "/panoramica/amazon", "/panoramica/controlli", "/panoramica/station", "/controlli", "/uso", "/personale-assenze", "/personale-buste", "/personale-buste/controlli", "/controlli/anomalie", "/controlli/totali", "/personale-buste/archivio", "/personale-buste/anagrafica", "/personale-malattia", "/personale-fabbisogno", "/personale-rotta", "/costi/ferie", "/richieste", "/telematica/furgoni-casa", "/telematica/soste", "/costo-pacco/driver", "/costo-pacco/collegamento", "/costo-pacco/importa"];
 
 /**
- * Voci che al super admin non si mostrano nel menu (giro del sito del 18/12/2026, punto 11): «Situazione per stazione» per lui
+ * Voci che al super admin non si mostrano nel menu (giro del sito del 18/12/2026, punto 11): «Situazione per station» per lui
  * ripete la Panoramica dei mezzi e «Una station in una schermata». Non sono voci nascoste: la pagina si apre dall'indirizzo e
  * dalla ricerca, e gli altri la vedono come prima. requireUser le mette in `fuoriMenu`; il menu si disegna con `nascostiMenu`.
  */
@@ -421,13 +421,13 @@ export function paginaIniziale(role: Role, nascosti: string[] = [], superAdmin =
  * Pagine che non sono voci di menu ma schede dentro una sezione, o pagine tolte dal menu: compaiono solo nella ricerca.
  * `voce` = la voce di menu a cui appartengono: se è nascosta all'utente, sparisce anche la scheda.
  */
-type Interna = { href: string; label: string; descr: string; perm: Action; voce: string; parole?: string };
+type Interna = { href: string; label: string; descr: string; perm: Action; voce: string; parole?: string; /** il nome di prima: nella ricerca vale come il titolo */ prima?: string };
 export const PAGINE_INTERNE: Interna[] = [
-  { href: "/portale-amazon/telefono", label: "Il giro dal telefono: app e preferito", descr: "l'app Android da scaricare, o il preferito passo per passo con la prova", perm: "forecast.view", voce: "/portale-amazon", parole: "preferito segnalibro telefono cellulare giro portale app android apk" },
+  { href: "/portale-amazon/telefono", label: "Il giro del portale, dal telefono", descr: "l'app Android da scaricare, o il preferito passo per passo con la prova", perm: "forecast.view", voce: "/portale-amazon", prima: "Il giro dal telefono: app e preferito", parole: "preferito segnalibro telefono cellulare giro portale app android apk" },
   { href: "/personale-assenze/certificati", label: "Certificati di malattia", descr: "chi è assente oggi, malattie non ancora in busta, tracking contro certificati", perm: "users.manage", voce: "/personale-assenze" },
   { href: "/presenze/archivio", label: "Presenze: archivio dei file del tracking", descr: "passo 1, i file del tracking del mese", perm: "presenze.view", voce: "/presenze" },
   { href: "/presenze/verifica", label: "Presenze: verifica tracking", descr: "passo 2, controllo giorno per giorno", perm: "presenze.view", voce: "/presenze" },
-  { href: "/presenze/settimanale", label: "Presenze: controllo settimanale", descr: "i giorni di ogni driver uno per uno: tracking contro rotte Amazon, domeniche, giorni di fila", perm: "presenze.view", voce: "/presenze", parole: "settimana" },
+  { href: "/presenze/settimanale", label: "Presenze: controllo settimanale", descr: "i giorni di ogni autista uno per uno: tracking contro rotte Amazon, domeniche, giorni di fila", perm: "presenze.view", voce: "/presenze", parole: "settimana" },
   { href: "/presenze/fine-mese", label: "Presenze: fine mese", descr: "passo 3, chiusura e invio del mese", perm: "presenze.view", voce: "/presenze" },
   { href: "/presenze/gls/zucchetti", label: "Compila lo Zucchetti di GLS", descr: "gli orari del mese prima riportati sul mese nuovo; si ferma se una persona è nuova", perm: "presenze.run", voce: "/presenze/gls", parole: "zucchetti gls orari standard castel maggiore compila autisti" },
   { href: "/presenze/configurazione", label: IMPOSTAZIONI_PRESENZE, descr: "giustificativi, dispatcher, referenti", perm: "presenze.config", voce: "/presenze", parole: "configurazione sigle" },
@@ -438,18 +438,18 @@ export const PAGINE_INTERNE: Interna[] = [
   { href: "/fatture-amazon/importa", label: "Fatture: importa le fatture PDF", descr: "carica le fatture Amazon", perm: "fatture.import", voce: "/fatture-amazon" },
   { href: "/fatture-amazon/registro", label: "Fatture: registro", descr: "tutte le fatture caricate", perm: "fatture.registro", voce: "/fatture-amazon" },
   // il file della contabilità di ogni mese: ci si arriva solo da un pulsante dei Rimborsi
-  { href: "/fatture-amazon/rimborsi/consuntivo", label: "Carica il consuntivo contabile (file FO)", descr: "costi e ricavi registrati in contabilità, per Amazon e GLS", perm: "import.run", voce: "/fatture-amazon/rimborsi", parole: "contabilità fo outsourcing solito fornitori" },
-  { href: "/fatture-amazon/tagli", label: "Fatture: tagli della mattina", descr: "le rotte che Amazon annulla in ritardo: quando e quante volte", perm: "fatturato.view", voce: "/fatture-amazon/fatturato", parole: "late cancel annullate" },
+  { href: "/fatture-amazon/rimborsi/consuntivo", label: "Dati della contabilità (file FO)", descr: "carica i costi e i ricavi registrati in contabilità, per Amazon e per GLS", perm: "import.run", voce: "/fatture-amazon/rimborsi", prima: "Carica il consuntivo contabile (file FO) / Consuntivo contabile", parole: "contabilità fo outsourcing solito fornitori" },
+  { href: "/fatture-amazon/tagli", label: "Fatture: tagli della mattina", descr: "le rotte che Amazon toglie la mattina stessa: quando e quante volte", perm: "fatturato.view", voce: "/fatture-amazon/fatturato", parole: "late cancel annullate" },
   { href: "/fatture-amazon/allinea", label: "Fatture: controllo con il tuo file", descr: "allineamento con il tuo Excel", perm: "fatture.allinea", voce: "/fatture-amazon" },
   { href: "/fatture-amazon/contestare", label: "Fatture: rotte da contestare", descr: "rotte pagate meno della tariffa", perm: "fatturato.view", voce: "/fatture-amazon/fatturato" },
   { href: "/telefoni/censimento", label: "Censimento SIM", descr: "le station dicono a chi è ogni SIM; chiusura solo dopo i controlli", perm: "telefoni.view", voce: "/telefoni" },
   { href: "/fatture-amazon/tariffe", label: "Fatture: tariffe delle rotte", descr: "tariffe in vigore e aumenti, dalle fatture", perm: "fatturato.view", voce: "/fatture-amazon/fatturato" },
-  { href: "/fatture-amazon/forecast/storico", label: "Storico forecast e furgoni", descr: "forecast dei mesi passati", perm: "forecast.view", voce: "/fatture-amazon/forecast" },
+  { href: "/fatture-amazon/forecast/storico", label: "Quanto sono giuste le rotte previste", descr: "di quanto sbaglia Amazon, e i furgoni che servono nelle prossime settimane", perm: "forecast.view", voce: "/fatture-amazon/forecast", prima: "Storico forecast e furgoni" },
   // Driver e Collegamento sono solo del super admin (SOLO_SUPER): la voce a cui appartengono la vedono anche altri, quindi in
   // `pagineCercabili` si guarda anche l'indirizzo della pagina stessa
-  { href: "/costo-pacco/driver", label: "Costo per pacco: driver", descr: "pacchi, DNR e costo per pacco di ogni driver Amazon", perm: "costi.view", voce: "/costo-pacco", parole: "autisti" },
-  { href: "/costo-pacco/collegamento", label: "Costo per pacco: collegamento driver", descr: "ogni driver di Amazon collegato alla persona del sito", perm: "costi.view", voce: "/costo-pacco", parole: "autisti transporter" },
-  { href: "/costo-pacco/qualita", label: "Dati del portale: tornano?", descr: "cosa non torna nei dati di Amazon, fino a che giorno arrivano e quali station sono coperte", perm: "costi.view", voce: "/costo-pacco", parole: "qualità dei dati costo per pacco copertura giorni" },
+  { href: "/costo-pacco/driver", label: "Costo per pacco, autista per autista", descr: "pacchi, pacchi non ricevuti (DNR) e costo per pacco di ogni autista", perm: "costi.view", voce: "/costo-pacco", parole: "autisti driver", prima: "Costo per pacco: driver" },
+  { href: "/costo-pacco/collegamento", label: "Autisti da collegare", descr: "ogni codice autista di Amazon collegato alla persona del sito", perm: "costi.view", voce: "/costo-pacco", parole: "costo per pacco autisti driver transporter", prima: "Costo per pacco: collegamento driver" },
+  { href: "/costo-pacco/qualita", label: "Dati di Amazon: manca qualcosa?", descr: "fino a che giorno arrivano, per quali station, e cosa non torna", perm: "costi.view", voce: "/costo-pacco", prima: "Dati del portale: tornano?", parole: "qualità dei dati costo per pacco copertura giorni" },
   { href: "/personale-buste/tredicesime", label: "Tredicesime", descr: "chi l'ha ricevuta, lordo e netto per station, cedolino voce per voce", perm: "users.manage", voce: "/personale-buste/archivio", parole: "tredicesima mensilità dicembre" },
   { href: "/corsi/sicurezza", label: "Il giro sicuro", descr: "il percorso sulla sicurezza, a fermate", perm: "vademecum.view", voce: "/corsi", parole: "sicurezza hse qhse golden rule corso" },
   // tolte dal menu il 18/12/2026 (giro del sito, deciso dal titolare): l'indirizzo è lo stesso, si trovano dalla ricerca e da un

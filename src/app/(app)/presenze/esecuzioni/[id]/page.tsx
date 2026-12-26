@@ -13,8 +13,8 @@ export const dynamic = "force-dynamic";
 
 const ddmm = (d: Date) => d.toISOString().slice(8, 10) + "/" + d.toISOString().slice(5, 7);
 const CAT_LABEL: Record<string, string> = {
-  "+1": "+1 trasferta senza rotta", "-1": "−1 rotta senza ore", H: "H ore senza Amazon", A: "A non nei tracking",
-  DELTA: "Delta Zucchetti", NON_ABBINATO: "Non abbinato", "6+DOM": "6° giorno di domenica", CONSECUTIVI: ">6 consecutivi",
+  "+1": "Trasferta senza rotta (+1)", "-1": "Rotta senza ore (−1)", H: "Ore senza Amazon (H)", A: "Su Amazon, non nei tracking (A)",
+  DELTA: "Ore diverse da Zucchetti", NON_ABBINATO: "C'è da una parte sola", "6+DOM": "Cinque giorni più la domenica", CONSECUTIVI: "Più di 6 giorni di fila",
 };
 
 export default async function EsecuzionePage({ params }: { params: Promise<{ id: string }> }) {
@@ -29,19 +29,19 @@ export default async function EsecuzionePage({ params }: { params: Promise<{ id:
     <div>
       <PageHeader
         backHref={back}
-        backLabel="Torna al controllo"
+        backLabel={settimanale ? "Controllo settimanale" : "Fine mese"}
         pagina="/presenze/esecuzioni" poi={settimanale ? "controllo settimanale salvato" : "controllo di fine mese salvato"}
         title={`${run.station ?? "Tutte le station"} · ${ddmm(run.periodoDa)}–${ddmm(run.periodoA)}/${run.periodoA.getUTCFullYear()}`}
-        subtitle={`Eseguito da ${run.eseguitoDa} il ${fmtDateTime(run.eseguitoIl)} · ${run.risultati.length} righe, ${aperti} ${settimanale ? "rimaste" : "ancora"} aperte`}
+        subtitle={`Fatto da ${run.eseguitoDa} il ${fmtDateTime(run.eseguitoIl)}: ${run.risultati.length} righe, ${aperti} ${settimanale ? "rimaste" : "ancora"} aperte`}
       />
       {settimanale && <p className="mb-4 text-sm">Questo controllo si può solo rileggere. Le richieste alle station si segnano nella Verifica: <Link className="font-semibold text-brand underline" href={PASSO.verifica(run.periodoA.toISOString().slice(0, 7)).href}>apri la Verifica tracking</Link>.</p>}
       {run.risultati.length === 0 ? (
-        <p className="card p-6 text-sm text-ink-muted">Nessuna anomalia in questa esecuzione.</p>
+        <p className="card p-6 text-sm text-ink-muted">✓ In questo controllo non c'era niente da sistemare.</p>
       ) : (
         <div className="card overflow-x-auto">
-          <h2 className="px-4 pt-4 text-[19px] font-semibold">Righe dell&apos;esecuzione<Guida cosa={`Una riga per ogni caso trovato e salvato. Tipo: ${Object.values(CAT_LABEL).join("; ")}.`} da="il controllo di Presenze eseguito e salvato" come="Nessun calcolo qui: sono le righe salvate al momento del controllo; l'esito Ops l'avete segnato voi, o lo segnate qui se è un controllo di fine mese." perche="Per seguire cosa hanno risposto le Ops caso per caso." /></h2>
+          <h2 className="px-4 pt-4 text-[19px] font-semibold">Cosa ha trovato<Guida cosa="Una riga per ogni caso trovato quel giorno." da="Il controllo salvato." come="Le risposte le scrivi tu nell'ultima colonna, se è un controllo di fine mese." perche="Per seguire cosa ha risposto la station, caso per caso." /></h2>
           <table className="table-base text-sm">
-            <thead><tr><th>Station</th><th>Esito</th><th>Tipo</th><th>Driver</th><th>ID</th><th>Giorni</th><th>Nota</th><th>Esito Ops</th></tr></thead>
+            <thead><tr><th>Station</th><th>Cosa</th><th>Tipo</th><th>Persona</th><th>Codice</th><th>Giorni</th><th>Nota</th><th>Risposta</th></tr></thead>
             <tbody>
               {run.risultati.map((r) => {
                 const giorni = (r.giorni as { data?: string }[]).map((g) => (g.data ? g.data.slice(8, 10) + "/" + g.data.slice(5, 7) : "")).filter(Boolean);
@@ -62,7 +62,6 @@ export default async function EsecuzionePage({ params }: { params: Promise<{ id:
           </table>
         </div>
       )}
-      <p className="mt-3 text-sm"><Link href={back} className="text-brand hover:underline">← Torna al controllo</Link></p>
     </div>
   );
 }

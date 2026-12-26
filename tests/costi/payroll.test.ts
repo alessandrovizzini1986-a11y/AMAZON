@@ -75,11 +75,11 @@ describe("parte GLS del payroll: si dice sempre se è conservata", () => {
   it("mese giusto: si conserva, e se ne sostituisce uno lo dice", () => {
     expect(esitoPayrollGls({ ...base, meseFile: "2031-03" })).toMatchObject({ conserva: true, chiedi: false });
     expect(esitoPayrollGls({ ...base, meseFile: "2031-03" }).frase).not.toMatch(/preso il posto/);
-    expect(esitoPayrollGls({ ...base, meseFile: "2031-03", cera: true }).frase).toMatch(/Ha preso il posto di quello di 03\/2031/);
+    expect(esitoPayrollGls({ ...base, meseFile: "2031-03", cera: true }).frase).toMatch(/Paghe GLS di marzo 2031 salvate.*ha preso il posto/);
   });
   it("negli altri casi non si conserva e si legge perché", () => {
     expect(esitoPayrollGls({ ...base, meseFile: null })).toEqual({ conserva: false, chiedi: true, frase: "Non l'ho conservato: nel nome del file non c'è il mese." });
-    expect(esitoPayrollGls({ ...base, meseFile: "2031-02" })).toMatchObject({ conserva: false, chiedi: true, frase: expect.stringMatching(/02\/2031.*03\/2031/) });
+    expect(esitoPayrollGls({ ...base, meseFile: "2031-02" })).toMatchObject({ conserva: false, chiedi: true, frase: expect.stringMatching(/febbraio 2031.*marzo 2031/) });
     expect(esitoPayrollGls({ ...base, meseFile: "2031-02", puoSalvare: false }).chiedi).toBe(false);
     expect(esitoPayrollGls({ ...base, meseFile: "2031-03", righe: 0, cera: true })).toMatchObject({ conserva: false, chiedi: false });
     expect(esitoPayrollGls({ ...base, meseFile: "2031-03", puoSalvare: false })).toMatchObject({ conserva: false, chiedi: false });
@@ -87,10 +87,10 @@ describe("parte GLS del payroll: si dice sempre se è conservata", () => {
   });
   it("il mese sbagliato nel nome non è un vicolo cieco: decide chi carica, sapendo cosa c'è scritto nel nome", () => {
     const d = domandaPayrollGls({ nome: "prova.xlsx", meseFile: "2031-02", mesePagina: "2031-03", cera: true });
-    expect(d.bottone).toBe("Sì, conservalo per 03/2031");
-    expect(d.domanda).toMatch(/c'è scritto 02\/2031, ma la pagina è su 03\/2031.*al posto di quello che c'è già/);
+    expect(d.bottone).toBe("Sì, salvale per marzo 2031");
+    expect(d.domanda).toMatch(/c'è scritto febbraio 2031, ma la pagina è su marzo 2031.*al posto di quelle che ci sono già/);
     // cambiato il mese in cima alla pagina, la domanda è già su quello del file
-    expect(domandaPayrollGls({ nome: "prova.xlsx", meseFile: "2031-02", mesePagina: "2031-02", cera: false })).toMatchObject({ bottone: "Sì, conservalo per 02/2031", domanda: expect.stringMatching(/^«prova\.xlsx» è il payroll pagato a 02\/2031\?/) });
+    expect(domandaPayrollGls({ nome: "prova.xlsx", meseFile: "2031-02", mesePagina: "2031-02", cera: false })).toMatchObject({ bottone: "Sì, salvale per febbraio 2031", domanda: expect.stringMatching(/^«prova\.xlsx» sono le paghe pagate a febbraio 2031\?/) });
     expect(domandaPayrollGls({ nome: "prova.xlsx", meseFile: null, mesePagina: "2031-03", cera: false }).domanda).not.toMatch(/c'è scritto|al posto/);
   });
 });

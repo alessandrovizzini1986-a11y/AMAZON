@@ -16,18 +16,18 @@ export async function changeMyPasswordAction(
   const newPassword = String(formData.get("newPassword") ?? "");
   const confirmPassword = String(formData.get("confirmPassword") ?? "");
 
-  if (newPassword.length < 8) return { error: "La nuova password deve avere almeno 8 caratteri" };
-  if (newPassword !== confirmPassword) return { error: "Le due password non coincidono" };
+  if (newPassword.length < 8) return { error: "La nuova password deve avere almeno 8 caratteri." };
+  if (newPassword !== confirmPassword) return { error: "Le due password nuove non sono uguali: riscrivile." };
 
   const dbUser = await db.user.findUniqueOrThrow({ where: { id: user.id } });
   const ok = await bcrypt.compare(currentPassword, dbUser.passwordHash);
-  if (!ok) return { error: "Password attuale non corretta" };
+  if (!ok) return { error: "La password di adesso non è giusta: riscrivila." };
   // una password data da altri va cambiata davvero: la stessa non vale
-  if (newPassword === currentPassword) return { error: "La nuova password deve essere diversa da quella attuale" };
+  if (newPassword === currentPassword) return { error: "La nuova password deve essere diversa da quella di adesso." };
 
   await db.user.update({ where: { id: user.id }, data: { passwordHash: await hashPassword(newPassword), deveCambiarePassword: false } });
   await audit({ userId: user.id, action: "user.changePassword", entity: "User", entityId: user.id, meta: dbUser.deveCambiarePassword ? { primoAccesso: true } : undefined });
   // era un cambio obbligato: `entra` dice al modulo di aprire il sito da capo. Non un redirect da qui: nella stessa
   // richiesta requireUser ha già letto «deve cambiare la password» e rimanderebbe a questa pagina
-  return { success: "Password aggiornata con successo", entra: dbUser.deveCambiarePassword };
+  return { success: "Salvato ✓ La password nuova vale da adesso.", entra: dbUser.deveCambiarePassword };
 }
