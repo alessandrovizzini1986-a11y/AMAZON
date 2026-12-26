@@ -5,6 +5,7 @@ import { Quota, fmtQuota, quota } from "@/components/Quota";
 import { avvisa } from "@/lib/avvisi";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { Esplodi } from "@/components/Esplodi";
 import { useRouter } from "next/navigation";
 import type ExcelJS from "exceljs";
 import { Dropzone } from "@/components/Dropzone";
@@ -264,19 +265,21 @@ export function GlsClient(p: Props) {
       <section className="card p-4 md:p-5">
         <div className="flex flex-wrap items-end gap-3 text-sm">
           <SelettoreMese value={p.mese} href="/costi/gls" />
-          <span className="pb-3 text-ink-muted">busta dei dipendenti pagata il 27 {meseScritto(p.mese)}</span>
+          <span className="pb-3 text-ink-muted">con la busta dei dipendenti del 27 {meseScritto(p.mese)}</span>
         </div>
         <ul className="mt-3 flex flex-col gap-1 text-sm">
           <Semaforo ok={!!presM && !fermaM} warn={!!fermaM}>Presenze di {meseScritto(p.mese)}: {presM ? `${daDove(p.mese)}${fermaM ? `. ${fermaM}` : ""}` : "mancano"}</Semaforo>
           <Semaforo ok={!!presP && !fermaP} warn={!!fermaP}>Presenze di {meseScritto(mPrec)}: {presP ? `${daDove(mPrec)}${fermaP ? `. ${fermaP}` : ""}` : "mancano, servono per gli straordinari e le assenze della busta"}</Semaforo>
           <Semaforo ok={!!cdl}>File dei costi delle persone (DB_CDL_base, con il foglio SIC GLS BO): {cdl ? cdl.nome : "manca"}</Semaforo>
           <Semaforo ok={!!p.tariffeStd} warn>Tariffe dei somministrati: {p.meseTariffe ? `dalla fattura dell'agenzia di ${meseScritto(p.meseTariffe)} (sono quelle di Amazon)` : "manca la fattura dell'agenzia (ADIT)"}</Semaforo>
+        </ul>
+        <div className="mt-3"><Esplodi dentro titolo="Gli altri dati del mese" riassunto={`Gasolio, Telepass, fattura a GLS e paghe: ne ho ${[p.fo.carburante !== null, p.fo.autostrade !== null, p.fatturaOb !== null, !!pay].filter(Boolean).length} su 4. Per salvare i costi non servono.`}><ul className="flex flex-col gap-1 text-sm">
           <Semaforo ok={p.fo.carburante !== null} warn>Gasolio Q8 di {meseScritto(p.mese)}: {p.fo.carburante !== null ? `${eur(p.fo.carburante)} €${pesoTesto(p.fo.carburante, p.fatturaOb)}` : "non ancora salvato"}</Semaforo>
           <Semaforo ok={p.fo.autostrade !== null} warn>Telepass di {meseScritto(p.mese)}: {p.fo.autostrade !== null ? `${eur(p.fo.autostrade)} €${pesoTesto(p.fo.autostrade, p.fatturaOb)}` : "non ancora salvato"}</Semaforo>
           <Semaforo ok={p.fatturaOb !== null} warn>Fattura a GLS di {meseScritto(p.mese)}, stima: {p.fatturaOb !== null ? `${eur(p.fatturaOb)} €` : "mancano i costi GLS salvati del mese prima"}</Semaforo>
           {!p.puoVerifica && <Semaforo ok={!!bb} warn>{NOME_BADGEBOX}: {bb ? bb.nome : "facoltativo, dice chi timbra"}</Semaforo>}
           <Semaforo ok={!!pay} warn>Paghe del mese: {pay ? pay.nome : <>facoltative, se ci sono la busta vera prende il posto della stima. {p.puoConsuntivo ? <>Si caricano in <Link className="underline" href="/costi/consuntivo#carica">Consuntivo</Link></> : "Si trascinano qui sotto"}</>}</Semaforo>
-        </ul>
+        </ul></Esplodi></div>
         {p.puoVerifica && <p className="mt-3 text-sm">Chi timbra e chi no si vede in <Link className="font-semibold text-brand underline" href="/presenze/gls">Presenze GLS</Link>.</p>}
         {ripresa.cerco && !(presM && presP) && <p className="mt-2 text-sm text-ink-muted" role="status">Cerco i file presenze tra quelli già caricati…</p>}
         {(pres[p.mese]?.chi || pres[mPrec]?.chi) && <p className="mt-2 text-sm text-ink-muted">Le presenze già caricate le ho aperte da solo. Se trascini un file nuovo, vale quello.</p>}

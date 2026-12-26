@@ -141,10 +141,6 @@ export function AggiornaClient({ riconsegne, costi, costiSalvati, onCostoMese }:
           <li className={COLORE[passoLista.stato]}>{passoLista.stato === "fatto" ? "✓" : "1."} Lista Targhe{passoLista.testo && `: ${passoLista.testo}`}</li>
           <li className={COLORE[passoFatture.stato] || "text-ink-muted"}>{passoFatture.stato === "fatto" ? "✓" : "2."} Fatture dei noleggiatori, se le hai: ALD, Arval, Avis, Europcar, Hertz, Noleggiare{passoFatture.testo && `: ${passoFatture.testo}`}</li>
         </ol>
-        <label className="mt-3 flex items-start gap-2 text-sm">
-          <input type="checkbox" className="mt-1 h-4 w-4" checked={preferisciSito} onChange={(e) => setPreferisciSito(e.target.checked)} />
-          <span>Senza fattura <b>tieni il canone già sul sito</b>, non la tariffa della Lista (consigliato)</span>
-        </label>
       </section>
 
       <Dropzone titolo="File della flotta" tipi={["lista-targhe", "fattura-europcar"]} aiuto="flotta.aggiorna.file" multiple accept=".xlsx,.xlsm" lavoro={lavoro} onFiles={carica}
@@ -160,6 +156,10 @@ export function AggiornaClient({ riconsegne, costi, costiSalvati, onCostoMese }:
         </div>
       ); })}
 
+      <label className="flex items-start gap-2 text-sm">
+        <input type="checkbox" className="mt-1 h-4 w-4" checked={preferisciSito} onChange={(e) => setPreferisciSito(e.target.checked)} />
+        <span><b>Non toccare i canoni che il sito ha già</b>, se manca la fattura (consigliato). Senza la spunta vale la tariffa scritta nella Lista.</span>
+      </label>
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" className="btn-primary" disabled={!lista || lavoro} onClick={anteprima}>Guarda cosa cambia</button><Aiuto k="flotta.aggiorna.anteprima" />
         {(lista || fatture.length > 0) && !esito && <button type="button" className="btn-secondary" disabled={lavoro} onClick={() => { setLista(null); setFatture([]); setAnte(null); setMsg([]); setErrore(null); }}>Togli i file letti</button>}

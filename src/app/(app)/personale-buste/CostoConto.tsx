@@ -32,7 +32,7 @@ export function CostoConto({ mesi, ultimo, station, anno, fatturato }: { mesi: M
       {mesi && mesi.length > 0 && (
         <div>
           <LineeMese mesi={mesi.map((x) => ({ chiave: x.mese, etichetta: corto(x.mese), nome: etichettaMese(x.mese), pieno: x.fonte !== "stima", ...(x.fonte === "stima" ? { nota: "È ancora una stima." } : {}) }))} formato="euro" descrizione="Costo dei dipendenti nel Conto economico e stima dalle buste, mese per mese"
-            serie={[{ nome: "Costo", colore: SERIE[2], valori: mesi.map((x) => x.costo) }, { nome: "Stima dalle buste", colore: SERIE[0], valori: mesi.map((x) => x.stima) }]} />
+            serie={[{ nome: "Costo (vale questo)", colore: SERIE[2], valori: mesi.map((x) => x.costo) }, { nome: "Stima dalle buste", colore: SERIE[0], valori: mesi.map((x) => x.stima) }]} />
           <VediNumeri file={`Costo dei dipendenti ${station === "TUTTE" ? "Amazon" : station} ${anno}`} colonne={["Mese", "Costo", "Da dove viene", "Stima dalle buste", "Differenza", "Sul costo"]} formati={[null, "euro", null, "euro", "euro", "pct"]}
             righe={mesi.map((x) => [etichettaMese(x.mese), x.costo, fonteConto(x.fonte), x.stima, x.differenza, x.pct])}
             totale={tot ? ["Totale", tot.costo, `${periodoMesi(tot.mesi, true)}, i mesi con tutti e due`, tot.stima, tot.stima - tot.costo, tot.costo ? ((tot.stima - tot.costo) / tot.costo) * 100 : null] : undefined}

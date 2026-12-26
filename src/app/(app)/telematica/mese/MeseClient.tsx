@@ -132,7 +132,7 @@ export function MeseClient({ mese, giorniMese, riepilogo, perGiorno, calendario,
     : sc.completo ? { stato: "definitivo", periodo: nomeMese, fonte: TELEMATICA }
       : { stato: "parziale", periodo: periodoMese(mese, sc.finoAl, () => nomeMese), fonte: TELEMATICA, nota: [sc.inCorso ? "Il mese non è finito." : "", daFare ? `${daFare} ${daFare === 1 ? "giorno" : "giorni"} da scaricare o da riscaricare.` : ""].filter(Boolean).join(" ") || undefined };
   const sottoGiorni = sc.completo ? "tutto il mese" : !sc.passati ? "il mese non è ancora cominciato"
-    : [sc.finoAl ? `fino al ${gm(sc.finoAl)}` : "nessuno ancora scaricato", daFare ? (daFare === 1 ? "ne manca 1" : `ne mancano ${daFare}`) : ""].filter(Boolean).join(" · ");
+    : [sc.finoAl ? `fino al ${gm(sc.finoAl)}` : "nessuno ancora scaricato", daFare ? `${sc.inCorso ? "di quelli passati " : ""}${daFare === 1 ? "ne manca 1" : `ne mancano ${daFare}`}` : ""].filter(Boolean).join(" · ");
   const conProvvisori = punti.some((p) => p.stato === "provvisorio" && p.km !== null);
   const passati = punti.filter((p) => p.stato !== "futuro");
   const kmDeiGiorni = passati.some((p) => p.km !== null) ? passati.reduce((a, p) => a + (p.km ?? 0), 0) : null;
@@ -168,8 +168,8 @@ export function MeseClient({ mese, giorniMese, riepilogo, perGiorno, calendario,
           <Numero etichetta="Km fatti" valore={s.km === null ? null : fmt(s.km, "numero")} unita="km" href="#furgoni" onClick={apriFurgoni("usate", "km")} vai="Chi ne ha fatti di più"
             sotto={s.kmPerUsato === null ? (s.targhe ? "nessun furgone usato" : "niente di scaricato") : <><b className="font-semibold text-ink">{fmt(s.kmPerUsato, "numero")}</b> a furgone usato</>} />
           <Numero etichetta="Furgoni usati" valore={s.targhe ? fmt(s.usati, "numero") : null} unita={`su ${fmt(s.targhe, "numero")}`} href="#furgoni" onClick={apriFurgoni("usate")} vai="Vedi i furgoni usati"
-            sotto={!s.targhe ? "niente di scaricato" : s.fermi ? undefined : "tutti quelli visti dal GPS"}>
-            {s.fermi > 0 && <a href="#furgoni" onClick={apriFurgoni("ferme")} className="rounded-b-control border-t border-line px-2.5 py-1.5 text-[13px] leading-snug text-ink-muted hover:bg-surface-sunken sm:px-3"><b className="font-semibold text-ink">{fmt(s.fermi, "numero")}</b> mai {s.fermi === 1 ? "usato" : "usati"}<span className="max-sm:hidden"> nel mese</span> <span aria-hidden className="text-brand">→</span></a>}
+            sotto={!s.targhe ? "niente di scaricato" : s.fermi ? "quelli visti dal GPS" : "tutti quelli visti dal GPS"}>
+            {s.fermi > 0 && <a href="#furgoni" onClick={apriFurgoni("ferme")} className="rounded-b-control border-t border-line px-2.5 py-1.5 text-[13px] leading-snug text-ink-muted hover:bg-surface-sunken sm:px-3"><b className="font-semibold text-ink">{fmt(s.fermi, "numero")}</b> mai {s.fermi === 1 ? "usato" : "usati"}<span className="max-sm:hidden">{sc.completo ? " nel mese" : " nei giorni scaricati"}</span> <span aria-hidden className="text-brand">→</span></a>}
           </Numero>
           <Numero etichetta="Giorni scaricati" valore={fmt(sc.definitivi, "numero")} unita={`su ${sc.giorniMese}`} href="#scarico" onClick={apriScarico} vai="Apri i giorni" sotto={sottoGiorni} />
           <Numero etichetta="Litri riforniti" valore={s.litri ? fmt(s.litri, "numero") : null} unita="litri" href="#furgoni" onClick={apriFurgoni("usate", "litri")} vai="Chi ne ha messi di più"

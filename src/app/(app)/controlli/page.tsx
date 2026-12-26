@@ -29,21 +29,20 @@ export default async function ControlliPage({ searchParams }: { searchParams: Pr
   const frase = fraseControlli(s.map((x) => x.livello));
   const anteprima = (l: string): [string, string][] => di(l).slice(0, 12).map((x) => [x.titolo, x.casi === null || x.casi === undefined ? "—" : `${x.casi} ${x.casi === 1 ? "caso" : "casi"}`]);
   const tocca = " Tocca il numero per vedere solo questi.";
-  const tessere: { l: LivelloFiltro; v: number; t?: "danger" | "warn" | "ok"; g: { cosa: string; da: string; come: string; perche?: string } }[] = [
-    { l: "rosso", v: n("rosso"), t: "danger", g: { cosa: "I controlli gravi con almeno un caso.", da: "La pagina che fa ogni controllo.", come: "Gravi = soldi pagati in più, furgoni usati senza permesso, documenti scaduti." + tocca, perche: "Sono le cose da guardare per prime." } },
-    { l: "guarda", v: n("guarda"), t: "warn", g: { cosa: "Controlli con dei casi che sono segnali, non errori certi.", da: "La pagina che fa ogni controllo.", come: "Si contano i controlli, non i casi." + tocca, perche: "Vanno guardati uno per uno." } },
+  const tessere: { l: LivelloFiltro; v: number; sotto?: string; t?: "danger" | "warn" | "ok"; g: { cosa: string; da: string; come: string; perche?: string } }[] = [
+    { l: "rosso", v: n("rosso"), sotto: "cose gravi", t: "danger", g: { cosa: "I controlli gravi con almeno un caso.", da: "La pagina che fa ogni controllo.", come: "Gravi = soldi pagati in più, furgoni usati senza permesso, documenti scaduti." + tocca, perche: "Sono le cose da guardare per prime." } },
+    { l: "guarda", v: n("guarda"), sotto: "forse un errore, forse no", t: "warn", g: { cosa: "Controlli con dei casi che sono segnali, non errori certi.", da: "La pagina che fa ogni controllo.", come: "Si contano i controlli, non i casi." + tocca, perche: "Vanno guardati uno per uno." } },
     { l: "ok", v: n("ok"), t: "ok", g: { cosa: "Controlli senza nessun caso.", da: "La pagina che fa ogni controllo.", come: "Si contano i controlli." + tocca } },
     { l: "nd", v: n("nd"), g: { cosa: "Controlli che non si possono fare perché manca un file o un dato.", da: "La pagina che fa ogni controllo.", come: "Si contano i controlli." + tocca, perche: "Quale file manca lo vedi in «Carica un file»." } },
   ];
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader pagina="/controlli" title="Cosa non torna" subtitle={`Conti fatti alle ${new Date(alle).toLocaleTimeString("it-IT", { timeZone: "Europe/Rome", hour: "2-digit", minute: "2-digit" })}`} />
-      <p className={`text-base font-semibold ${frase.tuttoOk ? "text-ok" : ""}`}>{frase.testo}{ciechi ? <span className="font-normal"> <Link className="text-brand underline" href="/caricamenti?sezione=registro#punti-ciechi">{ciechi === 1 ? "Manca un dato" : `Mancano ${ciechi} dati`}</Link> (uno per station): i numeri che ne dipendono sono stime.</span> : ciechi === null ? <span className="font-normal"> Non so se manca qualche dato: adesso non riesco a leggerlo.</span> : null}</p>
+      <PageHeader pagina="/controlli" title="Cosa non torna" subtitle="I controlli che il sito fa da solo su soldi, persone e furgoni." />
+      <p className={`text-base font-semibold ${frase.tuttoOk ? "text-ok" : ""}`}>{frase.testo}{ciechi ? <span className="font-normal"> Manca qualche dato che doveva già esserci, e i numeri che ne dipendono sono stime: <Link className="text-brand underline" href="/caricamenti?sezione=registro#punti-ciechi">vedi quali</Link>.</span> : ciechi === null ? <span className="font-normal"> Non so se manca qualche dato: adesso non riesco a leggerlo.</span> : null}</p>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        {tessere.map((t) => <NumeroDettaglio key={t.l} etichetta={LIVELLI[t.l]} valore={t.v} href={filtro === t.l ? "/controlli#elenco" : `/controlli?livello=${t.l}#elenco`} attivo={filtro === t.l} anteprima={t.v <= 15 ? anteprima(t.l) : undefined} totaleRighe={t.v} tono={t.v ? t.t : undefined} guida={t.g} />)}
+        {tessere.map((t) => <NumeroDettaglio key={t.l} etichetta={LIVELLI[t.l]} valore={t.v} sotto={t.v ? t.sotto : undefined} href={filtro === t.l ? "/controlli#elenco" : `/controlli?livello=${t.l}#elenco`} attivo={filtro === t.l} anteprima={t.v <= 15 ? anteprima(t.l) : undefined} totaleRighe={t.v} tono={t.v ? t.t : undefined} guida={t.g} />)}
       </div>
       <AvvisoDatiMancanti />
-      <p className="text-sm">Lo stesso totale cambia da una pagina all&apos;altra? Il perché è in <Link className="text-brand underline" href="/controlli/totali">Totali a confronto</Link>.</p>
       <section id="elenco" className="card scroll-mt-4 p-4 md:p-5">
         <h2 className="text-[19px] font-semibold">I controlli{filtro ? ` · ${LIVELLI[filtro].toLowerCase()} (${righe.length})` : ""}{filtro && <Link href="/controlli#elenco" className="ml-3 text-sm font-normal text-brand underline">togli il filtro</Link>}<Guida cosa="Una riga per ogni controllo, con i casi di oggi." da="La pagina che fa quel controllo." come="Rosso = da sistemare; giallo = da guardare; verde = a posto; grigio = manca il dato. Su cosa ha lavorato ogni controllo è scritto nella sua «i». I conti si rifanno quando cambiano i dati, al più tardi dopo un'ora." perche="Per non dover ricordare dove sta ogni controllo." /></h2>
         <div className="mt-2">
@@ -65,7 +64,7 @@ export default async function ControlliPage({ searchParams }: { searchParams: Pr
           </table>
         </div>
       </section>
-      <p className="text-sm text-ink-muted">Un controllo è grigio? Quale file manca lo vedi in <Link className="text-brand underline" href="/caricamenti">Carica un file</Link>.</p>
+      <p className="text-sm text-ink-muted">Conti delle {new Date(alle).toLocaleTimeString("it-IT", { timeZone: "Europe/Rome", hour: "2-digit", minute: "2-digit" })}. Un controllo è grigio? Quale file manca lo vedi in <Link className="text-brand underline" href="/caricamenti">Carica un file</Link>. Lo stesso totale cambia da una pagina all&apos;altra? Il perché è in <Link className="text-brand underline" href="/controlli/totali">Totali a confronto</Link>.</p>
     </div>
   );
 }

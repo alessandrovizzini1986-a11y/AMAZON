@@ -17,10 +17,10 @@ export type FileLetto =
   | { tipo: "Q8" | "MAPPA" | "CENSIMENTO"; nome: string; hash: string; sheets: SheetGrid[] };
 
 export const PAGINA: Record<TipoFile, { href: string; nome: string; descr: string }> = {
-  TELEPASS: { href: "/carburante-telepass/telepass", nome: "Telepass", descr: "export transazioni Telepass" },
-  Q8: { href: "/carburante-telepass/q8", nome: "Q8", descr: "export transazioni Q8" },
-  MAPPA: { href: "/carburante-telepass/anagrafiche", nome: "Anagrafiche", descr: "mappa Telepass (TBusiness_carica_veicoli)" },
-  CENSIMENTO: { href: "/carburante-telepass/anagrafiche", nome: "Anagrafiche", descr: "censimento fuel card" },
+  TELEPASS: { href: "/carburante-telepass/telepass", nome: "Telepass del mese", descr: "export transazioni Telepass" },
+  Q8: { href: "/carburante-telepass/q8", nome: "Carburante Q8 del mese", descr: "export transazioni Q8" },
+  MAPPA: { href: "/carburante-telepass/anagrafiche", nome: "Fuel card e Telepass", descr: "mappa Telepass (TBusiness_carica_veicoli)" },
+  CENSIMENTO: { href: "/carburante-telepass/anagrafiche", nome: "Fuel card e Telepass", descr: "censimento fuel card" },
 };
 
 export async function leggiFile(file: File): Promise<FileLetto> {

@@ -7,7 +7,7 @@ import { parametriAlla, type ParametroStorico } from "@/domain/costi/parametri";
 
 export const VOCI_RIMBORSO = ["PARCHEGGI", "PEDAGGI", "CARBURANTE", "TRAINING"] as const;
 export type VoceRimborso = (typeof VOCI_RIMBORSO)[number];
-export const ETICHETTA_VOCE: Record<VoceRimborso, string> = { PARCHEGGI: "Parcheggi", PEDAGGI: "Pedaggi (toll)", CARBURANTE: "Carburante", TRAINING: "Training nuovi" };
+export const ETICHETTA_VOCE: Record<VoceRimborso, string> = { PARCHEGGI: "Parcheggi", PEDAGGI: "Pedaggi", CARBURANTE: "Carburante", TRAINING: "Formazione dei nuovi (training)" };
 
 const RIF_NC = /^credit note for (INV-[A-Z0-9-]+)/i;
 

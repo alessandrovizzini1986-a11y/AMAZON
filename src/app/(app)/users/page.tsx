@@ -86,7 +86,7 @@ export default async function UsersPage({
                       {stations.map((s) => <option key={s.id} value={s.id}>{s.code}</option>)}
                     </select>
                     <details className="w-full text-xs" open={u.role === "OPERATIONS"}>
-                      <summary className="cursor-pointer text-ink-muted">Station per il ruolo Operations{u.role === "OPERATIONS" ? `: ${u.stazioni.join(", ") || "nessuna"}` : ""}</summary>
+                      <summary className="cursor-pointer text-ink-muted">Station che segue (solo per il ruolo Operations){u.role === "OPERATIONS" ? `: ${u.stazioni.join(", ") || "nessuna"}` : ""}</summary>
                       <span className="mt-1 flex flex-wrap gap-x-3 gap-y-1">{STATIONS.map((st) => <label key={st} className="flex items-center gap-1"><input type="checkbox" name="stazioni" value={st} defaultChecked={u.stazioni.includes(st)} /> {st}</label>)}</span>
                     </details>
                     <button className="btn-secondary py-1 px-2 text-xs">Salva il ruolo</button>

@@ -31,7 +31,7 @@ describe("Totali a confronto: i totali tornano?", () => {
   });
   it("una differenza spiegata ma da sistemare è «quasi», non un totale che non torna", () => {
     const e = blocco("sic", 12, [{ testo: "prova", valore: 2, eccezione: { causa: "", azione: "", href: "/", impatto: "" } }]);
-    expect(fraseTotali(tre(e))).toEqual({ testo: "Quasi: i totali tornano, ma 1 differenza è da sistemare.", tono: "warn" });
+    expect(fraseTotali(tre(e))).toEqual({ testo: "Quasi: ogni differenza ha una spiegazione, ma una va sistemata.", tono: "warn" });
   });
   it("il riassunto di una grandezza chiusa", () => {
     expect(fraseBlocco(blocco("sic", 10))).toBe("1 totale a confronto: torna");

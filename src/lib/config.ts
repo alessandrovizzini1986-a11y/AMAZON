@@ -140,7 +140,7 @@ export const CONFIG_DEFAULTS: Record<
     description: "Chi, oltre al titolare, riceve i solleciti del tracking: dal 1° al 5 del mese per il mese scorso, dal 20 per il file di metà mese",
   },
   "tour.novita.utenti": {
-    nome: "Giro delle novità del sito", gruppo: "Chi riceve gli avvisi",
+    nome: "Visita guidata delle novità", gruppo: "Chi riceve gli avvisi",
     value: "[]",
     type: "string[]",
     description: "A chi, oltre al titolare e a chi fa il giro del portale, il giro delle novità parte da solo al prossimo accesso. Tutti lo possono rifare da Aiuto → Tour del sito",

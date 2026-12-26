@@ -27,7 +27,7 @@ export default async function PreferitoTelefonoPage() {
   const infoApp = app ? { versione: app.versione, nome: app.nome, del: app.aggiornatoIl.toLocaleDateString("it-IT", { timeZone: "Europe/Rome" }) } : null;
   return (
     <div className="max-w-2xl">
-      <PageHeader title="Il giro del portale, dal telefono" subtitle="Per scaricare i dati di Amazon con il telefono, senza computer. Un passo alla volta." backHref="/portale-amazon" backLabel="Rotte fatte" />
+      <PageHeader title="Il giro del portale, dal telefono" subtitle="Il giro del portale porta nel sito i dati di Amazon: qui prepari il telefono per farlo." backHref="/portale-amazon" backLabel="Rotte fatte" />
       <Installa app={infoApp} stato={stato} />
 
     </div>

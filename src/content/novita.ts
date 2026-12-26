@@ -87,7 +87,7 @@ export function passiNovita({ nome, superAdmin, pagine, solleciti }: Chi): Passo
       testo: ["Il giro del portale porta da solo rotte, pacchi, km pagati e fatture nuove. Con l'app o con il preferito si fa anche dal telefono.",
         importa
           ? `Se tieni il tuo file delle fatture, le righe nuove le scarichi o le copi da ${percorsoMenu("/fatture-amazon", "Importa PDF")}.`
-          : `Le fatture nuove le trovi in ${percorsoMenu("/fatture-amazon", "Importa PDF")}, nel riquadro «Arrivate dal giro del portale».`,
+          : `Le fatture nuove le trovi in ${percorsoMenu("/fatture-amazon", "Importa PDF")}, nel riquadro «Già nel sito, da copiare nel tuo Excel».`,
         ...(vede("/presenze") ? [`Il file con i pacchi di ogni autista (CSV) lo scarichi quando vuoi, per qualsiasi mese, da ${percorsoMenu("/presenze")} → Archivio file.`] : [])],
       quando: `Ogni giorno alle 14, da ${percorsoMenu("/portale-amazon")}.`,
     },

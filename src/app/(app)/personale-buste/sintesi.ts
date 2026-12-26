@@ -10,13 +10,13 @@ const elenco = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -
 
 // ───────────────────────── i numeri in testa ─────────────────────────
 
-/** Di chi, di dove e di che periodo sono i numeri: la scelta SIC o STD e la station li cambiano tutti. */
-export function riferimento({ gls, gruppo, station, mesi }: { gls: boolean; gruppo: Gruppo; station: string; mesi: string[] }): string {
-  const chi = gls ? "Autisti GLS" : gruppo === "SIC" ? "Dipendenti (SIC)" : "Somministrati (STD)";
-  const dove = gls ? "" : station === "TUTTE" ? ", tutte le station" : `, solo ${station}`;
+/** Di dove e di che periodo sono i numeri: la station li cambia tutti. */
+export function riferimento({ gls, station, mesi }: { gls: boolean; station: string; mesi: string[] }): string {
+  // dipendenti o somministrati si legge nel pulsante acceso lì accanto
+  const chi = gls ? "Autisti GLS" : station === "TUTTE" ? "Tutte le station" : `Solo ${station}`;
   const da = mesi[0], a = mesi.at(-1);
-  if (!da || !a) return `${chi}${dove}: nessuna busta caricata`;
-  return `${chi}${dove}: ${da === a ? `busta di ${nomeMese(a)}` : `buste da ${MESI_NOMI[Number(da.slice(5, 7)) - 1].toLowerCase()} a ${nomeMese(a)}`}`;
+  if (!da || !a) return `${chi}: nessuna busta caricata`;
+  return `${chi}: ${da === a ? `busta di ${nomeMese(a)}` : `buste da ${MESI_NOMI[Number(da.slice(5, 7)) - 1].toLowerCase()} a ${nomeMese(a)}`}`;
 }
 
 /**

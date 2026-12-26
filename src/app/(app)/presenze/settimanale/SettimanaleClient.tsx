@@ -113,7 +113,7 @@ export function SettimanaleClient({ utente, giustificativi, dispatcher, mezzi, r
 
   return (
     <div className="flex flex-col gap-6">
-      <p className="text-sm">Le richieste alle station si segnano nella Verifica: <Link className="font-semibold text-brand underline" href={PASSO.verifica(p.a.slice(0, 7)).href}>apri la Verifica tracking</Link>.</p>
+      <p className="text-sm">Qui guardi soltanto. Le richieste alle station si segnano in <Link className="font-semibold text-brand underline" href={PASSO.verifica(p.a.slice(0, 7)).href}>Verifica tracking</Link>.</p>
       <section className="card flex flex-wrap items-end gap-3 p-4 md:p-5">
         <label className="flex flex-col gap-1 text-xs font-semibold text-ink-muted">Dal
           <input type="date" className="input h-11 w-44" value={p.da} onChange={(e) => setP({ ...p, da: e.target.value })} />

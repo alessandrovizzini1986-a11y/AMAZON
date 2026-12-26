@@ -17,6 +17,7 @@ import { CaricaRegistro } from "./CaricaRegistro";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Certificati di malattia — FleetDSP" };
 
+const SOTTO = "Chi è in malattia oggi, e se il foglio delle ore (tracking) torna con i certificati.";
 const DA = "i certificati di malattia dell'azienda (file «Malattie …»): il sito tiene solo quelli delle nostre station";
 const it = (d: string | null) => (d ? `${d.slice(8)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : "—");
 const gm = (d: string | null) => (d ? `${d.slice(8)}/${d.slice(5, 7)}` : "—");
@@ -98,7 +99,7 @@ export default async function CertificatiPage({ searchParams }: { searchParams: 
 
   if (!certificati.length) return (
     <>
-      <PageHeader pagina="/personale-assenze/certificati" title="Certificati di malattia" subtitle="Chi è in malattia oggi, e se il tracking torna con i certificati." backHref="/personale-assenze" backLabel="Malattie e infortuni" />
+      <PageHeader pagina="/personale-assenze/certificati" title="Certificati di malattia" subtitle={SOTTO} backHref="/personale-assenze" backLabel="Malattie e infortuni" />
       <div className="card mb-4 p-5 text-sm text-ink-muted">Nel sito non c&apos;è ancora nessun certificato. Trascina qui sotto l&apos;ultimo file «Malattie …» del mese.</div>
       {carica}
     </>
@@ -108,7 +109,7 @@ export default async function CertificatiPage({ searchParams }: { searchParams: 
     <>
       <PageHeader pagina="/personale-assenze/certificati" title="Certificati di malattia" backHref="/personale-assenze" backLabel="Malattie e infortuni"
         action={<a href="#carica" className="btn-secondary print:hidden">Carica il file nuovo</a>}
-        subtitle={fr.fresco ? fraseAssenti(assenti.length, cop.finoAl!, oggi) : `Non so chi è assente oggi: i certificati arrivano al ${gm(cop.finoAl)}.`} />
+        subtitle={SOTTO} />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <NumeroGrande etichetta="In malattia oggi" valore={fr.fresco && (assenti.length || fr.giorni === 0) ? String(assenti.length) : null} unita={!fr.fresco ? undefined : assenti.length === 1 ? "persona" : assenti.length || fr.giorni === 0 ? "persone" : undefined} href="#oggi" vai="Vedi chi"
@@ -142,7 +143,7 @@ export default async function CertificatiPage({ searchParams }: { searchParams: 
 
       <Riquadro className="mt-4" domanda="Dove sono gli assenti di oggi?" risposta={assenti.length ? `${persone(assenti.length)} in ${new Set(assenti.map((a) => a.station)).size} station${fr.giorni === 0 ? "" : `, con i certificati arrivati fino al ${gm(cop.finoAl)}`}.` : fraseAssenti(0, cop.finoAl!, oggi)}
         guida={<Guida cosa="una barra per station: le persone in malattia oggi" da={DA} come="persone con un certificato in corso oggi, per station dell'appalto" perche="per vedere dove manca gente" />}>
-        <BarreClassifica righe={st.map((s) => ({ nome: s, valore: assenti.filter((a) => a.station === s).length, href: "#oggi" }))} formato="numero" descrizione="Persone in malattia oggi per station" />
+        <BarreClassifica righe={st.map((s) => ({ nome: s, valore: assenti.filter((a) => a.station === s).length || (fr.giorni === 0 ? 0 : null), href: "#oggi" }))} formato="numero" descrizione="Persone in malattia oggi per station" />
       </Riquadro>
 
       <div className="mt-4 space-y-4">

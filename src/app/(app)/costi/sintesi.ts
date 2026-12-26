@@ -74,6 +74,6 @@ export function fraseSalvata(mese: string, std: ColonnaSalvata | null | undefine
   if (std === null && sic === null) return `Per ${nome} non trovo una stima salvata.`;
   const senza = (x: null | undefined) => (x === null ? `per ${nome} non trovo una stima salvata.` : `non riesco a leggere la stima di ${nome}. ${RIPROVA}`);
   const a = std ? `Somministrati di ${nome}: ${importo(std)}.` : `Somministrati: ${senza(std)}`;
-  const b = sic ? `Busta dei dipendenti pagata il 27 ${sicNuova ? nome.split(" ")[0] : nomeDopo(mese)}: ${importo(sic)}${sicNuova ? "" : " (stima salvata con la regola vecchia)"}.` : `Dipendenti: ${senza(sic)}`;
+  const b = sic ? `Dipendenti, busta del 27 ${sicNuova ? nome.split(" ")[0] : nomeDopo(mese)}: ${importo(sic)}.` : `Dipendenti: ${senza(sic)}`;
   return `${a} ${b}`;
 }

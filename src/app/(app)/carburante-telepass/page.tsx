@@ -3,13 +3,12 @@ import Link from "next/link";
 import { Aggiornato } from "@/components/Aggiornato";
 import { db } from "@/lib/db";
 import { PageHeader } from "@/components/ui";
-import { nomeVoce } from "@/components/navModel";
 import { MESI, STATION_TELEPASS } from "@/domain/telepass/comune";
 import { cartaNonAttribuita } from "@/domain/telepass/anagrafiche";
 import { fraseMese, statoElaborazione, type Elaborazione } from "./sintesi";
 import { leggiRunQ8, leggiRunTelepass, ultimiImport, type RunRiga } from "./dati";
 
-const ELENCO = nomeVoce("/carburante-telepass/anagrafiche");
+const ELENCO = "Fuel card e Telepass"; // il titolo della pagina: `nomeVoce` dà quello della sezione
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Telepass e carburante — FleetDSP" };
@@ -57,7 +56,7 @@ export default async function CarburanteTelepassPage() {
       <section className="card overflow-x-auto p-4 md:p-5">
         <h2 className="mb-3 text-[19px] font-semibold">Gli ultimi 12 mesi<Guida cosa={"Se Telepass e Q8 del mese sono già stati salvati e quante cose restano da sistemare."} da={"i file del mese salvati nelle pagine Telepass e Carburante Q8"} come={"Vale l'ultimo salvataggio del mese; se è stato fatto prima della fine del mese il file non era intero, e va rifatto. Da sistemare = Telepass senza station o contati su GLS + carte senza station o riconosciute solo dall'identificativo."} perche={"Per sapere quali mesi sono ancora da fare."} /></h2>
         <table className="table-base text-sm">
-          <thead><tr><th>Mese</th><th>Telepass</th><th>Q8</th><th>Da sistemare</th></tr></thead>
+          <thead><tr><th>Mese</th><th>Telepass</th><th>Gasolio (Q8)</th><th>Da sistemare</th></tr></thead>
           <tbody>
             {mesi.map(({ anno, mese }) => {
               const t = ultimo(tp, anno, mese);
@@ -68,7 +67,7 @@ export default async function CarburanteTelepassPage() {
                   <td className="font-semibold">{MESI[mese]} {anno}</td>
                   <td><Casella e={elaborazione(tp, t)} anno={anno} mese={mese} href="/carburante-telepass/telepass" /></td>
                   <td><Casella e={elaborazione(q8, q)} anno={anno} mese={mese} href="/carburante-telepass/q8" /></td>
-                  <td className={an ? "font-semibold text-warn" : "text-ink-muted"}>{!tp || !q8 || (!t && !q) ? "—" : an ? <><Link href="/carburante-telepass/anagrafiche" className="underline">{an}</Link><span className="block text-xs font-normal text-ink-muted">aggiorna {ELENCO}, poi ricarica il file del mese</span></> : an}</td>
+                  <td className={an ? "font-semibold text-warn" : "text-ink-muted"}>{!tp || !q8 || (!t && !q) ? "—" : an ? <><Link href="/carburante-telepass/anagrafiche" className="underline">{an}</Link><span className="block text-xs font-normal text-ink-muted">correggi l&apos;elenco in «{ELENCO}», poi ricarica il file del mese</span></> : an}</td>
                 </tr>
               );
             })}

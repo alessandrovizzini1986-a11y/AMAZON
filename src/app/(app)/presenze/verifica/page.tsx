@@ -30,7 +30,7 @@ export default async function VerificaPage({ searchParams }: { searchParams: Pro
       <PageHeader
         pagina="/presenze/verifica" poi="passo 2"
         title="Verifica tracking"
-        subtitle="I giorni in cui il tracking non torna con Amazon, da chiedere alle station."
+        subtitle="Il foglio delle ore delle station, il tracking, contro le consegne di Amazon: i giorni che non tornano."
       />
       <VerificaClient key={mese} mese={mese} utente={user.name} giustificativi={cfg.giustificativi} sigleNote={cfg.sigleNote} dispatcher={cfg.dispatcher} mezzi={cfg.mezzi} referenti={cfg.referenti} canRun={can(user, "presenze.run")} giro={await puoGiro(user)} certificatiFinoAl={certFinoAl} />
     </div>

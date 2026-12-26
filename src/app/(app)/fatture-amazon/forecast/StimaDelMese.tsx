@@ -31,9 +31,11 @@ export function StimaDelMese({ stima, affidabilita = [], erroriMese = [], scosta
     const T = s("totale"), F = s("fatturato"), PP = s("previstoPagato");
     const fascia = affidabilita.length && m >= meseCorrente ? intervallo(F + PP, s("previsto") - PP, aff("Totale")?.mae ?? null) : null;
     const prima = del.some((x) => x.annoPrima !== null) ? del.reduce((a, x) => a + (x.annoPrima ?? 0), 0) : null;
-    return { m, nome: `${MESI[Number(m.slice(5))][0].toUpperCase()}${MESI[Number(m.slice(5))].slice(1)} ${m.slice(0, 4)}`, T, F, fascia, prima, senza: del.reduce((a, x) => a + x.giorniSenza, 0) };
+    return { m, nome: `${MESI[Number(m.slice(5))][0].toUpperCase()}${MESI[Number(m.slice(5))].slice(1)} ${m.slice(0, 4)}`, T, F, fascia, prima, senza: del.reduce((a, x) => a + x.giorniSenza, 0), buchi: { station: del.filter((x) => x.giorniSenza > 0).length, su: del.length, giorni: Math.max(0, ...del.map((x) => x.giorniSenza)) } };
   });
   const primo = sintesi[0];
+  // `senza` somma i giorni di tutte le station: «77 giorni» su un mese di 31 sembrava un errore, quindi si dice quanti per station
+  const buchi = (b: { station: number; su: number; giorni: number }) => { const g = b.giorni === 1 ? "manca un giorno" : `mancano ${b.station > 1 ? "fino a " : ""}${b.giorni} giorni`; return b.su === 1 ? g : `${b.station === b.su ? "a ogni station" : b.station === 1 ? "a una station" : `a ${b.station} station`} ${g}`; };
   return (
     <section className="card p-4 md:p-5" aria-label="Stima del fatturato del mese">
       <h2 className="mb-1 text-[19px] font-semibold">Stima del fatturato del mese<Guida cosa={"Per ogni station quanto dovresti fatturare nel mese: la parte già in fattura più quella prevista per i giorni che mancano."} da={"le fatture Amazon arrivate e l'ultimo file di Amazon con le rotte previste"} come={"Totale stimato = fatturato + previsto. Il previsto vale solo per le settimane non ancora in fattura; una settimana a cavallo di due mesi si divide per giorni."} perche={"Per sapere prima della fine del mese dove chiuderà il fatturato."} /></h2>
@@ -42,9 +44,9 @@ export function StimaDelMese({ stima, affidabilita = [], erroriMese = [], scosta
           <a key={s.m} href={`#mese-${s.m}`} className="min-w-0 rounded-control border border-line bg-surface p-4 hover:bg-surface-sunken">
             <span className="block text-sm text-ink-muted">{s.nome}, mese intero (stima)</span>
             <span className="block text-[32px] font-semibold leading-tight tracking-tight">{eur(s.T)} €</span>
-            <span className="block text-sm">{s.T ? <><b>{pct(s.F / s.T)}</b> già in fattura</> : "ancora niente in fattura"}{s.fascia ? <> · tra {eur(s.fascia.basso)} e {eur(s.fascia.alto)} €</> : null}</span>
+            <span className="block text-sm">{s.T && s.F > 0 ? <><b>{pct(s.F / s.T)}</b> già in fattura</> : "ancora niente in fattura"}{s.fascia ? <> · tra {eur(s.fascia.basso)} e {eur(s.fascia.alto)} €</> : null}</span>
             {s.prima ? <span className="block text-xs text-ink-muted">Un anno prima {eur(s.prima)} € ({((s.T - s.prima) / s.prima * 100).toLocaleString("it-IT", { maximumFractionDigits: 1, signDisplay: "always", useGrouping: "always" })} %)</span> : null}
-            {s.senza > 0 && <span className="mt-1 block text-xs text-warn">Stima incompleta: per {s.senza} giorni non ci sono né fatture né rotte previste.</span>}
+            {s.senza > 0 && <span className="mt-1 block text-xs text-warn">Stima incompleta: {buchi(s.buchi)}, lì non ci sono né fatture né rotte previste.</span>}
           </a>
         ))}
       </div>
@@ -53,7 +55,7 @@ export function StimaDelMese({ stima, affidabilita = [], erroriMese = [], scosta
           {sintesi.slice(2).map((s) => (
             <li key={s.m} className="border-t border-line first:border-t-0"><a href={`#mese-${s.m}`} className="flex flex-wrap items-baseline gap-x-3 py-2 hover:bg-surface">
               <span className="w-32 text-ink-muted">{s.nome}</span><b className="font-mono">{eur(s.T)} €</b>
-              {s.senza > 0 && <span className="text-xs text-warn">incompleta: {s.senza} giorni senza dati</span>}
+              {s.senza > 0 && <span className="text-xs text-warn">incompleta: {buchi(s.buchi)}</span>}
             </a></li>
           ))}
         </ul>

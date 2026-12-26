@@ -22,11 +22,11 @@ export default async function SegnalibriPage() {
   return (
     <div className="flex flex-col gap-5">
       <SchedeStrumenti />
-      <PageHeader pagina="/segnalibri" title="Segnalibri" subtitle="Pulsanti da mettere tra i preferiti: sul portale giusto fanno da soli un lavoro lungo." />
+      <PageHeader pagina="/segnalibri" title="Segnalibri" subtitle="Segnalibri, cioè preferiti del browser: pulsanti che sul portale giusto fanno da soli un lavoro lungo." />
       {(await puoGiro(user)) && (
         <section className="card p-4 text-sm md:p-5">
           <h2 className="mb-1 text-base font-semibold">Il giro del portale Amazon<Guida cosa="Il preferito che prende tutto dal portale di Amazon: pacchi, rotte, qualità e fatture nuove." da="È lo stesso di Amazon → Rotte fatte." come="Premuto sul portale apre una finestra del sito, che prende solo quello che manca e lo salva." /></h2>
-          <p className="mb-2 text-ink-muted">Trascinalo nella barra dei preferiti e premilo sulla pagina del portale Amazon. Il resto è in <Link className="underline" href="/portale-amazon">Rotte fatte</Link>.</p>
+          <p className="mb-2 text-ink-muted">Trascinalo nella barra dei preferiti e premilo sul portale di Amazon: porta qui pacchi, rotte, qualità e fatture nuove. Com&apos;è andato lo vedi in <Link className="underline" href="/portale-amazon">Rotte fatte</Link>.</p>
           <GiroPortale />
         </section>
       )}

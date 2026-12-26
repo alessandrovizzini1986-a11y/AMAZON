@@ -14,7 +14,8 @@ import { SegnaCaso } from "@/components/SegnaCaso";
 import { chiaveCaso, statoPerChiave } from "@/domain/casi";
 import { statiCasi } from "@/lib/casi";
 import { quante, sommaDi } from "@/domain/righeTotale";
-import { totaleDriver } from "./sintesi";
+import { fraseDriver, totaleDriver } from "./sintesi";
+import { Esplodi } from "@/components/Esplodi";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Costo per pacco, autista per autista — FleetDSP" };
@@ -27,7 +28,7 @@ export default async function DriverPage({ searchParams }: { searchParams: Promi
   const sp = await searchParams;
   const tipo = vistaValida(sp.vista);
   const cop = await copertura();
-  const testa = <PageHeader pagina="/costo-pacco/driver" title="Costo per pacco, autista per autista" subtitle="Pacchi, pacchi non ricevuti e costo per pacco di ogni autista." />;
+  const testa = <PageHeader pagina="/costo-pacco/driver" title="Costo per pacco, autista per autista" subtitle="Quanto ci costa un pacco di ogni autista, e quanti pacchi i clienti dicono di non aver ricevuto." />;
   if (!cop) return <div className="flex flex-col gap-5">{testa}<EmptyState message="Mancano i pacchi di Amazon: arrivano con il giro del portale." /></div>;
   // mese di default: l'ultimo mese intero coperto dal portale
   const ultimoIntero = intervalloPeriodo(cop.a.slice(0, 7), "mese").a === cop.a ? cop.a.slice(0, 7) : new Date(Date.parse(`${cop.a.slice(0, 7)}-01T00:00:00Z`) - 864e5).toISOString().slice(0, 7);
@@ -52,17 +53,18 @@ export default async function DriverPage({ searchParams }: { searchParams: Promi
   return (
     <div className="flex flex-col gap-5">
       {testa}
+      <p className="text-[17px] font-semibold">{fraseDriver(tot, mese, ds, cop.a < a ? cop.a.split("-").reverse().join("/") : null)}</p>
       {dnr && dnr.driver.length > 0 && (
-        <section className="card overflow-x-auto border-warn p-4 md:p-5">
-          <h2 className="mb-1 text-[19px] font-semibold">Più pacchi non ricevuti (DNR): {dnr.driver.length} {dnr.driver.length === 1 ? "autista" : "autisti"}<Guida cosa="Gli autisti con sempre più pacchi segnati consegnati che il cliente dice di non avere (DNR)." da="Il portale Amazon." come="Si guardano 4 settimane, fino a 14 giorni prima dell'ultimo giorno arrivato: prima Amazon corregge ancora i numeri. Entra chi ha almeno 3 DNR e 500 pacchi consegnati, almeno il doppio della media della sua station e più di quanti ne aveva nelle 8 settimane prima." perche="I DNR si pagano: meglio parlarne subito con l'autista." /></h2>
-          <table className="table-base text-sm">
+        <Esplodi id="non-ricevuti" titolo={<span className="text-warn">Pacchi non ricevuti (DNR) in aumento: {dnr.driver.length} {dnr.driver.length === 1 ? "autista" : "autisti"}</span>} riassunto="Almeno il doppio della loro station, e più di prima">
+          <p className="mb-2 text-sm text-ink-muted">Le ultime 4 settimane già definitive, contro le 8 prima.<Guida cosa="Gli autisti con sempre più pacchi segnati consegnati che il cliente dice di non avere (DNR)." da="Il portale Amazon." come="Si guardano 4 settimane, fino a 14 giorni prima dell'ultimo giorno arrivato: prima Amazon corregge ancora i numeri. Entra chi ha almeno 3 DNR e 500 pacchi consegnati, almeno il doppio della media della sua station e più di quanti ne aveva nelle 8 settimane prima." perche="I DNR si pagano: meglio parlarne subito con l'autista." /></p>
+          <div className="overflow-x-auto"><table className="table-base text-sm">
             <thead><tr><ThSpiegato cosa="Il nome dell'autista come lo scrive Amazon." da="Il portale Amazon.">Autista</ThSpiegato><ThSpiegato cosa="La station dove ha consegnato di più nelle 4 settimane." come="DLZ3 in DLZ2, DVN5 e DVN6 in DVN1." da="Il portale Amazon.">Station</ThSpiegato><ThSpiegato className="text-right" cosa="Pacchi consegnati nelle 4 settimane." come="I giorni da 6 settimane a 2 settimane fa." da="Il portale Amazon.">Consegnati</ThSpiegato><ThSpiegato className="text-right" cosa="Pacchi segnati consegnati che il cliente dice di non avere." come="Negli stessi giorni." da="Il portale Amazon.">Non ricevuti (DNR)</ThSpiegato><ThSpiegato className="text-right" cosa="Quanti DNR ogni mille pacchi consegnati." come="DNR ÷ consegnati × 1000." da="Il portale Amazon.">Ogni mille</ThSpiegato><ThSpiegato className="text-right" cosa="Quanti ne aveva, ogni mille, nelle 8 settimane prima." come="«—» se aveva consegnato meno di 300 pacchi." da="Il portale Amazon.">8 settimane prima</ThSpiegato><ThSpiegato className="text-right" cosa="Quanti DNR ogni mille ha tutta la sua station nelle stesse settimane." come="DNR della station ÷ consegnati della station × 1000." da="Il portale Amazon.">Media della station</ThSpiegato><th><span className="sr-only">Gestito</span></th></tr></thead>
             <tbody>{dnr.driver.map((d) => (
               <tr key={d.transporterId}><td>{d.nome}</td><td>{d.stazione}</td><td className="text-right font-mono">{int(d.consegnatiRecenti)}</td><td className="text-right font-mono">{d.dnrRecenti}</td><td className="text-right font-mono font-semibold text-danger">{eur(d.perMilleRecente, 2)}</td><td className="text-right font-mono">{eur(d.perMillePrima, 2)}</td><td className="text-right font-mono">{eur(d.perMilleStation, 2)}</td><td><SegnaCaso controllo="DNR" chiave={chiaveCaso.dnr(d, dnr.fine)} titolo={`${d.nome} (${d.stazione}): ${d.dnrRecenti} DNR`} stato={statoDnr[chiaveCaso.dnr(d, dnr.fine)]} /></td></tr>
             ))}</tbody>
-            <tfoot><tr className="font-semibold"><td>Totale</td><td>{dnr.driver.length} {dnr.driver.length === 1 ? "autista" : "autisti"}</td><td className="text-right font-mono">{int(sommaDi(dnr.driver, (d) => d.consegnatiRecenti))}</td><td className="text-right font-mono">{sommaDi(dnr.driver, (d) => d.dnrRecenti)}</td><td className="text-right font-mono">{eur((sommaDi(dnr.driver, (d) => d.dnrRecenti) / (sommaDi(dnr.driver, (d) => d.consegnatiRecenti) || 1)) * 1000, 2)}</td><td></td><td></td><td></td></tr></tfoot>
-          </table>
-        </section>
+            <tfoot><tr className="font-semibold"><td>Totale<span data-quota className="block text-xs font-normal text-ink-muted">{dnr.driver.length} {dnr.driver.length === 1 ? "autista" : "autisti"}</span></td><td></td><td className="text-right font-mono">{int(sommaDi(dnr.driver, (d) => d.consegnatiRecenti))}</td><td className="text-right font-mono">{sommaDi(dnr.driver, (d) => d.dnrRecenti)}</td><td className="text-right font-mono">{eur((sommaDi(dnr.driver, (d) => d.dnrRecenti) / (sommaDi(dnr.driver, (d) => d.consegnatiRecenti) || 1)) * 1000, 2)}</td><td></td><td></td><td></td></tr></tfoot>
+          </table></div>
+        </Esplodi>
       )}
 
       <form className="flex flex-wrap items-end gap-3 text-sm" action="/costo-pacco/driver">

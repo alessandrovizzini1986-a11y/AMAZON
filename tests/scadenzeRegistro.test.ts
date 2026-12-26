@@ -146,11 +146,12 @@ describe("un registro letto a metà non dice «ci sono tutti»", () => {
     expect(sintesiFile([boh, { gruppo: "Soldi", stato: "ok" }])).toMatchObject({ conScadenza: 2, ok: 1, indietro: 0, mai: 0, dubbio: 1 });
   });
   it("Cruscotto: «in regola» solo se si è letto tutto", () => {
-    expect(rigaDati([], null)).toEqual({ testo: "Dati: non riesco a leggere se manca qualcosa, ricarica la pagina", tono: "warn" });
-    expect(rigaDati([], [])).toEqual({ testo: "Dati Amazon di questi due mesi: a posto", tono: "ok" });
-    expect(rigaDati([], GLS)).toEqual({ testo: "Dati: non so dire se manca qualcosa, adesso non riesco a leggere Mandati GLS e File del giorno di GLS", tono: "warn" });
-    expect(rigaDati([{ stato: "mancante" }, { stato: "atteso" }], GLS)).toMatchObject({ testo: expect.stringContaining("ne manca uno che doveva già esserci"), tono: "danger" });
-    expect(rigaDati([{ stato: "atteso" }], [])).toMatchObject({ tono: "warn" });
+    const DUE = "novembre e dicembre";
+    expect(rigaDati([], null, DUE)).toEqual({ testo: "Dati: non riesco a leggere se manca qualcosa, ricarica la pagina", tono: "warn" });
+    expect(rigaDati([], [], DUE)).toEqual({ testo: "Dati di Amazon di novembre e dicembre: a posto", tono: "ok" });
+    expect(rigaDati([], GLS, DUE)).toEqual({ testo: "Dati: non so dire se manca qualcosa, adesso non riesco a leggere Mandati GLS e File del giorno di GLS", tono: "warn" });
+    expect(rigaDati([{ stato: "mancante" }, { stato: "atteso" }], GLS, DUE)).toMatchObject({ testo: expect.stringContaining("Manca un dato di novembre e dicembre che doveva già esserci"), tono: "danger" });
+    expect(rigaDati([{ stato: "atteso" }], [], DUE)).toMatchObject({ tono: "warn" });
   });
   it("registro e semafori letti a metà non restano un'ora in cache", () => {
     for (const f of ["completezza", "semafori"]) { const t = readFileSync(`src/lib/${f}.ts`, "utf8"); expect(t, f).toContain("tieniSeCompleto(["); expect(t, f).not.toContain("unstable_cache"); }

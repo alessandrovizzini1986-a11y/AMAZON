@@ -8,20 +8,23 @@ const a = (codice: string, gravita: Anomalia["gravita"], valore?: number): Anoma
 
 describe("Dati di Amazon: manca qualcosa?", () => {
   it("«no, tornano» solo senza errori né avvisi; i segnali da sapere non fanno un sì", () => {
-    expect(rispostaDati([])).toEqual({ torna: true, frase: "No, i dati di Amazon tornano.", segnali: "", prima: 0 });
+    expect(rispostaDati([])).toEqual({ torna: true, frase: "No, i dati di Amazon tornano.", cosa: [], segnali: "", prima: 0 });
     const r = rispostaDati([a("PACCHI_ROTTA_ANOMALI", "info"), a("PACCHI_ROTTA_ANOMALI", "info"), a("DRIVER_NON_COLLEGATI", "info", 11)]);
     expect(r.torna).toBe(true);
-    expect(r.segnali).toBe("Da sapere, ma non è un errore: 2 giorni con i pacchi a rotta lontani dal solito, 11 autisti da collegare a una persona.");
+    expect(r.segnali).toBe("Da sapere, ma non è un errore: 2 giorni con molti più o molti meno pacchi per rotta, 11 autisti da collegare a una persona.");
   });
   it("sì, manca qualcosa: conta per tipo", () => {
     const r = rispostaDati([a("PACCHI_ROTTA_ANOMALI", "info"), a("GIORNO_MANCANTE", "avviso"), a("GIORNO_MANCANTE", "avviso"), a("CONSEGNATI_GT_SPEDITI", "errore")]);
     expect(r.torna).toBe(false);
-    expect(r.frase).toBe("Sì, qualcosa non torna: 2 giorni senza dati per una station, 1 giorno con più pacchi consegnati che affidati.");
-    expect(r.segnali).toContain("1 giorno con i pacchi a rotta");
+    expect(r.frase).toBe("Sì, qualcosa non torna:");
+    expect(r.cosa).toEqual(["2 giorni senza dati per una station", "1 giorno con più pacchi consegnati che affidati"]);
+    // dati fermi: mai un «No», e quello che manca si dice per primo
+    expect(rispostaDati([], "2026-11-11", "08/12/2026")).toMatchObject({ torna: false, frase: "Sì: mancano i giorni dopo il 08/12/2026. Nelle 4 settimane prima i dati tornano.", cosa: [] });
+    expect(r.segnali).toContain("1 giorno con molti più o molti meno pacchi per rotta");
   });
   it("ogni codice dei controlli ha le sue parole", () => {
     const volumi = [{ data: "2026-01-01", stazione: "DER1", spediti: 10, consegnati: 12, dnr: 0, rotte: 0, rts: 0 }];
-    expect(rispostaDati(controlliQualita({ volumi, periodo: { da: "2026-01-01", a: "2026-01-01" } })).frase).not.toMatch(/[A-Z]{3}_/);
+    expect(rispostaDati(controlliQualita({ volumi, periodo: { da: "2026-01-01", a: "2026-01-01" } })).cosa.join()).not.toMatch(/[A-Z]{3}_/);
   });
   it("vecchi dal terzo giorno, o mai caricati, o con il giro fatto e i pacchi fermi", () => {
     const d = (giro: number | null, pacchi: string) => datiVecchi(giro, pacchi, "2026-11-24");
@@ -52,7 +55,7 @@ describe("Dati di Amazon: manca qualcosa?", () => {
     const g = (data: string) => ({ codice: "GIORNO_MANCANTE", gravita: "avviso" as const, data, dettaglio: "" });
     const r = rispostaDati([g("2026-01-05"), g("2026-02-01")], "2026-11-25");
     expect(r).toMatchObject({ torna: true, frase: "No, nelle ultime 4 settimane i dati di Amazon tornano.", prima: 2 });
-    expect(rispostaDati([g("2026-01-05"), g("2026-12-01")], "2026-11-25")).toMatchObject({ torna: false, frase: "Sì, nelle ultime 4 settimane qualcosa non torna: 1 giorno senza dati per una station.", prima: 1 });
+    expect(rispostaDati([g("2026-01-05"), g("2026-12-01")], "2026-11-25")).toMatchObject({ torna: false, frase: "Sì, nelle ultime 4 settimane qualcosa non torna:", cosa: ["1 giorno senza dati per una station"], prima: 1 });
   });
 
   it("un giorno senza dati di DVN5, DVN6 o DLZ3 non fa un «Sì»", () => {

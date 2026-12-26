@@ -14,7 +14,7 @@ export default async function TelematicaPage() {
   const pronto = (chiave: string) => portali.some((p) => p.portale.toLowerCase().replace(/\s+/g, "").includes(chiave) && !!p.username && !!p.passwordCifrata);
   return (
     <div className="flex max-w-4xl flex-col gap-5">
-      <PageHeader pagina="/telematica" title="Collegamento GPS (Targa e FlottaWeb)" subtitle="Il sito riesce a entrare nei due portali del GPS? Legge soltanto: ai furgoni non manda comandi." />
+      <PageHeader pagina="/telematica" title="Collegamento GPS (Targa e FlottaWeb)" subtitle="Targa e FlottaWeb sono i portali del GPS dei furgoni: il sito riesce a entrarci? Legge soltanto." />
       {puoAprire(user, "/telematica/mese") && <p className="text-sm text-ink-muted">Mancano dei giorni? Si scaricano in <Link className="font-semibold text-brand underline" href="/telematica/mese#scarico">Furgoni: il mese</Link>.</p>}
       <TelematicaClient
         superAdmin={!!user.superAdmin}

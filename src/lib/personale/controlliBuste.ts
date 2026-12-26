@@ -98,8 +98,8 @@ async function datiCarenzaCalcolo(anno: number) {
   return { righe, station: carenzaPerStation(eventi, attive), attive, eventi: eventi.length, conCertificato: eventi.filter((e) => e.fonte === "certificato").length };
 }
 
-/** Le station dove la riduzione dell'art. 54 bis è applicata (Configurazione, `carenza.sedi.attive`). */
-export const sediCarenza = () => getConfigStringArray("carenza.sedi.attive").catch(() => [] as string[]);
+/** Le station dove la riduzione dell'art. 54 bis è applicata (Configurazione, `carenza.sedi.attive`). Se non si legge è un errore, non «nessuna». */
+export const sediCarenza = () => getConfigStringArray("carenza.sedi.attive");
 
 /** Straordinario a forfait: voci di straordinario, supplementare e maggiorazione di chi ha la voce di forfait in busta. */
 async function datiForfaitCalcolo(anno: number) {

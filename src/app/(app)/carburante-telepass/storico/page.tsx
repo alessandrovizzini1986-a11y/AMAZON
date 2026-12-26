@@ -13,7 +13,7 @@ export default async function StoricoPage() {
   return (
     <div className="flex flex-col gap-5">
       <PageHeader pagina="/carburante-telepass/storico" title="File elaborati Q8 e Telepass" backHref="/carburante-telepass/telepass" backLabel="Telepass del mese"
-        subtitle="Per i mesi fatti fuori dal sito: trascina il file già pronto." />
+        subtitle="Solo per i mesi vecchi, calcolati in Excel e non sul sito: qui carichi il file già finito." />
       <StoricoClient />
     </div>
   );

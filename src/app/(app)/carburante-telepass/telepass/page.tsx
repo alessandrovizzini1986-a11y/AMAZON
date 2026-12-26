@@ -21,7 +21,7 @@ export default async function TelepassPage() {
       <PageHeader
         pagina="/carburante-telepass/telepass"
         title="Telepass del mese"
-        subtitle="I pedaggi e l'Area C del mese, station per station."
+        subtitle={can(user, "telepass.run") ? "Carica il file di Telepass: il sito divide pedaggi e Area C tra le station." : "I pedaggi e l'Area C del mese, station per station."}
       />
       <p className="mb-5 text-sm print:hidden">
         {caricamenti

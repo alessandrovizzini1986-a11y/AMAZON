@@ -6,8 +6,8 @@ import { quandoLibero } from "./quandoLibero";
 import { apriSezioni } from "./InVista";
 import { proponiNotifiche, segnalaPronto } from "@/lib/avvisi";
 import Link from "next/link";
-import { Aiuto, DoveFinisce } from "./Aiuto";
-import { AIUTO } from "@/content/aiuto";
+import { Aiuto } from "./Aiuto";
+import { AIUTO, DOVE } from "@/content/aiuto";
 import { accetta, archivia, LIMITI, riprendi, tuttiMeta } from "@/lib/archivioFile";
 import { doveRestaIlFile } from "@/domain/archivio/doveResta";
 import { GIORNI_CONDIVISI } from "@/domain/archivio/condivisi";
@@ -17,7 +17,7 @@ import { daFermare, perChi, stessaPagina, type DaNonCaricare, type Destinazione,
 import { condividi as mandaAlSito, MAX_CONDIVISO, scaricaCondiviso } from "@/lib/fileCondivisi";
 import { elencoFileCondivisi, type FileSulSito } from "@/lib/fileCondivisiServer";
 
-/** Una riga di "Dall'archivio": file di questo PC, del sito, o di tutti e due. */
+/** Una riga di «File già caricati»: file di questo PC, del sito, o di tutti e due. */
 type Voce = { hash: string; nome: string; sezione: string; quando: string; dimensione: number; locale: boolean; sito: FileSulSito | null };
 
 const quando = (iso: string) => new Date(iso).toLocaleDateString("it-IT", { day: "2-digit", month: "2-digit", timeZone: "Europe/Rome" });
@@ -27,7 +27,7 @@ const kb = (n: number) => (n > 1048576 ? `${(n / 1048576).toLocaleString("it-IT"
 /**
  * Zona di trascinamento file, condivisa dai moduli. Ogni file trascinato resta nell'archivio di questo PC
  * (src/lib/archivioFile.ts) e va anche sul sito per 90 giorni (src/lib/fileCondivisi.ts): gli altri vedono chi ha
- * caricato cosa e lo riprendono con "Dall'archivio". riservato = lo vedono solo il super admin e chi sceglie lui.
+ * caricato cosa e lo riprendono con «File già caricati». riservato = lo vedono solo il super admin e chi sceglie lui.
  * archivio={false} = il file non resta da nessuna parte (per esempio fogli con password).
  * Dove resta il file lo scrive la zona da sola (src/domain/archivio/doveResta.ts): nel testo e nell'aiuto non si ripete.
  */
@@ -191,14 +191,13 @@ export function Dropzone({ titolo, scritta = titolo, testo, accept, multiple = f
         <button type="button" className="btn-primary" disabled={lavoro || controllo} onClick={() => input.current?.click()}>
           {lavoro ? "Leggo il file…" : multiple ? "Scegli i file" : "Scegli il file"}
         </button>
-        {archivio && <button type="button" className="btn-secondary" disabled={lavoro} onClick={() => (elenco ? setElenco(null) : apri())} aria-expanded={!!elenco}>Dall&apos;archivio</button>}
+        {archivio && <button type="button" className="btn-secondary" disabled={lavoro} onClick={() => (elenco ? setElenco(null) : apri())} aria-expanded={!!elenco}>File già caricati</button>}
       </div>
       {/* il pulsante viene prima della spiegazione: sul telefono restava fuori dallo schermo (26/12/2026) */}
       {!stretta && (
         <>
           <p className="max-w-xl text-sm text-ink-muted">{testo}</p>
-          {voceAiuto && <p className="flex flex-wrap items-center justify-center gap-x-1.5 text-xs text-ink-muted">{voceAiuto.dove === "CONDIVISO" ? "Il file:" : "I dati letti:"} <DoveFinisce tipo={voceAiuto.dove} /></p>}
-          {ilFileCorto && <p className="max-w-xl text-xs text-ink-muted">Il file {ilFileCorto}</p>}
+          {(voceAiuto || ilFileCorto) && <p className="max-w-xl text-xs text-ink-muted">{voceAiuto && `Quando lo carichi, ${DOVE[voceAiuto.dove].dopo}. `}{ilFileCorto && `Il file ${ilFileCorto}`}</p>}
         </>
       )}
       {controllo && <p className="text-sm text-ink-muted" role="status">Controllo che file è…</p>}

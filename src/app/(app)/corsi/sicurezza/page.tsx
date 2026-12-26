@@ -39,9 +39,9 @@ export default async function GiroSicuroPage() {
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-5">
-      <PageHeader pagina="/corsi/sicurezza" title={P.titolo} subtitle={`Quindici fermate brevi sulla sicurezza, circa ${minuti} minuti in tutto, anche a pezzi. Le domande solo alla fine.`} backHref="/corsi" backLabel="Tutti i corsi" />
+      <PageHeader pagina="/corsi/sicurezza" title={P.titolo} subtitle={`Il corso sulla sicurezza, in quindici fermate brevi: circa ${minuti} minuti in tutto. Le domande solo alla fine.`} backHref="/corsi" backLabel="Tutti i corsi" />
       <p className="rounded-control bg-surface-sunken px-4 py-3 text-sm">
-        <b>Non sostituisce la formazione obbligatoria</b> né la spiegazione a voce in squadra. Viene dalla riunione QHSE del 17 dicembre 2026.
+        <b>Non sostituisce la formazione obbligatoria</b> né la spiegazione a voce in squadra. Viene dalla riunione sulla sicurezza del 17 dicembre 2026.
       </p>
 
       <section className="card flex flex-col gap-3 p-4 md:p-6">
@@ -55,7 +55,7 @@ export default async function GiroSicuroPage() {
         <div className="flex flex-wrap gap-2 text-sm">
           <span className="rounded-full bg-surface-sunken px-3 py-1"><b>{fatte}</b> di {n} fermate</span>
           <Link href="/corsi/sicurezza/carte" className="rounded-full bg-surface-sunken px-3 py-1 underline"><b>{cartePrese}</b> di {carte} carte nel mazzo</Link>
-          <span className="rounded-full bg-surface-sunken px-3 py-1"><b>{s.firme.size}</b> di {carte} firme</span>
+          <span className="rounded-full bg-surface-sunken px-3 py-1"><b>{s.firme.size}</b> di {carte} regole firmate</span>
         </div>
         {prossima && <Link href={`/corsi/sicurezza/${prossima.slug}`} className="btn-primary self-start">{fatte ? "Riprendi" : "Comincia"}: {prossima.titolo}</Link>}
         {finito && !completo && <Link href="/corsi/sicurezza/verifica" className="btn-primary self-start">{s.verifica.superataIl ? "Firma le Golden Rule" : "Fai la verifica"}</Link>}

@@ -9,12 +9,13 @@ import { GIORNI_FILE_MOG } from "@/domain/mog/fileMog";
 
 export type Dove = "SITO" | "PC" | "CONDIVISO" | "TEMP" | "FILE";
 
-export const DOVE: Record<Dove, { etichetta: string; spiega: string; tono: "ok" | "info" | "warn" | "neutral" }> = {
-  SITO: { etichetta: "Salvato sul sito", spiega: "Resta sul sito: lo ritrovi la volta dopo, anche da un altro PC, e lo vede chi ha il permesso.", tono: "ok" },
-  PC: { etichetta: "Solo su questo PC", spiega: "Lo ritrovi solo qui, con questo browser. Sparisce se cancelli i dati del browser.", tono: "info" },
-  CONDIVISO: { etichetta: "Sul sito per qualche settimana", spiega: "Chi apre le Presenze da un altro PC lo trova già, senza ricaricarlo. Resta finché serve ai controlli (un file di novembre fino al 15 gennaio), poi si cancella da solo.", tono: "info" },
-  TEMP: { etichetta: "Temporaneo: salva o scarica", spiega: "Resta solo finché tieni aperta la pagina. Se esci senza salvare o scaricare, va rifatto.", tono: "warn" },
-  FILE: { etichetta: "Scarichi un file", spiega: "Va nella cartella Download. Il sito non ne tiene una copia: per riaverlo, scaricalo di nuovo.", tono: "neutral" },
+/** `dopo` = la stessa cosa detta da una zona di caricamento prima che il file ci sia: «Quando lo carichi, …». L'etichetta lì sembrava dire che un file c'era già. */
+export const DOVE: Record<Dove, { etichetta: string; dopo: string; spiega: string; tono: "ok" | "info" | "warn" | "neutral" }> = {
+  SITO: { etichetta: "Salvato sul sito", dopo: "i dati letti restano sul sito", spiega: "Resta sul sito: lo ritrovi la volta dopo, anche da un altro PC, e lo vede chi ha il permesso.", tono: "ok" },
+  PC: { etichetta: "Solo su questo PC", dopo: "i dati letti restano solo su questo PC", spiega: "Lo ritrovi solo qui, con questo browser. Sparisce se cancelli i dati del browser.", tono: "info" },
+  CONDIVISO: { etichetta: "Sul sito per qualche settimana", dopo: "resta sul sito per qualche settimana", spiega: "Chi apre le Presenze da un altro PC lo trova già, senza ricaricarlo. Resta finché serve ai controlli (un file di novembre fino al 15 gennaio), poi si cancella da solo.", tono: "info" },
+  TEMP: { etichetta: "Temporaneo: salva o scarica", dopo: "i dati non sono ancora salvati: controllali, poi salva o scarica", spiega: "Resta solo finché tieni aperta la pagina. Se esci senza salvare o scaricare, va rifatto.", tono: "warn" },
+  FILE: { etichetta: "Scarichi un file", dopo: "scarichi un file", spiega: "Va nella cartella Download. Il sito non ne tiene una copia: per riaverlo, scaricalo di nuovo.", tono: "neutral" },
 };
 
 export type VoceAiuto = { fa: string; prima: string; dove: Dove; nota?: string };
@@ -46,8 +47,8 @@ export const AIUTO: Record<string, VoceAiuto> = {
   "fatture.excel": { fa: "Scarica le righe delle fatture importate, nel formato delle colonne di fatt_2026.", prima: "Importa prima i PDF.", dove: "FILE" },
   "fatture.copia": { fa: "Copia le righe negli appunti, pronte da incollare in fondo a fatt_2026.", prima: "Apri fatt_2026 e posizionati sulla prima riga vuota.", dove: "FILE", nota: "Poi, se vuoi, trascina il tuo file in Controllo con il tuo file: così il sito sa che ci sono." },
   "fatture.annulla": { fa: "Rimette le fatture scelte tra quelle da scaricare, per rifare l'Excel.", prima: "Solo se le righe non sono finite in fatt_2026.", dove: "SITO" },
-  "fatture.allinea": { fa: "Facoltativo: legge i numeri di fattura del tuo fatt_2026 e segna nel registro quelle che ci sono.", prima: "Incolla le righe nuove in fatt_2026 e salva il file AGGREGATO.", dove: "SITO", nota: "Dal file il sito tiene solo i numeri delle fatture." },
-  "fatture.storico": { fa: "Legge tutte le righe di fatt_2026 (e, se vuoi, di fatt_2025): servono al Fatturato e alle tariffe di «Rotte previste».", prima: "Usa il file AGGREGATO più recente. Ricaricarlo non crea doppioni.", dove: "TEMP", nota: "Le righe entrano nel sito solo con «Conferma e salva»." },
+  "fatture.allinea": { fa: "Facoltativo: legge i numeri di fattura del tuo fatt_2026 e segna nel registro quelle che ci sono.", prima: "Incolla le righe nuove in fatt_2026 e salva il file.", dove: "SITO", nota: "Dal file il sito tiene solo i numeri delle fatture." },
+  "fatture.storico": { fa: "Legge tutte le righe di fatt_2026 (e, se vuoi, di fatt_2025): servono al Fatturato e alle tariffe di «Rotte previste».", prima: "Usa il tuo Excel delle fatture (AGGREGATO) più recente. Ricaricarlo non crea doppioni.", dove: "TEMP", nota: "Le righe entrano nel sito solo con «Conferma e salva»." },
   "fatture.allinea.incolla": { fa: "Fa lo stesso controllo con i numeri incollati a mano, se il file è troppo pesante per questo PC.", prima: "In Excel copia la colonna Numero di fatt_2026 e incollala qui.", dove: "SITO" },
   "forecast.carica": { fa: "Legge le rotte previste da Amazon (file PROF_<settimana>_next e _same) e calcola quanto entrerà.", prima: "Scarica i due file della settimana. Vale sempre il più recente.", dove: "TEMP", nota: "Prima vedi cosa cambia rispetto a quello in uso: entra nel sito solo con «Conferma e salva»." },
   "forecast.excel": { fa: "Scarica la stima, le tariffe e la prova sui mesi passati.", prima: "Carica almeno un file di Amazon.", dove: "FILE" },

@@ -4,6 +4,19 @@
  */
 export const GRUPPI_IMPOSTAZIONI = ["Giro del portale Amazon", "GLS e gli altri appalti", "Furgoni la notte a casa", "Soste del giro", "Riconsegne dei furgoni", "Malattia", "Chi riceve gli avvisi", "Chi fa cosa", "Widget del telefono"] as const;
 export type GruppoImpostazioni = (typeof GRUPPI_IMPOSTAZIONI)[number];
+/** Cosa si decide in ogni gruppo: la riga che si legge prima di aprirlo. */
+const COSA: Record<GruppoImpostazioni, string> = {
+  "Giro del portale Amazon": "chi scarica ogni giorno i dati da Amazon, a che ora il sito lo ricorda e cosa si scarica",
+  "GLS e gli altri appalti": "chi carica i file di GLS e cosa conta come rotta o come furgone",
+  "Furgoni la notte a casa": "quali station si controllano la sera e quanto vicino a casa conta",
+  "Soste del giro": "dopo quanti minuti una sosta si segnala, e in quali station",
+  "Riconsegne dei furgoni": "nome e numero di chi riceve il messaggio WhatsApp delle restituzioni",
+  Malattia: "in quali station le malattie brevi ripetute si pagano meno",
+  "Chi riceve gli avvisi": "chi riceve ogni promemoria, oltre al titolare",
+  "Chi fa cosa": "chi vede i file riservati, chi può chiedere modifiche, chi deve dare ogni dato",
+  "Widget del telefono": "acceso o spento",
+};
+export const cosaGruppo = (gruppo: string): string | null => (Object.hasOwn(COSA, gruppo) ? COSA[gruppo as GruppoImpostazioni] : null);
 /** Le chiavi salvate nel sito che il programma non conosce (più): restano in vista, nessuna si perde. */
 export const ALTRE = "Altre";
 

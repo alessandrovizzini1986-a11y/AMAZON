@@ -47,14 +47,14 @@ export default async function FabbisognoPage() {
       <p className="-mt-2 text-sm"><BadgeDato info={{ stato: "stima", periodo: `settimane dal ${gm(f.settimaneBase[0])} al ${gm(f.settimaneBase.at(-1)!)}`, fonte: da, nota: "Persone per rotta di oggi × rotte previste da Amazon." }} /></p>
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <NumeroDettaglio etichetta="Settimane scoperte" valore={risposta.stato === "non-so" ? "—" : allarmi.length} href="#tabella" tono={allarmi.length ? "danger" : risposta.stato === "non-so" || risposta.parziale ? undefined : "ok"} sotto="settimane, non persone: una per station" totaleRighe={allarmi.length}
+        <NumeroDettaglio etichetta="Settimane scoperte" valore={risposta.stato === "non-so" ? "—" : allarmi.length} href="#tabella" tono={allarmi.length ? "danger" : risposta.stato === "non-so" || risposta.parziale ? undefined : "ok"} sotto="settimane in cui mancano persone, ogni station a parte" totaleRighe={allarmi.length}
           anteprima={allarmi.length ? allarmi.map((a) => [`${a.ds} dal ${gm(a.settimana)}`, `${Math.ceil(a.mancanoConRinnovi)} persone`]) : undefined}
           guida={{ cosa: "Quante volte, contando ogni station e ogni settimana, mancano persone anche rinnovando tutti i contratti dei somministrati in scadenza.", da, come: "Necessari − (in forza − dipendenti che escono); si segnala solo oltre la soglia della station (il doppio dell'errore medio della prova sui mesi passati, almeno 3).", perche: "È la mancanza vera: servono nuove persone o spostamenti." }} />
         <NumeroDettaglio etichetta={`Contratti che scadono entro il ${gm(ultimaSett)}`} valore={daRinnovare ?? "—"} href="#tabella" tono={daRinnovare ? "warn" : undefined}
           guida={{ cosa: "Contratti dei somministrati delle 7 station Amazon che finiscono prima dell'ultima settimana guardata.", da: "il file dell'agenzia «Query STD-SL»", come: "Data reale di fine contratto prima della settimana." }} />
         <NumeroDettaglio etichetta="Da rinnovare, almeno" valore={risposta.stato === "non-so" ? "—" : rinnoviMin} href="#tabella" tono={rinnoviMin ? "warn" : undefined}
           guida={{ cosa: "Quanti dei contratti in scadenza vanno rinnovati come minimo per coprire le rotte previste.", da, come: "Per ogni station il massimo, sulle settimane, di necessari − disponibili senza rinnovi (entro i contratti in scadenza)." }} />
-        <NumeroDettaglio etichetta="Quante volte ho dato un allarme inutile" valore={`${falsi} su ${mesiBt}`} href="#backtest" sotto="nei mesi passati"
+        <NumeroDettaglio etichetta="Allarmi inutili nei mesi passati" valore={`${falsi} su ${mesiBt}`} href="#backtest" sotto="mesi provati, ogni station a parte"
           guida={{ cosa: "Mesi passati in cui l'allarme sarebbe scattato e invece le rotte sono state fatte con meno persone.", da: "buste paga (persone del mese) e fatture (rotte del mese)", come: "Persone per rotta del mese prima × rotte vere del mese, contro le persone vere; un allarme inutile = previsione oltre la soglia sopra il vero. La soglia viene dalla stessa prova." }} />
       </div>
 

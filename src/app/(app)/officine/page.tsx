@@ -34,7 +34,7 @@ export default async function OfficinePage({ searchParams }: { searchParams: Pro
       <PageHeader
         pagina="/officine"
         title="Officine"
-        subtitle={`Le officine autorizzate da Ayvens per i furgoni, vicino a ogni station.${caricato ? ` Elenco del ${caricato.toLocaleDateString("it-IT", { timeZone: "Europe/Rome" })}.` : ""}`}
+        subtitle={`Le officine autorizzate dal noleggiatore Ayvens, vicino a ogni station.${caricato ? ` Elenco del ${caricato.toLocaleDateString("it-IT", { timeZone: "Europe/Rome" })}.` : ""}`}
         action={carica && centri.length > 0 ? <a href="#carica" className="btn-secondary print:hidden">Carica il file nuovo</a> : undefined}
       />
       {params.ok && (

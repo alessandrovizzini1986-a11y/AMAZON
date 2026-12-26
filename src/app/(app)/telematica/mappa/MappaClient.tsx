@@ -91,7 +91,7 @@ export function MappaClient({ flotta, iniziale = "TUTTE", superAdmin = false }: 
   return (
     <div className="flex flex-col gap-3">
       {errore && <p className="text-sm text-red-700">{errore}</p>}
-      {dati?.errori.map((e) => <p key={e.fonte} className="text-sm text-amber-700">{FONTE[e.fonte as keyof typeof FONTE] ?? e.fonte}: {e.messaggio}{superAdmin && e.passo === "credenziali" && <> <Link href="/portali" className="font-semibold text-brand underline">Apri Portali fornitori</Link></>}</p>)}
+      {dati?.errori.map((e) => <p key={e.fonte} className="text-sm text-amber-700">Portale {FONTE[e.fonte as keyof typeof FONTE] ?? e.fonte}: {e.messaggio}{superAdmin && e.passo === "credenziali" && <> <Link href="/portali" className="font-semibold text-brand underline">Apri Portali fornitori</Link></>}</p>)}
       {copertura && copertura.flotta > 0 && (
         <details className={`rounded-control px-3 py-2 text-sm ${copertura.fuori.length ? "bg-warn-soft" : "bg-ok-soft"}`}>
           <summary className="cursor-pointer">

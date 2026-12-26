@@ -35,6 +35,8 @@ export function differenza(ora: number | null, allora: number | null, o: { euro?
   const passo = o.euro ? 1000 : 1 / 10 ** (o.d ?? 0), arr = (x: number) => Math.round(x / passo), n = Math.round((arr(ora!) - arr(allora!)) * passo * 1e6) / 1e6;
   return n === 0 ? "uguale" : { t: `${quanto(n, o.euro, o.d)} in ${n > 0 ? "più" : "meno"}`, tono: n > 0 ? "su" : "giu" };
 }
+/** La stessa differenza senza verde né rosso: per i furgoni che servono «in più» non è un bene. */
+export const senzaVoto = (d: Pezzo | null): Pezzo | null => (d === null || typeof d === "string" ? d : d.t);
 export function percento(ora: number | null, allora: number | null): string {
   const p = scarto(ora, allora)?.pct; if (p === null || p === undefined) return "";
   return `${p > 0 ? "+" : p < 0 ? "−" : ""}${num(Math.abs(p), Math.abs(p) >= 10 ? 0 : 1)}%`;
@@ -67,7 +69,7 @@ export function frasiAmazon(p: PeriodoAmazon, posto: number): Pezzo[][] {
   else out.push([`${q} ci aspettiamo `, forte(`${num(r.ora)} rotte`), r.da !== null && r.a !== null ? `, tra ${num(r.da)} e ${num(r.a)}` : "", ...coda(cR), ...(r.dalloStorico ? [" Amazon non ha ancora dato le sue: è una stima da un anno fa."] : [])]);
   if (p.stato === "in corso" && p.senza.length) out.push([`Il giro non ha ancora letto tutte le rotte${p.senza.length <= 3 ? ` di ${elenco(p.senza)}` : ""}: per quei giorni uso il previsto.`]);
   if (p.giorniSenza > 1) out.push([`Amazon non ha ancora dato le rotte di ${num(p.giorniSenza)} giorni: il totale è un pezzo e non lo confronto.`]);
-  if (m.ora !== null) out.push([`${eMese(p) ? "Nelle giornate più piene" : "Nel giorno più pieno"} ${p.stato !== "finita" ? "servono" : m.vere ? "servivano" : "erano previsti"} `, forte(`${num(m.ora)} furgoni`), m.giorno ? ` (${giorno(m.giorno)})` : "", ...coda(confronti([{ ora: m.ora, allora: m.annoFa, di: "di un anno fa", diUguale: "un anno fa" }]))]);
+  if (m.ora !== null) out.push([`${eMese(p) ? "Nelle giornate più piene" : "Nel giorno più pieno"} ${p.stato !== "finita" ? "servono" : m.vere ? "servivano" : "erano previsti"} `, forte(`${num(m.ora)} furgoni`), m.giorno ? ` (${giorno(m.giorno)})` : "", ...coda(confronti([{ ora: m.ora, allora: m.annoFa, di: "di un anno fa", diUguale: "un anno fa" }]).map((x) => senzaVoto(x)!))]);
   if (e.ora !== null) {
     const c = confronti([{ ora: e.ora, allora: e.annoFa, di: "di un anno fa", diUguale: "un anno fa" }], { euro: true });
     out.push([e.tipo === "fattura" ? "Abbiamo fatturato " : p.stato === "finita" ? "La fattura non è ancora completa: la stima è " : "Ci aspettiamo ", forte(euroVoce(e.ora)), ...(c.length ? [": ", ...c, eMese(p) && e.annoFa ? `, quando erano ${euroVoce(e.annoFa)}.` : "."] as Pezzo[] : ["."])]);

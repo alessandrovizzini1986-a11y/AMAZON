@@ -159,13 +159,13 @@ export function Vista({ righe: lette, flotta, nome, numero, oggi, puoAggiornare 
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <NumeroGrande etichetta="Oggi da restituire" valore={s.oggi ? String(s.oggi.restituzioni) : "0"} unita="furgoni" href={s.oggi ? `#g-${s.oggi.giorno}` : "#giorni"} vai="Vai a oggi"
-          sotto={s.oggi ? `${s.oggi.station.filter((x) => x.restituzioni > 0).length} station${s.oggi.spostamenti ? ` · più ${s.oggi.spostamenti} da spostare` : ""}` : "nessuna data del piano cade oggi"}
+          sotto={s.oggi ? `${s.oggi.station.filter((x) => x.restituzioni > 0).length} station${s.oggi.spostamenti ? ` · più ${s.oggi.spostamenti} da spostare` : ""}` : "nessuno in programma"}
           guida={<Guida cosa="i furgoni che il piano fa tornare ai noleggiatori oggi" da={DA} come="somma delle righe di oggi; gli spostamenti tra station stanno a parte" perche="è il numero da confermare a fine giornata" />} />
         <NumeroGrande etichetta="Prossima data" valore={s.prossimo ? giornoCorto(s.prossimo.giorno) : null} href={s.prossimo ? `#g-${s.prossimo.giorno}` : "#giorni"} vai="Vai a quel giorno"
           sotto={s.prossimo ? `${furgoni(s.prossimo.restituzioni)} da restituire${s.prossimo.spostamenti ? ` · ${s.prossimo.spostamenti} da spostare` : ""}` : "non ci sono altre date"}
           guida={<Guida cosa="il primo giorno dopo oggi con furgoni da restituire" da={DA} perche="per organizzarsi il giorno prima" />} />
-        <NumeroGrande etichetta="Restituiti finora" valore={`${s.fatti}`} unita={`di ${s.restituzioni}`} href="#piano" vai="Vedi tutto il piano"
-          sotto={`${s.giorni} date${s.spostamenti ? ` · a parte ${s.spostamenti} furgoni da spostare` : ""}`}
+        <NumeroGrande etichetta="Segnati come restituiti" valore={`${s.fatti}`} unita={`di ${s.restituzioni}`} href="#piano" vai="Vedi tutto il piano"
+          sotto={`${s.daChiudere.length ? "manca qualche conferma dei giorni passati" : `${s.giorni} date`}${s.spostamenti ? ` · a parte ${s.spostamenti} da spostare in un'altra station` : ""}`}
           guida={<Guida cosa="quanti furgoni risultano restituiti sul totale del piano" da="quello che è stato segnato in questa pagina" come="gli spostamenti non contano" perche="per sapere a che punto siamo" />} />
         <NumeroGrande etichetta="Giorni passati da confermare" valore={String(s.daChiudere.length)} href={s.daChiudere[0] ? `#g-${s.daChiudere[0].giorno}` : "#giorni"} vai={s.daChiudere.length ? "Vai al primo" : "Vedi i giorni"}
           sotto={s.daChiudere.length ? `${furgoni(s.daChiudere.reduce((a, g) => a + g.restituzioni - g.fatti, 0))} senza conferma` : "nessuno"}

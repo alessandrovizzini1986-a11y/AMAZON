@@ -22,7 +22,7 @@ export function rispostaGiro(g: GiroOggi): string {
 export function rigaGiro(g: GiroOggi): string {
   if (g.fattoAlle) return `Giro del portale di oggi: fatto alle ${g.fattoAlle}.`;
   if (g.nonFinitoAlle) return `Il giro del portale di oggi non è finito: quello delle ${g.nonFinitoAlle} si è fermato, o è ancora in corso.`;
-  return `Il giro del portale di oggi è ancora da fare, dalle ${g.orario}.`;
+  return `I numeri li porta il giro del portale, che legge i dati di Amazon. Quello di oggi è ancora da fare, dalle ${g.orario}.`;
 }
 
 /** Il numero grande delle rotte, in parole: «2,3% in meno del previsto». null = niente di previsto con cui confrontare. */

@@ -82,7 +82,7 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader pagina="/fatture-amazon/forecast" title="Rotte previste" subtitle="Quanto fattureremo con le rotte che Amazon prevede, mese per mese." />
+      <PageHeader pagina="/fatture-amazon/forecast" title="Rotte previste" subtitle="Quanto fattureremo con le rotte previste da Amazon. Quante rotte sono si vede in «Quanto sono giuste»." />
 
       {nonSalvati.length > 0 && (
         <div role="alert" className="rounded-card border-2 border-warn bg-warn-soft px-4 py-3 text-sm">
@@ -92,7 +92,7 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
               <li key={f.hash} className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <span><b className="break-all">{f.nome}</b>: trascinato da {f.da} il {quando(f.quando)}.</span>
                 {/* un collegamento vero, non <Link>: la zona di caricamento riprende il file quando la pagina si apre */}
-                <a className="btn-primary px-3 py-1 text-sm" href={indirizzoRiprendi(f.hash)}>Riprendilo e salvalo</a>
+                <a className="btn-primary px-3 py-1 text-sm" href={indirizzoRiprendi(f.hash)}>Apri il file e salvalo</a>
               </li>
             ))}
           </ul>

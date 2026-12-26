@@ -51,7 +51,7 @@ export default async function ArchivioPage({ searchParams }: { searchParams: Pro
       <PageHeader
         pagina="/presenze/archivio" poi="passo 1"
         title="Archivio file"
-        subtitle="Trascina qui i tracking e i file di Zucchetti, e guarda cosa manca."
+        subtitle="Carica qui i tracking, i fogli delle ore delle station, e guarda quali mancano."
       />
       {tableMissing && (
         <p className="mb-4 rounded-control bg-warn-soft px-3 py-2 text-sm text-warn">Non riesco a leggere quali file sono stati caricati dagli altri: ricarica la pagina.</p>

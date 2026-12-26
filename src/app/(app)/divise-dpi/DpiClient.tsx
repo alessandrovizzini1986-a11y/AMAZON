@@ -110,9 +110,9 @@ export function DpiClient({ inventari, ordini, oggi }: { inventari: Inventario[]
         <h2 className="mb-1 text-[19px] font-semibold">Cosa c&apos;è, cosa arriva, cosa va ricontrollato<Guida
           cosa="Quanti pezzi ci sono, quanti stanno arrivando e quali conteggi vanno rifatti."
           da={DA_FORM_E_ORDINI}
-          come={`Pezzi che ci sono = quelli contati nell'ultimo form più quelli arrivati dopo con un ordine. Da guardare = form mai compilati, più vecchi di ${GIORNI_FORM_VECCHIO} giorni o con numeri poco credibili. Una station senza form non conta zero: il dato manca.`}
+          come={`Pezzi che ci sono = quelli contati nell'ultimo form più quelli arrivati dopo con un ordine. Da chiarire = form mai compilati, più vecchi di ${GIORNI_FORM_VECCHIO} giorni o con numeri poco credibili. Una station senza form non conta zero: il dato manca.`}
           perche="Per guardare qui prima di fare un ordine." /></h2>
-        <p className="mb-3 text-xs text-ink-muted">Form salvati: {num(inventari.length)}{ultimoForm ? <>, l&apos;ultimo compilato <Aggiornato il={ultimoForm} prefisso="" vecchioDopo={GIORNI_FORM_VECCHIO} /></> : null}. Hai l&apos;export nuovo del form? <a className="text-brand underline" href="#carica">Caricalo in fondo alla pagina</a>.</p>
+        <p className="mb-3 text-xs text-ink-muted">Ogni mese le station contano i pezzi e compilano un form, un modulo online. Salvati: {num(inventari.length)}{ultimoForm ? <>, l&apos;ultimo compilato <Aggiornato il={ultimoForm} prefisso="" vecchioDopo={GIORNI_FORM_VECCHIO} /></> : null}. <a className="text-brand underline" href="#carica">Carica quelli nuovi</a></p>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           <Numero sezione="giacenze" etichetta="Pezzi che ci sono, Amazon" valore={S.pezzi === null ? null : num(S.pezzi)}>
             <span className="text-xs text-ink-muted">{S.pezzi === null ? "Nessun form caricato: non lo so." : <>
@@ -121,8 +121,8 @@ export function DpiClient({ inventari, ordini, oggi }: { inventari: Inventario[]
               GLS a parte: {S.gls === null ? "nessun form" : `${num(S.gls)} pezzi`}.
             </>}</span>
           </Numero>
-          <Numero sezione={avvisi.length ? "avvisi" : "giacenze"} etichetta="Da guardare nei form" valore={num(avvisi.length)} tono={avvisi.length ? "text-warn" : ""}>
-            <span className="text-xs text-ink-muted">{avvisi.length ? <>In {stationAvvisi.length} station: form da far rifare prima di ordinare.</> : "✓ I form sono recenti e credibili."}</span>
+          <Numero sezione={avvisi.length ? "avvisi" : "giacenze"} etichetta="Conteggi da chiarire" valore={num(avvisi.length)} tono={avvisi.length ? "text-warn" : ""}>
+            <span className="text-xs text-ink-muted">{avvisi.length ? <>In {stationAvvisi.length} station: mancano, sono vecchi o poco credibili. Falli rifare prima di ordinare.</> : "✓ I conteggi sono recenti e credibili."}</span>
           </Numero>
           <Numero sezione="ordini" etichetta="Ordini aperti" valore={num(S.ordiniAperti)}>
             <span className="text-xs text-ink-muted">{ordini.length === 0 ? "Non c'è ancora nessun ordine." : <>
@@ -130,8 +130,8 @@ export function DpiClient({ inventari, ordini, oggi }: { inventari: Inventario[]
               {S.ultimoOrdine ? <>Ultimo ordine: {data(S.ultimoOrdine.data)} per {S.ultimoOrdine.destinazione}, {STATO[S.ultimoOrdine.stato].toLowerCase()}.</> : null}
             </>}</span>
           </Numero>
-          <Numero sezione={scorta ? "scorta" : "ordini"} etichetta="Dati via dall'ultima scorta" valore={resto ? num(resto.usciti) : null}>
-            <span className="text-xs text-ink-muted">{resto && scorta ? <>Almeno, su {num(resto.ordinati)} divise dell&apos;ordine del {data(scorta.data)}. Oggi ce ne sono {num(resto.giacenza)}.</> : "Nessun ordine da almeno 200 pezzi arrivato per Amazon."}</span>
+          <Numero sezione={scorta ? "scorta" : "ordini"} etichetta="Divise consegnate dall'ultima scorta" valore={resto ? num(resto.usciti) : null}>
+            <span className="text-xs text-ink-muted">{resto && scorta ? <>Almeno. Con l&apos;ordine del {data(scorta.data)} ne erano arrivate {num(resto.ordinati)}, oggi ce ne sono {num(resto.giacenza)}.</> : "Nessun ordine da almeno 200 pezzi arrivato per Amazon."}</span>
           </Numero>
         </div>
         {inventari.length > 0 && (
@@ -145,7 +145,7 @@ export function DpiClient({ inventari, ordini, oggi }: { inventari: Inventario[]
       </section>
 
       {avvisi.length > 0 && (
-        <Esplodi id="avvisi" titolo="Da guardare nei form" riassunto={<>{num(avvisi.length)} {avvisi.length === 1 ? "cosa" : "cose"} da guardare: {stationAvvisi.join(", ")}</>}>
+        <Esplodi id="avvisi" titolo="Conteggi da chiarire" riassunto={<>{num(avvisi.length)} {avvisi.length === 1 ? "cosa" : "cose"} da chiarire: {stationAvvisi.join(", ")}</>}>
           <p className="mb-3 text-sm text-ink-muted">Questi form vanno fatti rifare, o chiariti con la station, prima di ordinare.<Guida cosa="Le station con un inventario poco credibile, e il motivo." da={DA_FORM} come={`Segnalo: nessun form; form più vecchio di ${GIORNI_FORM_VECCHIO} giorni; divise uguali in 3 form di fila; lo stesso numero su tutte le taglie; divise scese a zero di colpo; due form nello stesso giorno.`} perche="Se il conteggio è sbagliato, è sbagliato anche l'ordine." /></p>
           <ul className="flex flex-col gap-1 text-sm">{avvisi.map((a, i) => <li key={i}><b>{a.station}</b>: {a.testo}</li>)}</ul>
         </Esplodi>
@@ -226,8 +226,8 @@ export function DpiClient({ inventari, ordini, oggi }: { inventari: Inventario[]
 
       {scorta && resto && (
         <Esplodi id="scorta" titolo="Quanto resta dell'ultimo ordine grande"
-          riassunto={<>Ordine {scorta.numero || "senza numero"} del {data(scorta.data)}: {num(resto.ordinati)} divise ordinate · {num(resto.giacenza)} ci sono oggi · almeno {num(resto.usciti)} date via</>}>
-          <h3 className="mb-1 font-semibold">Taglia per taglia<Guida cosa="Quanto era stato ordinato, quanto c'è oggi e quanto è stato dato via." da="Gli ordini segnati qui e l'ultimo form delle station Amazon." come="Vale l'ultimo ordine arrivato da almeno 200 pezzi. Dati via = ordinati meno quelli che ci sono: di solito sono di più, perché nelle station c'erano già dei pezzi." perche="È la prima cosa da guardare prima di un'altra scorta." /></h3>
+          riassunto={<>Ordine {scorta.numero || "senza numero"} del {data(scorta.data)}: {num(resto.ordinati)} divise ordinate · {num(resto.giacenza)} ci sono oggi · almeno {num(resto.usciti)} consegnate</>}>
+          <h3 className="mb-1 font-semibold">Taglia per taglia<Guida cosa="Quanto era stato ordinato, quanto c'è oggi e quanto è stato consegnato." da="Gli ordini segnati qui e l'ultimo form delle station Amazon." come="Vale l'ultimo ordine arrivato da almeno 200 pezzi. Consegnati = ordinati meno quelli che ci sono: di solito sono di più, perché nelle station c'erano già dei pezzi." perche="È la prima cosa da guardare prima di un'altra scorta." /></h3>
           <p className="mb-3 text-sm text-ink-muted">Ordine {scorta.numero || "senza numero"} del {data(scorta.data)}{scorta.fornitore ? ` (${scorta.fornitore})` : ""}, arrivato il {data(scorta.arrivatoIl)}: {pezziOrdine(scorta).toLocaleString("it-IT", { useGrouping: "always" })} pezzi in tutto.</p>
           <div className="overflow-x-auto">
             <table className="table-base text-sm">
@@ -242,17 +242,17 @@ export function DpiClient({ inventari, ordini, oggi }: { inventari: Inventario[]
                     ...resto.prodotti.flatMap((p) => [
                       riga(`${p}o`, NOME_PRODOTTO[p], "Ordinati", (t) => q[chiave(p, t)] ?? 0),
                       riga(`${p}g`, "", "Ci sono oggi", (t) => rete[chiave(p, t)] ?? 0),
-                      riga(`${p}u`, "", "Dati via", (t) => usciti(p, t), "text-ink-muted"),
+                      riga(`${p}u`, "", "Consegnati", (t) => usciti(p, t), "text-ink-muted"),
                     ]),
                     riga("To", "Totale ordinati", "", tutti((p, t) => q[chiave(p, t)] ?? 0), "font-semibold"),
                     riga("Tg", "Totale che c'è oggi", "", tutti((p, t) => rete[chiave(p, t)] ?? 0), "font-semibold"),
-                    riga("Tu", "Totale dati via", "", tutti(usciti), "font-semibold"),
+                    riga("Tu", "Totale consegnati", "", tutti(usciti), "font-semibold"),
                   ];
                 })()}
               </tbody>
             </table>
           </div>
-          <p className="mt-2 text-xs text-ink-muted">I pezzi dati via sono almeno questi: nelle station ce n&apos;erano già prima dell&apos;ordine.</p>
+          <p className="mt-2 text-xs text-ink-muted">Le divise consegnate sono almeno queste: nelle station ce n&apos;erano già prima dell&apos;ordine.</p>
         </Esplodi>
       )}
 

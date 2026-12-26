@@ -59,9 +59,9 @@ describe("Autisti e contratti in scadenza: la risposta in testa", () => {
   it("qualche persona in meno sotto la soglia si dice, senza cambiare la risposta né il numero", () => {
     const poche = stationPersone("AA1", W.map((w) => riga(w, { necessari: 52, disponibili: 48, mancano: 4, mancanoConRinnovi: 4 })));
     expect(poche).toMatchObject({ mancano: 0, dentroErrore: 4 });
-    expect(rispostaPersone([poche])).toMatchObject({ stato: "si", mancano: 0, errore: "A AA1 il conto ne dà 4 in meno, ma è dentro l'errore del conto." });
+    expect(rispostaPersone([poche])).toMatchObject({ stato: "si", mancano: 0, errore: "A AA1 il conto ne dà 4 in meno: può essere l'errore del conto." });
     const conRinnovi = stationPersone("BB2", [riga(W[0], { mancanoConRinnovi: 1.2, rinnoviNecessari: 3 })]);
-    expect(rispostaPersone([poche, conRinnovi]).errore).toBe("In queste station il conto ne dà qualcuna in meno anche con i rinnovi, ma è dentro l'errore del conto: AA1 (4) e BB2 (2).");
+    expect(rispostaPersone([poche, conRinnovi]).errore).toBe("Il conto ne dà qualcuna in meno anche con i rinnovi a AA1 (4) e BB2 (2): può essere l'errore del conto.");
     expect(stationPersone("CC3", [riga(W[0], { mancanoConRinnovi: 6, allarme: true })]).dentroErrore).toBe(0);
     expect(rispostaPersone([stationPersone("DD4", [riga(W[0], { mancanoConRinnovi: -2 })])]).errore).toBeNull();
   });
@@ -91,9 +91,9 @@ describe("Assenze: di chi e di che periodo parlano le frasi in testa", () => {
 
 describe("Buste paga: i numeri in testa", () => {
   it("dice di chi, dove e di quali buste", () => {
-    expect(riferimento({ gls: false, gruppo: "SIC", station: "TUTTE", mesi: ["2026-01", "2026-11"] })).toBe("Dipendenti (SIC), tutte le station: buste da gennaio a novembre 2026");
-    expect(riferimento({ gls: false, gruppo: "STD", station: "AA1", mesi: ["2026-11"] })).toBe("Somministrati (STD), solo AA1: busta di novembre 2026");
-    expect(riferimento({ gls: true, gruppo: "SIC", station: "TUTTE", mesi: [] })).toBe("Autisti GLS: nessuna busta caricata");
+    expect(riferimento({ gls: false, station: "TUTTE", mesi: ["2026-01", "2026-11"] })).toBe("Tutte le station: buste da gennaio a novembre 2026");
+    expect(riferimento({ gls: false, station: "AA1", mesi: ["2026-11"] })).toBe("Solo AA1: busta di novembre 2026");
+    expect(riferimento({ gls: true, station: "TUTTE", mesi: [] })).toBe("Autisti GLS: nessuna busta caricata");
   });
   it("un mese in cui manca una station che prima c'era non è pieno; una station che arriva dopo non rovina i mesi prima", () => {
     const m = mesiPerGrafico([{ mese: "2026-01", station: "A" }, { mese: "2026-02", station: "A" }, { mese: "2026-02", station: "B" }, { mese: "2026-03", station: "B" }], ["2026-01", "2026-02", "2026-03"]);

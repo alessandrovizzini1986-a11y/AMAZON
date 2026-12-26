@@ -117,7 +117,7 @@ export default async function OrdersPage({
 
   return (
     <div>
-      <PageHeader pagina="/orders" title="Furgoni in arrivo" subtitle="I furgoni ordinati ad Ayvens per GLS: quali sono arrivati e quali mancano." action={carica && orders.length > 0 ? <a href="#carica" className="btn-secondary print:hidden">Carica il file nuovo</a> : undefined} />
+      <PageHeader pagina="/orders" title="Furgoni in arrivo" subtitle="I furgoni ordinati per GLS al noleggiatore Ayvens: quali sono arrivati e quali mancano." action={carica && orders.length > 0 ? <a href="#carica" className="btn-secondary print:hidden">Carica il file nuovo</a> : undefined} />
 
       {params.ok && (
         <p className="mb-4 rounded-control bg-ok-soft px-3 py-2 text-sm text-ok">
@@ -154,7 +154,7 @@ export default async function OrdersPage({
           {/* riepilogo per settimana */}
           <section className="card mb-6 p-4 md:p-[26px]">
             <div className="flex flex-wrap items-baseline justify-between gap-3">
-              <h2 className="text-[19px] font-semibold">Quanti ne arrivano, settimana per settimana<Guida cosa="Quanti furgoni ci sono in ogni settimana, e a che punto sono." da={DA_AYVENS} come="Ogni ordine va nella settimana della data di ritiro; se non c'è, in quella della consegna prevista da Ayvens. Da arrivare = senza data di ritiro." perche="Per sapere quanti furgoni arrivano e quando." /></h2>
+              <h2 className="text-[19px] font-semibold">Ritirati e da arrivare, settimana per settimana<Guida cosa="Quanti furgoni ci sono in ogni settimana, e a che punto sono." da={DA_AYVENS} come="Ogni ordine va nella settimana della data di ritiro; se non c'è, in quella della consegna prevista da Ayvens. Da arrivare = senza data di ritiro." perche="Per sapere quanti furgoni arrivano e quando." /></h2>
               <div className="flex flex-wrap gap-4 text-[13px] text-[#3c4a5c]">
                 {(["RITIRATO", "RITIRO_FISSATO", "IN_ARRIVO"] as const).map((p) => (
                   <div key={p} className="flex items-center gap-1.5">

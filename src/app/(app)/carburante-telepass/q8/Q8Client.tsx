@@ -19,10 +19,11 @@ import { Griglia } from "../Griglia";
 import { Storico } from "../Storico";
 import { Spiega } from "@/components/Spiega";
 import { Aiuto } from "@/components/Aiuto";
-import { nomeVoce } from "@/components/navModel";
 import { erroreLeggendo, erroreSalvando } from "@/lib/erroreClient";
 
 const ELENCO = "/carburante-telepass/anagrafiche";
+/** Il titolo di quella pagina: `nomeVoce` dà il nome della sezione. */
+const NOME_ELENCO = "Fuel card e Telepass";
 const eur = (x: number) => x.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: "always" });
 // useGrouping "always": in italiano i numeri di 4 cifre altrimenti restano senza punto (2000 invece di 2.000)
 const intero = (x: number) => x.toLocaleString("it-IT", { useGrouping: "always" });
@@ -57,7 +58,7 @@ export function Q8Client({ censimento, runs, canRun }: { censimento: Carta[]; ru
     try {
       const f = await leggiFile(files[0]);
       if (f.tipo !== "Q8") {
-        setErrore(<>{f.nome} è un {PAGINA[f.tipo].descr}: va nella pagina <Link className="font-semibold underline" href={PAGINA[f.tipo].href}>{nomeVoce(PAGINA[f.tipo].href)}</Link>.</>);
+        setErrore(<>{f.nome} è un {PAGINA[f.tipo].descr}: va nella pagina <Link className="font-semibold underline" href={PAGINA[f.tipo].href}>{PAGINA[f.tipo].nome}</Link>.</>);
         return;
       }
       setE({ ...elaboraQ8(f.sheets, censimento), origine: f.nome, hash: f.hash });
@@ -137,7 +138,7 @@ export function Q8Client({ censimento, runs, canRun }: { censimento: Carta[]; ru
   return (
     <div className="flex flex-col gap-6">
       {censimento.length === 0 && (
-        <p className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">L&apos;elenco delle fuel card è vuoto. Caricalo prima in <Link className="font-semibold underline" href={ELENCO}>{nomeVoce(ELENCO)}</Link>, se no il sito non sa di quale station è ogni rifornimento.</p>
+        <p className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">L&apos;elenco delle fuel card è vuoto. Caricalo prima in <Link className="font-semibold underline" href={ELENCO}>{NOME_ELENCO}</Link>, se no il sito non sa di quale station è ogni rifornimento.</p>
       )}
       {canRun && (
         <Dropzone titolo="Trascina qui l'export Q8" tipi={["q8"]} aiuto="q8.elabora" accept=".xlsx" lavoro={lavoro} onFiles={carica}
@@ -157,8 +158,8 @@ export function Q8Client({ censimento, runs, canRun }: { censimento: Carta[]; ru
 
           {(e.nonCensite.length > 0 || e.perIdentificativo.length > 0) && (
             <section className="card border-warn p-4 md:p-5">
-              <h2 className="mb-1 text-[19px] font-semibold">Da guardare prima di salvare<Guida cosa={"Le carte del file che non sono nell'elenco, o che il sito ha riconosciuto solo dall'identificativo."} da={`il file Q8 del mese, confrontato con l'elenco delle fuel card in ${nomeVoce(ELENCO)}`} perche={"Finché restano, quei rifornimenti possono non essere sulla station giusta."} /></h2>
-              <p className="mb-3 text-sm text-ink-muted">Aggiorna <Link className="font-semibold text-brand" href={ELENCO}>{nomeVoce(ELENCO)}</Link> (station che manca, numero nuovo di una carta rifatta), poi trascina di nuovo qui il file.</p>
+              <h2 className="mb-1 text-[19px] font-semibold">Da guardare prima di salvare<Guida cosa={"Le carte del file che non sono nell'elenco, o che il sito ha riconosciuto solo dall'identificativo."} da={`il file Q8 del mese, confrontato con l'elenco delle fuel card in ${NOME_ELENCO}`} perche={"Finché restano, quei rifornimenti possono non essere sulla station giusta."} /></h2>
+              <p className="mb-3 text-sm text-ink-muted">Aggiorna <Link className="font-semibold text-brand" href={ELENCO}>{NOME_ELENCO}</Link> (station che manca, numero nuovo di una carta rifatta), poi trascina di nuovo qui il file.</p>
               <table className="table-base text-sm">
                 <thead><tr><th>Cosa</th><th>Numero della carta</th><th>Identificativo</th><th>Rifornimenti</th><th>Nota</th></tr></thead>
                 <tbody>
@@ -171,7 +172,7 @@ export function Q8Client({ censimento, runs, canRun }: { censimento: Carta[]; ru
 
           <section className="card p-4 md:p-5">
             <div className="mb-3 flex flex-wrap items-end gap-2">
-              <h2 className="mr-auto text-[19px] font-semibold">Quanto ha speso ogni station, settimana per settimana<Guida cosa={"La spesa di carburante del mese, scontata e senza IVA, per station e per settimana."} da={`il file Q8 del mese; di quale station è ogni carta lo dice ${nomeVoce(ELENCO)}`} come={"Somma dell'importo scontato senza IVA dei rifornimenti nostri (identificativo che comincia per AMZ o GLS)."} perche={"Sono gli stessi numeri dell'Excel e quelli che il sito usa come costo del carburante."} /></h2>
+              <h2 className="mr-auto text-[19px] font-semibold">Quanto ha speso ogni station, settimana per settimana<Guida cosa={"La spesa di carburante del mese, scontata e senza IVA, per station e per settimana."} da={`il file Q8 del mese; di quale station è ogni carta lo dice ${NOME_ELENCO}`} come={"Somma dell'importo scontato senza IVA dei rifornimenti nostri (identificativo che comincia per AMZ o GLS)."} perche={"Sono gli stessi numeri dell'Excel e quelli che il sito usa come costo del carburante."} /></h2>
               <label className="flex flex-col gap-1 text-xs font-semibold text-ink-muted">Nell&apos;Excel, giorno per giorno
                 <select className="input h-10 w-36" value={filtro} onChange={(x) => setFiltro(x.target.value)}>{e.stazioni.map((s) => <option key={s}>{s}</option>)}</select>
               </label>

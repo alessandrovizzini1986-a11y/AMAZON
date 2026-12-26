@@ -42,7 +42,7 @@ const giornate = (n: number) => `${num(n)} ${n === 1 ? "giornata" : "giornate"}`
 type VistaNumero = Stato | "Q8" | "ANOMALIE" | "AMMANCO";
 const ANOMALIE = ["SERBATOIO_FERMO", "LITRI", "LUOGO", "SENZA_Q8"] as const;
 const conAmmanco = (r: RigaVista) => (r.stato === "LITRI" || r.stato === "SERBATOIO_FERMO") && (r.deltaLitri ?? 0) < 0;
-const NOME_VISTA: Record<VistaNumero, string> = { Q8: "solo le righe con un pagamento Q8", ANOMALIE: "solo le righe da guardare", AMMANCO: "solo i litri che mancano, dal valore più alto", SERBATOIO_FERMO: `solo «${BREVE.SERBATOIO_FERMO}»`, LITRI: `solo «${BREVE.LITRI}»`, LUOGO: `solo «${BREVE.LUOGO}»`, SENZA_Q8: `solo «${BREVE.SENZA_Q8}»`, REGOLARE: "solo i regolari", NON_VERIFICABILE: "solo i non verificabili" };
+const NOME_VISTA: Record<VistaNumero, string> = { Q8: "solo quelli con un pagamento Q8", ANOMALIE: "solo i rifornimenti da guardare", AMMANCO: "solo i litri che mancano, dal valore più alto", SERBATOIO_FERMO: `solo «${BREVE.SERBATOIO_FERMO}»`, LITRI: `solo «${BREVE.LITRI}»`, LUOGO: `solo «${BREVE.LUOGO}»`, SENZA_Q8: `solo «${BREVE.SENZA_Q8}»`, REGOLARE: "solo i regolari", NON_VERIFICABILE: "solo i non verificabili" };
 const ID_RIGHE = "righe-carburante";
 const vaiAlleRighe = () => requestAnimationFrame(() => document.getElementById(ID_RIGHE)?.scrollIntoView({ behavior: "smooth", block: "start" }));
 
@@ -221,8 +221,8 @@ export function CarburanteClient({ dati, guidaVista, utente, nascosti }: { dati:
         </div>
         <div className="card relative overflow-hidden p-3 pl-4 md:p-4 md:pl-5">
           <span aria-hidden className={`absolute inset-y-0 left-0 w-1 ${tonoAnomalie === "danger" ? "bg-danger" : tonoAnomalie === "ok" ? "bg-ok" : "bg-ink-faint"}`} />
-          <div className="flex items-center text-xs font-semibold uppercase tracking-wide text-ink-muted">Righe da guardare<GuidaK k="carburante.anomalie" tocca="Tocca il numero per l'elenco, o un tipo per vedere solo quel tipo." /></div>
-          <button type="button" className={`mt-1 text-2xl font-bold tabular-nums hover:underline ${tonoAnomalie === "danger" ? "text-danger" : tonoAnomalie === "ok" ? "text-ok" : "text-ink"}`} aria-pressed={vista === "ANOMALIE"} aria-label={`Righe da guardare: ${num(riepilogo.anomalie)}. Apri l'elenco`} onClick={() => apriVista("ANOMALIE")}>{num(riepilogo.anomalie)}<span aria-hidden className="ml-1 text-sm font-normal text-ink-muted">›</span></button>
+          <div className="flex items-center text-xs font-semibold uppercase tracking-wide text-ink-muted">Rifornimenti da guardare<GuidaK k="carburante.anomalie" tocca="Tocca il numero per l'elenco, o un tipo per vedere solo quel tipo." /></div>
+          <button type="button" className={`mt-1 text-2xl font-bold tabular-nums hover:underline ${tonoAnomalie === "danger" ? "text-danger" : tonoAnomalie === "ok" ? "text-ok" : "text-ink"}`} aria-pressed={vista === "ANOMALIE"} aria-label={`Rifornimenti da guardare: ${num(riepilogo.anomalie)}. Apri l'elenco`} onClick={() => apriVista("ANOMALIE")}>{num(riepilogo.anomalie)}<span aria-hidden className="ml-1 text-sm font-normal text-ink-muted">›</span></button>
           {incompleto && <div className="text-xs font-medium text-ink-muted">Dati incompleti: {incompleto}</div>}
           <ul className="mt-1 flex flex-col text-xs text-ink-muted">
             {ANOMALIE.map((s) => { const a = anteprimaTipo(s); return (
@@ -258,7 +258,7 @@ export function CarburanteClient({ dati, guidaVista, utente, nascosti }: { dati:
           </button>
         </div>
         <p className="col-span-2 self-center text-xs text-ink-muted">
-          Il sito ha riconosciuto il furgone abituale di {num(dati.appreso.carteAbituali)} {dati.appreso.carteAbituali === 1 ? "carta" : "carte"} e il posto di {num(dati.appreso.distributoriLocalizzati)} {dati.appreso.distributoriLocalizzati === 1 ? "distributore" : "distributori"}. Le righe chiuse non contano.
+          Il sito ha riconosciuto il furgone abituale di {num(dati.appreso.carteAbituali)} {dati.appreso.carteAbituali === 1 ? "carta" : "carte"} e il posto di {num(dati.appreso.distributoriLocalizzati)} {dati.appreso.distributoriLocalizzati === 1 ? "distributore" : "distributori"}. Quelli già chiusi non contano.
         </p>
       </div>
 
@@ -268,7 +268,7 @@ export function CarburanteClient({ dati, guidaVista, utente, nascosti }: { dati:
         if (!tutte) return null;
         return (
           <p className={`rounded-control px-3 py-2 text-sm ${nv / tutte > 0.25 ? "bg-warn-soft" : "bg-surface-sunken"}`}>
-            <b>Si possono verificare {num(tutte - nv)} righe su {num(tutte)} ({Math.round(((tutte - nv) / tutte) * 100)}%).</b>{nv > 0 && (nv === 1 ? " Dell'altra non so dire niente." : ` Delle altre ${num(nv)} non so dire niente.`)}
+            <b>{nv === 0 ? `Li ho potuti verificare tutti: ${num(tutte)}.` : `Di ${nv === 1 ? "un rifornimento" : `${num(nv)} rifornimenti`} su ${num(tutte)} non so dire niente.`}</b>
             <Guida cosa="Su quante righe del mese si è potuto fare il confronto tra pagamenti Q8 e GPS." da="Le stesse righe delle schede qui sopra: pagamenti Q8 e rifornimenti visti dalla telematica." come="Tutte le righe meno quelle non verificabili: furgone senza GPS, giorno non scaricato, ora che manca o file Q8 che non arriva fin lì." perche="Nessuna riga da guardare su poche righe verificabili non vuol dire che è tutto a posto." />
           </p>
         );
@@ -281,7 +281,7 @@ export function CarburanteClient({ dati, guidaVista, utente, nascosti }: { dati:
               <span aria-hidden>{a.tono === "warn" ? "⚠️" : "ℹ️"}</span><span>{a.testo}</span>
             </li>
           ))}
-          <li className="text-xs text-ink-muted">Quali file servono e quali ci sono: <button type="button" className="font-medium text-brand underline" onClick={apriDati}>{NOME_PANNELLO}</button></li>
+          <li className="text-xs text-ink-muted"><button type="button" className="font-medium text-brand underline" onClick={apriDati}>{NOME_PANNELLO}, e quali ci sono già</button></li>
         </ul>
       )}
 
@@ -291,25 +291,25 @@ export function CarburanteClient({ dati, guidaVista, utente, nascosti }: { dati:
       <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
         <label className="inline-flex cursor-pointer items-center gap-2"><input type="checkbox" checked={f.regolari} onChange={(e) => cambia({ regolari: e.target.checked })} />Mostra anche i regolari <span className="text-ink-muted">({num(nascoste.regolari)})</span></label>
         <label className="inline-flex cursor-pointer items-center gap-2"><input type="checkbox" checked={f.nonVerificabili} onChange={(e) => cambia({ nonVerificabili: e.target.checked })} />Mostra i non verificabili <span className="text-ink-muted">({num(nascoste.nonVerificabili)})</span></label>
-        <label className="inline-flex cursor-pointer items-center gap-2"><input type="checkbox" checked={f.archiviate} onChange={(e) => cambia({ archiviate: e.target.checked })} />Mostra le righe chiuse <span className="text-ink-muted">({num(archiviate)})</span></label>
+        <label className="inline-flex cursor-pointer items-center gap-2"><input type="checkbox" checked={f.archiviate} onChange={(e) => cambia({ archiviate: e.target.checked })} />Mostra quelli già chiusi <span className="text-ink-muted">({num(archiviate)})</span></label>
       </div>
 
       <div id={ID_RIGHE} className="flex scroll-mt-4 flex-wrap items-baseline justify-between gap-2 text-sm">
-        <span className="text-ink-muted">{vista && <><b className="text-ink">{NOME_VISTA[vista]}</b> <button type="button" className="font-medium text-brand underline" onClick={() => setVista(null)}>togli il filtro</button> · </>}{righe.length === 0 ? "Nessuna riga" : `${num(righe.length)} ${righe.length === 1 ? "riga" : "righe"}`}{caricandoRighe ? " (ne arrivano altre)" : erroreCarico ? " (ne mancano: non le ho lette)" : ""}, {vista === "AMMANCO" ? "dal valore più alto" : "dalla più grave"}; {f.regolari ? "regolari inclusi" : "regolari nascosti"}, {f.nonVerificabili ? "non verificabili inclusi" : "non verificabili nascosti"}.<Guida cosa="L'elenco qui sotto: una riga per ogni pagamento Q8 o rifornimento visto dal GPS." da="I pagamenti delle carte Q8, dal file del portale Q8 Flotte, e i rifornimenti visti dal GPS di Targa, scaricati ogni notte." come="Un pagamento e un rifornimento sono lo stesso se ora, litri e luogo tornano: di quanto possono scostarsi è scritto in «Cosa serve». In cima le righe più gravi." perche="Per trovare il gasolio pagato che non è entrato nei furgoni." /></span>
+        <span className="text-ink-muted">{vista && <><b className="text-ink">{NOME_VISTA[vista]}</b> <button type="button" className="font-medium text-brand underline" onClick={() => setVista(null)}>togli il filtro</button> · </>}{righe.length === 0 ? "Nessun rifornimento" : `${num(righe.length)} ${righe.length === 1 ? "rifornimento" : "rifornimenti"}`}{caricandoRighe ? " (ne arrivano altri)" : erroreCarico ? " (ne mancano: non li ho letti)" : ""}, {vista === "AMMANCO" ? "dal valore più alto" : "dal più grave"}; {f.regolari ? "regolari inclusi" : "regolari nascosti"}, {f.nonVerificabili ? "non verificabili inclusi" : "non verificabili nascosti"}.<Guida cosa="L'elenco qui sotto: una riga per ogni pagamento Q8 o rifornimento visto dal GPS." da="I pagamenti delle carte Q8, dal file del portale Q8 Flotte, e i rifornimenti visti dal GPS di Targa, scaricati ogni notte." come="Un pagamento e un rifornimento sono lo stesso se ora, litri e luogo tornano: di quanto possono scostarsi è scritto in «Quali file servono». In cima i più gravi." perche="Per trovare il gasolio pagato che non è entrato nei furgoni." /></span>
       </div>
 
       {/* stato vuoto: è anche il bersaglio delle tappe "tabella" e "azioni" della guida (con "vuoto" la guida lo dice) */}
       {erroreCarico && (
-        <p className="text-sm text-danger" role="alert">Non riesco a leggere le righe nascoste adesso. <button type="button" className="font-medium underline" onClick={() => setErroreCarico(false)}>Riprova</button></p>
+        <p className="text-sm text-danger" role="alert">Non riesco a leggere i rifornimenti nascosti adesso. <button type="button" className="font-medium underline" onClick={() => setErroreCarico(false)}>Riprova</button></p>
       )}
-      {caricandoRighe && <p className="text-sm text-ink-muted" role="status">Leggo le righe {mancanti.map((g) => (g === "REGOLARE" ? "regolari" : "non verificabili")).join(" e ")}…</p>}
+      {caricandoRighe && <p className="text-sm text-ink-muted" role="status">Leggo i rifornimenti {mancanti.map((g) => (g === "REGOLARE" ? "regolari" : "non verificabili")).join(" e ")}…</p>}
 
       {dati.indice.totaleRighe === 0 ? (
         <p className="card p-4 text-sm text-ink-muted" data-guida="tabella azioni vuoto">Per {meseMin} non ci sono né pagamenti Q8 né rifornimenti di DER2 e GLS. Servono il file Q8 e i giorni del GPS: <button type="button" className="font-medium text-brand underline" onClick={apriDati}>guarda cosa serve</button>.</p>
       ) : righe.length === 0 && caricandoRighe ? (
-        <p className="card p-4 text-sm text-ink-muted" data-guida="tabella azioni vuoto">Leggo le righe…</p>
+        <p className="card p-4 text-sm text-ink-muted" data-guida="tabella azioni vuoto">Leggo i rifornimenti…</p>
       ) : righe.length === 0 ? (
-        <p className="card p-4 text-sm text-ink-muted" data-guida="tabella azioni vuoto">{vista ? <><button type="button" className="font-medium text-brand underline" onClick={() => setVista(null)}>Togli il filtro</button>. </> : null}Niente con questi filtri. Accendi «Mostra anche i regolari» o «Mostra i non verificabili» per vedere tutte le righe.</p>
+        <p className="card p-4 text-sm text-ink-muted" data-guida="tabella azioni vuoto">{vista ? <><button type="button" className="font-medium text-brand underline" onClick={() => setVista(null)}>Togli il filtro</button>. </> : null}Niente con questi filtri. Accendi «Mostra anche i regolari» o «Mostra i non verificabili» per vederli tutti.</p>
       ) : (
         <>
           {/* telefono e tablet: una scheda per riga, tutto leggibile senza scorrere di lato */}
@@ -336,7 +336,7 @@ export function CarburanteClient({ dati, guidaVista, utente, nascosti }: { dati:
         </>
       )}
       {righe.length > quante && (
-        <button type="button" className="btn-secondary self-start" onClick={() => setQuante((q) => q + PASSO_RIGHE)}>Mostra altre {num(Math.min(PASSO_RIGHE, righe.length - quante))} (ne restano {num(righe.length - quante)})</button>
+        <button type="button" className="btn-secondary self-start" onClick={() => setQuante((q) => q + PASSO_RIGHE)}>Mostra altri {num(Math.min(PASSO_RIGHE, righe.length - quante))} (ne restano {num(righe.length - quante)})</button>
       )}
 
       {daGiustificare && <DialogGiustifica key={daGiustificare.chiave} riga={daGiustificare} mese={dati.mese} onChiudi={() => setDaGiustificare(null)} />}
@@ -472,7 +472,7 @@ function DialogGiustifica({ riga, mese, onChiudi }: { riga: RigaVista; mese: str
 
   const salva = (e: React.FormEvent) => {
     e.preventDefault();
-    if (motivo === MOTIVO_CON_NOTA && !nota.trim()) { setErrore("Con «Altro» scrivi una nota: serve a chi riguarda la riga."); return; }
+    if (motivo === MOTIVO_CON_NOTA && !nota.trim()) { setErrore("Con «Altro» scrivi una nota: serve a chi lo riguarda dopo."); return; }
     setErrore(null);
     startSalvo(async () => {
       try {
@@ -510,11 +510,11 @@ function DialogGiustifica({ riga, mese, onChiudi }: { riga: RigaVista; mese: str
           <textarea className="input min-h-[80px]" maxLength={500} value={nota} onChange={(e) => setNota(e.target.value)} placeholder="Per esempio: furgone sostitutivo dal 3 al 10, senza GPS" />
           <span className="self-end text-xs text-ink-muted">{nota.length}/500</span>
         </label>
-        <p className="text-xs text-ink-muted">La riga sparisce e non conta più. La ritrovi con «Mostra le righe chiuse». Se con dati nuovi peggiora, torna da sola.</p>
+        <p className="text-xs text-ink-muted">Sparisce dall&apos;elenco e non conta più. Lo ritrovi con «Mostra quelli già chiusi». Se con dati nuovi peggiora, torna da solo.</p>
         {errore && <p className="text-sm text-danger" role="alert">{errore}</p>}
         <div className="flex flex-wrap justify-end gap-2">
           <button type="button" className="btn-secondary" disabled={salvo} onClick={() => ref.current?.close()}>Annulla</button>
-          <button type="submit" className="btn-primary" disabled={salvo}>{salvo ? "Salvo…" : "Chiudi la riga"}</button>
+          <button type="submit" className="btn-primary" disabled={salvo}>{salvo ? "Salvo…" : "Chiudi il rifornimento"}</button>
         </div>
       </form>
     </dialog>

@@ -18,7 +18,7 @@ export default async function CompilaZucchettiPage() {
       <PageHeader
         pagina="/presenze/gls/zucchetti"
         title="Compila lo Zucchetti di GLS"
-        subtitle="Il sito riporta gli orari del mese scorso. Se di una persona non è sicuro, te lo chiede."
+        subtitle="Il file degli orari di lavoro: il sito riporta quelli del mese scorso e, se ha dubbi, chiede."
         backHref="/presenze/gls"
         backLabel="Presenze GLS"
       />

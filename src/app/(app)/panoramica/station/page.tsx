@@ -23,7 +23,7 @@ const PAGINA_VOCE: Record<VoceCosto, string> = { personale: "/costi", mezzi: "/v
 // i giudizi sono quelli di Amazon: il colore accompagna sempre il valore scritto e la legenda con le parole
 const TINTA: Record<string, string> = { "Fantastic+": "bg-ok-soft text-ok", Fantastic: "bg-ok-soft text-ok", Great: "bg-info-soft text-info", Fair: "bg-warn-soft text-warn", Poor: "bg-danger-soft text-danger font-semibold" };
 const sett = (w: string) => w.replace(/^\d{4}-W?/, "");
-const conSegno = (x: number | null | undefined) => (x === null || x === undefined ? null : `${x > 0 ? "+" : ""}${pct(x)}`);
+const conSegno = (x: number | null | undefined) => (x === null || x === undefined ? null : `${x > 0 ? "+" : x < 0 ? "−" : ""}${pct(Math.abs(x))}`);
 
 /**
  * Una station in una schermata (titolare 17/12/2026: «fai la schermata per station»): come va DER2? Soldi, rotte, persone,
@@ -62,14 +62,16 @@ export default async function PanoramicaStationPage({ searchParams }: { searchPa
   if (!ds) {
     // il mese del confronto è lo stesso per tutte: l'ultimo mese pieno di tutta Amazon
     const meseTutte = ultimiPieni(s.amazon).ultimo?.mese ?? null;
+    const giorniRotte = d.rotte ? (d.rotte.giorni.length === 1 ? ggmm(d.rotte.giorni[0]) : `${ggmm(d.rotte.giorni[0])}–${ggmm(d.rotte.giorni.at(-1))}`) : "";
     const schede = dsList.map((k) => {
       const m = meseTutte ? s.perDs[k].find((x) => x.mese === meseTutte) ?? null : null, r = rotteDi(k), p = personeLette(k), f = furgoniLetti(k), g = giudizioDi(k, settQ), man = mancanoDi(k);
       return { ds: k, righe: [
         { nome: meseTutte ? `Margine di ${meseNome(meseTutte)}` : "Margine", valore: m && mesePieno(m) ? `${pct(m.marginePct) ?? "—"}` : m && m.margine !== null ? "≈ provvisorio" : null, dopo: m && mesePieno(m) ? eur(m.margine) : null },
-        { nome: "Rotte fatte contro previste", valore: r ? conSegno(r.pct) : null, dopo: r ? `${num(r.rotte)} su ${num(r.forecast) ?? "—"}` : null },
+        // a una station può mancare qualche giorno che le altre hanno: allora le date di tutte non sono le sue
+        { nome: `Rotte fatte contro previste${!r ? "" : r.giorni === d.rotte?.giorni.length ? `, ${giorniRotte}` : r.giorni === 1 ? ", un giorno" : `, ${r.giorni} giorni`}`, valore: r ? conSegno(r.pct) : null, dopo: r ? `${num(r.rotte)} su ${num(r.forecast) ?? "—"}` : null },
         { nome: "Persone, oggi", valore: p ? num(p.inForza) : null, dopo: man && man.mancano ? `mancano ${num(man.mancano)}` : null },
         { nome: "Furgoni che possono uscire", valore: f ? num(f.disponibili) : null, dopo: f && f.liberi !== null ? (f.liberi < 0 ? `ne mancano ${num(-f.liberi)}` : `ne avanzano ${num(f.liberi)}`) : null },
-        { nome: settQ ? `Giudizio di Amazon, sett. ${sett(settQ)}` : "Giudizio di Amazon", valore: g?.giudizio ?? null, dopo: g && g.punteggio !== null ? `punteggio ${num(g.punteggio, g.punteggio % 1 ? 1 : 0)}` : null },
+        { nome: settQ ? `Voto di Amazon, sett. ${sett(settQ)}` : "Voto di Amazon", valore: g?.giudizio ?? null, dopo: g && g.punteggio !== null ? `punteggio ${num(g.punteggio, g.punteggio % 1 ? 1 : 0)}` : null },
       ] };
     });
     return (
@@ -87,7 +89,7 @@ export default async function PanoramicaStationPage({ searchParams }: { searchPa
             </Link>
           ))}
         </div>
-        <p className="text-xs text-ink-muted">Rotte: solo i giorni chiusi di questa settimana, tutti i tipi insieme. «—» = il dato manca, non è zero. DLZ3 è dentro DLZ2, DVN5 e DVN6 dentro DVN1.</p>
+        <p className="text-xs text-ink-muted">Rotte: solo i giorni chiusi di questa settimana, tutti i tipi insieme. Voti: Fantastic = ottimo, Great = buono, Fair = così così, Poor = scarso. «—» = il dato manca, non è zero. DLZ3 è dentro DLZ2, DVN5 e DVN6 dentro DVN1.</p>
         <p className="text-sm text-ink-muted">Tutte in una tabella: <Link href="/cruscotto#st" className="font-semibold text-brand hover:underline">Cruscotto, station per station</Link>.</p>
       </div>
     );

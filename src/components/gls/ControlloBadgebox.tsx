@@ -36,8 +36,8 @@ export function ControlloBadgebox({ esiti, mese, nota }: { esiti: EsitoBadgebox[
       {nota && <p className="mt-1 text-sm text-ink-muted">{nota}</p>}
       <ul className="mt-2 flex flex-col gap-1 text-sm">
         <li>Lavorano nel file presenze ma non timbrano mai: <b>{rb.maiTimbra}</b> ({rb.maiTimbraSic} dipendenti, {rb.maiTimbraStd} somministrati)</li>
-        <li>Giorni lavorati nel file senza ore Badgebox: <b>{rb.giorniSenzaTimbratura}</b> su {rb.personeSenzaTimbratura} persone</li>
-        <li>Più di 8 ore di differenza nel mese tra file e Badgebox: <b>{rb.oltreSoglia}</b> persone</li>
+        <li>Giorni lavorati nel file senza ore Badgebox: <b>{rb.giorniSenzaTimbratura}</b>, di {rb.personeSenzaTimbratura === 1 ? "una persona" : `${rb.personeSenzaTimbratura} persone`}</li>
+        <li>Più di 8 ore di differenza nel mese tra file e Badgebox: <b>{rb.oltreSoglia}</b> {rb.oltreSoglia === 1 ? "persona" : "persone"}</li>
         <li>Giorni con timbrature e nessuna ora nel file: {rb.giorniSenzaOre}; timbrature dispari: {rb.dispari}; timbrano nel gruppo GLS ma non sono nel file presenze: {rb.nonNelFile}</li>
       </ul>
       {esiti.length === 0 ? <p className="mt-2 text-sm text-ok">✓ Chi lavora timbra, e le ore tornano.</p> : (

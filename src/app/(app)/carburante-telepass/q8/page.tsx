@@ -15,7 +15,7 @@ export default async function Q8Page() {
       <PageHeader
         pagina="/carburante-telepass/q8"
         title="Carburante Q8 del mese"
-        subtitle="Il gasolio pagato con le carte Q8, station per station."
+        subtitle={can(user, "telepass.run") ? "Carica il file di Q8 e vedi quanto gasolio ha pagato ogni station." : "Il gasolio pagato con le carte Q8, station per station."}
       />
       <Q8Client censimento={cens} runs={runs} canRun={can(user, "telepass.run")} />
     </div>

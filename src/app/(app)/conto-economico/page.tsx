@@ -19,6 +19,7 @@ import { oggiRoma } from "@/lib/compliance/dati";
 import { percheMargine } from "@/lib/conto/perche";
 import { Spiega } from "@/components/Spiega";
 import { VOCI_COSTO, margineProvvisorio, ultimoMeseIntero, type Fonte, type RigaConto } from "@/domain/conto/economico";
+import { stimaDetta } from "@/domain/panoramica";
 import { BadgeDato } from "@/components/BadgeDato";
 import { periodoMese, type InfoDato } from "@/domain/statoDato";
 import { riassuntoNonAttribuito, riassuntoPerche, righeNonAttribuite, stimaDaContabilita } from "./sintesi";
@@ -85,15 +86,15 @@ function Kpi({ titolo, r, nota, mese, righe, carica }: { titolo: string; r: Riga
       <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-ink-muted">{titolo}<span className="relative z-10 focus-within:z-20 hover:z-20"><Spiega k="conto.margine" /></span>{info && <BadgeDato info={info} />}</div>
       {provv ? (
         <>
-          <Link href={`/conto-economico?mese=${mese}#per-ds`} className="text-[18px] font-semibold italic text-ink-muted after:absolute after:inset-0 after:content-[''] hover:underline" aria-label={`${titolo}: margine provvisorio ${r.margine === null ? "non calcolabile" : `${eur(r.margine)} €`}, mese non completo. Apri la tabella station per station`}>Margine provvisorio: {r.margine === null ? "—" : `≈ ${eur(r.margine)} €`}<span aria-hidden className="ml-1 text-sm font-normal">›</span></Link>
-          <div className="rounded-control bg-warn-soft px-2 py-1 text-xs text-warn">Il mese non è completo{c?.ricaviFinoAl ? `: ricavi solo fino al ${c.ricaviFinoAl.split("-").reverse().join("/")}` : ""}{c?.mancanti.length ? `${c.ricaviFinoAl ? "; manca:" : ": manca"} ${c.mancanti.slice(0, 6).join(", ")}${c.mancanti.length > 6 ? ` e altri ${c.mancanti.length - 6}` : ""}` : ""}. Non confrontarlo con gli altri mesi.</div>
+          <Link href={`/conto-economico?mese=${mese}#per-ds`} className="text-[18px] font-semibold italic text-ink-muted after:absolute after:inset-0 after:content-[''] hover:underline" aria-label={`${titolo}: margine provvisorio ${r.margine === null ? "non calcolabile" : `${eur(r.margine)} €`}, mese non completo. Apri la tabella station per station`}>{r.margine === null ? "— Non si può ancora dire" : `Provvisorio: ≈ ${eur(r.margine)} €`}<span aria-hidden className="ml-1 text-sm font-normal">›</span></Link>
+          <div className="rounded-control bg-warn-soft px-2 py-1 text-xs text-warn">{!c?.ricaviFinoAl && !c?.mancanti.length ? "Il mese non è completo" : ""}{c?.ricaviFinoAl ? `Ricavi solo fino al ${c.ricaviFinoAl.split("-").reverse().join("/")}` : ""}{c?.mancanti.length ? `${c.ricaviFinoAl ? "; " : ""}${c.mancanti.length === 1 ? (c.ricaviFinoAl ? "manca" : "Manca") : c.ricaviFinoAl ? "mancano" : "Mancano"}: ${c.mancanti.slice(0, 6).join(", ")}${c.mancanti.length > 6 ? ` e altri ${c.mancanti.length - 6}` : ""}` : ""}. Non confrontarlo con gli altri mesi.</div>
         </>
       ) : (
         <Link href={`/conto-economico?mese=${mese}#per-ds`} className="text-[26px] font-bold after:absolute after:inset-0 after:content-[''] hover:underline" aria-label={`${titolo}: margine ${r.margine === null ? "non calcolabile" : `${eur(r.margine)} €`}. Apri la tabella station per station`}>{r.margine === null ? "—" : `${eur(r.margine)} €`}<span aria-hidden className="ml-1 text-sm font-normal text-ink-muted">›</span></Link>
       )}
-      {c?.stime.length ? <div className="pointer-events-none relative z-10 [&_[role=button]]:pointer-events-auto [&_a]:pointer-events-auto [&_button]:pointer-events-auto text-xs text-info">Stimati: {c.stime.join(", ")}.{carica && stimaDaContabilita(c.stime) && <> <Link className="underline" href="/fatture-amazon/rimborsi/consuntivo">Carica i dati della contabilità (file FO)</Link></>}</div> : null}
-      <div className="pointer-events-none relative z-10 [&_[role=button]]:pointer-events-auto [&_a]:pointer-events-auto [&_button]:pointer-events-auto text-sm">margine {r.marginePct === null || provv ? "" : `(${r.marginePct.toLocaleString("it-IT", { useGrouping: "always" })} %)`} · ricavi {ricavi ? <Link className={lk} href={ricavi}>{eur(r.ricavi.valore)}</Link> : eur(r.ricavi.valore)} € · costi <Link className={lk} href={`/conto-economico?mese=${mese}#per-ds`}>{eur(r.totaleCosti)}</Link> €</div>
-      {r.costi.personale.valore === null && <div className="pointer-events-none relative z-10 [&_[role=button]]:pointer-events-auto [&_a]:pointer-events-auto [&_button]:pointer-events-auto text-xs font-semibold text-warn">Manca il costo del personale: il margine non si può leggere.{personale && <> <Link className="underline" href={personale}>Guarda il costo del personale →</Link></>}</div>}
+      <div className="pointer-events-none relative z-10 [&_[role=button]]:pointer-events-auto [&_a]:pointer-events-auto [&_button]:pointer-events-auto text-sm">{provv ? "" : `margine${r.marginePct === null ? "" : ` (${r.marginePct.toLocaleString("it-IT", { useGrouping: "always" })} %)`} · `}ricavi {ricavi ? <Link className={lk} href={ricavi}>{eur(r.ricavi.valore)}</Link> : eur(r.ricavi.valore)}{r.ricavi.valore === null ? "" : " €"} · costi <Link className={lk} href={`/conto-economico?mese=${mese}#per-ds`}>{eur(r.totaleCosti)}</Link> €</div>
+      {c?.stime.length ? <div className="pointer-events-none relative z-10 [&_[role=button]]:pointer-events-auto [&_a]:pointer-events-auto [&_button]:pointer-events-auto text-xs text-info">Stimati: {c.stime.map(stimaDetta).join(", ")}.{carica && stimaDaContabilita(c.stime) && <> <Link className="underline" href="/fatture-amazon/rimborsi/consuntivo">Carica i dati della contabilità (file FO)</Link></>}</div> : null}
+      {r.costi.personale.valore === null && <div className="pointer-events-none relative z-10 [&_[role=button]]:pointer-events-auto [&_a]:pointer-events-auto [&_button]:pointer-events-auto text-xs font-semibold text-warn">{personale ? <Link className="underline" href={personale}>Guarda il costo del personale →</Link> : "Manca il costo del personale."}</div>}
       <div className="text-xs text-ink-muted">{nota}</div>
       {righe.length > 0 && righe.length <= 15 && (
         <div role="tooltip" className="pointer-events-none absolute left-0 top-full z-30 mt-1 hidden w-[min(340px,86vw)] rounded-control border border-line bg-surface-raised p-3 text-sm shadow-lg group-focus-within:block group-hover:block">
@@ -141,7 +142,7 @@ export default async function ContoEconomicoPage({ searchParams }: { searchParam
       <PageHeader pagina="/conto-economico" title="Quanto ci resta"
         subtitle="Quello che incassiamo meno quello che spendiamo, per Amazon e per GLS. I numeri ufficiali sono in contabilità." />
       {!scelto && mese < appenaFinito && (
-        <p className="text-sm">Ti mostro <b>{meseScritto(mese)}</b>, l&apos;ultimo mese completo{ds ? ` per ${ds}` : margineProvvisorio(qui.gls) ? " per Amazon" : ""}. Di {meseScritto(appenaFinito)} manca ancora qualcosa: <Link href={`/conto-economico?mese=${appenaFinito}${ds ? `&ds=${ds}` : ""}`} className="font-semibold text-brand underline">vedilo lo stesso</Link>.</p>
+        <p className="text-sm">Ti mostro <b>{meseScritto(mese)}</b>: {ds ? `è l'ultimo mese di cui posso fare il conto di ${ds}` : margineProvvisorio(qui.gls) ? "il conto di Amazon c'è, quello di GLS non ancora" : "è l'ultimo mese di cui posso fare il conto"}. Di {meseScritto(appenaFinito)} manca ancora qualcosa: <Link href={`/conto-economico?mese=${appenaFinito}${ds ? `&ds=${ds}` : ""}`} className="font-semibold text-brand underline">vedilo lo stesso</Link>.</p>
       )}
       <div className="grid gap-3 md:grid-cols-2">
         <Kpi titolo={`Amazon · ${etichettaMese(mese)}`} r={qui.amazon} mese={mese} righe={qui.perStation.filter((x) => x.chiave !== "GLS")} carica={carica} nota="Ricavi dalle fatture Amazon, IVA esclusa." />
@@ -156,7 +157,7 @@ export default async function ContoEconomicoPage({ searchParams }: { searchParam
       <AvvisiMese mese={mese} domini={["fatturato", "presenze-sic", "presenze-std", "presenze-gls", "carburante", "pedaggi", "consuntivo", "adit"]} cosa="ricavi, costi e margine"
         altro={[
           ...(mancanti.length ? [mancanti.length === 1 ? "nel conto manca un dato" : `nel conto mancano ${mancanti.length} dati`] : []),
-          ...(qui.personaleFuori.length ? [`costo del personale senza station, fuori dai totali: ${eur(qui.personaleFuori.reduce((t, x) => t + x.importo, 0))} €`] : []),
+          ...(qui.personaleFuori.length ? [`${eur(qui.personaleFuori.reduce((t, x) => t + x.importo, 0))} € di personale non hanno una station e restano fuori dai totali`] : []),
         ]}>
         {mancanti.length > 0 && (
           <div>

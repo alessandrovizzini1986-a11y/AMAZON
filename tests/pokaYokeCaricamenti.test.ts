@@ -50,7 +50,7 @@ describe("caricamenti poka-yoke (titolare 18/12/2026)", () => {
     const f = { nome: "PROF_52_next.xlsx", da: "Utente di prova" };
     expect(avvisoNonSalvato(f, true, "18/12 alle 12:15").testo).toMatch(/^Hai trascinato PROF_52_next\.xlsx il 18\/12 alle 12:15/);
     expect(avvisoNonSalvato(f, false, "18/12 alle 12:15").testo).toMatch(/^Utente di prova ha trascinato/);
-    expect(avvisoNonSalvato(f, true, "x").titolo).toContain("non salvato");
+    expect(avvisoNonSalvato(f, true, "x").titolo).toBe("Un file delle rotte previste aspetta di essere salvato");
     expect(`/fatture-amazon/forecast?file=${"a".repeat(64)}&zona=x`).toContain(segnoFile("a".repeat(64)));
   });
 });

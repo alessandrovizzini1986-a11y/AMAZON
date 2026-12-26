@@ -212,7 +212,7 @@ export function MetaMeseClient(p: Props) {
           <span className="text-xs font-semibold text-ink-muted">Stima fino al giorno</span>
           <input type="number" min={1} max={gMese} className="input h-11 w-24" value={giorno} onChange={(e) => { const n = Math.min(gMese, Math.max(1, Number(e.target.value) || 1)); setGiorno(n); setRis(null); }} />
         </label>
-        <p className="max-w-md text-sm text-ink-muted">L&apos;ultimo giorno compilato in tutti i tracking: di solito la domenica prima del terzo lunedì.</p>
+        <p className="max-w-md text-sm text-ink-muted">Scrivi l&apos;ultimo giorno compilato in tutti i tracking: di solito la domenica prima del terzo lunedì.</p>
       </section>
 
       <section className="card p-4 text-sm">
@@ -229,7 +229,7 @@ export function MetaMeseClient(p: Props) {
         </ul>
         {gls?.chi && <p className="mt-2 text-ink-muted">Questo file l&apos;ho aperto da solo. Se ne trascini uno nuovo, vale quello.</p>}
         {!gls && ripresa.nonAperti.map((x) => <p key={x} role="alert" className="mt-2 text-warn [overflow-wrap:anywhere]">C&apos;è già il file «{x}», ma non riesco ad aprirlo: trascinalo qui sotto.</p>)}
-        <p className="mt-2 text-ink-muted">Il file è <b>{nomePresenzeGls(p.mese)}</b> (quello <b>Delivery</b>, non il Magazzino) e si trova qui: <span className="font-mono text-[13px] [overflow-wrap:anywhere]">{PERCORSO_PRESENZE_GLS.join(" › ")}</span>.</p>
+        <p className="mt-2 text-ink-muted">Il file è <b>{nomePresenzeGls(p.mese)}</b> (quello <b>Delivery</b>, non il Magazzino). Sta nella cartella condivisa: <span className="font-mono text-[13px] [overflow-wrap:anywhere]">{PERCORSO_PRESENZE_GLS.join(" › ")}</span>.</p>
       </section>
 
       <Dropzone riservato condividi="a-parte" titolo={ZONA} scritta={p.puoArchivio ? "File presenze GLS del mese" : undefined} tipi={p.puoArchivio ? ["gls-mese"] : undefined} multiple accept=".xlsx,.xlsm" lavoro={lavoro} onFiles={aggiungi}

@@ -46,10 +46,10 @@ export function fraseCostiGls(x: {
 }): { salvati: boolean | null; frase: string } {
   const m = meseScritto(x.mese), cont = x.contabilita ? " In «Quanto ci resta» per questo mese vale comunque la contabilità." : "";
   if (x.salvati === undefined) return { salvati: null, frase: `Non riesco a leggere se i costi di GLS di ${m} sono già salvati: ricarica la pagina.` };
-  if (!x.salvati) return { salvati: false, frase: `No, i costi di GLS di ${m} non sono ancora salvati.${cont}` };
+  if (!x.salvati) return { salvati: false, frase: `I costi di GLS di ${m} non sono ancora salvati.${cont}` };
   const d = new Date(x.salvati.il), f = (o: Intl.DateTimeFormatOptions) => d.toLocaleString("it-IT", { ...o, timeZone: "Europe/Rome" });
   const busta = !x.salvati.nota ? "" : bustaStimata(x.salvati.nota) ? ", con la busta stimata" : ", con la busta vera";
-  return { salvati: true, frase: `Sì, i costi di GLS di ${m} sono già salvati: il ${f({ day: "2-digit", month: "2-digit", year: "numeric" })} alle ${f({ hour: "2-digit", minute: "2-digit" })}${x.salvati.da ? ` da ${x.salvati.da}` : ""}${busta}.${cont}` };
+  return { salvati: true, frase: `✓ I costi di GLS di ${m} sono salvati: il ${f({ day: "2-digit", month: "2-digit", year: "numeric" })} alle ${f({ hour: "2-digit", minute: "2-digit" })}${x.salvati.da ? ` da ${x.salvati.da}` : ""}${busta}.${cont}` };
 }
 
 /** Il file presenze aperto si ferma prima della fine del mese (`presenzeFermeAl`): la frase, per il semaforo e accanto a «Salva». Vuota se arriva in fondo. */

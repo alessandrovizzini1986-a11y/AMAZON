@@ -29,7 +29,7 @@ export function TolleranzeInParole({ t }: { t: DatiVista["tolleranze"] }) {
 }
 
 /**
- * Pannello «Cosa serve»: da dove arrivano i pagamenti Q8 e i rifornimenti
+ * Pannello «Quali file servono»: da dove arrivano i pagamenti Q8 e i rifornimenti
  * Targa, cosa c'è già e cosa manca. Si apre dal pulsante in intestazione (evento del browser) o dai link degli avvisi.
  */
 export function PannelloDati({ dati, nascosti }: { dati: DatiVista; nascosti: string[] }) {

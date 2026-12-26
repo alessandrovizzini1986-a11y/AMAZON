@@ -16,7 +16,7 @@ export type Punto = { ds: string; mese: string; metrica: Metrica; num: number; r
 export type Anomalia = { ds: string; mese: string; metrica: Metrica; rotte: number; impattoMese: number; valore: number; storico: number; altre: number; scostStorico: number; scostAltre: number; stima: boolean; perche: string };
 
 const mediana = (xs: number[]) => { const s = [...xs].sort((a, b) => a - b), n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : NaN; };
-const pct = (x: number) => `${x > 0 ? "+" : ""}${Math.round(x * 100)}%`;
+const pct = (x: number) => `${x > 0 ? "+" : ""}${Math.round(x * 100)}%`.replace("-", "−");
 const eur = (x: number) => `${Math.round(x).toLocaleString("it-IT", { useGrouping: "always" })} €`;
 const val = (p: Punto) => p.num / p.rotte;
 
@@ -49,12 +49,12 @@ export function anomalie(punti: Punto[], mese: string, soglie = SOGLIE_ANOMALIA)
     // perché: quanto si sono mossi il numeratore e le rotte rispetto alla mediana degli ultimi mesi della DS
     const numS = mediana(storia.map((x) => x.num)), rotteS = mediana(storia.map((x) => x.rotte));
     const dNum = numS ? (p.num - numS) / numS : 0, dRotte = rotteS ? (p.rotte - rotteS) / rotteS : 0;
-    const ass = (x: number) => `${Math.abs(Math.round(x * 100))}%`;
-    const num = `${NUMERATORE[p.metrica]} è ${dNum >= 0 ? "salito" : "sceso"} del ${ass(dNum)}`, rot = `le rotte sono ${dRotte >= 0 ? "salite" : "scese"} del ${ass(dRotte)}`;
-    const motore = Math.abs(dNum) >= Math.abs(dRotte) ? `${num} mentre ${rot}` : `${rot} mentre ${num}`;
+    // percentuali con il segno e senza articolo: «è salito del 1%», «del 8%» non è italiano
+    const num = `${NUMERATORE[p.metrica]} ${pct(dNum)}`, rot = `le rotte ${pct(dRotte)}`;
+    const motore = Math.abs(dNum) >= Math.abs(dRotte) ? `${num}, ${rot}` : `${rot}, ${num}`;
     // impatto del mese: quanto vale la differenza dal solito su tutte le rotte del mese (costo in più o ricavo in meno)
     out.push({ ds: p.ds, mese, metrica: p.metrica, rotte: p.rotte, impattoMese: Math.round(Math.abs(v - mS) * p.rotte), valore: Math.round(v * 100) / 100, storico: Math.round(mS * 100) / 100, altre: Math.round(mA * 100) / 100, scostStorico: dS, scostAltre: dA, stima: p.stima,
-      perche: `${eur(v)} a rotta contro ${eur(mS)} dei suoi ultimi ${storia.length} mesi (${pct(dS)}) e ${eur(mA)} delle altre DS (${pct(dA)}): ${motore} rispetto al solito${p.stima ? ". Attenzione: questa voce nel mese è stimata, non contabile" : ""}.` });
+      perche: `${eur(v)} a rotta contro ${eur(mS)} dei suoi ultimi ${storia.length} mesi (${pct(dS)}) e ${eur(mA)} delle altre station (${pct(dA)}). Rispetto al solito: ${motore}${p.stima ? ". Il costo del mese è una stima, non il dato della contabilità" : ""}.` });
   }
   return out.sort((a, b) => Math.abs(b.scostStorico) - Math.abs(a.scostStorico));
 }

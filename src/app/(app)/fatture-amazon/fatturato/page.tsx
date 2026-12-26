@@ -134,7 +134,7 @@ export default async function FatturatoPage({ searchParams }: { searchParams: Pr
                   guida={guidaTesta("Il fatturato dell'ultimo mese che si può leggere intero.", "Un mese è chiuso quando è finito da almeno 2 settimane e le fatture arrivano alla sua fine.")} />
               : <NumeroDettaglio etichetta="Ultimo mese chiuso" valore="—" href={`/fatture-amazon/fatturato?anno=${anno - 1}`} sotto={`Nel ${anno} non c'è ancora un mese chiuso: guarda il ${anno - 1}.`} />}
             <NumeroDettaglio etichetta={testa.mese ? nomeMese(testa.mese.numero, anno - 1) : "Stesso mese un anno prima"} valore={testa.annoPrima ? eur0(testa.annoPrima.valore) : "—"} href={testa.annoPrima ? versoMese(testa.mese!.numero, anno - 1) : "#andamento"}
-              sotto={testa.annoPrima ? `da allora ${testa.annoPrima.delta >= 0 ? "+" : "−"}${Math.abs(testa.annoPrima.delta).toLocaleString("it-IT", { maximumFractionDigits: 1, useGrouping: "always" })} %` : testa.mese ? "Di quel mese non ci sono fatture nel sito." : undefined}
+              sotto={testa.annoPrima ? `nel ${anno}: ${Math.abs(testa.annoPrima.delta).toLocaleString("it-IT", { maximumFractionDigits: 1, useGrouping: "always" })} % in ${testa.annoPrima.delta >= 0 ? "più" : "meno"}` : testa.mese ? "Di quel mese non ci sono fatture nel sito." : undefined}
               guida={guidaTesta("Lo stesso mese dell'anno prima, per capire se si cresce.", "Differenza = (ultimo mese chiuso − stesso mese dell'anno prima) ÷ anno prima.")} />
           </div>
           {/* il Conto economico conta anche gli incentivi maturati e non pagati: senza dirlo i due ricavi sembrano sbagliati */}

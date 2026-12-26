@@ -133,7 +133,7 @@ export default async function CostiPerRottaPage({ searchParams }: { searchParams
     {cliente === "gls" && <SchedeGls attiva={ROTTA_GLS} />}
     <div className="flex flex-col gap-5">
       <PageHeader pagina="/conto-economico/rotta" title="Quanto costa una rotta"
-        subtitle="Quanto spendiamo per ogni rotta, voce per voce, e quanto resta. Personale, furgoni e tutto il resto." />
+        subtitle="Quanto spendiamo per ogni rotta, voce per voce, e quanto resta." />
       <div className="flex flex-wrap items-center gap-2">
         <Link href={qs({ cliente: "amazon", anno: annoChiesto })} className={pill(cliente === "amazon")} aria-current={cliente === "amazon" ? "page" : undefined}>Amazon</Link>
         <Link href={qs({ cliente: "gls", ds: undefined, anno: annoChiesto })} className={pill(cliente === "gls")} aria-current={cliente === "gls" ? "page" : undefined}>GLS</Link>
@@ -153,7 +153,7 @@ export default async function CostiPerRottaPage({ searchParams }: { searchParams
         <>
           <p className="text-[17px] leading-snug">
             Una rotta di <b>{nome}</b> costa in media <b>{eur2(p.totale)} €</b>{p.ricavo !== null && <> e ne rende <b>{eur2(p.ricavo)} €</b>: restano <b className={p.margine !== null && p.margine < 0 ? "text-danger" : ""}>{eur2(p.margine)} €</b> a rotta</>}.
-            <span className="text-sm text-ink-muted"> Media di {quando}: {num(p.rotte)} rotte{fuori.length ? `; ${fuori.length === 1 ? "un mese resta fuori" : `${fuori.length} mesi restano fuori`} perché manca qualcosa` : ""}.</span>
+            <span className="text-sm text-ink-muted"> Media di {quando}: {num(p.rotte)} rotte{fuori.length ? `. ${fuori.length > 3 ? `${fuori.length} mesi restano fuori: non hanno` : `Fuori ${fuori.map((m) => soloMese(m.mese).toLowerCase()).join(", ")}: non ${fuori.length === 1 ? "ha" : "hanno"}`} ancora tutti i costi e tutte le rotte` : ""}.</span>
           </p>
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             <Numero titolo="Costo di una rotta" valore={p.totale} base={p.ricavo} sotto={`tutte le voci, ${num(p.rotte)} rotte`} href="#mesi" />

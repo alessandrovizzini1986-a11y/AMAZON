@@ -39,7 +39,7 @@ export function AttivaNotifiche() {
   if (stato === "...") return null;
   if (stato === "attive") return <span className="text-sm text-ok">🔔 Notifiche attive su questo dispositivo <button type="button" className="ml-2 underline text-ink-muted" disabled={lavoro} onClick={spegni}>spegni</button></span>;
   if (stato === "ios") return <span className="text-sm text-ink-muted">Su iPhone le notifiche arrivano solo se il sito è sulla schermata Home: in Safari tocca Condividi → «Aggiungi alla schermata Home», apri il sito da lì e premi qui di nuovo.</span>;
-  if (stato === "negate") return <span className="text-sm text-warn">Le notifiche sono bloccate per questo sito: riattivale nelle impostazioni del browser.</span>;
+  if (stato === "negate") return <span className="text-sm text-warn">Le notifiche di questo sito sono bloccate. {/iphone|ipad/i.test(navigator.userAgent) ? "Apri Impostazioni → Notifiche, scegli il sito e consentile." : "Tocca il simbolo accanto all'indirizzo, in alto, e consentile."} Poi ricarica la pagina.</span>;
   if (stato === "errore") return <span className="text-sm text-warn">Non sono riuscito ad attivare le notifiche: ricarica la pagina e riprova.</span>;
   if (stato === "no") return <span className="text-sm text-ink-muted">Questo browser non riceve notifiche.</span>;
   return <button type="button" className="btn-secondary" disabled={lavoro} onClick={attiva}>🔔 Ricevi gli avvisi su questo telefono o computer</button>;

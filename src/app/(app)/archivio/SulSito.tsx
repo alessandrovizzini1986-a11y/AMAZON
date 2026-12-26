@@ -3,10 +3,16 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Guida } from "@/components/Guida";
+import { PAGINE_INTERNE, percorsoMenu } from "@/components/navModel";
 import { elencoFileCondivisi, impostaRiservati, togliFileCondiviso, utentiRiservati, type FileSulSito } from "@/lib/fileCondivisiServer";
 import { scaricaCondiviso } from "@/lib/fileCondivisi";
 import { erroreLeggendo, erroreSalvando } from "@/lib/erroreClient";
 
+/**
+ * Il nome della pagina: il titolo della zona di caricamento («Trascina qui…») sembra un ordine. Per una pagina che non è nel menu vale il
+ * suo, non quello della voce: «Costi: fine mese» e «Costi: consuntivo» sarebbero diventate la stessa pagina.
+ */
+const nomePagina = (f: FileSulSito) => PAGINE_INTERNE.find((p) => p.href === f.pagina)?.label ?? percorsoMenu(f.pagina).split(" → ").at(-1)!;
 const ora = (iso: string) => new Date(iso).toLocaleString("it-IT", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" });
 const giorno = (iso: string) => new Date(iso).toLocaleDateString("it-IT", { day: "2-digit", month: "2-digit", timeZone: "Europe/Rome" });
 const kb = (n: number) => (n > 1048576 ? `${(n / 1048576).toLocaleString("it-IT", { maximumFractionDigits: 1, useGrouping: "always" })} MB` : `${Math.ceil(n / 1024)} KB`);
@@ -30,14 +36,14 @@ export function SulSito({ superAdmin }: { superAdmin: boolean }) {
     try { await togliFileCondiviso(f.hash); await ricarica(); } catch (e) { setErrore(erroreSalvando(e)); }
   };
   if (!file) return <p className="text-sm text-ink-muted">Leggo i file sul sito…</p>;
-  const sezioni = [...new Set(file.map((f) => f.sezione))].sort();
-  const vis = file.filter((f) => !filtro || f.sezione === filtro);
+  const sezioni = [...new Set(file.map(nomePagina))].sort();
+  const vis = file.filter((f) => !filtro || nomePagina(f) === filtro);
   return (
     <section className="card flex flex-col gap-3 p-4 md:p-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-[19px] font-semibold">Sul sito: {file.length} file<Guida cosa="I file trascinati nelle pagine da te e dai colleghi, negli ultimi 90 giorni." da="I file trascinati nelle pagine del sito." come="Vedi un file solo se puoi aprire la sua pagina; quelli con il lucchetto li vede solo chi è autorizzato. Dopo 90 giorni si cancellano, i dati salvati restano." perche="Per sapere chi ha caricato cosa e riprendere un file senza ricaricarlo." /></h2>
-          <p className="text-sm text-ink-muted">Tuoi e dei colleghi. Dopo 90 giorni si cancellano: i dati già salvati restano.</p>
+          <p className="text-sm text-ink-muted">Tuoi e dei colleghi. Dopo 90 giorni si cancellano: i dati già salvati restano.{file.some((f) => f.riservato) && " 🔒 = lo vede solo chi è autorizzato."}</p>
         </div>
         {sezioni.length > 1 && (
           <label className="flex flex-col gap-1 text-xs font-semibold text-ink-muted">Pagina
@@ -53,7 +59,7 @@ export function SulSito({ superAdmin }: { superAdmin: boolean }) {
             <tbody>{vis.map((f) => (
               <tr key={f.hash}>
                 <td className="break-all">{f.riservato && <span title="Riservato: lo vedono solo le persone autorizzate" aria-label="Riservato">🔒 </span>}{f.nome}</td>
-                <td><Link className="text-brand underline" href={f.pagina}>{f.sezione}</Link></td>
+                <td><Link className="text-brand underline" href={f.pagina}>{nomePagina(f)}</Link></td>
                 <td>{f.mio ? "te" : f.caricatoDa}</td><td className="whitespace-nowrap">{ora(f.caricatoIl)}</td><td>{giorno(f.scadeIl)}</td><td className="text-right">{kb(f.dimensione)}</td>
                 <td className="whitespace-nowrap"><button type="button" className="btn-secondary px-2 py-1 text-xs" onClick={() => scarica(f)}>Scarica</button>{f.puoTogliere && <> <button type="button" className="btn-secondary px-2 py-1 text-xs" onClick={() => togli(f)}>Togli dal sito</button></>}</td>
               </tr>

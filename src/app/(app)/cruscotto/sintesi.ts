@@ -150,13 +150,13 @@ export function riassuntoPacco(x: { mese: string; costo: number | null | undefin
 /**
  * La riga chiusa «Dati» sotto i numeri del Cruscotto. Quello che manca si dice per primo; «in regola» solo se si è letto tutto:
  * `nonLetti` null = il registro non si legge per niente, un elenco = i dati che adesso non si leggono. `frasi` = cosa non è
- * completo nei due mesi (`fraseMese`), solo dati di Amazon.
+ * completo nei due mesi (`fraseMese`), solo dati di Amazon; `mesi` = quali sono, in parole («novembre e dicembre»).
  */
-export function rigaDati(frasi: readonly { stato: StatoCella }[], nonLetti: readonly IdDominio[] | null): { testo: string; tono: "danger" | "warn" | "ok" } {
+export function rigaDati(frasi: readonly { stato: StatoCella }[], nonLetti: readonly IdDominio[] | null, mesi: string): { testo: string; tono: "danger" | "warn" | "ok" } {
   if (!nonLetti) return { testo: "Dati: non riesco a leggere se manca qualcosa, ricarica la pagina", tono: "warn" };
   const boh = nonLettiInParole(nonLetti), coda = boh ? `; adesso non riesco a leggere ${boh}` : "";
   const mancano = frasi.filter((f) => f.stato === "mancante").length;
-  if (mancano) return { testo: `Dati: in questi due mesi ${mancano === 1 ? "ne manca uno che doveva" : `ne mancano ${mancano} che dovevano`} già esserci${coda}`, tono: "danger" };
-  if (frasi.length) return { testo: `Dati: alcuni numeri di questi due mesi sono parziali o stimati${coda}`, tono: "warn" };
-  return boh ? { testo: `Dati: non so dire se manca qualcosa, adesso non riesco a leggere ${boh}`, tono: "warn" } : { testo: "Dati Amazon di questi due mesi: a posto", tono: "ok" };
+  if (mancano) return { testo: `${mancano === 1 ? "Manca un dato" : `Mancano ${mancano} dati`} di ${mesi} che ${mancano === 1 ? "doveva" : "dovevano"} già esserci${coda}`, tono: "danger" };
+  if (frasi.length) return { testo: `Alcuni numeri di ${mesi} sono parziali o stimati${coda}`, tono: "warn" };
+  return boh ? { testo: `Dati: non so dire se manca qualcosa, adesso non riesco a leggere ${boh}`, tono: "warn" } : { testo: `Dati di Amazon di ${mesi}: a posto`, tono: "ok" };
 }

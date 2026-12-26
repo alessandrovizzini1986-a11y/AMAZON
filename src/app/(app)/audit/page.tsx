@@ -16,6 +16,9 @@ const RIGHE_MASSIMO = 200;
 
 export const dynamic = "force-dynamic";
 
+/** Un codice che il sito dà da solo alle righe: a chi legge non dice niente (nei «dati tecnici» e nell'indirizzo resta). */
+const CODICE_INTERNO = /^c[a-z0-9]{20,}$/;
+
 export default async function AuditPage({
   searchParams,
 }: {
@@ -99,7 +102,7 @@ export default async function AuditPage({
                   <td className="whitespace-nowrap text-xs">{fmtDateTime(r.createdAt)}</td>
                   <td className="text-xs">{r.user ? `${r.user.firstName} ${r.user.lastName}` : "il sito, da solo"}</td>
                   <td className="text-xs" title={r.action}>{nomeAzione(r.action)}</td>
-                  <td className="text-xs">{PAGINA_DI[r.entity] ? <Link href={PAGINA_DI[r.entity]} className="underline" title={r.entity}>{NOME_DATO[r.entity] ?? r.entity}</Link> : <span title={r.entity}>{NOME_DATO[r.entity] ?? r.entity}</span>}{r.entityId ? <span className="break-all text-ink-faint" title={r.entityId}> · {r.entityId}</span> : null}</td>
+                  <td className="text-xs">{PAGINA_DI[r.entity] ? <Link href={PAGINA_DI[r.entity]} className="underline" title={r.entity}>{NOME_DATO[r.entity] ?? r.entity}</Link> : <span title={r.entity}>{NOME_DATO[r.entity] ?? r.entity}</span>}{r.entityId && !CODICE_INTERNO.test(r.entityId) ? <span className="break-all text-ink-faint" title={r.entityId}> · {r.entityId}</span> : null}</td>
                   <td className="max-w-md text-xs">{r.meta ? (() => {
                     const voci = descriviMeta(r.meta);
                     return (

@@ -182,7 +182,7 @@ export function BusteClient({ dati: arrivati, gls, scheda }: { dati: DatiBuste; 
       {/* dipendenti o somministrati cambia tutti i numeri: resta sopra, in una riga piccola, con scritto a cosa si riferiscono */}
       <div className="flex flex-wrap items-center gap-2 text-sm">
         {!gls && (["SIC", "STD"] as Gruppo[]).map((x) => <button key={x} type="button" aria-pressed={gruppo === x} className={`inline-flex min-h-9 items-center rounded-full border px-3 text-xs font-semibold ${gruppo === x ? "border-brand bg-brand-light text-brand" : "border-[#d5dbe3] bg-surface-raised text-ink hover:border-brand hover:text-brand"}`} onClick={() => setGruppo(x)}>{x === "SIC" ? "Dipendenti" : "Somministrati"}</button>)}
-        <span className="min-w-0 text-ink-muted">{riferimento({ gls, gruppo: g, station, mesi: mesi.filter((m) => tot.some((t) => t.mese === m)) })}</span>
+        <span className="min-w-0 text-ink-muted">{riferimento({ gls, station, mesi: mesi.filter((m) => tot.some((t) => t.mese === m)) })}</span>
         {(scheda === "FERIE" || scheda === "MULTE") && filtroStation}
       </div>
 

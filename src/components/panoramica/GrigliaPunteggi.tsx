@@ -36,10 +36,10 @@ export function GrigliaPunteggi({ settimane, stazioni, di, vai, qualitaFinoA, si
         ))}
       </div>
       <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-muted">
-        <span><span className="mr-1 inline-block h-3 w-4 rounded-[3px] bg-ok-soft align-middle" />Fantastic o Fantastic+</span>
-        <span><span className="mr-1 inline-block h-3 w-4 rounded-[3px] bg-info-soft align-middle" />Great</span>
-        <span><span className="mr-1 inline-block h-3 w-4 rounded-[3px] bg-warn-soft align-middle" />Fair</span>
-        <span><span className="mr-1 inline-block h-3 w-4 rounded-[3px] bg-danger-soft align-middle" />Poor</span>
+        <span><span className="mr-1 inline-block h-3 w-4 rounded-[3px] bg-ok-soft align-middle" />Fantastic o Fantastic+ (ottimo)</span>
+        <span><span className="mr-1 inline-block h-3 w-4 rounded-[3px] bg-info-soft align-middle" />Great (buono)</span>
+        <span><span className="mr-1 inline-block h-3 w-4 rounded-[3px] bg-warn-soft align-middle" />Fair (così così)</span>
+        <span><span className="mr-1 inline-block h-3 w-4 rounded-[3px] bg-danger-soft align-middle" />Poor (scarso)</span>
         <span><span className="mr-1 inline-block h-3 w-4 rounded-[3px] bg-surface-sunken align-middle" />non ancora dato</span>
       </p>
       <p className="mt-1 text-xs text-ink-muted">Qualità fino alla settimana {qualitaFinoA ? sett(qualitaFinoA) : "—"}, sicurezza fino alla {sicurezzaFinoA ? sett(sicurezzaFinoA) : "—"}.{settimane.some(soloSicurezza) ? " * = solo la sicurezza: la qualità non è ancora arrivata." : ""}</p>

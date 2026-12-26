@@ -104,25 +104,25 @@ describe("furgoni a casa e carburante: prima la risposta", () => {
   });
   const base = { mese: "novembre 2026", anomalie: 12, litriMancanti: 340.5, euroMancanti: 561.2, righe: 1000, nonVerificabili: 200, archiviate: 0, scelta: null, incompleto: null };
   it("righe, litri ed euro con la copertura nella stessa frase", () => {
-    expect(fraseCarburante(base)).toBe("12 righe da guardare; 340,5 litri pagati e non entrati nel serbatoio, circa 561 €, su 800 righe verificabili di 1.000 (80%).");
-    expect(fraseCarburante({ ...base, anomalie: 0, litriMancanti: 0, euroMancanti: 0 })).toBe("Nessuna riga da guardare, su 800 righe verificabili di 1.000 (80%).");
+    expect(fraseCarburante(base)).toBe("12 rifornimenti da guardare; 340,5 litri pagati e non entrati nel serbatoio, circa 561 €. Ho potuto verificare 800 rifornimenti su 1.000 (80%).");
+    expect(fraseCarburante({ ...base, anomalie: 0, litriMancanti: 0, euroMancanti: 0 })).toBe("Nessun rifornimento da guardare tra quelli che ho potuto verificare: 800 su 1.000 (80%).");
   });
   it("con i dati incompleti lo dice per prima cosa; senza righe verificabili non risponde", () => {
-    expect(fraseCarburante({ ...base, anomalie: 0, litriMancanti: 0, incompleto: "mancano giorni del GPS" })).toBe("I dati non sono completi (mancano giorni del GPS). Per ora: nessuna riga da guardare, su 800 righe verificabili di 1.000 (80%).");
-    expect(fraseCarburante({ ...base, righe: 5, nonVerificabili: 5 })).toBe("Non te lo so dire, nessuna delle 5 righe si può verificare.");
+    expect(fraseCarburante({ ...base, anomalie: 0, litriMancanti: 0, incompleto: "mancano giorni del GPS" })).toBe("I dati non sono completi (mancano giorni del GPS). Per ora: nessun rifornimento da guardare tra quelli che ho potuto verificare: 800 su 1.000 (80%).");
+    expect(fraseCarburante({ ...base, righe: 5, nonVerificabili: 5 })).toBe("Non te lo so dire: i rifornimenti sono 5 e nessuno si può verificare.");
     expect(fraseCarburante({ ...base, righe: 0, nonVerificabili: 0 })).toBe("Per novembre 2026 non c'è ancora niente da confrontare.");
   });
   it("righe tutte archiviate o targa senza righe: il mese non è vuoto", () => {
     const zero = { ...base, anomalie: 0, litriMancanti: 0, euroMancanti: 0, righe: 0, nonVerificabili: 0 };
-    expect(fraseCarburante({ ...zero, archiviate: 7, scelta: "la targa AB123CD" })).toBe("Nessuna riga da guardare: le 7 righe sono già chiuse.");
-    expect(fraseCarburante({ ...zero, archiviate: 1 })).toBe("Nessuna riga da guardare: l'unica riga è già chiusa.");
+    expect(fraseCarburante({ ...zero, archiviate: 7, scelta: "la targa AB123CD" })).toBe("Nessun rifornimento da guardare: sono 7, tutti già chiusi.");
+    expect(fraseCarburante({ ...zero, archiviate: 1 })).toBe("Nessun rifornimento da guardare: l'unico è già chiuso.");
     expect(fraseCarburante({ ...zero, scelta: "la targa AB123CD" })).toBe("Per la targa AB123CD a novembre 2026 non c'è niente da confrontare.");
     expect(fraseCarburante({ ...zero, scelta: "GLS", incompleto: "manca il file Q8 di GLS" })).toBe("I dati non sono completi (manca il file Q8 di GLS). Per ora: per GLS a novembre 2026 non c'è niente da confrontare.");
   });
   it("una riga sola", () => {
     const una = { ...base, righe: 1, litriMancanti: 0, scelta: "la targa AB123CD" };
-    expect(fraseCarburante({ ...una, anomalie: 0, nonVerificabili: 1 })).toBe("Non te lo so dire, l'unica riga non si può verificare.");
-    expect(fraseCarburante({ ...una, anomalie: 1, nonVerificabili: 0 })).toBe("Una riga da guardare, su una riga verificabile di 1 (100%).");
+    expect(fraseCarburante({ ...una, anomalie: 0, nonVerificabili: 1 })).toBe("Non te lo so dire: l'unico rifornimento non si può verificare.");
+    expect(fraseCarburante({ ...una, anomalie: 1, nonVerificabili: 0 })).toBe("Un rifornimento da guardare. Ho potuto verificare un rifornimento su 1 (100%).");
   });
   it("il file Q8 che si ferma prima della fine del mese è un dato incompleto", () => {
     const c = (flotta: string, ultimoGiorno: string | null, x: { transazioni?: number; giorniScaricati?: number } = {}) => ({ flotta, q8: { transazioni: x.transazioni ?? 50, ultimoGiorno }, targa: { giorniScaricati: x.giorniScaricati ?? 30, giorniDaScaricare: 30 } });

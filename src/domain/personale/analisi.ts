@@ -161,7 +161,7 @@ export function riepilogo(a: ReturnType<typeof analisi>, tutte: RigaMese[], vist
   const primo = s[0];
   out.push({ tono: primo.livello, testo: `Da dove cominciare: ${primo.station} (priorità ${primo.priorita} su 100), soprattutto per ${NOME_TRAINO[primo.traino]}. Ha ${n(primo.quotaPersone)}% delle persone e ${n(primo.quotaGiorni)}% dei giorni persi.` });
   const rischioso = [...s].sort((x, y) => y.rischio - x.rischio)[0];
-  if (rischioso.station !== primo.station) out.push({ tono: rischioso.livelloRischio, testo: `Il rischio più alto è a ${rischioso.station} (${rischioso.rischio} su 100), per ${NOME_TRAINO[rischioso.traino]}. Sul totale pesa meno: ${n(rischioso.quotaGiorni)}% dei giorni persi.` });
+  if (rischioso.station !== primo.station) out.push({ tono: rischioso.livelloRischio, testo: `Il rischio più alto è a ${rischioso.station}, per ${NOME_TRAINO[rischioso.traino]}, ma sul totale pesa meno: ${n(rischioso.quotaGiorni)}% dei giorni persi.` });
   const migliore = [...s].sort((x, y) => x.rischio - y.rischio)[0];
   out.push({ tono: "OK", testo: `Chi sta meglio: ${migliore.station}, ${v(migliore.tasso.pct)}% di assenze (tutte le station insieme: ${v(a.tassoNetwork.pct)}%).` });
   const peggiora = s.filter((x) => x.tendenza?.verso === "PEGGIORA").sort((x, y) => y.tendenza!.variazione - x.tendenza!.variazione);

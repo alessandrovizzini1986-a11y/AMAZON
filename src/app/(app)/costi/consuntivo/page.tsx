@@ -106,7 +106,7 @@ export default async function ConsuntivoPage({ searchParams }: { searchParams: P
   return (
     <div className="flex flex-col gap-6">
       <PageHeader pagina="/costi/consuntivo" title="Consuntivo: il costo vero del personale"
-        subtitle="Quanto è costato davvero il personale, e di quanto si è sbagliata la stima." />
+        subtitle="Quanto abbiamo pagato davvero il personale Amazon, mese per mese, e quanto era giusta la stima." />
 
       <section className="card p-4 md:p-5" aria-label="Costo vero del personale">
         <h2 className="mb-1 text-[19px] font-semibold">Quanto è costato il personale{mese ? <span className="font-normal text-ink-muted"> · {nomeMese(mese)}</span> : null}<Guida
@@ -126,9 +126,9 @@ export default async function ConsuntivoPage({ searchParams }: { searchParams: P
             <span className="text-xs text-ink-muted">{!mese ? "Non c'è ancora nessun file." : !aditM ? "Manca la fattura dell'agenzia (ADIT)." : stdS !== null && stdC !== null ? eraStima(stdS, stdC) : "Non c'è una stima salvata da confrontare."}</span>
           </Numero>
           <Numero href="#sic" etichetta="Dipendenti" valore={payM ? `${eur(payM.importo)} €` : null}>
-            <span>{sicLontano ? <span className="badge-warn">da guardare</span> : <BadgeDato info={{ stato: payM ? "definitivo" : "mancante", periodo: mese ? `paga di ${corto(meseSucc(mese))}` : undefined, fonte: "paghe (Costi del personale PS): la paga del 27 del mese dopo" }} />}</span>
+            <span>{sicLontano ? <span className="badge-warn">da guardare</span> : <BadgeDato info={{ stato: payM ? "definitivo" : "mancante", periodo: mese && payM ? `paga di ${corto(meseSucc(mese))}` : undefined, fonte: "paghe (Costi del personale PS): la paga del 27 del mese dopo" }} />}</span>
             {payM && mese ? <Quota valore={payM.importo} base={fattDi(mese)} su="del fatturato" className="block" /> : null}
-            <span className="text-xs text-ink-muted">{!mese ? "Non c'è ancora nessun file." : !payM ? `Manca la paga di ${nomeMese(meseSucc(mese))}.` : sicT ? eraStima(sicT.stima, sicT.consuntivo) : "Non c'è una stima salvata da confrontare."}</span>
+            <span className="text-xs text-ink-muted">{!mese ? "Non c'è ancora nessun file." : !payM ? `Vale la paga del 27 ${nomeMese(meseSucc(mese))}: qui non c'è ancora.` : sicT ? eraStima(sicT.stima, sicT.consuntivo) : "Non c'è una stima salvata da confrontare."}</span>
           </Numero>
           <a href="#caricati" className="col-span-2 flex flex-col gap-0.5 rounded-control border border-line bg-surface p-3 hover:bg-surface-sunken md:col-span-1 md:p-4">
             <span className="text-sm text-ink-muted">Fino a che mese ci sono i dati</span>

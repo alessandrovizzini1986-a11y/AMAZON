@@ -21,5 +21,5 @@ export function fraseMalattia(x: { costo: number; carenza: number; lordo: number
   const di = x.station ? ` di ${x.station}` : "";
   if (x.filtrate === 0) return `Con questi filtri non c'è nessuna persona${di}.`;
   const chi = x.filtrate === null ? `dei dipendenti${di}` : x.filtrate === 1 ? `della persona in elenco${di}` : `delle ${x.filtrate} persone in elenco${di}`;
-  return `La malattia e gli infortuni ${chi} sono costati ${eur(x.costo)}, con oneri, ${nelPayroll(x.mesi)}.${x.lordo > 0 && x.carenza / x.lordo > 0.5 ? " Più della metà viene dai primi tre giorni di ogni malattia, che paga l'azienda." : ""}`;
+  return `La malattia e gli infortuni ${chi} sono costati ${eur(x.costo)}, con oneri, ${nelPayroll(x.mesi)}.${x.lordo > 0 && x.carenza / x.lordo > 0.5 ? ` Più della metà${Math.round((x.carenza / x.lordo) * 100) > 50 ? ` (${Math.round((x.carenza / x.lordo) * 100)}%, al lordo)` : ""} viene dai primi tre giorni di ogni malattia, che paga l'azienda.` : ""}`;
 }

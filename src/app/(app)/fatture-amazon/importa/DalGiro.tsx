@@ -36,16 +36,16 @@ export function DalGiro({ fatture }: { fatture: { numero: string; ds: string; nR
     }
   };
   return (
-    <section className="card mb-6 p-4 text-sm md:p-5">
-      <h2 className="mb-1 text-[19px] font-semibold">Arrivate dal giro del portale: {fatture.length} {fatture.length === 1 ? "fattura" : "fatture"} da copiare in fatt_2026<Guida
-        cosa="Le fatture nuove che il giro del portale ha già messo nel sito e che non hai ancora copiato nel tuo file."
+    <section id="da-copiare" className="card mt-6 scroll-mt-28 p-4 text-sm md:p-5">
+      <h2 className="mb-1 text-[19px] font-semibold">Già nel sito, da copiare nel tuo Excel: {fatture.length} {fatture.length === 1 ? "fattura" : "fatture"}<Guida
+        cosa="Le fatture nuove che il giro del portale ha già messo nel sito e che non hai ancora copiato nel tuo Excel (foglio fatt_2026)."
         da="Il giro del portale, che scarica i PDF delle sole fatture nuove."
         come="Quando le scarichi o le copi spariscono da qui."
-        perche="Nel sito ci sono già: servono solo se tieni aggiornato il tuo file." /></h2>
-      {fatture.length > 0 && <p className="mb-2 text-ink-muted">{fatture.map((f) => `${f.numero} (${f.ds}, ${f.nRighe} righe)`).join(" · ")}</p>}
+        perche="Se non tieni un tuo Excel non devi fare niente: nel sito ci sono già." /></h2>
+      {fatture.length > 0 && <p className="mb-2 text-ink-muted">{fatture.map((f) => `${f.numero} (${f.ds}, ${f.nRighe} ${f.nRighe === 1 ? "riga" : "righe"})`).join(" · ")}</p>}
       {fatture.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
-          <label className="flex items-center gap-2"><input type="checkbox" checked={precompila} onChange={(e) => setPrecompila(e.target.checked)} /> Riempi anche MICROAREA e MACROAREA</label>
+          <label className="flex items-center gap-2"><input type="checkbox" checked={precompila} onChange={(e) => setPrecompila(e.target.checked)} /> Riempi anche le colonne MICROAREA e MACROAREA</label>
           <button type="button" className="btn-primary h-10" disabled={lavoro} onClick={() => fai("excel")}>Scarica in Excel</button>
           <button type="button" className="btn-secondary h-10" disabled={lavoro} onClick={() => fai("copia")}>Copia le righe</button>
         </div>

@@ -23,9 +23,9 @@ export function datiMancanti(copertura: Coperta[], mese: string, oggi: string): 
 }
 
 /**
- * La risposta in testa a «Gasolio pagato e gasolio messo», con la copertura nella stessa frase: poche righe da guardare su poche
- * righe verificabili non vuol dire che è tutto a posto. Sono i numeri delle schede, nessun conto nuovo. Le «righe da guardare»
- * comprendono i rifornimenti senza pagamento, che non hanno litri mancanti: per questo i litri si dicono a parte.
+ * La risposta in testa a «Gasolio pagato e gasolio messo», con la copertura nella stessa frase: pochi rifornimenti da guardare su pochi
+ * verificabili non vuol dire che è tutto a posto. Sono i numeri delle schede, nessun conto nuovo. I «rifornimenti da guardare»
+ * comprendono quelli senza pagamento, che non hanno litri mancanti: per questo i litri si dicono a parte.
  * Le righe archiviate non sono nei numeri: se sono archiviate tutte il mese non è vuoto, e la frase lo dice.
  */
 export function fraseCarburante(x: {
@@ -35,11 +35,13 @@ export function fraseCarburante(x: {
 }): string {
   const n = (v: number, d = 0) => v.toLocaleString("it-IT", { maximumFractionDigits: d, useGrouping: "always" } as Intl.NumberFormatOptions);
   const di = (testo: string) => (x.incompleto ? `I dati non sono completi (${x.incompleto}). Per ora: ${testo}` : testo[0].toUpperCase() + testo.slice(1));
-  if (!x.righe && x.archiviate > 0) return di(`nessuna riga da guardare: ${x.archiviate === 1 ? "l'unica riga è già chiusa" : `le ${n(x.archiviate)} righe sono già chiuse`}.`);
+  if (!x.righe && x.archiviate > 0) return di(`nessun rifornimento da guardare: ${x.archiviate === 1 ? "l'unico è già chiuso" : `sono ${n(x.archiviate)}, tutti già chiusi`}.`);
   if (!x.righe) return x.scelta ? di(`per ${x.scelta} a ${x.mese} non c'è niente da confrontare.`) : `Per ${x.mese} non c'è ancora niente da confrontare.`;
   const verificabili = x.righe - x.nonVerificabili;
-  if (!verificabili) return di(`non te lo so dire, ${x.righe === 1 ? "l'unica riga non" : `nessuna delle ${n(x.righe)} righe`} si può verificare.`);
-  const righe = x.anomalie === 0 ? "nessuna riga da guardare" : x.anomalie === 1 ? "una riga da guardare" : `${n(x.anomalie)} righe da guardare`;
+  if (!verificabili) return di(`non te lo so dire: ${x.righe === 1 ? "l'unico rifornimento non" : `i rifornimenti sono ${n(x.righe)} e nessuno`} si può verificare.`);
+  const trovati = x.anomalie === 0 ? "nessun rifornimento da guardare" : x.anomalie === 1 ? "un rifornimento da guardare" : `${n(x.anomalie)} rifornimenti da guardare`;
   const litri = x.litriMancanti > 0 ? `; ${n(x.litriMancanti, 1)} litri pagati e non entrati nel serbatoio, circa ${n(x.euroMancanti)} €` : "";
-  return di(`${righe}${litri}, su ${verificabili === 1 ? "una riga verificabile" : `${n(verificabili)} righe verificabili`} di ${n(x.righe)} (${Math.round((verificabili / x.righe) * 100)}%).`);
+  const quanti = `su ${n(x.righe)} (${Math.round((verificabili / x.righe) * 100)}%).`;
+  // lo zero vale solo per quelli verificati, e si dice nella stessa frase
+  return di(!x.anomalie && !litri ? `${trovati} tra quelli che ho potuto verificare: ${n(verificabili)} ${quanti}` : `${trovati}${litri}. Ho potuto verificare ${verificabili === 1 ? "un rifornimento" : `${n(verificabili)} rifornimenti`} ${quanti}`);
 }

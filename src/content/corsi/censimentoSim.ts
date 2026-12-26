@@ -175,8 +175,8 @@ Ogni **lunedì** guarda la scheda «Avanzamento» (o la pagina del sito) e scriv
 
 | Numero | Cosa vuol dire | Cosa fai |
 |---|---|---|
-| Compilati | numeri con l'uso scelto | solleciti chi è indietro |
-| SIM senza padrone, per ora | SIM che paghiamo e che nessuno rivendica | le cerchi (prossima lezione) |
+| SIM con una risposta | numeri con l'uso scelto | solleciti chi è indietro |
+| SIM senza padrone | SIM che paghiamo e che nessuno rivendica: si sa quando tutte le schede sono compilate | le cerchi (prossima lezione) |
 | Cambiano station | numeri rivendicati da un'altra station | niente: il sito li sposta |
 | Più SIM alla stessa persona | stesso nome su più numeri | chiedi se servono davvero |
 

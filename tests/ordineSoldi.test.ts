@@ -178,7 +178,7 @@ describe("Rimborsi: «No» solo a dati completi", () => {
   });
   it("finché non si può dire, il conto fatto finora si scrive in piccolo e senza segno", () => {
     const r = recap("PEDAGGI", [0, 0], [500, 300]);
-    expect(finora(r, rispostaVoce(r, { ...tutto, fattureMese: false }))).toBe("Non si può ancora dire: le fatture Amazon del mese non sono ancora arrivate tutte. Finora: 800 € in meno.");
+    expect(finora(r, rispostaVoce(r, { ...tutto, fattureMese: false }))).toBe("Non si può ancora dire: le fatture Amazon del mese non sono ancora arrivate tutte. Finora Amazon ci ha ridato 800 € in meno di quanto abbiamo speso.");
     expect(finora(r, rispostaVoce(r, { ...tutto, nonLetto: "le fatture Amazon" }))).not.toContain("Finora");
     expect(pagina("fatture-amazon/rimborsi/page.tsx")).toContain('nonLette[r.voce] || incerto ? "—"');
   });

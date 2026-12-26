@@ -58,10 +58,10 @@ export function AllineaClient({ canStorico }: { canStorico: boolean }) {
     }
     const fine = await concludiAllineamento({ file, righe: e.righe, numeri: e.numeri.length, trovati, nuovi, righeNumeroVuoto: e.righeNumeroVuoto });
     setReport({
-      titolo: "Fatto ✓ Il sito sa quali fatture hai già nel tuo file",
+      titolo: "Fatto ✓ Il sito sa quali fatture hai già nel tuo Excel",
       righe: [["Righe lette in fatt_2026", e.righe], ["Fatture trovate", e.numeri.length], ["Che il sito aveva già", trovati], ["Che il sito non aveva", nuovi],
-        ["Numeri scritti male e corretti (NV-)", e.refusiCorretti], ["Righe senza il numero", e.righeNumeroVuoto], ["Scaricate ma non ancora nel tuo file", fine.esportateNonPresenti.length]],
-      elenco: fine.esportateNonPresenti.length ? { titolo: "Scaricate ma non ancora nel tuo file: vanno incollate", voci: fine.esportateNonPresenti } : undefined,
+        ["Numeri scritti male e corretti (NV-)", e.refusiCorretti], ["Righe senza il numero", e.righeNumeroVuoto], ["Scaricate ma non ancora nel tuo Excel", fine.esportateNonPresenti.length]],
+      elenco: fine.esportateNonPresenti.length ? { titolo: "Scaricate ma non ancora nel tuo Excel: vanno incollate", voci: fine.esportateNonPresenti } : undefined,
     });
     router.refresh();
   };
@@ -73,7 +73,7 @@ export function AllineaClient({ canStorico }: { canStorico: boolean }) {
     try {
       const [x] = await leggiAggregato(f, ["fatt_2026"], ["Numero", "DS", "Data"], setStato);
       if (x.errore) throw new Error(x.errore);
-      if (x.mancanti.includes("Numero")) throw new Error("Nel foglio fatt_2026 non trovo la colonna «Numero». Serve il tuo file AGGREGATO.");
+      if (x.mancanti.includes("Numero")) throw new Error("Nel foglio fatt_2026 non trovo la colonna «Numero». Serve il tuo Excel delle fatture (AGGREGATO DETTAGLI FATTURA).");
       await allinea(x.righe.map((r) => ({ numero: r.Numero, ds: r.DS, data: r.Data })), f.name);
     } catch (e) {
       setErrore(erroreSalvando(e));
@@ -96,13 +96,13 @@ export function AllineaClient({ canStorico }: { canStorico: boolean }) {
   return (
     <div className="flex flex-col gap-6">
 
-      <Dropzone titolo="Trascina qui il file AGGREGATO" aiuto="fatture.allinea" accept=".xlsx,.xlsm" lavoro={lavoro} onFiles={daFile}
-        testo={<><code>AGGREGATO DETTAGLI FATTURA_conto_economico.xlsx</code>: il sito guarda solo i numeri delle fatture nel foglio fatt_2026. Nel file non scrive niente.</>} />
+      <Dropzone titolo="Trascina qui il file AGGREGATO" scritta="Trascina qui il tuo Excel delle fatture" aiuto="fatture.allinea" accept=".xlsx,.xlsm" lavoro={lavoro} onFiles={daFile}
+        testo={<>Si chiama <code>AGGREGATO DETTAGLI FATTURA_conto_economico.xlsx</code>. Il sito guarda solo i numeri delle fatture nel foglio fatt_2026, e nel file non scrive niente.</>} />
       {stato && <p className="text-sm text-ink-muted">{stato}</p>}
       {errore && <p className="rounded-control bg-danger-soft px-4 py-3 text-sm text-danger">{errore}</p>}
       {report && <Esito report={report} />}
       <section className="card p-4 md:p-5">
-        <h2 className="mb-1 text-[19px] font-semibold">Se il file è troppo pesante: incolla i numeri<Guida cosa={"Un altro modo per dire al sito quali fatture sono già nel tuo file."} da={"i numeri che copi dal foglio fatt_2026"} perche={"Serve quando questo PC non riesce ad aprire il file."} /></h2>
+        <h2 className="mb-1 text-[19px] font-semibold">Se l&apos;Excel è troppo pesante: incolla i numeri<Guida cosa={"Un altro modo per dire al sito quali fatture sono già nel tuo Excel."} da={"i numeri che copi dal foglio fatt_2026"} perche={"Serve quando questo PC non riesce ad aprire il file."} /></h2>
         <p className="mb-3 text-sm text-ink-muted">In Excel copia la colonna «Numero» di fatt_2026 e incollala qui.</p>
         <textarea className="input h-32 w-full font-mono text-xs" value={incolla} onChange={(e) => setIncolla(e.target.value)} placeholder={"INV-IT3JDBF-0002543\nINV-IT3JDBF-0002544"} />
         <button type="button" className="btn-primary mt-3" disabled={lavoro || !incolla.trim()} onClick={daTesto}>Segna queste fatture come incollate</button> <Aiuto k="fatture.allinea.incolla" />
@@ -173,7 +173,7 @@ function Storico() {
       <div className="flex flex-col gap-4 pt-1">
         <p className="text-sm text-ink-muted">Porta nel sito tutte le righe di fatt_2026, per il Fatturato e per le tariffe. Le fatture arrivate in PDF restano com&apos;erano.</p>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={con2025} onChange={(e) => setCon2025(e.target.checked)} /> Anche il foglio fatt_2025 (sceglilo prima di trascinare il file)</label>
-        <Dropzone compatta titolo="File AGGREGATO per lo storico" aiuto="fatture.storico" accept=".xlsx,.xlsm" lavoro={lavoro} onFiles={leggi}
+        <Dropzone compatta titolo="File AGGREGATO per lo storico" scritta="Il tuo Excel delle fatture, per lo storico" aiuto="fatture.storico" accept=".xlsx,.xlsm" lavoro={lavoro} onFiles={leggi}
           testo={<>Lo stesso <code>AGGREGATO DETTAGLI FATTURA_conto_economico.xlsx</code>. Prima di salvare vedi quante righe ci sono.</>} />
         {stato && <p className="text-sm text-ink-muted" role="status">{stato}</p>}
         {errore && <p role="alert" className="rounded-control bg-danger-soft px-4 py-3 text-sm text-danger">{errore}</p>}

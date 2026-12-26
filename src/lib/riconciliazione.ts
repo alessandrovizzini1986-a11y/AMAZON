@@ -208,7 +208,7 @@ export async function totaliAConfronto(): Promise<Blocco[]> {
         pezzi: [{ testo: "sostitutivi", valore: -sost }, { testo: "uffici", valore: -uff }, { testo: "in officina", valore: -off }] },
       { pagina: "Situazione per station", href: "/dashboard", etichetta: "Veicoli in flotta", valore: per((_c, a) => a, FLOTTA), regola: "Station attive, Amazon e GLS: in servizio, in officina e uffici. Fuori sostitutivi e dismessi.",
         pezzi: [{ testo: "sostitutivi", valore: -sost }, { testo: "furgoni in station non attive", valore: -nonAttive }] },
-      { pagina: "Situazione per station", href: "/dashboard", etichetta: "Appalto Amazon", valore: amzFlotta, regola: "Come «Veicoli in flotta», solo le station Amazon (uffici compresi).",
+      { pagina: "Situazione per station", href: "/dashboard", etichetta: "Furgoni per Amazon", valore: amzFlotta, regola: "Come «Veicoli in flotta», solo le station Amazon (uffici compresi).",
         pezzi: [{ testo: "sostitutivi", valore: -sost }, { testo: "furgoni in station non attive", valore: -nonAttive }, { testo: "mezzi di GLS", valore: -glsFlotta }] },
       { pagina: "Situazione per station", href: "/dashboard", etichetta: "Appalto GLS", valore: glsFlotta, regola: "Come «Veicoli in flotta», solo GLS.",
         pezzi: [{ testo: "sostitutivi", valore: -sost }, { testo: "furgoni in station non attive", valore: -nonAttive }, { testo: "furgoni di Amazon", valore: -amzFlotta }] },
