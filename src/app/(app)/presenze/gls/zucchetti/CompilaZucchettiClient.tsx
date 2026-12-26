@@ -9,6 +9,7 @@ import { ThSpiegato } from "@/components/ThSpiegato";
 import { workbookToGrids } from "@/lib/presenze/excelGrid";
 import { archivia, riprendi } from "@/lib/archivioFile";
 import { condividi, scaricaCondiviso } from "@/lib/fileCondivisi";
+import { GIORNI_CONDIVISI } from "@/domain/archivio/condivisi";
 import { elencoFileCondivisi } from "@/lib/fileCondivisiServer";
 import { isZucchetti, leggiZucchetti, mappaZucchetti, type MappaZucchetti, type Zucchetti } from "@/domain/gls/verifica";
 import {
@@ -301,8 +302,8 @@ export function CompilaZucchettiClient({ festivi }: { festivi: string[] }) {
       {giaTutto && nuovo && <p className="card p-5 text-sm text-ok">Lo Zucchetti di {etichettaMese(nuovo.dati.mese).toLowerCase()} è già compilato: tutte le {nuovo.dati.persone.length} persone hanno un orario. Quando arriva quello vuoto del mese dopo, trascinalo qui sotto.</p>}
 
       <Dropzone
-        titolo="Zucchetti GLS da compilare" multiple accept=".xlsm,.xlsx" lavoro={lavoro} onFiles={aggiungi} riservato archivio={false} condividi={false} compatta={!!nuovo}
-        testo={<>Lo Zucchetti <b>vuoto</b> del mese nuovo e, se non c&apos;è già, quello <b>compilato</b> del mese prima (<code className="break-all">GLS_AAAA_MM_Castelmaggiore__Autisti.xlsm</code>). Capisco da solo quale è quale.</>}
+        titolo="Zucchetti GLS da compilare" multiple accept=".xlsm,.xlsx" lavoro={lavoro} onFiles={aggiungi} riservato archivio={false} condividi="a-parte" compatta={!!nuovo}
+        testo={<>Lo Zucchetti <b>vuoto</b> del mese nuovo e, se non c&apos;è già, quello <b>compilato</b> del mese prima (<code className="break-all">GLS_AAAA_MM_Castelmaggiore__Autisti.xlsm</code>). Capisco da solo quale è quale. Restano sul sito {GIORNI_CONDIVISI} giorni, tra i file GLS del mese.</>}
       />
     </div>
   );

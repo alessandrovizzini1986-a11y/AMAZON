@@ -14,7 +14,7 @@ export const DOVE: Record<Dove, { etichetta: string; dopo: string; spiega: strin
   SITO: { etichetta: "Salvato sul sito", dopo: "i dati letti restano sul sito", spiega: "Resta sul sito: lo ritrovi la volta dopo, anche da un altro PC, e lo vede chi ha il permesso.", tono: "ok" },
   PC: { etichetta: "Solo su questo PC", dopo: "i dati letti restano solo su questo PC", spiega: "Lo ritrovi solo qui, con questo browser. Sparisce se cancelli i dati del browser.", tono: "info" },
   CONDIVISO: { etichetta: "Sul sito per qualche settimana", dopo: "resta sul sito per qualche settimana", spiega: "Chi apre le Presenze da un altro PC lo trova già, senza ricaricarlo. Resta finché serve ai controlli (un file di novembre fino al 15 gennaio), poi si cancella da solo.", tono: "info" },
-  TEMP: { etichetta: "Temporaneo: salva o scarica", dopo: "i dati non sono ancora salvati: controllali, poi salva o scarica", spiega: "Resta solo finché tieni aperta la pagina. Se esci senza salvare o scaricare, va rifatto.", tono: "warn" },
+  TEMP: { etichetta: "Temporaneo: salva o scarica", dopo: "i dati non sono ancora salvati: controllali, poi premi il pulsante che compare per salvarli o scaricarli", spiega: "Resta solo finché tieni aperta la pagina. Se esci senza salvare o scaricare, va rifatto.", tono: "warn" },
   FILE: { etichetta: "Scarichi un file", dopo: "scarichi un file", spiega: "Va nella cartella Download. Il sito non ne tiene una copia: per riaverlo, scaricalo di nuovo.", tono: "neutral" },
 };
 

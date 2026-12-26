@@ -217,7 +217,7 @@ export async function contoEconomico(da: string, a: string, opz: { /** true = un
         return { ...rg, completezza: completezzaRiga({
           ricaviFinoAl: null, ricaviCompleti: true,
           mancanti: [ob === null ? "ricavi" : "", g ? "" : "costo del personale GLS", costi.carburante.valore === null ? "carburante" : "", costi.pedaggi.valore === null ? "pedaggi" : ""].filter(Boolean),
-          stime: ["ricavi (fattura GLS stimata)", ...(g && !/consuntivo/i.test(g.nota) ? ["personale"] : [])],
+          stime: [...(ob === null ? [] : ["ricavi (fattura GLS stimata)"]), ...(g && !/consuntivo/i.test(g.nota) ? ["personale"] : [])],
         }) };
       }
       const rv = conFatture.has(`${m}|${st}`) ? ricavi.get(`${m}|${st}`) : undefined;

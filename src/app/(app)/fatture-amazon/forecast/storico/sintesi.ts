@@ -17,7 +17,7 @@ export function fraseErrore(dueSettimane: number | null, settimanaStessa: number
 }
 
 /** A cosa si riferiscono i numeri: i filtri stanno sotto. */
-export const fraseFiltri = (station: string | null, linea: string, misura: string) => `Qui sopra: ${station ?? "tutte le station"}, ${linea}, ${misura}. Gli errori medi sono sempre in euro, Next day e Same day insieme.`;
+export const fraseFiltri = (station: string | null, linea: string, misura: string) => `Hai scelto: ${station ?? "tutte le station"}, ${linea}, ${misura}. Gli errori medi in alto non cambiano: sono in euro, con Next day e Same day insieme.`;
 
 /**
  * Il riassunto dei furgoni: in quali station la settimana più carica ne chiede più di quanti ce ne sono. `max` 0 = nessuna
