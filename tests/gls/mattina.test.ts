@@ -1,5 +1,6 @@
+import { mandatiInTempo } from "@/domain/gls/penali";
 import { describe, expect, it } from "vitest";
-import { GRUPPI_MATTINA, INIZIO_MATTINA, ancoraAperte, conDeposito, risolta, spuntato, controSolito, cosaManca, daChiudere, giornataVuota, giornoFerme, mancanti, messaggioSede, palmariSotto, primaCosa, chiedeQualcosa, statoGiorno, type RigaAperta, type Situazione } from "@/domain/gls/mattina";
+import { GRUPPI_MATTINA, INIZIO_MATTINA, ancoraAperte, righeLette, conDeposito, risolta, spuntato, controSolito, cosaManca, daChiudere, giornataVuota, giornoFerme, mancanti, messaggioSede, palmariSotto, primaCosa, chiedeQualcosa, statoGiorno, type RigaAperta, type Situazione } from "@/domain/gls/mattina";
 import { vuoleGiacenza, vuoleNap } from "@/domain/gls/motivi";
 import { aperteDi } from "@/domain/gls/righeAperte";
 import { readFileSync } from "node:fs";
@@ -177,7 +178,19 @@ describe("dalle stampe alle righe aperte (dati inventati)", () => {
   it("restano le non riuscite senza giacenza, e si sa quali numeri si sono visti", () => {
     const a = aperteDi(file, "CONSEGNE")!;
     expect(a.righe.map((r) => [r.chiave, r.motivo, r.giacenza, r.pda])).toEqual([["E3 100000002", "rifiutato", true, 101], ["E3 100000004", "senzaMotivo", false, 101]]);
-    expect([...a.viste]).toEqual([["E3 100000001", true], ["E3 100000002", false], ["E3 100000003", false], ["E3 100000004", false]]);
+    expect(a.inGiacenza).toBeInstanceOf(Set); expect([...a.viste]).toEqual([["E3 100000001", true], ["E3 100000002", false], ["E3 100000003", false], ["E3 100000004", false]]);
     expect(JSON.stringify(a.righe)).not.toMatch(/FINT/);
   });
 });
+
+describe("una riga ricomparsa due volte", () => {
+  const r = (x: object) => ({ genere: "CONSEGNA" as const, motivo: "senzaMotivo", rivista: "2026-12-15", rivistaFatto: false, riuscitaIl: null, giacenzaIl: null, ...x });
+  it("non riuscita al primo ritorno ma consegnata dopo è a posto; una giacenza lo è anche quando compare il suo numero", () => {
+    expect(risolta(r({}), "consegne")).toBe(false); expect(risolta(r({ riuscitaIl: "2026-12-17" }), "consegne")).toBe(true); expect(risolta(r({ riuscitaIl: "2026-12-17" }), "ritiri")).toBe(true);
+    expect(risolta(r({ giacenzaIl: "2026-12-15" }), "giacenze")).toBe(true); expect(risolta(r({ giacenzaIl: "2026-12-15" }), "consegne")).toBe(false); expect(risolta(r({ riuscitaIl: "2026-12-17" }), "nap")).toBe(false);
+  });
+  it("una stampa senza le sue righe non è letta: vale solo se la stampa dice che non ce ne sono", () => {
+    expect(righeLette([], "a", true)).toBe(false); expect(righeLette([], "a", false)).toBe(true); expect(righeLette([{ fileId: "a" }], "a", true)).toBe(true); expect(righeLette([{ fileId: "vecchia" }], "a", true)).toBe(false);
+  });
+});
+it("a gennaio le penali di dicembre si contestano ancora", () => { expect(mandatiInTempo("2027-01-07")).toEqual(["2027-01", "2026-12"]); expect(mandatiInTempo("2026-12-30")).toEqual(["2026-12", "2026-11"]); expect(mandatiInTempo("2026-12-31")).toEqual(["2026-12"]); });

@@ -3177,6 +3177,8 @@ model GlsRigaAperta {
   ora          Int?
   rivista      String? // la prima stampa dopo in cui si rivede
   rivistaFatto Boolean?
+  riuscitaIl   String? // la prima stampa dopo in cui è consegnata o fatta (può essere più tardi di «rivista»)
+  giacenzaIl   String? // la prima stampa dopo in cui il numero della giacenza c'è
   fileId       String
 
   @@id([data, genere, riga])

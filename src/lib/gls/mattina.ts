@@ -9,10 +9,10 @@ import { inTempo } from "@/domain/gls/contestaPenali";
 import { FAMIGLIE, attesoInTutto, type FamigliaPenale } from "@/domain/gls/penali";
 import { MOTIVI_CONSEGNE, inFila, type Conteggi } from "@/domain/gls/motivi";
 import { giornoBuono, riepilogo } from "@/domain/gls/controllo";
-import { INIZIO_MATTINA, STAMPE_FERMA, ancoraAperte, conDeposito, controSolito, daChiudere, ferme, giornataVuota, giornoFerme, palmariSotto, risolta, statoGiorno, type Giornata, type Gruppi, type RigaAperta, type Situazione, type StatoGiorno, type Voce } from "@/domain/gls/mattina";
+import { INIZIO_MATTINA, STAMPE_FERMA, ancoraAperte, chiedonoRitiro, conDeposito, controSolito, daChiudere, ferme, giornataVuota, giornoFerme, palmariSotto, righeLette, risolta, statoGiorno, type Giornata, type Gruppi, type RigaAperta, type Situazione, type StatoGiorno, type Voce } from "@/domain/gls/mattina";
 import { datiControlloGls, totaliMandato } from "./controllo";
 import { fileDelGiorno, fileGlsDal, ultimiFileGls } from "./file";
-import { datiPenaliGls } from "./penali";
+import { datiPenaliGls, pezziPenali } from "./penali";
 import { datiContestazioni } from "./contestaPenali";
 
 /**
@@ -40,15 +40,15 @@ async function righeDelGiorno(giorno: string): Promise<Righe> {
     db.glsFile.findMany({ where: { tipo: "CONSEGNE", stato: "VALIDO", dal: { gte: addGiorni(giorno, -14), lt: giorno } }, select: { dal: true } }),
     db.glsFile.findMany({ where: { tipo: { in: ["CONSEGNE", "RITIRI_ORARIO"] }, stato: "VALIDO", dal: giorno }, select: { id: true, tipo: true } }),
     db.glsConsegneGiorno.aggregate({ where: { data: giorno }, _sum: { esiti: true, consegnate: true } }),
-    db.glsRitiriZona.findMany({ where: { data: giorno }, select: { motivi: true } }),
+    db.glsRitiriZona.findMany({ where: { data: giorno }, select: { ritiri: true, fatti: true, motivi: true } }),
   ]);
   const di = (tipo: string) => letti.find((f) => f.tipo === tipo)?.id ?? null, consegne = di("CONSEGNE"), ritiri = di("RITIRI_ORARIO"), stampe = prec.flatMap((s) => s.dal ?? []);
   const terzo = consegne ? giornoFerme(giorno, stampe) : null, secondo = consegne ? giornoFerme(giorno, stampe, STAMPE_FERMA - 1) : null;
   const righe = (await db.glsRigaAperta.findMany({ where: { data: { in: [giorno, ...[terzo, secondo].filter((x): x is string => !!x)] } } })) as (RigaAperta & { fileId: string })[];
   // le righe devono venire proprio dalla stampa che vale adesso. Senza nessuna riga: è vero solo se la stampa dice che non ce ne sono
   const c = righe.filter((r) => r.data === giorno && r.genere === "CONSEGNA"), t = righe.filter((r) => r.data === giorno && r.genere === "RITIRO");
-  const attesi = motiviRitiri.some((z) => { const m = (z.motivi ?? {}) as Conteggi; return ["niente", "assente", "pronto", "senzaEsito", "senzaMotivo", "distribuzione"].some((k) => m[k]); });
-  const consegneLette = c.length ? c.every((r) => r.fileId === consegne) : (esiti._sum.esiti ?? 0) - (esiti._sum.consegnate ?? 0) === 0, ritiriLetti = t.length ? t.every((r) => r.fileId === ritiri) : !attesi;
+  const attesi = motiviRitiri.some(chiedonoRitiro);
+  const consegneLette = righeLette(c, consegne, (esiti._sum.esiti ?? 0) > (esiti._sum.consegnate ?? 0)), ritiriLetti = righeLette(t, ritiri, attesi);
   const x = daChiudere(giorno, righe, righe.filter((r) => r.data === terzo)), ha = (g: string | null) => !!g && righe.some((r) => r.data === g);
   const cc = <T,>(v: T) => (consegne && consegneLette ? v : null), tt = <T,>(v: T) => (ritiri && ritiriLetti ? v : null);
   const tutte: Gruppi = { ritiri: tt(x.ritiri), nap: tt(x.nap), giacenze: cc(x.giacenze), consegne: cc(x.consegne), ferme: ha(terzo) ? cc(x.ferme) : null };
@@ -80,15 +80,20 @@ async function conStato(f: { giorno: string; manca: readonly string[] }[], fermi
   return f.filter((x) => !fermi.has(x.giorno)).map((x) => ({ data: x.giorno, stato: statoGiorno(x.giorno, x.manca, c.has(x.giorno)), mancano: nomi(x.manca) }));
 }
 const giorniInTesta = async (oggi: string, fermi: ReadonlySet<string>) => conStato(await ultimiFileGls(oggi, GIORNI_IN_TESTA), fermi);
+/** I giorni in cui non si lavora, letti da soli per «Da fare»: la stessa regola di `fermiDelMese`. */
+async function giorniFermi(): Promise<Set<string>> {
+  const [totali, zero] = await Promise.all([totaliMandato(), db.glsForecastGiorno.findMany({ where: { fcast: 0 }, select: { data: true } })]), conMandato = new Set(totali.map((x) => x.data));
+  return new Set([...fermiDi(totali), ...zero.map((x) => x.data).filter((x) => !conMandato.has(x))]);
+}
 /** Tutte le giornate pronte e non ancora chiuse: una saltata non si chiude da sola quando esce dagli ultimi dieci giorni. */
 export async function mattineAperte(oggi: string, noti?: ReadonlySet<string>): Promise<string[]> {
-  const fermi = noti ?? fermiDi(await totaliMandato()), da = addGiorni(oggi, -INDIETRO);
+  const fermi = noti ?? (await giorniFermi()), da = addGiorni(oggi, -INDIETRO);
   return (await conStato((await fileGlsDal(da > INIZIO_MATTINA ? da : INIZIO_MATTINA, oggi)).giorni.filter((x) => x.giorno >= INIZIO_MATTINA), fermi)).filter((x) => x.stato === "pronta").map((x) => x.data);
 }
 
 /** Le penali da contestare che nessuno ha ancora deciso (la stessa regola del controllo e della pagina delle contestazioni), quanto arriva ancora, e l'ultimo mese arrivato. */
 async function penaliDelMattino(oggi: string) {
-  const [c, p, casi] = await Promise.all([datiContestazioni(), datiPenaliGls(), db.controlloCaso.findMany({ where: { controllo: "PENALE_GLS" } })]);
+  const letti = await pezziPenali(), [c, p, casi] = await Promise.all([datiContestazioni(letti), datiPenaliGls(letti), db.controlloCaso.findMany({ where: { controllo: "PENALE_GLS" } })]);
   const stati = statoPerChiave(casi, "PENALE_GLS"), t = inTempo(c.xs, oggi).si.filter((x) => stati[x.id]?.stato !== "GESTITO"), mese = p.pezzi.filter((x) => x.mandato === p.ultimo);
   const per = new Map<FamigliaPenale, { quante: number; euro: number; causali: string[] }>(); for (const x of mese) { const y = per.get(x.famiglia) ?? { quante: 0, euro: 0, causali: [] }; y.quante++; y.euro += x.euro; if (!y.causali.includes(x.causale)) y.causali.push(x.causale); per.set(x.famiglia, y); }
   return {
@@ -97,8 +102,28 @@ async function penaliDelMattino(oggi: string) {
   };
 }
 
+type Righe31 = Awaited<ReturnType<typeof datiControlloGls>>["righe"];
+/** I giorni in cui non si lavora: il mandato a zero rotte, o GLS che ha previsto zero pacchi e nessun mandato (la vigilia di Natale). */
+const fermiDelMese = (righe: Righe31) => new Set([...fermiDi(righe.filter((r) => r.haMandato).map((r) => ({ data: r.data, rotte: r.operativo ? 1 : 0 }))), ...righe.filter((r) => !r.haMandato && r.fcast === 0).map((r) => r.data)]);
+/** Il registro del mese, giorno per giorno: anche i giorni attesi senza il mandato e quelli in cui qualcuno ha scritto qualcosa, che servono di più. */
+function registroDi(oggi: string, mese: string, righe: Righe31, giornate: readonly Giornata[], delMeseFile: readonly GiornoInTesta[]) {
+  const operativi = righe.filter((x) => x.operativo && x.data.startsWith(mese)), primo = righe.find((r) => r.operativo && r.data < oggi)?.data ?? oggi, scritte = new Map(giornate.map((x) => [x.data, x])), statoFile = new Map(delMeseFile.map((x) => [x.data, x]));
+  return [...new Set([...operativi.map((x) => x.data), ...scritte.keys(), ...statoFile.keys()])].filter((x) => x < oggi && x >= primo).sort().map((data) => {
+    const x = operativi.find((o) => o.data === data), y = righe.find((o) => o.data === data);
+    return { data, affidate: x?.volumi!.affidate ?? null, consegnate: x?.volumi!.consegnate ?? null, deposito: y?.report?.backlog9002 ?? null, previsti: y?.fcast ?? null, stato: statoGiorno(data, statoFile.get(data)?.mancano ?? [], !!scritte.get(data)?.chiusaIl), g: scritte.get(data) ?? null };
+  });
+}
+export type RigaRegistro = ReturnType<typeof registroDi>[number];
+const giornateDi = async (mese: string) => (await db.glsGiornata.findMany({ where: { data: { gte: `${mese}-01`, lte: `${mese}-31` } }, orderBy: { data: "asc" } })).map(daRiga);
+const fileDelMese = (oggi: string, mese: string, fermi: ReadonlySet<string>) => fileGlsDal(`${mese}-01`, oggi).then((x) => conStato(x.giorni.filter((y) => y.giorno.startsWith(mese)), fermi));
+/** Solo il registro di un mese, senza il resto della pagina: lo usa l'Excel. */
+export async function registroGls(oggi: string, mese: string): Promise<RigaRegistro[]> {
+  const { righe } = await datiControlloGls(oggi), [giornate, file] = await Promise.all([giornateDi(mese), fileDelMese(oggi, mese, fermiDelMese(righe))]);
+  return registroDi(oggi, mese, righe, giornate, file);
+}
+
 export async function datiMattina(oggi: string, chiesto: string | null) {
-  const d = await datiControlloGls(oggi), fermi = fermiDi(d.righe.filter((r) => r.haMandato).map((r) => ({ data: r.data, rotte: r.operativo ? 1 : 0 })));
+  const d = await datiControlloGls(oggi), fermi = fermiDelMese(d.righe);
   const [testa, aperte] = await Promise.all([giorniInTesta(oggi, fermi), mattineAperte(oggi, fermi)]);
   const conMandato = d.righe.filter((r) => r.operativo && r.data < oggi).map((r) => r.data), ultimo = conMandato.at(-1) ?? null;
   // il giorno da controllare: il più vecchio pronto e non ancora chiuso; se sono tutti chiusi, l'ultimo con il mandato
@@ -110,9 +135,9 @@ export async function datiMattina(oggi: string, chiesto: string | null) {
   const [file, r, g, palmari, giornate, penali, delMeseFile] = await Promise.all([
     fileDelGiorno(giorno), righeDelGiorno(giorno), giornata(giorno),
     db.glsConsegneGiorno.findMany({ where: { data: { gte: addGiorni(giorno, -35), lte: giorno } }, select: { data: true, pda: true, esiti: true, consegnate: true, motivi: true } }),
-    db.glsGiornata.findMany({ where: { data: { gte: `${mese}-01`, lte: `${mese}-31` } }, orderBy: { data: "asc" } }),
+    giornateDi(mese),
     penaliDelMattino(oggi).catch((e) => { console.error("[mattina GLS] penali", e); return null; }),
-    fileGlsDal(`${mese}-01`, oggi).then((x) => conStato(x.giorni.filter((y) => y.giorno.startsWith(mese)), fermi)),
+    fileDelMese(oggi, mese, fermi),
   ]);
   const del = palmari.filter((p) => p.data === giorno), prec = palmari.filter((p) => p.data < giorno);
   // i motivi del giorno contro quelli di una giornata normale: la mediana delle stampe prima, zero compreso
@@ -127,16 +152,14 @@ export async function datiMattina(oggi: string, chiesto: string | null) {
     ...voce("Merce rimasta in deposito", (x) => x.report?.backlog9002), ...voce("Autisti in malattia", (x) => x.report?.malattie),
   ];
   const perResa = (x: (typeof d.righe)[number]) => ({ affidate: x.volumi!.affidate, consegnate: x.volumi!.consegnate, deposito: x.report?.backlog9002 ?? null });
-  const operativi = d.righe.filter((x) => x.operativo && x.data.startsWith(mese)), finora = operativi.filter((x) => x.data <= giorno), chiuse = new Map(giornate.map((x) => [x.data, daRiga(x)]));
+  const operativi = d.righe.filter((x) => x.operativo && x.data.startsWith(mese)), finora = operativi.filter((x) => x.data <= giorno), registro = registroDi(oggi, mese, d.righe, giornate, delMeseFile);
   const s: Situazione = { data: giorno, mancano: nomi(file.manca), affidate: v?.affidate ?? null, consegnate: v?.consegnate ?? null, deposito: riga?.report?.backlog9002 ?? null, stampe: r.stampe, aperte: quante(r.aperte), nonLette: r.nonLette, senzaMandato: file.nonCe.includes("MANDATO") };
-  // nel registro ci sono anche i giorni attesi senza il mandato e quelli in cui qualcuno ha scritto qualcosa: sono quelli che servono di più
-  const statoFile = new Map(delMeseFile.map((x) => [x.data, x])), giorniReg = [...new Set([...operativi.map((x) => x.data), ...chiuse.keys(), ...statoFile.keys()])].filter((x) => x < oggi && x >= (conMandato[0] ?? oggi)).sort();
   return {
-    testa, aperte, giorno, recente: giorno >= (testa.at(-1)?.data ?? giorno), fermo: v !== null && !riga!.operativo, stato: statoGiorno(giorno, file.manca, !!g.chiusaIl), file: { nonCe: nomi(file.nonCe), nonPrevisti: nomi(file.nonPrevisti) }, volumi: v, fcast: riga?.fcast ?? null, situazione: s,
+    testa, aperte, giorno, recente: giorno >= (testa.at(-1)?.data ?? giorno), fermo: fermi.has(giorno), stato: statoGiorno(giorno, file.manca, !!g.chiusaIl), file: { nonCe: nomi(file.nonCe), nonPrevisti: nomi(file.nonPrevisti) }, volumi: v, fcast: riga?.fcast ?? null, situazione: s,
     righe: r.aperte, risolte: r.risolte, quasi: r.quasi, fermeDel: r.fermeDel, g, motivi, voci, palmari: del.length ? palmariSotto(del, prec) : null, penali,
-    mese: { ...riepilogo(d.righe.filter((x) => x.data.startsWith(mese) && x.data <= giorno)), conDeposito: conDeposito(finora.map(perResa)), senzaMandato: giorniReg.filter((x) => x <= giorno && !operativi.some((o) => o.data === x)).length },
+    mese: { ...riepilogo(d.righe.filter((x) => x.data.startsWith(mese) && x.data <= giorno)), conDeposito: conDeposito(finora.map(perResa)), senzaMandato: registro.filter((x) => x.data <= giorno && x.affidate === null).length },
     delGiorno: v ? conDeposito([perResa(riga!)]) : null,
-    registro: giorniReg.map((data) => { const x = operativi.find((o) => o.data === data); return { data, affidate: x?.volumi!.affidate ?? null, consegnate: x?.volumi!.consegnate ?? null, deposito: x?.report?.backlog9002 ?? null, stato: statoGiorno(data, statoFile.get(data)?.mancano ?? [], !!chiuse.get(data)?.chiusaIl), g: chiuse.get(data) ?? null }; }),
+    registro,
   };
 }
 export type DatiMattina = Extract<Awaited<ReturnType<typeof datiMattina>>, { giorno: string }>;

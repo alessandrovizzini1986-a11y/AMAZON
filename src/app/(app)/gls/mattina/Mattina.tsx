@@ -89,7 +89,7 @@ export function Mattina(p: Props) {
       <Passo n={2} id="passo-2" titolo="Senti la sede, prima che diventi una penale" fatto={!del(2).length && !del(1).length}>
         <Copia testo={messaggioSede({ giorno: g.data, gruppi: p.righe, s: p.s, g, palmari: p.palmari, quasi: p.quasi, recente: p.recente })} />
         <p className="mt-2 text-[14px] text-ink-muted">Un messaggio solo: chiede il perché e porta i numeri da chiudere.{p.penali?.alGiorno != null && ` Non tutto diventa una penale: di solito sono circa ${num(p.penali.alGiorno)} € per giorno lavorato, senza la resa mancata e l'arretrato del lunedì.`}</p>
-        {p.risolte > 0 && <p className="mt-2 text-[14px] text-ok">✓ {p.risolte === 1 ? "Una è già stata consegnata, fatta o fatta ripartire" : `${num(p.risolte)} sono già state consegnate, fatte o fatte ripartire`} nei giorni dopo: qui non {p.risolte === 1 ? "la trovi" : "le trovi"} più.</p>}
+        {p.risolte > 0 && <p className="mt-2 text-[14px] text-ok">✓ {p.risolte === 1 ? "Una è già a posto nei giorni dopo: consegnata, fatta, ripartita o con la giacenza aperta. Qui non la trovi più." : `${num(p.risolte)} sono già a posto nei giorni dopo: consegnate, fatte, ripartite o con la giacenza aperta. Qui non le trovi più.`}</p>}
         <ul className="mt-3 divide-y divide-line">{GRUPPI_MATTINA.map((x) => {
           const righe = x.id === "tempo" ? null : p.righe[x.id], ok = x.id !== "tempo" && spuntato(p.s, g, x.id), prima = g.fatti[x.id], vuoto = x.id !== "tempo" && !righe?.length;
           return (

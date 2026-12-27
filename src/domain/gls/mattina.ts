@@ -19,6 +19,7 @@ export type RigaAperta = {
   data: string; genere: "CONSEGNA" | "RITIRO"; /** riga del file, da 1 */ riga: number; /** sigla e numero, com'è scritto nelle penali */ chiave: string;
   pda: number | null; zona: string | null; motivo: string; /** l'esito vuole la giacenza e nella stampa il numero non c'è */ giacenza: boolean; ora: number | null;
   /** la prima stampa dopo in cui si rivede; null = non si è ancora rivista */ rivista: string | null; rivistaFatto: boolean | null;
+  /** la prima stampa dopo in cui è consegnata o fatta: può essere più tardi di `rivista` */ riuscitaIl?: string | null; /** la prima stampa dopo in cui la giacenza è aperta */ giacenzaIl?: string | null;
 };
 
 /** Consegne che non devono ripartire il giorno dopo: aspettano il cliente, o le ha un altro. */
@@ -61,10 +62,15 @@ export function daChiudere(giorno: string, righe: readonly RigaAperta[], vecchie
 /** Dovevano ripartire e fino a quel giorno non si sono più viste. Chi doveva aprire la giacenza sta già nel suo gruppo, il giorno giusto. */
 export const ferme = (giorno: string, vecchie: readonly RigaAperta[]) => vecchie.filter((r) => r.genere === "CONSEGNA" && !r.giacenza && !NON_RIPARTONO.has(r.motivo) && (r.rivista === null || r.rivista > giorno));
 /**
- * Una riga che una stampa dopo ha già risolto non si chiede più: consegnata o fatta davvero, o per le ferme almeno ripartita.
- * Ricomparire e non riuscire di nuovo non risolve niente. Il foglio firmato di un ritiro a vuoto serve lo stesso.
+ * Una riga che una stampa dopo ha già risolto non si chiede più: consegnata o fatta davvero, la giacenza che ora c'è, o per le ferme
+ * almeno ripartita. Ricomparire e non riuscire di nuovo non risolve niente. Il foglio firmato di un ritiro a vuoto serve lo stesso.
  */
-export const risolta = (r: Pick<RigaAperta, "genere" | "motivo" | "rivista" | "rivistaFatto">, id: keyof Gruppi) => (id === "nap" ? false : id === "ferme" ? r.rivista !== null : r.rivistaFatto === true);
+export const riuscita = (r: Pick<RigaAperta, "rivistaFatto" | "riuscitaIl">) => r.rivistaFatto === true || !!r.riuscitaIl;
+export const risolta = (r: Pick<RigaAperta, "genere" | "motivo" | "rivista" | "rivistaFatto" | "riuscitaIl" | "giacenzaIl">, id: keyof Gruppi) => (id === "nap" ? false : id === "ferme" ? r.rivista !== null : riuscita(r) || (id === "giacenze" && !!r.giacenzaIl));
+/** Una zona ha ritiri che danno una riga da chiudere? Se sì, le righe di quella stampa devono esserci. Una stampa letta prima che il sito tenesse i motivi non ne ha: contano i non fatti. */
+export const chiedonoRitiro = (z: { ritiri: number; fatti: number; motivi: unknown }) => (z.motivi ? ["niente", "assente", "pronto", "senzaEsito", "senzaMotivo", "distribuzione"].some((k) => (z.motivi as Record<string, number>)[k]) : z.ritiri > z.fatti);
+/** Le righe vengono proprio dalla stampa che vale adesso? Senza nessuna riga è vero solo se la stampa dice che non ce ne sono (`attese`). */
+export const righeLette = (righe: readonly { fileId: string }[], file: string | null, attese: boolean) => (righe.length ? righe.every((r) => r.fileId === file) : !attese);
 /** Una riga che finisce in un gruppo da chiudere: serve a sapere se una stampa nuova rimette in discussione una giornata chiusa. */
 export const chiedeQualcosa = (r: Pick<RigaAperta, "genere" | "motivo" | "giacenza">) => r.genere === "RITIRO" || r.giacenza || SENZA_MOTIVO.has(r.motivo);
 export type Gruppi = Record<Exclude<IdGruppo, "tempo">, readonly RigaAperta[] | null>;
@@ -214,3 +220,6 @@ export function messaggioSede({ giorno, gruppi, s, g, palmari, quasi, recente }:
   if (ciechi.length) pezzi.push(`*Non ho potuto guardare*\nMancano le stampe per: ${ciechi.join("; ")}. Controllate voi che non resti niente aperto.`);
   return pezzi.length ? `Buongiorno, controllo GLS di ${giornoScritto(giorno)}.\n\n${pezzi.join("\n\n")}\n\nRispondetemi qui. Grazie.` : `Buongiorno, controllo GLS di ${giornoScritto(giorno)}: non c'è niente da chiudere. Grazie.`;
 }
+
+/** A che punto è una giornata, in parole: le stesse nella pagina e nell'Excel. */
+export const statoRegistro = (stato: StatoGiorno, g: Pick<Giornata, "chiusaIl" | "foto"> | null) => (g?.chiusaIl ? "chiusa" : g?.foto?.riaperta ? "riaperta: stampa nuova" : g ? "cominciata" : stato === "file" ? "mancano file" : stato === "prima" ? "prima dell'inizio" : "da fare");

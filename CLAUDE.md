@@ -664,6 +664,14 @@ Titolare 27/12/2026 («mi serve un processo standard per il quale ogni giorno ho
 - La giornata si chiude solo se `cosaManca` è vuoto, e lo ricontrolla il server. Si comincia dal 28/12/2026 (`INIZIO_MATTINA`). Una giornata saltata resta da fare per 120 giorni. Un giorno segnato senza mandato si può chiudere: la resa resta «non si sa». Un sabato con il mandato a zero non si controlla.
 - Le azioni del registro si chiamano `lavori.gls.mattina…`: non cambiano `versioneDati`. Nessuna notifica sul telefono finché il titolare non la chiede.
 - Il processo in sede durante il giorno (sette punti di blocco, dalle 04:30 alle 23:45) è quello della procedura PRO-HDL-E3 Rev. 5: la pagina lo riassume in `#processo`.
+- **L'Excel del mese** (titolare 27/12/2026: «con le formule e le spiegazioni, dobbiamo poter toccare con mano»; poi «leggero e non crashare», «utilizzabile da un essere umano»): `/api/gls/mattina?mese=`, fogli in `src/lib/gls/mattinaExcel.ts`, letture in `mattinaExcelDati.ts`. Riepilogo con le risposte in testa, tutto a formule, celle gialle da scrivere, regole parola per parola, prova del nove contro il sito.
+  - **Leggero**: ogni formula nasce con il suo valore e il file non forza il ricalcolo. Il «solito» di un palmare legge solo le righe subito sopra (foglio in fila per palmare): con COUNTIFS e SUMIFS su tutto il foglio erano decine di milioni di confronti. Una formula nuova non legge mai migliaia di righe per ogni riga (c'è un test).
+  - Se cambia una regola della pagina va cambiata anche la formula. Si controlla rifacendo il file con LibreOffice: valori scritti e ricalcolati devono essere uguali.
+  - **Una risposta non dice più di quello che il file sa** (due riletture indipendenti, 27/12/2026): «Finora» a mese aperto, «Almeno» per gli euro (importo più basso di ogni regola), «Non lo so» dove una stampa manca o le sue righe non sono state lette (`righeLette`: fino a ottobre 2026 non lo sono mai). I ritiri a vuoto stanno a parte: valgono solo se qualcuno scrive che il foglio manca.
+  - **`rivista` è solo la prima volta che un numero ricompare.** Se è riuscita davvero lo dice `GlsRigaAperta.riuscitaIl`, se la giacenza è comparsa `giacenzaIl`: li segna ogni stampa (`segnaViste`) sulle righe dei 30 giorni prima. Non si ricavano dalle sole righe aperte: con la giacenza aperta la riga del secondo giro non c'è (fino al 27/12/2026 centinaia di consegne già fatte risultavano aperte, anche in pagina).
+  - Le penali nell'Excel sono quelle dell'anno più quelle ancora in tempo (`mandatiInTempo`): a gennaio c'è anche dicembre.
+  - Un giorno senza mandato con previsione zero (la vigilia) non è di lavoro: `fermiDelMese`.
+  - Una costante di testo dentro una formula non supera 255 caratteri, e un menu a tendina è un intervallo solo.
 
 ## Com'è fatto il menu
 

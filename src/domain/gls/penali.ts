@@ -125,6 +125,8 @@ function daGuardare(p: Pezzo): { tipo: TipoNonTorna; perche: string; euro: numbe
 }
 /** L'ultimo giorno per contestare le penali di un mandato. */
 export const entroIl = (mandato: string) => new Date(Date.UTC(Number(mandato.slice(0, 4)), Number(mandato.slice(5, 7)), GIORNI_CONTESTAZIONE)).toISOString().slice(0, 10);
+/** I mesi di mandato le cui penali si possono ancora contestare, dal più recente: a gennaio c'è anche dicembre. */
+export function mandatiInTempo(oggi: string): string[] { return [0, 1, 2, 3].map((n) => meseSpostato(oggi.slice(0, 7), -n)).filter((m) => entroIl(m) >= oggi); }
 export type NonTorna = Pezzo & { tipo: TipoNonTorna; perche: string; diff: number; /** ultimo giorno per contestarla (AAAA-MM-GG) */ entro: string };
 /** Contratto, art. 16: 30 giorni. Il giorno in cui il mandato arriva non è scritto da nessuna parte: si conta dalla fine del suo mese. */
 export const GIORNI_CONTESTAZIONE = 30;

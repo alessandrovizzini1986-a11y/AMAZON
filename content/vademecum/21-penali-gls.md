@@ -51,7 +51,17 @@ Quello che nei giorni dopo è stato consegnato o fatto non si chiede più.
 
 **Una stampa nuova rimette in discussione.** Se arriva una stampa con altre righe, la spunta non vale più. Se la giornata era chiusa, il sito la riapre e lo dice.
 
-In fondo c'è il **registro del mese**: resa, causa e ticket giorno per giorno, da scaricare in Excel.
+In fondo c'è il **registro del mese**: resa, causa e ticket giorno per giorno.
+
+**L'Excel del mese** serve a rifare i conti da soli. Lo scarichi dalla stessa pagina, con «Rifai i conti da solo».
+
+- Apri «Riepilogo»: in testa ci sono otto domande con la risposta. Il collegamento accanto porta al foglio giusto.
+- «Da chiudere» ha prima le righe ancora aperte, con cosa fare. Ognuna dice il file di GLS e il numero di riga: è la prova.
+- Si scrive solo nelle celle gialle. «Sì» vuol dire che la riga è a posto. Per un ritiro a vuoto, «no» vuol dire che il foglio firmato manca.
+- Quello che scrivi nell'Excel non torna sul sito. Le spunte messe sulla pagina invece le trovi già scritte.
+- Se cambi un importo in «Soglie e importi», il resto si rifà.
+- Gli importi sono i più bassi di ogni regola: è un minimo, non un massimo.
+- «Regole di GLS» ha i testi parola per parola. «Prova del nove» dice se i conti tornano con il sito.
 
 ## Quanto ci costano davvero
 

@@ -11,8 +11,8 @@ import { pezziPenali } from "./penali";
 import { faiPacchetto, excelPenali, testoEstratti, type Estratto } from "./pacchettoPenali";
 
 /** Le penali di GLS da contestare, ognuna con la sua prova e il testo pronto (regole in `src/domain/gls/contestaPenali.ts`). */
-export const datiContestazioni = cache(async (): Promise<{ xs: Contestazione[]; societa: string; /** penali con il numero non ancora cercato in tutte le stampe: non si sa se tornano, e si dice. Il giorno è l'ultimo per contestarle */ senzaProva: string[] }> => {
-  const { pezzi, trovate } = await pezziPenali(), guardare = nonTornano(pezzi), chiavi = new Set(guardare.map((x) => x.chiave));
+export const datiContestazioni = cache(async (letti?: Awaited<ReturnType<typeof pezziPenali>>): Promise<{ xs: Contestazione[]; societa: string; /** penali con il numero non ancora cercato in tutte le stampe: non si sa se tornano, e si dice. Il giorno è l'ultimo per contestarle */ senzaProva: string[]; /** gli stessi numeri */ nonCercate: string[] }> => {
+  const { pezzi, trovate } = letti ?? (await pezziPenali()), guardare = nonTornano(pezzi), chiavi = new Set(guardare.map((x) => x.chiave));
   const righe = new Map(trovate.filter((t) => chiavi.has(t.chiave)).map((t) => [t.chiave, (t.righe ?? []) as unknown as Prova[]]));
   const cercate = new Set(trovate.filter((t) => t.righe !== null).map((t) => t.chiave));
   const mandati = [...new Set(guardare.flatMap((x) => x.sanzione.fileId ?? []))], stampe = [...new Set([...righe.values()].flat().map((r) => r.file))];
@@ -21,7 +21,7 @@ export const datiContestazioni = cache(async (): Promise<{ xs: Contestazione[]; 
     db.mandatoSocieta.findFirst({ where: { societaCod: SOCIETA_NOSTRA }, orderBy: { fileId: "desc" }, select: { societaNome: true } }),
   ]);
   const xs = contestazioni(guardare, pezzi, righe, new Map([...m.map((x) => [x.id, x.nomeFile] as const), ...g.map((x) => [x.id, x.nome] as const)]));
-  return { xs, senzaProva: pezzi.filter((p) => p.chiave && !cercate.has(p.chiave)).map((p) => entroIl(p.mandato)), societa: soc?.societaNome.trim() ?? "La nostra società" };
+  return { xs, senzaProva: pezzi.filter((p) => p.chiave && !cercate.has(p.chiave)).map((p) => entroIl(p.mandato)), nonCercate: pezzi.flatMap((p) => (p.chiave && !cercate.has(p.chiave) ? [p.chiave] : [])), societa: soc?.societaNome.trim() ?? "La nostra società" };
 });
 
 /** Un file dell'archivio che non si apre: il pacchetto non parte senza la sua prova. */
