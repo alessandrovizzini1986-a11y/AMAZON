@@ -9,13 +9,13 @@ import { erroreSalvando } from "@/lib/erroreClient";
  * Pulsante di un caso di controllo: "Segna gestito" (chiede una nota) oppure, se è già gestito, la nota e "Riapri".
  * Un caso gestito resta in elenco ma non conta più tra quelli aperti.
  */
-export function SegnaCaso({ controllo, chiave, titolo, stato }: { controllo: string; chiave: string; titolo: string; stato?: { stato: string; nota: string | null; gestitoDa?: string | null } }) {
+export function SegnaCaso({ controllo, chiave, titolo, stato, domanda }: { controllo: string; chiave: string; titolo: string; stato?: { stato: string; nota: string | null; gestitoDa?: string | null }; /** cosa chiedere, se gli esempi di sempre non c'entrano */ domanda?: string }) {
   const router = useRouter();
   const [attesa, parti] = useTransition();
   const [errore, setErrore] = useState("");
   const gestito = stato?.stato === "GESTITO";
   const vai = () => {
-    const nota = gestito ? undefined : window.prompt("Cosa hai deciso? (per esempio: segnalato all'ufficio paghe, era dovuto, recuperato in busta)", "");
+    const nota = gestito ? undefined : window.prompt(domanda ?? "Cosa hai deciso? (per esempio: segnalato all'ufficio paghe, era dovuto, recuperato in busta)", "");
     if (!gestito && nota === null) return;
     parti(async () => { try { setErrore(""); await segnaCaso({ controllo, chiave, titolo, stato: gestito ? "APERTO" : "GESTITO", nota: nota ?? undefined }); router.refresh(); } catch (e) { setErrore(erroreSalvando(e)); } });
   };

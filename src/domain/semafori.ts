@@ -5,7 +5,7 @@
 export type Livello = "ok" | "guarda" | "rosso" | "nd";
 export type Spiegazione = { cosa: string; da: string; come?: string; perche?: string };
 /** `copertura`: su quanti record il controllo ha potuto lavorare e quanti erano senza dato (prompt «sito intelligente», fase 2). */
-export type Semaforo = { id: string; gruppo: string; titolo: string; casi: number | null; livello: Livello; dettaglio: string; href: string; guida: Spiegazione; copertura?: string;
+export type Semaforo = { id: string; gruppo: string; titolo: string; casi: number | null; livello: Livello; dettaglio: string; href: string; /** ultimo giorno utile (AAAA-MM-GG), se il controllo ne ha uno */ scadenza?: string; guida: Spiegazione; copertura?: string;
   /** soldi in gioco, dove il controllo li calcola (€ pagati in più, da recuperare, da contestare): ordina la coda di Da fare */
   impattoEuro?: number;
   /** i buchi del registro di completezza che questo controllo dice già (senza `mese` = tutti i mesi di quel dato): in Da fare

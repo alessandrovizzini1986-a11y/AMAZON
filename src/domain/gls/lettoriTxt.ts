@@ -49,6 +49,30 @@ function righeByte(bytes: Uint8Array): { righe: Uint8Array[]; dec: (b: Uint8Arra
   return { righe, dec: (x) => d.decode(x) };
 }
 
+/** Le colonne che si possono lasciare in chiaro e com'è fatto quello che contengono. Una colonna nuova non si aggiunge senza guardare cosa porta. */
+const CHIARE_RITIRI: Partial<Record<(typeof R_NOMI)[number], RegExp>> = { n_ritiro: /^[A-Z][A-Z0-9]\d{10}[A-Z][A-Z0-9]$/i, zona: /^([A-Z]{1,3}\d?)?$/i, esito_sn: /^[SN]?$/, cod: /^(\d{2})?$/, data_esito: /^(\d\d\/\d\d\/\d\d)?$/, ora_esito: /^(\d{4})?$/, spedizione: /^([A-Z]{1,2}\d{9,10}[A-Z0-9]{0,2})?$/i };
+const CHIARE_CONSEGNE: Partial<Record<keyof typeof C_POS, RegExp>> = { sig: /^[A-Z][A-Z0-9]$/i, sped: /^\d{7,9}$/, firmato: /^[SN*]?$/, ora: /^(\d\d:\d\d)?$/ };
+/**
+ * Le righe chieste (da 1) come sono nel file, ma **senza i dati delle persone**: di ogni riga resta solo quello che serve a
+ * ritrovarla e a leggerne l'esito; tutto il resto diventa asterischi. È l'estratto da allegare a una contestazione. Se una sola
+ * colonna non ha la forma attesa la riga è spostata (succede con gli accenti risalvati): resta in chiaro solo il numero.
+ */
+export function righeCoperte(bytes: Uint8Array, tipo: "CONSEGNE" | "RITIRI_ORARIO", quali: readonly number[]): { riga: number; testo: string }[] {
+  const { righe, dec } = righeByte(bytes), cons = tipo === "CONSEGNE", sp = spans(cons ? C_TRATTINI : R_TRATTINI);
+  const colonne = (cons ? Object.entries(CHIARE_CONSEGNE).map(([k, re]) => [C_POS[k as keyof typeof C_POS], re]) : Object.entries(CHIARE_RITIRI).map(([k, re]) => [sp[R_NOMI.indexOf(k as (typeof R_NOMI)[number])], re])) as [readonly [number, number], RegExp][];
+  return quali.flatMap((n) => {
+    const lb = righe[n - 1];
+    if (!lb) return [];
+    const testo = (p: readonly [number, number]) => dec(lb.subarray(p[0], p[1])).trim(), buone = colonne.every(([p, re]) => re.test(testo(p)));
+    const chiare = buone ? colonne.map(([p]) => p) : colonne.filter(([p, re], i) => i < (cons ? 2 : 1) && re.test(testo(p))).map(([p]) => p);
+    // l'esito di una consegna non fatta è una frase fissa di GLS; in una fatta c'è il nome di chi ha firmato, e resta coperto
+    if (cons && buone && testo(C_POS.firmato) === "N" && !["altro", "senzaEsito"].includes(motivoConsegna(testo(C_POS.esito)))) chiare.push(C_POS.esito);
+    // una colonna coperta è tutta di asterischi: così non si capisce nemmeno quanto è lungo un nome
+    const libera = (i: number) => chiare.some(([a, z]) => i >= a && i < z), col = sp.map(([a, z]) => [a, z, lb.subarray(a, z).some((b, i) => b !== 0x20 && !libera(a + i))] as const);
+    return [{ riga: n, testo: dec(lb.map((b, i) => (libera(i) ? b : col.find(([a, z]) => i >= a && i < z)?.[2] ?? b !== 0x20 ? 0x2a : 0x20))).trimEnd() }];
+  });
+}
+
 const RE_SISTEMA = /^\s*((mv|chmod|cp|rm|ls): |\*\* Impossibile visualizzare)/;
 const spans = (trattini: string): [number, number][] => [...trattini.matchAll(/-+/g)].map((m) => [m.index!, m.index! + m[0].length]);
 /** «27/11/26» → «2026-11-27» */
@@ -68,7 +92,7 @@ const C_TOTALI: Record<string, "tot_in_consegna" | "tot_consegnate" | null> = {
   "PDX": null, "PDX Palmare": null, "Sped. in Consegna": "tot_in_consegna", "Consegnate": "tot_consegnate", "Non Consegnate": null, "Shop": null, "Senza Esito": null, "Trasmesse via SMS": null,
 };
 
-export type RigaConsegna = { data: string; pda: number; spedizione: string; firmato: string; consegnata: boolean; /** lasciata al GLS Point (conta come consegnata) */ point: boolean; /** perché non è stata consegnata (`src/domain/gls/motivi.ts`); null = consegnata */ motivo: string | null; /** minuti dall'inizio del giorno, null se l'ora manca o non è valida */ ora: number | null };
+export type RigaConsegna = { /** riga del file, da 1: è quella che si vede aprendo l'originale */ riga: number; data: string; pda: number; spedizione: string; firmato: string; consegnata: boolean; /** lasciata al GLS Point (conta come consegnata) */ point: boolean; /** perché non è stata consegnata (`src/domain/gls/motivi.ts`); null = consegnata */ motivo: string | null; /** minuti dall'inizio del giorno, null se l'ora manca o non è valida */ ora: number | null };
 export type BloccoConsegne = { pda: number; data: string; n_righe: number; tot_in_consegna?: number; tot_consegnate?: number };
 export type Consegne = { tipo: "CONSEGNE"; data: string | null; stampato_il: string | null; righe: RigaConsegna[]; blocchi: BloccoConsegne[]; avvisi: string[]; anomalie: { ore_non_valide: number; righe_di_sistema: number } };
 
@@ -109,7 +133,7 @@ export function leggiConsegne(bytes: Uint8Array): Consegne {
       const firmato = f("firmato");
       if (!["S", "N", "*", " ", ""].includes(firmato)) throw new Error(`riga ${i + 1}: nella colonna «S» c'è «${firmato}»`);
       const esito = f("esito"), puntoGls = esito.toUpperCase().includes("GLS POINT"), consegnata = firmato === "S" || puntoGls;
-      out.righe.push({ data: blocco.data, pda: blocco.pda, spedizione: `${f("sig").trim()} ${f("sped").trim()}`, firmato: firmato.trim(), consegnata, point: puntoGls, motivo: consegnata ? null : motivoConsegna(esito), ora: ora ? minuti(ora) : null });
+      out.righe.push({ riga: i + 1, data: blocco.data, pda: blocco.pda, spedizione: `${f("sig").trim()} ${f("sped").trim()}`, firmato: firmato.trim(), consegnata, point: puntoGls, motivo: consegnata ? null : motivoConsegna(esito), ora: ora ? minuti(ora) : null });
       blocco.n_righe++;
       return;
     }
@@ -146,7 +170,7 @@ const R_TRATTINI = "-------------- ----------------- ----------------- ---------
 const R_NOMI = ["n_ritiro", "ragione_sociale", "indirizzo", "localita", "richiedente", "zona", "intras", "esito_sn", "cod", "motivazione", "data_esito", "ora_esito", "ddt", "spedizione", "nc"] as const;
 const RE_R_TOT = /^\s*(\d+)\s+Ritiri Totali\s*$/;
 
-export type RigaRitiro = { n_ritiro: string; zona: string; fatto: boolean; /** perché non è stato fatto; null = fatto */ motivo: string | null; data_esito: string | null; /** minuti dall'inizio del giorno */ ora: number | null };
+export type RigaRitiro = { /** riga del file, da 1 */ riga: number; /** la spedizione nata da quel ritiro, se la stampa la porta */ spedizione: string | null; n_ritiro: string; zona: string; fatto: boolean; /** perché non è stato fatto; null = fatto */ motivo: string | null; data_esito: string | null; /** minuti dall'inizio del giorno */ ora: number | null };
 export type RitiriOrario = { tipo: "RITIRI_ORARIO"; data: string | null; dal: string | null; al: string | null; righe: RigaRitiro[]; avvisi: string[]; totale_dichiarato: number | null; anomalie: { ore_non_valide: number; righe_di_sistema: number; righe_ripetute: number } };
 
 /** Una riga per ritiro. Le righe di continuazione (solo la colonna Spedizione) appartengono al ritiro prima. */
@@ -177,7 +201,7 @@ export function leggiRitiriOrario(bytes: Uint8Array): RitiriOrario {
       const n = f("n_ritiro"), de = f("data_esito");
       // dopo un messaggio di sistema la stampa ripete la riga dello stesso ritiro: è lo stesso ritiro, non uno nuovo
       if (out.righe.length && out.righe[out.righe.length - 1].n_ritiro === n) { out.anomalie.righe_ripetute++; return; }
-      out.righe.push({ n_ritiro: n, zona: f("zona").toUpperCase(), fatto: f("esito_sn") === "S", motivo: f("esito_sn") === "S" ? null : motivoRitiro(f("esito_sn"), f("cod")), data_esito: /^\d{2}\/\d{2}\/\d{2}$/.test(de) ? data2(de) : null, ora: ora ? minuti(ora) : null });
+      out.righe.push({ riga: i + 1, spedizione: f("spedizione") || null, n_ritiro: n, zona: f("zona").toUpperCase(), fatto: f("esito_sn") === "S", motivo: f("esito_sn") === "S" ? null : motivoRitiro(f("esito_sn"), f("cod")), data_esito: /^\d{2}\/\d{2}\/\d{2}$/.test(de) ? data2(de) : null, ora: ora ? minuti(ora) : null });
       return;
     }
     if (dec(lb.subarray(0, pos.spedizione[0])).trim() === "" && f("spedizione") && out.righe.length) return; // un'altra spedizione dello stesso ritiro

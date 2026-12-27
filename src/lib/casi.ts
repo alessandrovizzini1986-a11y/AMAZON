@@ -8,6 +8,8 @@ import { scaduta } from "@/domain/compliance/stato";
 import { datiAnomalie, datiAssenze, datiCarenza, datiForfait } from "@/lib/personale/controlliBuste";
 import { righe as righeCompliance, oggiRoma } from "@/lib/compliance/dati";
 import { rottePagateMenoCaricate, tariffeCaricate } from "@/lib/fatture/tariffeSotto";
+import { datiContestazioni } from "@/lib/gls/contestaPenali";
+import { inTempo } from "@/domain/gls/contestaPenali";
 import { chiaveCambioTariffa, chiaveTariffa, tariffeCambiate, testoCambioTariffa } from "@/domain/fatture/tariffeSotto";
 
 
@@ -16,13 +18,14 @@ const prova = async <T,>(f: () => Promise<T>, vuoto: T): Promise<T> => { try { r
 /** I casi che i controlli trovano oggi, con una chiave stabile. I conti li fanno le sezioni di ogni controllo. */
 export async function casiAttuali(anno = Number(oggiRoma().slice(0, 4)), { soloAnno = false } = {}): Promise<Caso[]> {
   const oggi = oggiRoma(), b = `/personale-buste/controlli?station=tutte&anno=${anno}&vista=`;
-  const [carenza, forfait, assenze, anomalie, compliance, dnr, tariffe, cambi] = await Promise.all([
+  const [carenza, forfait, assenze, anomalie, compliance, dnr, tariffe, cambi, penali] = await Promise.all([
     prova(() => datiCarenza(anno), []),
     prova(() => datiForfait(anno).then((f) => f.conErrore), []), prova(() => datiAssenze(anno), []),
     prova(() => datiAnomalie(anno), { netto: [], cessati: [], trasferte: [] }), prova(() => righeCompliance({ anno }), []),
     // DNR e tariffe non dipendono dall'anno guardato: nel giro sull'anno prima non si rifanno (soloAnno)
     soloAnno ? null : prova(() => driverDnrInSalita(), null), soloAnno ? [] : prova(() => rottePagateMenoCaricate(anno - 1), []),
     soloAnno ? [] : prova(() => tariffeCaricate(anno - 1).then(tariffeCambiate), []),
+    soloAnno ? [] : prova(() => datiContestazioni().then((d) => inTempo(d.xs, oggi).si), []),
   ]);
   return [
     ...forfait.map((x): Caso => ({ controllo: "FORFAIT", chiave: chiaveCaso.forfait(x), titolo: `${x.nome} (${x.station}), busta di ${meseScritto(x.mese)}`, href: b + "forfait" })),
@@ -37,6 +40,7 @@ export async function casiAttuali(anno = Number(oggiRoma().slice(0, 4)), { soloA
     ...tariffe.filter((x) => x.daRecuperare > 0).map((x): Caso => ({ controllo: "TARIFFE", chiave: chiaveTariffa(x), titolo: `${x.ds}, ${x.numero}: ${x.rotte} × ${x.descrizione} a ${x.pagato.toLocaleString("it-IT", { minimumFractionDigits: 2, useGrouping: "always" })} € invece di ${x.giusto.toLocaleString("it-IT", { minimumFractionDigits: 2, useGrouping: "always" })} € (${x.dal.split("-").reverse().join("/")}–${x.al.split("-").reverse().join("/")})`, href: "/fatture-amazon/contestare" })),
     // tariffe cambiate (aumenti attesi dall'anno nuovo): un avviso per voce e prezzo nuovo
     ...cambi.map((x): Caso => ({ controllo: "TARIFFA_NUOVA", chiave: chiaveCambioTariffa(x), titolo: testoCambioTariffa(x), href: "/fatture-amazon/tariffe" })),
+    ...penali.map((x): Caso => ({ controllo: "PENALE_GLS", chiave: x.id, titolo: `${x.numero}: ${x.titolo}`, href: "/costi/gls/mandati/contesta" })),
   ];
 }
 

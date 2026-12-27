@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Esplodi } from "@/components/Esplodi";
 import { Guida } from "@/components/Guida";
 import { ThSpiegato } from "@/components/ThSpiegato";
@@ -48,6 +49,7 @@ export function Penali({ d, chiudere, oggi, titolare }: { d: DatiPenali | null; 
           <h2 className="mb-1 text-[19px] font-semibold">{d.guardare.length === 1 ? "Una penale non torna" : `${d.guardare.length} penali non tornano`} con i nostri file<Guida cosa="Le penali in cui le stampe di GLS dicono una cosa diversa dalla sanzione." da="Mandati GLS, stampe di consegne e ritiri." come="Ritiro multato come non fatto, ma fatto al primo passaggio. Reso multato su una spedizione mai consegnata. Lo stesso numero due volte. Express 12: entro 5 minuti dalle 12 non si paga, fino a 30 minuti sono 15 €, dopo 30 €." perche="Per contestarle: con GLS c'è tempo 30 giorni, con raccomandata o PEC." /></h2>
           <p className="text-sm font-semibold">{fraseContestare(d.guardare, oggi)}</p>
           <p className="mb-3 mt-1 text-sm">Guardale prima di contestarle: un ritiro può risultare fatto sul palmare e non esserlo.</p>
+          {titolare && <p className="mb-3"><Link className="btn-primary" href="/costi/gls/mandati/contesta">Contestale: prove, testo e pacchetto per la PEC</Link></p>}
           <div className="overflow-x-auto"><table className="table-base text-sm" data-tabella-intera>
             <thead><tr><ThSpiegato cosa="Il mandato in cui GLS l'ha scritta.">Mandato</ThSpiegato><ThSpiegato cosa="Sigla della sede e numero della spedizione o del ritiro, come nella nota del mandato.">Numero</ThSpiegato><th>Penale</th><ThSpiegato cosa="Perché non torna." da="Stampe di consegne e ritiri.">Cosa dicono i file</ThSpiegato><ThSpiegato cosa="Fino a quando si può contestare." come="30 giorni dalla fine del mese del mandato (contratto, art. 16).">Entro il</ThSpiegato><ThSpiegato className="text-right" cosa="Quanto GLS ha messo in più, se hanno ragione i file.">In più €</ThSpiegato></tr></thead>
             <tbody>{d.guardare.map((x, i) => <tr key={i}><td className="whitespace-nowrap">{etichettaMese(x.mandato)}</td><td className="whitespace-nowrap font-mono text-xs">{x.chiave}</td><td>{FAMIGLIE[x.famiglia].nome}</td><td>{x.perche}</td><td className="whitespace-nowrap">{x.entro >= oggi ? it(x.entro) : <span className="text-ink-muted">passato</span>}</td><td className="text-right font-mono">{euro(x.diff)}</td></tr>)}</tbody>
