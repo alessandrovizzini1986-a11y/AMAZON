@@ -3158,6 +3158,7 @@ model GlsPenaleTrovata {
   ultimoFatto Boolean?
   ultimaOra   Int?
   volte       Int      @default(0)
+  righe       Json? // le righe delle stampe, con file e numero di riga: la prova da allegare a una contestazione. Mai nomi
   cercataIl   DateTime @default(now())
 }
 

@@ -30,6 +30,8 @@ import { copertura, driverDnrInSalita, ultimoImport } from "@/lib/costoPacco/dat
 import { giorniDalGiro, giroFermo, GIORNI_GIRO_FERMO, quantoFa } from "@/domain/costoPacco/giroFermo";
 import { rottePagateMenoCaricate } from "@/lib/fatture/tariffeSotto";
 import { contestazioniPerSemaforo } from "@/lib/fatture/contestazioni";
+import { datiContestazioni } from "@/lib/gls/contestaPenali";
+import { inTempo } from "@/domain/gls/contestaPenali";
 import { chiaveTariffa } from "@/domain/fatture/tariffeSotto";
 import { nomeVoce, percorsoMenu } from "@/components/navModel";
 
@@ -46,7 +48,7 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4)), { soloAnno
   // soloAnno: per l'anno prima servono solo i controlli che dipendono dall'anno (PER_ANNO); tracking, notti, Area C e ROL
   // non cambiano con l'anno e li fa già il giro dell'anno in corso. Saltati qui restano "senza dato" e vengono scartati.
   const nonAnno = <T,>(f: () => Promise<T>): Promise<T | null> => (soloAnno ? Promise.resolve(null) : prova(f));
-  const [salvati, forfait, assenze, anomalie, carenza, confronto, notti, compliance, areaC, rolExf, incroci, queryStd, oreAdecco, scadMezzi, portale, dnr, tariffe, registro, totali, dop, archivio, daControllare, peak, segnate] = await Promise.all([
+  const [salvati, forfait, assenze, anomalie, carenza, confronto, notti, compliance, areaC, rolExf, incroci, queryStd, oreAdecco, scadMezzi, portale, dnr, tariffe, registro, totali, dop, archivio, daControllare, peak, segnate, penGls] = await Promise.all([
     statiCasi(),
     prova(() => datiForfait(anno)), prova(() => datiAssenze(anno)), prova(() => datiAnomalie(anno)), prova(() => datiCarenza(anno)), nonAnno(() => datiConfronto()),
     nonAnno(() => db.notteFuoriBase.groupBy({ by: ["stato"], _count: { _all: true } })),
@@ -67,6 +69,7 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4)), { soloAnno
     nonAnno(async () => (await import("@/lib/incentivi/peak")).incentiviPeak(oggi)),
     // contestazioni segnate a mano (un blocco più corto di quello fatto: il controllo delle tariffe non lo vede dal prezzo)
     nonAnno(() => contestazioniPerSemaforo()),
+    nonAnno(() => datiContestazioni()),
   ]);
   // presenze del mese scorso salvate con Presenze Amazon → Fine mese, per station e popolazione (review 15/12/2026: un dato che
   // manca deve comparire nei Controlli, non restare invisibile dietro un confronto fatto su un mese più vecchio)
@@ -238,6 +241,12 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4)), { soloAnno
     dettaglio: manoA?.length ? [manoA.some((x) => x.importo !== null) ? `${euro(manoA.reduce((a, x) => a + (x.importo ?? 0), 0))} da contestare` : "", manoA.slice(0, 3).map((x) => `${x.ds} ${x.giorno.slice(8)}/${x.giorno.slice(5, 7)}`).join(" · ")].filter(Boolean).join(" · ") + gestiti(segnate!.length, manoA.length) : `nessuna${gestiti(segnate?.length ?? 0, 0)}`,
     href: "/fatture-amazon/contestare#segnate", impattoEuro: manoA?.length ? manoA.reduce((a, x) => a + (x.importo ?? 0), 0) || undefined : undefined,
     guida: { cosa: "Errori nelle fatture Amazon che una persona ha segnato a mano e che non sono ancora chiusi: per esempio rotte fatturate con un blocco più corto di quello fatto.", da: `${percorsoMenu("/fatture-amazon/contestare", "Da contestare")}, «Segna una contestazione»`, come: "Si contano le contestazioni non ancora segnate come gestite; gli euro sono la somma degli importi scritti.", perche: "Il prezzo della voce è giusto, è la voce che è sbagliata: il sito da solo non lo vede, e se non resta scritto si dimentica." } });
+  // solo quelle nei 30 giorni: per le altre il contratto dà l'importo per accettato, e un avviso che non si può chiudere non è un avviso
+  const penT = penGls ? inTempo(penGls.xs, oggi) : null, penA = penT?.si.filter((x) => aperto("PENALE_GLS")(x.id)) ?? null, penEuro = penA?.reduce((a, x) => a + x.chiedo, 0) ?? 0, penEntro = penA?.map((x) => x.entro).sort()[0], penSenza = penGls?.senzaProva.filter((e) => e >= oggi).length ?? 0;
+  metti({ id: "penali-gls", gruppo: "GLS", titolo: "Penali di GLS da contestare", casi: penA ? penA.length || (penSenza ? null : 0) : null, grave: true,
+    dettaglio: !penA?.length && penSenza ? `${penSenza === 1 ? "una penale nuova non è ancora stata cercata" : `${penSenza} penali nuove non sono ancora state cercate`} in tutte le stampe` : penA?.length ? `${euro(penEuro)} entro il ${penEntro!.split("-").reverse().join("/")}, il testo e le prove sono pronti${gestiti(penT!.si.length, penA.length)}` : `nessuna nei 30 giorni${gestiti(penT?.si.length ?? 0, 0)}`,
+    href: "/costi/gls/mandati/contesta", impattoEuro: penEuro || undefined, scadenza: penEntro,
+    guida: { cosa: "Penali scritte nel mandato di GLS che le sue stesse stampe smentiscono, ancora nei 30 giorni per contestarle.", da: `${percorsoMenu("/costi/gls/mandati", "Contesta")}: mandati, stampe di consegne e ritiri`, come: "Il numero scritto accanto alla penale si cerca nelle stampe di ogni giorno. I 30 giorni si contano dalla fine del mese del mandato.", perche: "Passati i 30 giorni, per contratto l'importo si dà per accettato." } });
   const pk = peak?.kpi ?? null;
   const piuPagato = peak ? peak.righe.filter((r) => r.esito === "Pagato in più: controlla rotte" && (!r.stato || r.stato === "aperta")).length : 0;
   metti({ id: "incentivi-peak", gruppo: "Amazon", titolo: "Premi di Natale da contestare o da guardare", casi: pk ? pk.righeDaContestare + pk.fattureMancanti + piuPagato : null, grave: !!pk && pk.righeDaContestare > 0,

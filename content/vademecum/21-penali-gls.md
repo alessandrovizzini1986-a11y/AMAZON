@@ -21,6 +21,8 @@ In [Penali e mandati GLS](/costi/gls/mandati#stima) trovi:
 - **quanto costano in media le penali piccole ogni giorno**, e quante devono ancora arrivare: quelle delle consegne in ritardo arrivano due mesi dopo;
 - **quelle che non tornano con i nostri file**, con la data entro cui contestarle. Guardale appena arriva il mandato: i 30 giorni passano in fretta.
 
+**Per contestarle** c'è [Contesta le penali GLS](/costi/gls/mandati/contesta) (la apre il titolare). Per ogni penale trovi la riga del mandato da cui nasce, la riga della stampa con la prova, il testo pronto e cosa manca ancora. Scegli quelle da mandare e scarica il pacchetto: lettera, Excel con le prove e righe dei file, con i dati dei clienti coperti. La lettera va firmata e mandata con la PEC o con raccomandata. Poi segna quelle che hai mandato.
+
 La resa mancata e l'arretrato del lunedì sono fuori dal conto: GLS li calcola sul mese intero e dai file di ogni giorno non si riescono a rifare.
 
 ## Le parole di GLS

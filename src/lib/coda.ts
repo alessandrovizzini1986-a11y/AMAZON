@@ -58,6 +58,10 @@ const OPZIONI_SEMAFORO: Record<string, (s: Semaforo) => Opzione[]> = {
     { etichetta: "Contesta ad Amazon", conseguenza: `${s.impattoEuro ? `${eur(s.impattoEuro)} ` : ""}da recuperare: il testo pronto è nella pagina`, href: s.href },
     { etichetta: "Non contestare", conseguenza: "la differenza resta persa; segna il caso gestito con il motivo" },
   ],
+  "penali-gls": (s) => [
+    { etichetta: "Contesta a GLS", conseguenza: `${s.impattoEuro ? `${eur(s.impattoEuro)} ` : ""}da chiedere indietro: lettera, prove e testo della PEC sono già pronti`, href: s.href },
+    { etichetta: "Non contestare", conseguenza: "passati i 30 giorni, per contratto l'importo si dà per accettato" },
+  ],
   compliance: (s) => [{ etichetta: "Carica i documenti scaduti sul portale", conseguenza: "per Amazon la station è a posto", href: s.href }, { etichetta: "Aspetta", conseguenza: "il documento resta scaduto sul portale Amazon" }],
   "presenze-mese": (s) => [{ etichetta: "Salva il tracking che manca", conseguenza: "il costo per rotta e il confronto con le buste del mese si possono fare", href: s.href }, { etichetta: "Aspetta", conseguenza: "il mese resta stimato e i controlli sulle buste non si fanno" }],
   rolexf: (s) => [{ etichetta: "Pianifica ROL ed ex festività con le station", conseguenza: "le ore godute entro il 31/03 non si pagano", href: s.href }, { etichetta: "Lascia scadere", conseguenza: "le ore non godute si pagano in busta" }],
@@ -77,7 +81,7 @@ function daSemafori(ss: Semaforo[], oggi: string): VoceCoda[] {
       chiave: `semaforo:${s.id}`, tipo: `semaforo:${base}`, titolo: s.titolo,
       contesto: `${n(s.casi)} ${s.casi === 1 ? "caso aperto" : "casi aperti"}${s.dettaglio ? `: ${s.dettaglio}` : ""}.`,
       gravita, impattoEuro: s.impattoEuro ?? null, impattoTesto: s.impattoEuro ? eur(s.impattoEuro) : s.casi === 1 ? "un caso" : `${n(s.casi)} casi`,
-      scadenza: base === "rolexf" ? `${Number(oggi.slice(0, 4)) + (oggi.slice(5, 7) > "03" ? 1 : 0)}-03-31` : base === "presenze-mese" ? `${oggi.slice(0, 7)}-05` : null,
+      scadenza: s.scadenza ?? (base === "rolexf" ? `${Number(oggi.slice(0, 4)) + (oggi.slice(5, 7) > "03" ? 1 : 0)}-03-31` : base === "presenze-mese" ? `${oggi.slice(0, 7)}-05` : null),
       responsabile: RUOLO_GRUPPO[s.gruppo] ?? "Titolare", href: s.href,
       opzioni: (OPZIONI_SEMAFORO[base] ?? opzioniGeneriche)(s), impronta: `${s.casi}|${Math.round(s.impattoEuro ?? 0)}`,
     });

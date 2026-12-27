@@ -46,35 +46,51 @@ export function numeriDaNota(nota: string): { chiave: string; tipo: "CONSEGNA" |
 /** Cosa dicono le stampe di un numero: il primo giorno in cui compare e l'ultimo. Mai nomi. */
 export type Traccia = {
   chiave: string; tipo: "CONSEGNA" | "RITIRO"; giorno: string; pda: number | null; zona: string | null; fatto: boolean; motivo: string | null; ora: number | null;
-  ultimo: string; ultimoFatto: boolean; ultimaOra: number | null; volte: number;
+  ultimo: string; ultimoFatto: boolean; ultimaOra: number | null; volte: number; /** tutte le righe trovate, se sono salvate */ righe?: readonly Prova[] | null;
 };
-export type RigaStampa = { chiave: string; giorno: string; pda: number | null; zona: string | null; fatto: boolean; motivo: string | null; ora: number | null };
+export type RigaStampa = { chiave: string; giorno: string; /** riga del file, per ritrovarla nell'originale */ riga: number; /** la spedizione nata da un ritiro */ sped: string | null; /** lasciata al GLS Point: conta come consegnata, ma nessuno ha firmato */ point?: boolean; pda: number | null; zona: string | null; fatto: boolean; motivo: string | null; ora: number | null };
 export function tracciaDi(chiave: string, tipo: Traccia["tipo"], righe: readonly RigaStampa[]): Traccia | null {
   const r = [...righe].sort((a, b) => a.giorno.localeCompare(b.giorno)), p = r[0], u = r[r.length - 1];
   return p ? { chiave, tipo, giorno: p.giorno, pda: p.pda, zona: p.zona, fatto: p.fatto, motivo: p.motivo, ora: p.ora, ultimo: u.giorno, ultimoFatto: u.fatto, ultimaOra: u.ora, volte: r.length } : null;
 }
+/** Una riga delle stampe con il file da cui viene: è la prova di una contestazione. Solo numeri, mai nomi. */
+export type Prova = Omit<RigaStampa, "chiave"> & { file: string };
+export const provaDa = (righe: readonly (RigaStampa & { file: string })[]): Prova[] => [...righe].sort((a, b) => a.giorno.localeCompare(b.giorno) || a.riga - b.riga).map(({ chiave: _c, ...r }) => r);
 /** I numeri delle spedizioni si ripetono dopo qualche mese: valgono solo le stampe dei tre mesi prima del mandato e del suo mese. */
 export const MESI_INDIETRO = 3;
 export function finestra(mandato: string): { dal: string; al: string } { return { dal: `${meseMeno(mandato.slice(0, 7), MESI_INDIETRO)}-01`, al: `${mandato.slice(0, 7)}-31` }; }
 
 const meseMeno = (mese: string, n: number) => meseSpostato(mese, -n);
 
-export type Sanzione = { data: string; causale: string; quantita: number; totale: number; note: string };
-export type Pezzo = { /** AAAA-MM del mandato */ mandato: string; causale: string; famiglia: FamigliaPenale; euro: number; chiave: string | null; traccia: Traccia | null; /** il numero è stato cercato nelle stampe */ cercata: boolean; /** la nota è tagliata: il numero può mancare per quello */ tagliata: boolean; /** il mese in cui è successo: dalle stampe, altrimenti dal ritardo solito */ mese: string };
-/** Una riga del mandato può valere due penali («2 × 30 €»): qui ognuna è per conto suo. Le somme restano quelle del mandato. */
+export type Sanzione = { data: string; causale: string; quantita: number; totale: number; note: string; /** dove sta nel mandato: file e riga */ fileId?: string; rigaFile?: number };
+export type Pezzo = { /** AAAA-MM del mandato */ mandato: string; causale: string; famiglia: FamigliaPenale; euro: number; chiave: string | null; traccia: Traccia | null; /** il numero è stato cercato nelle stampe */ cercata: boolean; /** la nota è tagliata: il numero può mancare per quello */ tagliata: boolean; /** il mese in cui è successo: dalle stampe, altrimenti dal ritardo solito */ mese: string; /** la riga del mandato da cui viene */ sanzione: Sanzione };
+/**
+ * Una riga del mandato può valere due penali («2 × 30 €»): qui ognuna è per conto suo. Le somme restano quelle del mandato. Una riga
+ * con il segno più restituisce: non è una penale, e toglie quella con lo stesso numero e la stessa causale (una sola, dello stesso importo).
+ */
 export function pezzi(sanzioni: readonly Sanzione[], tracce: ReadonlyMap<string, Traccia | null>): Pezzo[] {
+  const penali = uno(sanzioni.filter((s) => s.totale <= 0), tracce);
+  for (const r of uno(sanzioni.filter((s) => s.totale > 0), tracce)) {
+    const i = r.chiave ? penali.findLastIndex((p) => p.chiave === r.chiave && p.mandato <= r.mandato && p.causale.trim().toLowerCase() === r.causale.trim().toLowerCase() && Math.abs(p.euro - r.euro) < 0.005) : -1;
+    if (i >= 0) penali.splice(i, 1);
+  }
+  return penali;
+}
+function uno(sanzioni: readonly Sanzione[], tracce: ReadonlyMap<string, Traccia | null>): Pezzo[] {
   return sanzioni.flatMap((s) => {
     const n = numeriDaNota(s.note), q = Math.max(1, s.quantita, n.length), famiglia = famigliaPenale(s.causale), mandato = s.data.slice(0, 7), euro = Math.abs(s.totale) / q;
     return Array.from({ length: q }, (_, i): Pezzo => {
-      const chiave = n[i]?.chiave ?? null, t = chiave ? tracce.get(chiave) ?? null : null;
-      return { mandato, causale: s.causale, famiglia, euro, chiave, traccia: t, cercata: !!chiave && tracce.has(chiave), tagliata: s.note.length >= LUNGHEZZA_NOTA, mese: t ? t.giorno.slice(0, 7) : meseMeno(mandato, FAMIGLIE[famiglia].ritardo) };
+      const chiave = n[i]?.chiave ?? null, trovata = chiave ? tracce.get(chiave) ?? null : null, f = finestra(mandato);
+      // i numeri si ripetono dopo qualche mese: una stampa fuori dai mesi di questo mandato parla di un'altra spedizione
+      const t = trovata && trovata.giorno >= f.dal && trovata.giorno <= f.al ? trovata : null;
+      return { mandato, causale: s.causale, famiglia, euro, chiave, traccia: t, cercata: !!chiave && tracce.has(chiave), tagliata: s.note.length >= LUNGHEZZA_NOTA, mese: t ? t.giorno.slice(0, 7) : meseMeno(mandato, FAMIGLIE[famiglia].ritardo), sanzione: s };
     });
   });
 }
 
 const it = (g: string) => `${g.slice(8)}/${g.slice(5, 7)}`;
-const hh = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
-const nomeMotivo = (t: Traccia) => (t.tipo === "RITIRO" ? MOTIVI_RITIRI : MOTIVI_CONSEGNE).find((m) => m.id === t.motivo)?.nome.toLowerCase();
+export const hh = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+const nomeMotivo = (t: Pick<Traccia, "tipo" | "motivo">) => (t.tipo === "RITIRO" ? MOTIVI_RITIRI : MOTIVI_CONSEGNE).find((m) => m.id === t.motivo)?.nome.toLowerCase();
 /** Cosa dicono i file del giorno, in una frase. */
 export function cosaDice(p: Pezzo): string {
   const t = p.traccia;
@@ -91,22 +107,25 @@ export function dovutoExpress12(t: Pick<Traccia, "fatto" | "ora">): number | nul
   if (t.ora === null) return null;
   return t.ora <= MEZZOGIORNO + 5 ? 0 : t.ora <= MEZZOGIORNO + 30 ? 15 : 30;
 }
+export type TipoNonTorna = "ritiroFatto" | "doppia" | "resoMaiConsegnato" | "express12";
 /** Una penale che non torna con i nostri file: da guardare prima di contestare, non un errore certo. */
-function daGuardare(p: Pezzo): { perche: string; euro: number } | null {
+function daGuardare(p: Pezzo): { tipo: TipoNonTorna; perche: string; euro: number } | null {
   const t = p.traccia;
   if (!t) return null;
   if (/express 12/i.test(p.causale)) {
     const d = dovutoExpress12(t);
-    if (d === null || d >= p.euro || (t.fatto && t.tipo !== "CONSEGNA")) return null;
+    if (d === null || d >= p.euro || t.righe?.[0]?.point || (t.fatto && t.tipo !== "CONSEGNA")) return null;
     const min = (t.ora ?? 0) - MEZZOGIORNO;
-    return { perche: `Consegnata alle ${hh(t.ora!)}, ${min <= 0 ? "in tempo" : `con ${min} minuti di ritardo`}: per la regola di GLS ${d ? `sono ${d} €` : "non si paga"}, ne ha messi ${p.euro}.`, euro: p.euro - d };
+    return { tipo: "express12", perche: `Consegnata alle ${hh(t.ora!)}, ${min <= 0 ? "in tempo" : `con ${min} minuti di ritardo`}: per la regola di GLS ${d ? `sono ${d} €` : "non si paga"}, ne ha messi ${p.euro}.`, euro: p.euro - d };
   }
   // fatto già al primo passaggio: se è stato fatto solo il giorno dopo la penale può essere giusta
-  if (/ritiro non fatto/i.test(p.causale) && t.tipo === "RITIRO" && t.fatto) return { perche: `Nel file dei ritiri risulta fatto il ${it(t.giorno)}${t.ora === null ? "" : ` alle ${hh(t.ora)}`}.`, euro: p.euro };
-  if (p.famiglia === "reso" && t.tipo === "CONSEGNA" && !t.ultimoFatto) return { perche: `Nei file non risulta mai consegnata: ultimo tentativo il ${it(t.ultimo)}.`, euro: p.euro };
+  if (/ritiro non fatto/i.test(p.causale) && t.tipo === "RITIRO" && t.fatto) return { tipo: "ritiroFatto", perche: `Nel file dei ritiri risulta fatto il ${it(t.giorno)}${t.ora === null ? "" : ` alle ${hh(t.ora)}`}.`, euro: p.euro };
+  if (p.famiglia === "reso" && t.tipo === "CONSEGNA" && !t.fatto && !t.ultimoFatto && !t.righe?.some((r) => r.fatto)) return { tipo: "resoMaiConsegnato", perche: `Nei file non risulta mai consegnata: ultimo tentativo il ${it(t.ultimo)}.`, euro: p.euro };
   return null;
 }
-export type NonTorna = Pezzo & { perche: string; diff: number; /** ultimo giorno per contestarla (AAAA-MM-GG) */ entro: string };
+/** L'ultimo giorno per contestare le penali di un mandato. */
+export const entroIl = (mandato: string) => new Date(Date.UTC(Number(mandato.slice(0, 4)), Number(mandato.slice(5, 7)), GIORNI_CONTESTAZIONE)).toISOString().slice(0, 10);
+export type NonTorna = Pezzo & { tipo: TipoNonTorna; perche: string; diff: number; /** ultimo giorno per contestarla (AAAA-MM-GG) */ entro: string };
 /** Contratto, art. 16: 30 giorni. Il giorno in cui il mandato arriva non è scritto da nessuna parte: si conta dalla fine del suo mese. */
 export const GIORNI_CONTESTAZIONE = 30;
 export function nonTornano(xs: readonly Pezzo[]): NonTorna[] {
@@ -114,8 +133,8 @@ export function nonTornano(xs: readonly Pezzo[]): NonTorna[] {
   return xs.flatMap((p) => {
     const k = `${p.mandato}|${p.causale.toLowerCase()}|${p.chiave}`, doppia = !!p.chiave && viste.has(k);
     if (p.chiave) viste.add(k);
-    const g = doppia ? { perche: "Nel mandato c'è due volte lo stesso numero, per lo stesso motivo.", euro: p.euro } : daGuardare(p);
-    return g ? [{ ...p, perche: g.perche, diff: g.euro, entro: new Date(Date.UTC(Number(p.mandato.slice(0, 4)), Number(p.mandato.slice(5, 7)), GIORNI_CONTESTAZIONE)).toISOString().slice(0, 10) }] : [];
+    const g = doppia ? { tipo: "doppia" as const, perche: "Nel mandato c'è due volte lo stesso numero, per lo stesso motivo.", euro: p.euro } : daGuardare(p);
+    return g ? [{ ...p, tipo: g.tipo, perche: g.perche, diff: g.euro, entro: entroIl(p.mandato) }] : [];
   }).sort((a, b) => b.mandato.localeCompare(a.mandato) || b.diff - a.diff);
 }
 

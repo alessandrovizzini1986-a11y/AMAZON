@@ -244,7 +244,7 @@ export const vociPer = (role: Role, nascosti: string[] = []) => menuPer(role, na
 const TUTTI_GLI_HREF = GRUPPI.flatMap((g) => g.voci.map((v) => v.href)).filter((h) => !h.includes("?"));
 
 /** Voci riservate al super admin: agli altri non compaiono mai e non si aprono (requireUser le aggiunge alle nascoste). */
-export const SOLO_SUPER = ["/riunione", "/gls/controllo", "/gls/giornata", "/cruscotto", "/panoramica", "/panoramica/soldi", "/panoramica/persone", "/panoramica/amazon", "/panoramica/controlli", "/panoramica/station", "/controlli", "/uso", "/personale-assenze", "/personale-buste", "/personale-buste/controlli", "/controlli/anomalie", "/controlli/totali", "/personale-buste/archivio", "/personale-buste/anagrafica", "/personale-malattia", "/personale-fabbisogno", "/personale-rotta", "/costi/ferie", "/richieste", "/telematica/furgoni-casa", "/telematica/soste", "/costo-pacco/driver", "/costo-pacco/collegamento", "/costo-pacco/importa"];
+export const SOLO_SUPER = ["/riunione", "/costi/gls/mandati/contesta", "/gls/controllo", "/gls/giornata", "/cruscotto", "/panoramica", "/panoramica/soldi", "/panoramica/persone", "/panoramica/amazon", "/panoramica/controlli", "/panoramica/station", "/controlli", "/uso", "/personale-assenze", "/personale-buste", "/personale-buste/controlli", "/controlli/anomalie", "/controlli/totali", "/personale-buste/archivio", "/personale-buste/anagrafica", "/personale-malattia", "/personale-fabbisogno", "/personale-rotta", "/costi/ferie", "/richieste", "/telematica/furgoni-casa", "/telematica/soste", "/costo-pacco/driver", "/costo-pacco/collegamento", "/costo-pacco/importa"];
 
 /**
  * Voci che al super admin non si mostrano nel menu (giro del sito del 18/12/2026, punto 11): «Situazione per station» per lui
@@ -442,6 +442,7 @@ export const PAGINE_INTERNE: Interna[] = [
   { href: "/fatture-amazon/tagli", label: "Fatture: tagli della mattina", descr: "le rotte che Amazon toglie la mattina stessa: quando e quante volte", perm: "fatturato.view", voce: "/fatture-amazon/fatturato", parole: "late cancel annullate" },
   { href: "/fatture-amazon/allinea", label: "Fatture: controllo con il tuo file", descr: "allineamento con il tuo Excel", perm: "fatture.allinea", voce: "/fatture-amazon" },
   { href: "/fatture-amazon/contestare", label: "Fatture: rotte da contestare", descr: "rotte pagate meno della tariffa", perm: "fatturato.view", voce: "/fatture-amazon/fatturato" },
+  { href: "/costi/gls/mandati/contesta", label: "Contesta le penali GLS", descr: "da dove nasce ogni penale, la prova, il testo e il pacchetto per la PEC", perm: "costi.view", voce: "/costi/gls/mandati", parole: "contestare reclamo ricorso penale multa gls storno pec raccomandata prova lettera" },
   { href: "/telefoni/censimento", label: "Censimento SIM", descr: "le station dicono a chi è ogni SIM; chiusura solo dopo i controlli", perm: "telefoni.view", voce: "/telefoni" },
   { href: "/fatture-amazon/tariffe", label: "Fatture: tariffe delle rotte", descr: "tariffe in vigore e aumenti, dalle fatture", perm: "fatturato.view", voce: "/fatture-amazon/fatturato" },
   { href: "/fatture-amazon/forecast/storico", label: "Quanto sono giuste le rotte previste", descr: "di quanto sbaglia Amazon, e i furgoni che servono nelle prossime settimane", perm: "forecast.view", voce: "/fatture-amazon/forecast", prima: "Storico forecast e furgoni" },
