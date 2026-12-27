@@ -95,6 +95,15 @@ export function percorsoFileGls(giorni: readonly GiornoFile[]): Percorso {
   };
 }
 
+/** Il controllo di ogni mattina di GLS (titolare 27/12/2026): le giornate con i file completi che nessuno ha ancora chiuso. I file che mancano sono già nel lavoro qui sopra. */
+export function percorsoMattinaGls(x: { aperte: readonly string[] }): Percorso {
+  const xs = [...x.aperte].sort(), primo = xs[0];
+  return {
+    id: "mattina-gls", titolo: "Controllo di ogni mattina di GLS",
+    passi: stati([{ id: "chiudi", titolo: primo ? `Controlla e chiudi il ${ggmm(primo)}` : "Controlla e chiudi le giornate con i file completi", href: primo ? `/gls/mattina?giorno=${primo}` : "/gls/mattina", fatto: !xs.length, nota: xs.length > 1 ? `${xs.length === 2 ? "e un altro" : `e altri ${xs.length - 1}`}, fino al ${ggmm(xs[xs.length - 1])}` : undefined }]),
+  };
+}
+
 /**
  * Il mese di GLS appena chiuso, in fila: Zucchetti, presenze, mandato, costi, payroll (titolare 24/12/2026). Un passo a null
  * non è di questa persona: la sua pagina non la apre, e il titolo nomina solo la parte che vede. Uno di cui il sito non sa se

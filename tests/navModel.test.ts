@@ -68,11 +68,11 @@ describe("un gruppo per appalto (titolare 23/12/2026)", () => {
     expect(menu("soldi").map((v) => v.label)).toEqual(["Quanto ci resta", "Quanto costa una rotta", "Costo del personale Amazon", "Gasolio", "Telepass e Area C"]);
     // nessuna pagina di GLS o di Amazon è rimasta fuori dal menu o in un altro gruppo
     const fuori = GRUPPI.filter((g) => !["amazon", "gls"].includes(g.id)).flatMap((g) => g.voci.map((v) => v.href));
-    for (const h of ["/gls/controllo", "/gls/giornata", "/gls/file", "/costi/gls", "/costi/gls/mandati", "/presenze/gls", "/portale-amazon", "/incentivi-peak", "/qualita-amazon", "/costo-pacco", "/fatture-amazon", "/compliance"]) expect(fuori, h).not.toContain(h);
+    for (const h of ["/gls/controllo", "/gls/mattina", "/gls/giornata", "/gls/file", "/costi/gls", "/costi/gls/mandati", "/presenze/gls", "/portale-amazon", "/incentivi-peak", "/qualita-amazon", "/costo-pacco", "/fatture-amazon", "/compliance"]) expect(fuori, h).not.toContain(h);
   });
   it("il gruppo si accende sulle sue pagine, anche su quelle che stanno in un'altra cartella", () => {
     const g = menuPer("ADMIN");
-    for (const p of ["/gls/controllo", "/gls/giornata", "/gls/file", "/gls/pacco", "/costi/gls", "/costi/gls/mandati", "/presenze/gls", "/presenze/gls/zucchetti"]) expect(gruppoAttivo(p, g)?.id, p).toBe("gls");
+    for (const p of ["/gls/controllo", "/gls/mattina", "/gls/giornata", "/gls/file", "/gls/pacco", "/costi/gls", "/costi/gls/mandati", "/presenze/gls", "/presenze/gls/zucchetti"]) expect(gruppoAttivo(p, g)?.id, p).toBe("gls");
     for (const p of ["/portale-amazon", "/portale-amazon/telefono", "/fatture-amazon/contestare", "/fatture-amazon/forecast/storico", "/incentivi-peak", "/qualita-amazon", "/costo-pacco/driver", "/compliance", "/panoramica/amazon"]) expect(gruppoAttivo(p, g)?.id, p).toBe("amazon");
     // le presenze di Amazon, i costi del personale e il costo di una rotta restano dov'erano
     expect(gruppoAttivo("/presenze/verifica", g)?.id).toBe("personale");
@@ -100,7 +100,7 @@ describe("un gruppo per appalto (titolare 23/12/2026)", () => {
     expect(bloccato("/presenze/verifica", ["/presenze/gls"])).toBe(false);
     expect(bloccato("/costi/gls", ["/gls/file"])).toBe(false);
     // le pagine dei numeri di GLS restano del solo titolare e non chiudono File GLS a chi carica
-    expect(SOLO_SUPER).toEqual(expect.arrayContaining(["/gls/controllo", "/gls/giornata"]));
+    expect(SOLO_SUPER).toEqual(expect.arrayContaining(["/gls/controllo", "/gls/mattina", "/gls/giornata"]));
     expect(bloccato("/gls/file", SOLO_SUPER)).toBe(false);
     expect(menu("gls", SOLO_SUPER).map((v) => v.href)).toEqual(["/gls/file", "/costi/gls/mandati", "/gls/pacco", "/costi/gls", "/presenze/gls"]);
   });

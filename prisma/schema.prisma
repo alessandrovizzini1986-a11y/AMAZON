@@ -3162,6 +3162,45 @@ model GlsPenaleTrovata {
   cercataIl   DateTime @default(now())
 }
 
+// Consegne e ritiri non riusciti che possono ancora diventare una penale (titolare 27/12/2026, controllo di ogni mattina: regole
+// in src/domain/gls/mattina.ts), dalle stampe dello stesso giorno. Si rifà dagli originali con scripts/righe-aperte-gls-neon.mts.
+// Mai nomi né indirizzi: solo numeri, palmare, zona e motivo (elenco chiuso).
+model GlsRigaAperta {
+  data         String // AAAA-MM-GG
+  genere       String // CONSEGNA | RITIRO
+  riga         Int // riga del file
+  chiave       String // sigla e numero, com'è scritto nelle penali
+  pda          Int?
+  zona         String?
+  motivo       String
+  giacenza     Boolean @default(false) // l'esito vuole la giacenza e nella stampa il numero non c'è
+  ora          Int?
+  rivista      String? // la prima stampa dopo in cui si rivede
+  rivistaFatto Boolean?
+  fileId       String
+
+  @@id([data, genere, riga])
+  @@index([genere, rivista, data])
+}
+
+// Il controllo di ogni mattina di GLS: cosa ha scritto una persona di quella giornata. Una riga per giorno, niente si cancella.
+model GlsGiornata {
+  data         String   @id
+  cause        String[]
+  nota         String   @default("") @db.Text
+  azione       String   @default("") @db.Text // cosa si fa perché non risucceda
+  ticket       String   @default("") // ServiceNow
+  senzaTicket  Boolean  @default(false)
+  tempo        Int? // servizi con un orario o un documento non riusciti, contati dalla sede; null = non chiesto
+  risposta     String   @default("") @db.Text // cosa ha risposto la sede
+  fatti        Json     @default("{}") // { gruppo: { da, il, quante, file } }
+  chiusaDa     String?
+  chiusaIl     DateTime?
+  foto         Json? // i numeri alla chiusura
+  aggiornataDa String
+  aggiornataIl DateTime @updatedAt
+}
+
 // Ritiri per giorno e zona, dalla «Stampa Ritiri del Giorno»: quanti, quanti fatti, e le ore degli esiti (minuti).
 model GlsRitiriZona {
   data   String

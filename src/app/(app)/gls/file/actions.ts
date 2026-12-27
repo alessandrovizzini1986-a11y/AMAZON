@@ -6,6 +6,7 @@ import { requireSuperAdmin } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { confermaFileGls, giaCaricatiGls, requireFileGls, riceviParteGls, segnaAssentiGls } from "@/lib/gls/file";
 import { aggiornaPenaliDaStampe, cercaPenaliGls } from "@/lib/gls/penali";
+import { rivediDopo, rivediDopoFile } from "@/lib/gls/righeAperte";
 import { registraSosteRecenti } from "@/lib/telematica/soste";
 import { giorniCaricati } from "@/lib/gls/mandati";
 import type { Verdetto } from "@/domain/gls/fileGls";
@@ -46,7 +47,7 @@ export async function caricaParteGls(dati: FormData): Promise<{ fileId: string }
   // un mandato può portare le penali del mese: a risposta già data si cerca in che giorno sono successe
   if ("esito" in r && r.tipo === "MANDATO" && (r.esito === "CARICATO" || r.esito === "SOSTITUITO")) after(() => cercaPenaliGls().catch((e) => console.error("[penali GLS]", e)));
   // una stampa arrivata dopo può portare la prova di una penale già scritta: i 30 giorni per contestarla corrono
-  if ("esito" in r && (r.tipo === "CONSEGNE" || r.tipo === "RITIRI_ORARIO") && r.dal && (r.esito === "CARICATO" || r.esito === "SOSTITUITO")) { const q = { tipo: r.tipo, dal: r.dal }; after(() => aggiornaPenaliDaStampe(q).catch((e) => console.error("[penali GLS]", e))); }
+  if ("esito" in r && (r.tipo === "CONSEGNE" || r.tipo === "RITIRI_ORARIO") && r.dal && (r.esito === "CARICATO" || r.esito === "SOSTITUITO")) { const q = { tipo: r.tipo, dal: r.dal }; after(() => aggiornaPenaliDaStampe(q).catch((e) => console.error("[penali GLS]", e))); after(() => rivediDopo(q.tipo, q.dal).catch((e) => console.error("[righe aperte GLS]", e))); }
   if ("esito" in r && r.tipo === "LOG_GIORNALIERO" && r.esito === "CARICATO") cercaSoste();
   return r;
 }
@@ -61,7 +62,7 @@ export async function fineCaricamentoGls(): Promise<void> {
 export async function confermaFile(id: string): Promise<{ ok: true } | { ok: false; errore: string }> {
   const user = await requireSuperAdmin();
   const r = await confermaFileGls(String(id));
-  if (r.ok) { await audit({ userId: user.id, action: "gls.file.confermato", entity: "GlsFile", entityId: String(id) }); revalidatePath("/gls/file"); cercaSoste(); after(() => aggiornaPenaliDaStampe({ id: String(id) }).catch((e) => console.error("[penali GLS]", e))); }
+  if (r.ok) { await audit({ userId: user.id, action: "gls.file.confermato", entity: "GlsFile", entityId: String(id) }); revalidatePath("/gls/file"); cercaSoste(); after(() => aggiornaPenaliDaStampe({ id: String(id) }).catch((e) => console.error("[penali GLS]", e))); after(() => rivediDopoFile(String(id)).catch((e) => console.error("[righe aperte GLS]", e))); }
   return r;
 }
 

@@ -15,6 +15,44 @@ Fonti: contratto di appalto PUD Bologna (1/1/2026) con gli allegati A, B, B bis,
 2. **Quello che non è registrato nel sistema GLS, per GLS non è successo**: codice giusto e ticket ServiceNow il giorno stesso.
 3. **Si contesta per iscritto**: storno su ServiceNow entro **5 giorni lavorativi** (PO.00 §9.7); verso GLS per il contratto con **raccomandata o PEC entro 30 giorni** (art. 16), altrimenti l'importo è accettato.
 
+## Il controllo di ogni mattina
+
+Una pagina sola, sempre gli stessi cinque passi: [Controllo di ogni mattina](/gls/mattina), in GLS. La apre il titolare.
+
+In testa c'è la **resa come la conta il contratto**, stimata: consegnati diviso affidati più merce rimasta in deposito. Sotto, in piccolo, i consegnati sui soli pacchi usciti con gli autisti: è sempre più alta.
+
+| Passo | Cosa si fa | Quando è fatto |
+|---|---|---|
+| 1. I file di quel giorno | Si caricano i file di ieri. Se uno non esiste, si segna «Non c'è» | Non manca nessun file |
+| 2. Senti la sede | Si manda un messaggio solo: chiede il perché e porta i numeri da chiudere | Ogni gruppo ha la sua spunta, e la risposta della sede è scritta |
+| 3. Perché è andata così | Si sceglie la causa e si scrive cosa facciamo | C'è almeno una causa, se la resa del contratto è sotto il 95% |
+| 4. Le penali già arrivate | Si guarda se una penale va contestata, ed entro quando | Non ferma la giornata: ha i suoi 30 giorni |
+| 5. Chiudi la giornata | Un tocco: resta scritto chi e quando | Il pulsante si accende solo se non manca niente |
+
+**Le regole sono citate.** Accanto a ogni gruppo c'è «Cosa dice la regola»: il testo del documento parola per parola, il punto, cosa vuol dire e la lezione del corso.
+
+**Cosa finisce tra le cose da chiudere.**
+
+- Ritiri da chiarire: senza esito, senza motivo o con «problemi in distribuzione».
+- Giacenze da aprire: l'esito la vuole, ma nella stampa il numero non c'è.
+- Consegne non riuscite da spiegare.
+- Spedizioni uscite una volta e ferme da tre giorni.
+- Ritiri a vuoto: serve il foglio firmato (NAP) per assente, niente da ritirare, non pronto, ferie, trasferito, già effettuato e contatto sconosciuto.
+
+Quello che nei giorni dopo è stato consegnato o fatto non si chiede più.
+
+**Tre cose nei file non si vedono**, e si chiedono alla sede:
+
+- quali spedizioni sono Exchange, Express 12, «entro le 12» o con un documento da riportare;
+- la merce mai uscita: è nel Report FIFO, dove FIFO ALERT è SI;
+- le stampe del sabato, che non arrivano.
+
+**Il ticket.** Se la causa è esterna (merce arrivata tardi, programmi fermi, strade chiuse), la pagina chiede il numero del ticket ServiceNow. Senza, GLS non ne tiene conto.
+
+**Una stampa nuova rimette in discussione.** Se arriva una stampa con altre righe, la spunta non vale più. Se la giornata era chiusa, il sito la riapre e lo dice.
+
+In fondo c'è il **registro del mese**: resa, causa e ticket giorno per giorno, da scaricare in Excel.
+
 ## Quanto ci costano davvero
 
 In [Penali e mandati GLS](/costi/gls/mandati#stima) trovi:

@@ -24,6 +24,7 @@ export const PAROLE_RICERCA: Record<string, string> = {
   "/costo-pacco": "consegnare consegna resta guadagno margine scatola ogni pacco quanto costa un pacco amazon",
   "/costo-pacco/driver": "smarriti perdono reclami persi mancata consegna non arrivati autista pacchi non ricevuti dnr",
   "/gls/controllo": "riepilogo castelmaggiore ieri non consegnati rimasti gls ieri consegne pacchi castel maggiore quanti consegnati",
+  "/gls/mattina": "ogni giorno ieri perche non consegnato motivazioni giacenze aprire ritiri senza esito cosa chiudere castel maggiore controllo quotidiano",
   "/gls/giornata": "tornano rientrano cassonati che ora orari autista gls partenza rientro",
   "/gls/file": "stampe stampa mattina ogni giorno txt pdx consegne ritiri file gls castel maggiore caricare mandato log txt",
   "/costi/gls/mandati": "addebiti soldi tolti motivo corriere mandato penali sanzioni gls",

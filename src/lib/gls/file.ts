@@ -15,6 +15,8 @@ import { puoCaricareGls } from "./accesso";
 import { importaMandato } from "./mandati";
 import { leggiFileGls, type Letto } from "./leggiFile";
 import { personeGlsNote } from "./autisti";
+import { scriviRigheAperte } from "./righeAperte";
+import { aperteDi } from "@/domain/gls/righeAperte";
 
 /**
  * I file di GLS E3 caricati in GLS → Carica i file GLS (docs/gls/SPECIFICA.md, punti 3 e 4). Il file arriva intero (compresso,
@@ -50,6 +52,7 @@ async function daSostituire(tx: Prisma.TransactionClient, l: Letto, fileId: stri
  * Le persone GLS per riconoscere chi guidava: solo per il log, e prima di cominciare a scrivere. Se in quel momento non si
  * leggono il log entra lo stesso, con gli autisti «non riconosciuti»: il log del giorno dopo li rimette tutti a posto.
  */
+const apertePer = (l: Letto, bytes: Uint8Array) => (l.tipo === "CONSEGNE" || l.tipo === "RITIRI_ORARIO" ? aperteDi(bytes, l.tipo) : null);
 const personePerLog = (l: Letto) => (l.tipo === "LOG_GIORNALIERO" ? personeGlsNote().catch(() => []) : Promise.resolve([]));
 
 /**
@@ -98,11 +101,12 @@ export async function elaboraFileGls(bytes: Uint8Array, nome: string, utente: Pi
     await db.glsFile.update({ where: { id: fileId }, data: { ...base, stato: "DA_VERIFICARE" } });
     return verdetto({ esito: "DA_VERIFICARE", nome, tipo: letto.tipo, dal: letto.dal, al: letto.al, giorni: letto.giorni.length, righe: letto.righe, frasi: [`${testa} È in archivio, ma non entra nei numeri finché il titolare non lo conferma:`, ...letto.falliti, ...coda] });
   }
-  const persone = await personePerLog(letto);
+  const persone = await personePerLog(letto), aperte = apertePer(letto, bytes);
   const prima = await db.$transaction(async (tx) => {
     const vecchi = await daSostituire(tx, letto, fileId);
     if (vecchi.length) await tx.glsFile.updateMany({ where: { id: { in: vecchi.map((v) => v.id) } }, data: { stato: "SOSTITUITO" } });
     await letto.scrivi(tx, fileId, persone);
+    await scriviRigheAperte(tx, aperte, fileId);
     await tx.glsFile.update({ where: { id: fileId }, data: { ...base, stato: "VALIDO" } });
     return vecchi;
   }, { timeout: 55_000, maxWait: 10_000 });
@@ -160,11 +164,12 @@ export async function confermaFileGls(id: string): Promise<{ ok: true } | { ok: 
   if (typeof l === "string") return { ok: false, errore: "Questo file non è di un tipo che entra nei numeri." };
   const letto = l;
   if (!letto.giorni.length) return { ok: false, errore: "Nel file non trovo il giorno: non posso farlo entrare nei numeri." };
-  const persone = await personePerLog(letto);
+  const persone = await personePerLog(letto), aperte = apertePer(letto, o.bytes);
   await db.$transaction(async (tx) => {
     const vecchi = await daSostituire(tx, letto, f.id);
     if (vecchi.length) await tx.glsFile.updateMany({ where: { id: { in: vecchi.map((v) => v.id) } }, data: { stato: "SOSTITUITO" } });
     await letto.scrivi(tx, f.id, persone);
+    await scriviRigheAperte(tx, aperte, f.id);
     await tx.glsFile.update({ where: { id: f.id }, data: { stato: "VALIDO", dal: letto.dal, al: letto.al, giorni: letto.giorni, righe: letto.righe } });
   }, { timeout: 55_000, maxWait: 10_000 });
   return { ok: true };
@@ -209,11 +214,16 @@ async function leggiCaselle(da: string, a: string) {
 /** I festivi in cui GLS non esce (i semifestivi sì). */
 export const festiviGls = (anno: number) => new Set(festiviAnno(anno).filter((f) => (f.station === "TUTTE" || f.station === "GLS") && !/semifestiv/i.test(f.descrizione)).map((f) => f.data));
 
-/** Le caselle degli ultimi 7 giorni attesi, anche a cavallo di due mesi, per Da fare: le stesse regole della pagina, con meno letture. */
-export async function ultimiFileGls(oggi: string): Promise<GiornoFile[]> {
-  // tre settimane bastano sempre per sette giorni attesi, anche con i festivi di fine anno
+/** Le caselle degli ultimi giorni attesi, anche a cavallo di due mesi, per Da fare e per il controllo di ogni mattina: le stesse regole della pagina, con meno letture. */
+export async function ultimiFileGls(oggi: string, quanti = 7): Promise<GiornoFile[]> {
+  // tre settimane bastano sempre per dieci giorni attesi, anche con i festivi di fine anno
   const { presenti, conFile, assenti } = await leggiCaselle(addGiorni(oggi, -21), oggi), anno = Number(oggi.slice(0, 4));
-  return caselleDeiGiorni(ultimiGiorniAttesi(oggi, conFile, new Set([...festiviGls(anno - 1), ...festiviGls(anno)])), presenti, new Set(assenti.map((x) => chiaveAssente(x.giorno, x.tipo))));
+  return caselleDeiGiorni(ultimiGiorniAttesi(oggi, conFile, new Set([...festiviGls(anno - 1), ...festiviGls(anno)]), quanti), presenti, new Set(assenti.map((x) => chiaveAssente(x.giorno, x.tipo))));
+}
+/** Le caselle di un giorno solo. */
+export async function fileDelGiorno(giorno: string): Promise<GiornoFile> {
+  const { presenti, assenti } = await leggiCaselle(giorno, giorno);
+  return caselleDeiGiorni([giorno], presenti, new Set(assenti.map((x) => chiaveAssente(x.giorno, x.tipo))))[0];
 }
 
 /** I giorni attesi di un mese che non hanno il mandato (e che nessuno ha segnato «non c'è»), per i passi del mese di GLS: la stessa regola di File GLS. */
