@@ -17,6 +17,10 @@ export type Props = {
   mese: { mese: string; nome: string; affidate: number; consegnate: number; conDeposito: ConDeposito | null; senzaMandato: number }; delGiorno: ConDeposito | null; motivi: MotivoDelGiorno[] | null; voci: Voce[]; palmari: Palmare[] | null; previsti: number | null;
   penali: { daContestare: number; entro: string | null; senzaProva: number; daArrivare: number | null; alGiorno: number | null; ultimo: { nome: string; quante: number; euro: number; per: { id: FamigliaPenale; nome: string; quante: number; euro: number; causali: string[] }[] } | null } | null;
 };
+/** Le azioni della pagina. La prova guidata (Aiuto → Corsi) usa la stessa pagina con azioni sue, che non arrivano al sito. */
+const VERE = { chiudiGiornata, leggiGiornata, riapriGiornata, rileggiStampe, salvaPerche, segnaFatto };
+export type Azioni = typeof VERE;
+export type InProva = { azioni: Azioni; /** al posto del collegamento per caricare i file */ carica: () => void };
 const campo = "mt-1 w-full rounded-control border border-line bg-surface-raised px-2.5 py-2 text-[15px]";
 const primario = "min-h-[44px] rounded-control bg-brand px-4 text-[14.5px] font-semibold text-white disabled:opacity-50";
 const TESTI = ["nota", "azione", "ticket", "risposta"] as const;
@@ -35,7 +39,8 @@ function Passo({ n, titolo, fatto, id, children }: { n: number; titolo: string; 
   );
 }
 
-export function Mattina(p: Props) {
+export function Mattina({ prova, ...p }: Props & { prova?: InProva }) {
+  const { chiudiGiornata, leggiGiornata, riapriGiornata, rileggiStampe, salvaPerche, segnaFatto } = prova?.azioni ?? VERE;
   const router = useRouter(), [g, setG] = useState(p.g), [aspetta, parti] = useTransition(), [errore, setErrore] = useState<{ dove: string; testo: string } | null>(null);
   const [testi, setTesti] = useState(testiDi(p.g)), [tempo, setTempo] = useState(p.g.tempo === null ? "" : String(p.g.tempo));
   const cambiati = TESTI.filter((k) => testi[k].trim() !== g[k]), tempoCambiato = tempo.trim() !== (g.tempo === null ? "" : String(g.tempo)), chiusa = !!g.chiusaIl, sporchi = !chiusa && (cambiati.length > 0 || tempoCambiato);
@@ -61,7 +66,7 @@ export function Mattina(p: Props) {
 
   return (
     <div className="flex flex-col gap-4">
-      <div role="status" className={`rounded-card border-l-4 px-4 py-3 ${r.tono === "ok" ? "border-ok bg-ok-soft" : "border-warn bg-warn-soft"}`}>
+      <div id="risposta" role="status" className={`scroll-mt-28 rounded-card border-l-4 px-4 py-3 ${r.tono === "ok" ? "border-ok bg-ok-soft" : "border-warn bg-warn-soft"}`}>
         <p className="text-[19px] font-semibold leading-snug">{r.testo}</p>
         {!chiusa && prima && <p className="mt-1 text-[15px]">Da fare adesso: <a href={`#${prima.a}`} className="font-semibold text-brand underline">{prima.testo}</a></p>}
         {pen && !pen.fatto && <p className="mt-1 text-[15px]"><a href="#passo-4" className="font-semibold text-danger underline">{pen.testo}</a></p>}
@@ -71,7 +76,7 @@ export function Mattina(p: Props) {
       </div>
 
       {resa !== null && (
-        <section aria-label="La resa" className="card p-4 md:p-5">
+        <section id="resa" aria-label="La resa" className="card scroll-mt-28 p-4 md:p-5">
           <div className="grid gap-3 sm:grid-cols-2">
             <Resa titolo="Resa di quel giorno" t={tesseraGiorno({ affidate: affidate!, consegnate: consegnate ?? 0, deposito: p.s.deposito ?? null, c: p.delGiorno })} />
             <Resa titolo="Resa dal primo del mese" t={tesseraMese({ mese: p.mese.mese, affidate: p.mese.affidate, consegnate: p.mese.consegnate, c: p.mese.conDeposito, senzaMandato: p.mese.senzaMandato })} />
@@ -80,14 +85,14 @@ export function Mattina(p: Props) {
         </section>)}
 
       <Passo n={1} id="passo-1" titolo="I file di quel giorno" fatto={!del(1).length}>
-        {p.s.mancano.length ? <><p className="text-[15px]">Mancano: <b>{p.s.mancano.join(", ")}</b>.</p><p className="mt-1 text-[14px] text-ink-muted">Se un file non esiste, segna «Non c'è» nella pagina dei file.</p><Link href={`/gls/file?mese=${g.data.slice(0, 7)}#manca`} className="btn-secondary mt-3 inline-flex">Carica i file GLS <span aria-hidden>→</span></Link></>
+        {p.s.mancano.length ? <><p className="text-[15px]">Mancano: <b>{p.s.mancano.join(", ")}</b>.</p><p className="mt-1 text-[14px] text-ink-muted">Se un file non esiste, segna «Non c'è» nella pagina dei file.</p>{prova ? <button type="button" onClick={prova.carica} className="btn-secondary mt-3">Fai finta di caricarlo</button> : <Link href={`/gls/file?mese=${g.data.slice(0, 7)}#manca`} className="btn-secondary mt-3 inline-flex">Carica i file GLS <span aria-hidden>→</span></Link>}</>
           : <p className="text-[15px]">{p.nonCe.length || p.nonPrevisti.length ? "Non ne manca nessuno." : "Ci sono tutti."}{p.nonCe.length > 0 && ` Segnati «non c'è»: ${p.nonCe.join(", ")}.`}{p.nonPrevisti.length > 0 && ` Il sabato non arrivano: ${p.nonPrevisti.join(", ")}.`}</p>}
         {p.s.nonLette && <><p className="mt-2 text-[14px] font-semibold text-warn">Una stampa c'è, ma le sue righe non si vedono.</p><button type="button" disabled={aspetta} onClick={() => fai("leggi", () => rileggiStampe(g.data), true)} className="btn-secondary mt-2">{aspetta ? "Rileggo…" : "Rileggi la stampa"}</button></>}
         <Errore dove="leggi" />
       </Passo>
 
       <Passo n={2} id="passo-2" titolo="Senti la sede, prima che diventi una penale" fatto={!del(2).length && !del(1).length}>
-        <Copia testo={messaggioSede({ giorno: g.data, gruppi: p.righe, s: p.s, g, palmari: p.palmari, quasi: p.quasi, recente: p.recente })} />
+        <Copia prova={!!prova} testo={messaggioSede({ giorno: g.data, gruppi: p.righe, s: p.s, g, palmari: p.palmari, quasi: p.quasi, recente: p.recente })} />
         <p className="mt-2 text-[14px] text-ink-muted">Un messaggio solo: chiede il perché e porta i numeri da chiudere.{p.penali?.alGiorno != null && ` Non tutto diventa una penale: di solito sono circa ${num(p.penali.alGiorno)} € per giorno lavorato, senza la resa mancata e l'arretrato del lunedì.`}</p>
         {p.risolte > 0 && <p className="mt-2 text-[14px] text-ok">✓ {p.risolte === 1 ? "Una è già a posto nei giorni dopo: consegnata, fatta, ripartita o con la giacenza aperta. Qui non la trovi più." : `${num(p.risolte)} sono già a posto nei giorni dopo: consegnate, fatte, ripartite o con la giacenza aperta. Qui non le trovi più.`}</p>}
         <ul className="mt-3 divide-y divide-line">{GRUPPI_MATTINA.map((x) => {
@@ -99,12 +104,12 @@ export function Mattina(p: Props) {
                 <p className="text-[14.5px]">{x.fai}</p><p className="text-[14px] text-ink-muted">Se GLS la contesta: {x.costa}.</p>
                 {x.id === "ferme" && p.fermeDel && <p className="text-[13.5px] text-ink-muted">Non riuscite il {corta(p.fermeDel)} e non più uscite fino al {corta(g.data)}.</p>}
                 {righe && <Elenco righe={righe} />}</>)}
-              {x.id === "ferme" && p.quasi !== null && p.quasi > 0 && <p className="mt-1 text-[14.5px]"><b>Altre {num(p.quasi)} {p.recente ? "sono" : `il ${corta(g.data)} erano`} al secondo giorno</b>{p.recente ? ": se non escono oggi arrivano al terzo." : " e da allora non si sono più viste: falle cercare subito."}</p>}
+              {x.id === "ferme" && p.quasi !== null && p.quasi > 0 && <p className="mt-1 text-[14.5px]"><b>{p.quasi === 1 ? "Un'altra" : `Altre ${num(p.quasi)}`} {p.recente ? (p.quasi === 1 ? "è" : "sono") : `il ${corta(g.data)} ${p.quasi === 1 ? "era" : "erano"}`} al secondo giorno</b>{p.recente ? `: se ${p.quasi === 1 ? "non esce oggi arriva" : "non escono oggi arrivano"} al terzo.` : ` e da allora ${p.quasi === 1 ? "non si è più vista: falla" : "non si sono più viste: falle"} cercare subito.`}</p>}
               {x.id === "ferme" && <p className="mt-1 text-[13.5px] text-ink-muted">La merce mai uscita non è nei file: è nel Report FIFO della sede, dove FIFO ALERT è SI.</p>}
               <RegoleCitate ids={REGOLE_DEL_GRUPPO[x.id]} />
               {x.id === "tempo" ? (
                 <form className="mt-2" onSubmit={(e) => { e.preventDefault(); salva("tempo", ["risposta"], tempoCambiato && nTempo !== null ? { tempo: nTempo } : {}); }}>
-                  <label className="block text-[14px] font-medium">Exchange, Express 12, entro le 12 e documenti non riusciti<input inputMode="numeric" value={tempo} disabled={chiusa} onChange={(e) => setTempo(e.target.value)} placeholder="0 se nessuno" className="mt-1 block w-36 rounded-control border border-line bg-surface-raised px-2.5 py-2 text-[15px]" /></label>
+                  <label className="block text-[14px] font-medium">Exchange, Express 12, entro le 12 e documenti: quanti in ritardo o non fatti<input inputMode="numeric" value={tempo} disabled={chiusa} onChange={(e) => setTempo(e.target.value)} placeholder="0 se nessuno" className="mt-1 block w-36 rounded-control border border-line bg-surface-raised px-2.5 py-2 text-[15px]" /></label>
                   <label className="mt-2 block text-[14px] font-medium">Cosa ha risposto la sede<textarea rows={2} maxLength={2000} value={testi.risposta} disabled={chiusa} onChange={(e) => setTesti({ ...testi, risposta: e.target.value })} placeholder="Quali, perché, e cosa hanno fatto. Senza nomi di persone" className={campo} /></label>
                   {!chiusa && <button type="submit" disabled={aspetta || (!cambiati.includes("risposta") && !tempoCambiato) || (tempoCambiato && nTempo === null)} className="btn-secondary mt-2 min-h-[44px] disabled:opacity-50">{!cambiati.includes("risposta") && !tempoCambiato && g.tempo !== null ? "Salvato ✓" : "Salva la risposta"}</button>}
                 </form>
@@ -157,7 +162,7 @@ export function Mattina(p: Props) {
           {p.penali.ultimo && <div className="mt-3 text-[14.5px]"><h3 className="font-semibold">Nel mandato di {p.penali.ultimo.nome}: {num(p.penali.ultimo.quante)} penali, {num(p.penali.ultimo.euro, 2)} €</h3>
             <ul className="mt-1 divide-y divide-line">{p.penali.ultimo.per.map((x) => <li key={x.id} className="py-2"><div className="flex items-baseline justify-between gap-3"><span>{x.nome}: {num(x.quante)}</span><b className="whitespace-nowrap tabular-nums">{num(x.euro, 2)} €</b></div>{x.id === "altro" ? <><p className="text-[13.5px] text-ink-muted">Nel mandato: {x.causali.join(", ").toLowerCase()}.</p>{x.causali.flatMap(regoleDellaCausale).length ? <RegoleCitate ids={[...new Set(x.causali.flatMap(regoleDellaCausale))]} /> : <p className="mt-1 text-[14px]">La regola cambia caso per caso: <Link href="/vademecum/21-penali-gls#da-pratiche-e-segnalazioni" className="font-semibold text-brand underline">leggila nelle istruzioni</Link></p>}</> : <RegoleCitate ids={REGOLE_DELLA_FAMIGLIA[x.id]} />}</li>)}</ul></div>}
           {p.penali.daArrivare !== null && <p className="mt-2 text-[14px] text-ink-muted">Dei mesi passati ne possono arrivare ancora circa {num(p.penali.daArrivare)} €, in media. Resa mancata e arretrato del lunedì non sono contati: sono le voci più pesanti.</p>}
-          <div className="mt-3 flex flex-wrap gap-2">{p.penali.daContestare > 0 && <Link href="/costi/gls/mandati/contesta" className="btn-secondary inline-flex">Prepara la contestazione <span aria-hidden>→</span></Link>}<Link href="/costi/gls/mandati" className="btn-secondary inline-flex">Penali e mandati GLS <span aria-hidden>→</span></Link></div>
+          {prova ? <p className="mt-3 text-[14px]">Nella pagina vera qui c'è il pulsante <b>Prepara la contestazione</b>: apre la lettera già scritta, con la prova.</p> : <div className="mt-3 flex flex-wrap gap-2">{p.penali.daContestare > 0 && <Link href="/costi/gls/mandati/contesta" className="btn-secondary inline-flex">Prepara la contestazione <span aria-hidden>→</span></Link>}<Link href="/costi/gls/mandati" className="btn-secondary inline-flex">Penali e mandati GLS <span aria-hidden>→</span></Link></div>}
           <RegoleCitate ids={["riaddebito", "imputabile", "contestare"]} titolo="Perché le paghiamo, e quando no" /></>)}
       </Passo>
 
@@ -185,9 +190,11 @@ function Elenco({ righe }: { righe: readonly RigaAperta[] }) {
       <ul className="mt-1 grid gap-x-6 sm:grid-cols-2">{posti.map((x) => <li key={x.posto} className="border-t border-line py-1.5"><b>{x.posto.charAt(0).toUpperCase() + x.posto.slice(1)}: {x.righe.length}</b><ul>{x.righe.map((r) => <li key={r.riga} className="flex justify-between gap-3"><span className="whitespace-nowrap tabular-nums">{r.chiave}</span>{r.motivo !== "niente" && <span className="text-right text-[13.5px] text-ink-muted">{nomeMotivo(r)}</span>}</li>)}</ul></li>)}</ul></details>);
 }
 
-function Copia({ testo }: { testo: string }) {
+function Copia({ testo: vero, prova }: { testo: string; prova: boolean }) {
+  // un messaggio di prova copiato e mandato per sbaglio deve dirlo da solo
+  const testo = prova ? `ESEMPIO CON DATI INVENTATI\n\n${vero}` : vero;
   const [stato, setStato] = useState<"" | "si" | "no">("");
   const copia = async () => { try { await navigator.clipboard.writeText(testo); setStato("si"); setTimeout(() => setStato(""), 4000); } catch { setStato("no"); } };
-  return (<div><div className="flex flex-wrap gap-2"><button type="button" onClick={copia} className={primario}>{stato === "si" ? "Copiato ✓" : "Copia il messaggio per la sede"}</button><a href={`https://wa.me/?text=${encodeURIComponent(testo)}`} target="_blank" rel="noopener noreferrer" className="btn-secondary min-h-[44px]">Apri WhatsApp</a></div>
+  return (<div><div className="flex flex-wrap gap-2"><button type="button" onClick={copia} className={primario}>{stato === "si" ? "Copiato ✓" : "Copia il messaggio per la sede"}</button>{!prova && <a href={`https://wa.me/?text=${encodeURIComponent(testo)}`} target="_blank" rel="noopener noreferrer" className="btn-secondary min-h-[44px]">Apri WhatsApp</a>}</div>
     {stato === "no" ? <textarea readOnly value={testo} rows={8} aria-label="Messaggio da copiare" className={campo} onFocus={(e) => e.target.select()} /> : <details className="mt-1 text-[14px]"><summary className="cursor-pointer py-1 font-semibold text-brand">Leggi il messaggio</summary><p className="whitespace-pre-wrap rounded-control bg-surface p-3">{testo}</p></details>}</div>);
 }
