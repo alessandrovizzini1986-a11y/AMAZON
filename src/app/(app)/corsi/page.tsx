@@ -9,6 +9,7 @@ import { corsiBloccati, progressoDiTutti, progressoLetto, tuttiIBlocchi } from "
 import { BloccoCorso } from "./BloccoCorso";
 import { Guida } from "@/components/Guida";
 import { NOME_RUOLO } from "@/domain/ruoli";
+import { PASSI_PROVA, PROVA_HREF } from "@/content/provaMattina";
 import { GIRO_SICURO } from "@/content/corsi/sicurezza";
 import { fraseGiro, giroDaRighe, statoFermate } from "@/domain/corsi/percorso";
 
@@ -67,6 +68,18 @@ export default async function CorsiPage() {
           <p className="text-sm">{fraseGiro(nFermate, fermateFatte, !!giro.verifica.superataIl, giro.firme.size, GIRO_SICURO.carte.length)}</p>
         </>}
       </section>
+
+      {can(user, "costi.view") && (
+        <section className="card flex flex-wrap items-start justify-between gap-3 p-4 md:p-6">
+          <div className="max-w-2xl">
+            <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">GLS · nuovo</p>
+            <h2 className="text-[22px] font-semibold">Il controllo di ogni mattina</h2>
+            <p className="mt-1 text-sm text-ink-muted">Una giornata inventata da provare sulla pagina vera, con la guida accanto. Poi dieci casi: quanto costa e cosa si fa.</p>
+            <p className="mt-1 text-sm text-ink-muted"><b>Per chi:</b> il titolare e chi segue GLS in ufficio. {PASSI_PROVA.length} tappe, senza voto.</p>
+          </div>
+          <Link href={PROVA_HREF} className="btn-primary">Apri la visita guidata</Link>
+        </section>
+      )}
 
       {CORSI.map((c) => {
         if (bloccati.has(c.id)) return (

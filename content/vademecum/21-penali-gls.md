@@ -19,6 +19,8 @@ Fonti: contratto di appalto PUD Bologna (1/1/2026) con gli allegati A, B, B bis,
 
 Una pagina sola, sempre gli stessi cinque passi: [Controllo di ogni mattina](/gls/mattina), in GLS. La apre il titolare.
 
+**Per imparare senza rischi** c'è [Impara il controllo di ogni mattina](/corsi/mattina-gls), in Aiuto → Corsi. È la stessa pagina con una giornata inventata: una guida dice cosa toccare e niente viene salvato. Poi ci sono dieci casi con il conto e un Excel di prova. La apre tutto l'ufficio.
+
 In testa c'è la **resa come la conta il contratto**, stimata: consegnati diviso affidati più merce rimasta in deposito. Sotto, in piccolo, i consegnati sui soli pacchi usciti con gli autisti: è sempre più alta.
 
 | Passo | Cosa si fa | Quando è fatto |

@@ -454,6 +454,7 @@ export const PAGINE_INTERNE: Interna[] = [
   { href: "/costo-pacco/qualita", label: "Dati di Amazon: manca qualcosa?", descr: "fino a che giorno arrivano, per quali station, e cosa non torna", perm: "costi.view", voce: "/costo-pacco", prima: "Dati del portale: tornano?", parole: "qualità dei dati costo per pacco copertura giorni" },
   { href: "/personale-buste/tredicesime", label: "Tredicesime", descr: "chi l'ha ricevuta, lordo e netto per station, cedolino voce per voce", perm: "users.manage", voce: "/personale-buste/archivio", parole: "tredicesima mensilità dicembre" },
   { href: "/corsi/sicurezza", label: "Il giro sicuro", descr: "il percorso sulla sicurezza, a fermate", perm: "vademecum.view", voce: "/corsi", parole: "sicurezza hse qhse golden rule corso" },
+  { href: "/corsi/mattina-gls", label: "Impara il controllo di ogni mattina", descr: "resa e penali di GLS: una giornata inventata da provare, e dieci casi con il conto", perm: "costi.view", voce: "/corsi", parole: "tour giro guidato prova esercizio esempi esempio pratico come funziona gls mattina penali resa giacenza nap express" },
   // tolte dal menu il 18/12/2026 (giro del sito, deciso dal titolare): l'indirizzo è lo stesso, si trovano dalla ricerca e da un
   // collegamento nella pagina della loro voce. Si rimettono nel menu riportandole in GRUPPI.
   { href: "/carburante-telepass", label: "Telepass e carburante: stato del mese", descr: "cosa manca per Telepass e carburante", perm: "telepass.view", voce: "/carburante-telepass/telepass" },

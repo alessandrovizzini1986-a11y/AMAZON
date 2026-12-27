@@ -51,6 +51,7 @@ export default async function MattinaGls({ searchParams }: { searchParams: Promi
   return (
     <div className="flex flex-col gap-4">
       {testa}
+      <p className="-mt-2 text-[14.5px]">Prima volta? <Link href="/corsi/mattina-gls" className="font-semibold text-brand underline">Prova una giornata inventata, passo per passo</Link></p>
       <nav aria-label="Giorni" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0">
         {(d.testa.some((x) => x.data === d.giorno) ? d.testa : [{ data: d.giorno, stato: d.stato, mancano: [] }, ...d.testa]).toReversed().map((x) => {
           const s = STATO[x.stato], qui = x.data === d.giorno;

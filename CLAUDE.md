@@ -673,6 +673,12 @@ Titolare 27/12/2026 («mi serve un processo standard per il quale ogni giorno ho
   - Un giorno senza mandato con previsione zero (la vigilia) non è di lavoro: `fermiDelMese`.
   - Una costante di testo dentro una formula non supera 255 caratteri, e un menu a tendina è un intervallo solo.
 
+**La prova con una giornata inventata** (titolare 27/12/2026: «fammi un tour di questa parte del sito, con anche degli esempi pratici, in modo che capisca ognuno di noi»). Aiuto → Corsi → «Impara il controllo di ogni mattina» (`/corsi/mattina-gls`): chi fa cosa, una giornata da provare (`?parte=prova`), dieci casi con il conto (`?parte=casi`), un Excel di prova. La apre tutto l'ufficio (`costi.view`); la pagina vera resta solo del titolare. Contenuti in `src/content/provaMattina.ts`.
+- **È la pagina vera** (`Mattina.tsx` con `prova`) e azioni finte: niente arriva al sito, niente WhatsApp, e il messaggio copiato dice da solo che è inventato. Un'azione nuova della pagina va aggiunta anche in `Prova.tsx` (c'è un test). Se cambiano un titolo, una spunta, una causa o un'ancora della pagina, si cambia la guida.
+- Tutto inventato: mai mettere lì un numero, una spedizione o un importo veri. I conti escono dalle funzioni della pagina, e i test controllano che le frasi dicano quei numeri.
+- «Tappa» è della guida, «passo» è della pagina. Una tappa con qualcosa da fare va avanti solo quando è fatta; c'è «Fallo tu per me».
+- Un caso non dice più di quello che dice la regola: il guasto durante il giro vuole il ticket, il furgone che manca la mattina è nostro; il NAP serve anche per assente e non pronto; la resa del contratto è una stima nostra.
+
 ## Com'è fatto il menu
 
 **Menu nuovo dal 24/12/2026** (titolare, viste le immagini prima e dopo: «Si a tutto»). Proposta, prova e tabella «prima → adesso» in `docs/ux-guida/PROPOSTA_menu_2026-12-24.md`; il modello è `src/components/navModel.ts`. **Nessun indirizzo è cambiato.** Le sezioni di questo file usano spesso il nome di prima (In breve, Dati Amazon, Conto economico, Caricamenti…): valgono ancora, il nome in pagina è quello del menu.
