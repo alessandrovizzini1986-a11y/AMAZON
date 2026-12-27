@@ -13,7 +13,7 @@ import { NavIcon } from "@/components/icons";
 import { Guida } from "@/components/Guida";
 import { bloccato, menuPer, nascostiElenchi } from "@/components/navModel";
 import { percorsiCosti, percorsoFattureSettimana, percorsoGlsOra, percorsoMetaMeseOra, percorsoPresenzeOra, percorsoTelepassOra } from "@/lib/percorsi";
-import { percorsoFileGlsOra, percorsoGiroOggi } from "@/lib/percorsiGiorno";
+import { percorsoFileGlsOra, percorsoGiroOggi, percorsoMattinaGlsOra } from "@/lib/percorsiGiorno";
 import { puoGiro } from "@/lib/portale-sync/server";
 import { puoCaricareGls } from "@/lib/gls/accesso";
 import { daFare, type Percorso } from "@/domain/percorsi/percorso";
@@ -39,6 +39,7 @@ export default async function HomePage() {
   const letti: { nome: string; href: string; p: Percorso[] | Percorso | null | undefined }[] = await Promise.all([
     puoGiro(user).then(async (si) => ({ nome: "il giro del portale", href: "/portale-amazon", p: si ? await percorsoGiroOggi() : undefined })),
     puoCaricareGls(user).then(async (si) => ({ nome: "i file GLS", href: "/gls/file", p: si ? await percorsoFileGlsOra() : undefined })),
+    (user.superAdmin ? percorsoMattinaGlsOra() : Promise.resolve(undefined)).then((p) => ({ nome: "il controllo di ogni mattina di GLS", href: "/gls/mattina", p })),
     (can(user, "fatture.import") ? percorsoFattureSettimana() : Promise.resolve(undefined)).then((p) => ({ nome: "le fatture", href: "/fatture-amazon", p })),
     (can(user, "presenze.run") ? percorsoPresenzeOra() : Promise.resolve(undefined)).then((p) => ({ nome: "le presenze", href: "/presenze", p })),
     (can(user, "telepass.run") ? percorsoTelepassOra() : Promise.resolve(undefined)).then((p) => ({ nome: "Telepass e carburante", href: "/carburante-telepass/telepass", p })),

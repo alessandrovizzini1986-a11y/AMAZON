@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { gunzipSync } from "node:zlib";
 import { db } from "@/lib/db";
 import { Prisma } from "@prisma/client";
@@ -15,10 +16,10 @@ export type DatiPenali = {
   /** su quanti numeri scritti nel mandato si è trovato il giorno */ trovati: number; cercati: number; /** l'ultimo mandato con le penali (AAAA-MM) */ ultimo: string | null;
 };
 /** Le penali del mandato una per una, ognuna con quello che dicono le stampe. */
-export async function pezziPenali() {
+export const pezziPenali = cache(async () => {
   const [san, trovate] = await Promise.all([sanzioni(), db.glsPenaleTrovata.findMany()]);
   return { san, trovate, pezzi: pezzi(san, new Map(trovate.map((t) => [t.chiave, t.giorno ? (t as unknown as Traccia) : null]))) };
-}
+});
 export async function datiPenaliGls(): Promise<DatiPenali> {
   const [{ san, pezzi: p }, giorni] = await Promise.all([
     pezziPenali(),

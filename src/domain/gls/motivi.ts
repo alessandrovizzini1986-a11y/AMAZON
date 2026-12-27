@@ -30,6 +30,14 @@ export function motivoConsegna(testo: string): string {
   return t ? TESTI_CONSEGNE[t] ?? "altro" : "senzaEsito";
 }
 
+/**
+ * Gli esiti dopo i quali va aperta la giacenza: è l'elenco della procedura PO.11 di GLS, punto 5.3.2 (`giacenza` in
+ * src/content/regoleGls.ts), con i testi come li scrive la stampa. Riscontro sulle stampe di giugno–dicembre 2026: con quasi tutti
+ * il numero della giacenza c'è in almeno 95 righe su 100 («chiuso per ferie» 74, «fermo deposito» 90). L'Exchange resta fuori: vale solo al 2° passaggio, e la stampa non lo dice.
+ */
+const VOGLIONO_GIACENZA: ReadonlySet<string> = new Set(["ASSENTE AL SECONDO PASSAGGIO", "SCONOSCIUTO / INDIRIZZO ERRATO", "SCONOSCIUTO/MANCATO CONTATTO TELEF", "RIFIUTATO", "CESSATA ATTIVITA'", "PIN ERRATO", "SCONDIZIONATO", "FERMO DEPOSITO NON RITIRATO", "CHIUSO PER FERIE", "RICHIESTO FERMO DEPOSITO", "TRASFERITO / CONSEGNA AD ALTRO IND", "IMPORTO NON DISPONIBILE 2' PASSAGG"]);
+export const vuoleGiacenza = (testo: string): boolean => VOGLIONO_GIACENZA.has(testo.trim().toUpperCase().replace(/\s+/g, " "));
+
 /** Ritiri: codice della stampa (colonna «Cod») → motivo. Il testo accanto è tagliato a 15 caratteri: non si usa. */
 const CODICI_RITIRI: Record<string, string> = {
   "01": "assente", "02": "indirizzo", "21": "indirizzo", "03": "niente", "04": "volume", "05": "zona", "19": "zona", "06": "annullato", "07": "conforme", "08": "senzaMotivo", "09": "pronto", "10": "chiuso", "14": "distribuzione",
@@ -42,6 +50,13 @@ export const MOTIVI_RITIRI: readonly Motivo[] = [
   { id: "senzaEsito", nome: "Senza esito: da chiudere", daGuardare: true }, { id: "distribuzione", nome: "Problemi in distribuzione", daGuardare: true }, { id: "senzaMotivo", nome: "Nessuna giustificazione", daGuardare: true },
   { id: "altro", nome: "Altri motivi" },
 ];
+/**
+ * I codici per cui GLS vuole il NAP, il foglio firmato (IO.40 punto 5.23, `nap` in src/content/regoleGls.ts): assente, niente da
+ * ritirare, non pronto, ferie, trasferito, già effettuato, contatto sconosciuto. Il 02 (indirizzo errato) solo se la ricerca non
+ * trova niente: nella stampa non si vede, e resta fuori.
+ */
+const CON_NAP: ReadonlySet<string> = new Set(["01", "03", "09", "15", "16", "17", "21"]);
+export const vuoleNap = (esito: string, cod: string): boolean => esito.trim() === "N" && CON_NAP.has(cod.trim());
 /** `esito` = la colonna S/N della stampa: vuota vuol dire che nessuno ha chiuso il ritiro. */
 export const motivoRitiro = (esito: string, cod: string): string => (esito.trim() === "" ? "senzaEsito" : CODICI_RITIRI[cod.trim()] ?? "altro");
 

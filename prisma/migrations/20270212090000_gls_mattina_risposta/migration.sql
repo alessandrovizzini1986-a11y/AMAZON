@@ -1,0 +1,1 @@
+ALTER TABLE "GlsGiornata" ADD COLUMN "risposta" TEXT NOT NULL DEFAULT '';
