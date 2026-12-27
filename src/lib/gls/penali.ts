@@ -20,9 +20,10 @@ export const pezziPenali = cache(async () => {
   const [san, trovate] = await Promise.all([sanzioni(), db.glsPenaleTrovata.findMany()]);
   return { san, trovate, pezzi: pezzi(san, new Map(trovate.map((t) => [t.chiave, t.giorno ? (t as unknown as Traccia) : null]))) };
 });
-export async function datiPenaliGls(): Promise<DatiPenali> {
+/** `letti` = le penali già lette da chi chiama: fuori da una pagina `cache` di React non tiene niente. */
+export async function datiPenaliGls(letti?: Awaited<ReturnType<typeof pezziPenali>>): Promise<DatiPenali> {
   const [{ san, pezzi: p }, giorni] = await Promise.all([
-    pezziPenali(),
+    letti ?? pezziPenali(),
     db.$queryRaw<{ data: string }[]>`select distinct data from "MandatoRiga" where gg > 0 and pda <> 0 and societa_cod in (${Prisma.join(SOCIETA_NOSTRE)}) order by data`,
   ]);
   const perMese = new Map<string, number>(), ultimo = san[san.length - 1]?.data.slice(0, 7) ?? null;

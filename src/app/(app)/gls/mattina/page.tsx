@@ -3,12 +3,11 @@ import { PageHeader } from "@/components/ui";
 import { Guida } from "@/components/Guida";
 import { Esplodi } from "@/components/Esplodi";
 import { ThSpiegato } from "@/components/ThSpiegato";
-import { ScaricaExcel } from "@/components/panoramica/Grafici";
 import { requireSuperAdmin } from "@/lib/auth";
 import { meseScritto } from "@/lib/mesi";
 import { oggiRoma } from "@/lib/portale-sync/server";
 import { datiMattina, type GiornoInTesta } from "@/lib/gls/mattina";
-import { CAUSE, INIZIO_MATTINA, conDeposito, giornoScritto, nomeCausa } from "@/domain/gls/mattina";
+import { CAUSE, INIZIO_MATTINA, conDeposito, giornoScritto, nomeCausa, statoRegistro } from "@/domain/gls/mattina";
 import { RegoleCitate } from "@/components/gls/RegoleCitate";
 import { Mattina } from "./Mattina";
 import { corta, maiuscola, num, pct } from "./sintesi";
@@ -46,9 +45,9 @@ export default async function MattinaGls({ searchParams }: { searchParams: Promi
   const reg = d.registro, con = reg.filter((x) => x.affidate !== null), chiuse = reg.filter((x) => x.g?.chiusaIl).length, aff = con.reduce((a, x) => a + x.affidate!, 0), fatte = con.reduce((a, x) => a + x.consegnate!, 0), dep = conDeposito(con.map((x) => ({ affidate: x.affidate!, consegnate: x.consegnate!, deposito: x.deposito })));
   const perCausa = CAUSE.map((c) => ({ nome: c.nome, giorni: reg.filter((x) => x.g?.cause.includes(c.id)).length })).filter((c) => c.giorni).sort((a, b) => b.giorni - a.giorni);
   type Riga = (typeof reg)[number];
-  const statoReg = (x: Riga) => (x.g?.chiusaIl ? "chiusa" : x.g?.foto?.riaperta ? "riaperta: stampa nuova" : x.g ? "cominciata" : x.stato === "file" ? "mancano file" : x.stato === "prima" ? "prima dell'inizio" : "da fare");
   const ticket = (x: Riga) => (x.g?.ticket ? x.g.ticket : x.g?.senzaTicket ? "non aperto" : "—"), resa = (x: Riga) => (x.affidate ? x.consegnate! / x.affidate : null), resaDep = (x: Riga) => (x.affidate !== null && x.deposito !== null ? conDeposito([{ affidate: x.affidate, consegnate: x.consegnate!, deposito: x.deposito }])?.resa ?? null : null);
   const note = (x: Riga) => [x.g?.nota, x.g?.risposta && `La sede: ${x.g.risposta}`, x.g?.azione && `Cosa facciamo: ${x.g.azione}`].filter((t): t is string => !!t);
+  const scarica = <a href={`/api/gls/mattina?mese=${mese}`} className="btn-secondary inline-flex min-h-[44px]">Scarica {meseScritto(mese)} in Excel, con le formule</a>;
   return (
     <div className="flex flex-col gap-4">
       {testa}
@@ -64,20 +63,24 @@ export default async function MattinaGls({ searchParams }: { searchParams: Promi
 
       <Mattina key={d.giorno} recente={d.recente} s={d.situazione} g={d.g} righe={d.righe} risolte={d.risolte} quasi={d.quasi} fermeDel={d.fermeDel} nonCe={d.file.nonCe} nonPrevisti={d.file.nonPrevisti} fermo={d.fermo} mese={{ mese, nome: meseScritto(mese), affidate: d.mese.affidate, consegnate: d.mese.consegnate, conDeposito: d.mese.conDeposito, senzaMandato: d.mese.senzaMandato }} delGiorno={d.delGiorno} motivi={d.motivi} voci={d.voci} palmari={d.palmari} previsti={d.fcast} penali={d.penali} />
 
+      <section id="excel" className="card scroll-mt-28 p-4 md:p-5">
+        <h2 className="text-[18px] font-semibold">Rifai i conti da solo</h2>
+        <p className="mt-1 text-[14.5px]">L'Excel del mese ha ogni riga da chiudere con il file di GLS e il numero di riga. I conti sono formule. Ci sono anche le regole parola per parola e una prova del nove contro il sito.</p>
+        <p className="mt-3">{scarica}</p>
+      </section>
+
       <Esplodi id="registro" titolo={`Il registro di ${meseScritto(mese)}`} riassunto={perCausa.length ? `${chiuse} giornate chiuse su ${reg.length}. La causa più frequente: ${perCausa[0].nome.toLowerCase()}, ${perCausa[0].giorni === 1 ? "un giorno" : `${perCausa[0].giorni} giorni`}.` : `${chiuse} giornate chiuse su ${reg.length}. Nessuna causa scritta.`}>
         <p className="text-[14.5px] text-ink-muted">Giorno per giorno la resa, il perché e il ticket. Serve quando GLS chiede conto del mese.</p>
         {perCausa.length > 0 && <p className="mt-2 text-[14.5px]">Quanti giorni per causa: {perCausa.map((c) => `${c.nome.toLowerCase()} ${c.giorni}`).join(", ")}.</p>}
         {/* sul telefono una riga per giorno: la tabella a schede sarebbe lunga dieci schermate */}
         <ul className="mt-3 divide-y divide-line md:hidden">{[...reg].reverse().map((x) => <li key={x.data} className="py-2 text-[14px]"><div className="flex items-baseline justify-between gap-3"><Link href={`/gls/mattina?giorno=${x.data}`} className="font-semibold text-brand underline">{giornoScritto(x.data).slice(0, 3)} {corta(x.data)}</Link><b className="tabular-nums">{pct(resa(x))}</b></div>
-          <p className="text-[13.5px] text-ink-muted">{x.g?.cause.length ? `${x.g.cause.map(nomeCausa).join(", ")} · ` : ""}{x.g?.ticket ? `ticket ${x.g.ticket} · ` : ""}{statoReg(x)}</p></li>)}
+          <p className="text-[13.5px] text-ink-muted">{x.g?.cause.length ? `${x.g.cause.map(nomeCausa).join(", ")} · ` : ""}{x.g?.ticket ? `ticket ${x.g.ticket} · ` : ""}{statoRegistro(x.stato, x.g)}</p></li>)}
           <li className="flex items-baseline justify-between gap-3 py-2 text-[14px] font-semibold"><span>Totale del mese, {chiuse} chiuse</span><span className="tabular-nums">{pct(aff ? fatte / aff : null)}</span></li></ul>
         <div className="mt-3 hidden overflow-x-auto md:block"><table className="w-full text-[14px]" data-tabella-intera>
           <thead><tr><ThSpiegato cosa="Il giorno di lavoro. Toccandolo si apre il suo controllo." da="Mandato di GLS, o quello che qualcuno ha scritto qui.">Giorno</ThSpiegato><ThSpiegato className="text-right" cosa="Pacchi consegnati su pacchi affidati agli autisti." come="Consegnati e lasciati al GLS Point ÷ affidati." da="Mandato di GLS.">Consegnati</ThSpiegato><ThSpiegato className="text-right" cosa="La resa contando anche la merce rimasta in deposito: la stima più vicina a quella del contratto." come="Consegnati ÷ (affidati + rimasti in deposito). Il totale conta solo i giorni che hanno il report." da="Mandato e report giornaliero.">Con il deposito</ThSpiegato><ThSpiegato className="text-right" cosa="Pacchi affidati e non consegnati." da="Mandato di GLS.">Non consegnati</ThSpiegato><ThSpiegato cosa="Le cause scelte da chi ha fatto il controllo, con quello che ha scritto." da="Questa pagina.">Perché</ThSpiegato><ThSpiegato cosa="Il numero del ticket ServiceNow, se la causa è esterna." da="Questa pagina.">Ticket</ThSpiegato><ThSpiegato cosa="A che punto è il controllo di quel giorno, e chi l'ha chiuso." da="Il pulsante «Chiudi».">Controllo</ThSpiegato></tr></thead>
-          <tbody>{[...reg].reverse().map((x) => <tr key={x.data}><td className="whitespace-nowrap"><Link href={`/gls/mattina?giorno=${x.data}`} className="font-semibold text-brand underline">{giornoScritto(x.data).slice(0, 3)} {corta(x.data)}</Link></td><td className="text-right tabular-nums">{pct(resa(x))}</td><td className="text-right tabular-nums">{pct(resaDep(x))}</td><td className="text-right tabular-nums">{x.affidate === null ? "—" : num(x.affidate - x.consegnate!)}</td><td>{x.g?.cause.length ? x.g.cause.map(nomeCausa).join(", ") : "—"}{note(x).map((t) => <span key={t} className="block text-[13px] text-ink-muted">{t}</span>)}</td><td>{ticket(x)}</td><td className="whitespace-nowrap">{statoReg(x)}{x.g?.chiusaDa && <span className="block text-[13px] text-ink-muted">{x.g.chiusaDa}</span>}</td></tr>)}</tbody>
+          <tbody>{[...reg].reverse().map((x) => <tr key={x.data}><td className="whitespace-nowrap"><Link href={`/gls/mattina?giorno=${x.data}`} className="font-semibold text-brand underline">{giornoScritto(x.data).slice(0, 3)} {corta(x.data)}</Link></td><td className="text-right tabular-nums">{pct(resa(x))}</td><td className="text-right tabular-nums">{pct(resaDep(x))}</td><td className="text-right tabular-nums">{x.affidate === null ? "—" : num(x.affidate - x.consegnate!)}</td><td>{x.g?.cause.length ? x.g.cause.map(nomeCausa).join(", ") : "—"}{note(x).map((t) => <span key={t} className="block text-[13px] text-ink-muted">{t}</span>)}</td><td>{ticket(x)}</td><td className="whitespace-nowrap">{statoRegistro(x.stato, x.g)}{x.g?.chiusaDa && <span className="block text-[13px] text-ink-muted">{x.g.chiusaDa}</span>}</td></tr>)}</tbody>
           <tfoot><tr><td>Totale</td><td className="text-right tabular-nums">{pct(aff ? fatte / aff : null)}</td><td className="text-right tabular-nums">{pct(dep?.resa ?? null)}{dep && dep.giorni < dep.su && <span className="block text-xs font-normal" data-quota>{dep.giorni} giorni su {dep.su}</span>}</td><td className="text-right tabular-nums">{num(aff - fatte)}</td><td>{perCausa.length ? `${reg.filter((x) => x.g?.cause.length).length} giorni con una causa` : "—"}</td><td>{reg.filter((x) => x.g?.ticket).length} giorni con ticket</td><td>{chiuse} chiuse</td></tr></tfoot></table></div>
-        <div className="mt-3"><ScaricaExcel file={`GLS_registro_${mese}`} colonne={["Giorno", "Affidati", "Consegnati", "Non consegnati", "Consegnati su affidati", "Rimasti in deposito", "Resa con il deposito", "Perché", "Cosa è successo", "Servizi con un orario non riusciti", "Cosa ha risposto la sede", "Cosa facciamo", "Ticket", "Controllo", "Chiusa da"]}
-          righe={reg.map((x) => [`${corta(x.data)}/${x.data.slice(0, 4)}`, x.affidate, x.consegnate, x.affidate === null ? null : x.affidate - x.consegnate!, resa(x) === null ? null : resa(x)! * 100, x.deposito, resaDep(x) === null ? null : resaDep(x)! * 100, x.g?.cause.map(nomeCausa).join(", ") || null, x.g?.nota || null, x.g?.tempo ?? null, x.g?.risposta || null, x.g?.azione || null, x.g?.ticket || (x.g?.senzaTicket ? "non aperto" : null), statoReg(x), x.g?.chiusaDa ?? null])}
-          totale={["Totale", aff, fatte, aff - fatte, aff ? (fatte / aff) * 100 : null, con.some((x) => x.deposito !== null) ? con.reduce((a, x) => a + (x.deposito ?? 0), 0) : null, dep ? dep.resa * 100 : null, null, null, reg.some((x) => x.g?.tempo != null) ? reg.reduce((a, x) => a + (x.g?.tempo ?? 0), 0) : null, null, null, null, `${chiuse} chiuse`, null]} formati={[null, "numero", "numero", "numero", "pct", "numero", "pct", null, null, "numero", null, null, null, null, null]} nota="Consegnati su affidati = mandato. Resa con il deposito = consegnati ÷ (affidati + rimasti in deposito), solo nei giorni con il report: è una stima di quella del contratto. Una cella vuota vuol dire che il dato manca." /></div>
+        <p className="mt-3">{scarica}</p>
       </Esplodi>
 
       <Esplodi id="processo" titolo="Il processo: chi fa cosa e a che ora" riassunto="Sette controlli in sede durante il giorno, poi questa pagina la mattina dopo.">

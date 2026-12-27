@@ -13,17 +13,22 @@ import { aperteDi, type Aperte } from "@/domain/gls/righeAperte";
  */
 
 /** Per quanti giorni una riga aperta si cerca nelle stampe dopo. */
-const GIORNI_INDIETRO = 30, STAMPE_DOPO = 8;
+const GIORNI_INDIETRO = 30;
 
 /** Lo stesso numero con un altro esito è una riga nuova: una ristampa si fa proprio quando gli esiti sono cambiati. */
 const segno = (r: { chiave: string; motivo: string; giacenza: boolean }) => `${r.chiave}|${r.motivo}|${r.giacenza}`;
 
-async function segnaViste(tx: Prisma.TransactionClient, a: Pick<Aperte, "data" | "genere" | "viste">) {
-  const k = [...a.viste.keys()], f = [...a.viste.values()];
+async function segnaViste(tx: Prisma.TransactionClient, a: Pick<Aperte, "data" | "genere" | "viste" | "inGiacenza">) {
+  const k = [...a.viste.keys()], f = [...a.viste.values()], g = k.map((x) => a.inGiacenza.has(x));
   await tx.$executeRaw`
     update "GlsRigaAperta" r set rivista = ${a.data}, "rivistaFatto" = v.fatto
     from unnest(${k}::text[], ${f}::boolean[]) as v(chiave, fatto)
     where r.genere = ${a.genere} and r.chiave = v.chiave and r.data < ${a.data} and r.data >= ${addGiorni(a.data, -GIORNI_INDIETRO)} and (r.rivista is null or r.rivista > ${a.data})`;
+  // `rivista` è solo la prima volta: una consegna può riuscire al terzo giro, e una giacenza essere aperta il giorno dopo
+  await tx.$executeRaw`
+    update "GlsRigaAperta" r set "riuscitaIl" = case when v.fatto and (r."riuscitaIl" is null or r."riuscitaIl" > ${a.data}) then ${a.data} else r."riuscitaIl" end, "giacenzaIl" = case when v.giacenza and (r."giacenzaIl" is null or r."giacenzaIl" > ${a.data}) then ${a.data} else r."giacenzaIl" end
+    from unnest(${k}::text[], ${f}::boolean[], ${g}::boolean[]) as v(chiave, fatto, giacenza)
+    where (v.fatto or v.giacenza) and r.genere = ${a.genere} and r.chiave = v.chiave and r.data < ${a.data} and r.data >= ${addGiorni(a.data, -GIORNI_INDIETRO)}`;
 }
 
 export async function scriviRigheAperte(tx: Prisma.TransactionClient, a: Aperte | null, fileId: string): Promise<void> {
@@ -33,6 +38,8 @@ export async function scriviRigheAperte(tx: Prisma.TransactionClient, a: Aperte 
   const cera = new Set((await tx.glsRigaAperta.findMany({ where: { data: a.data, genere: a.genere }, select: { chiave: true, motivo: true, giacenza: true } })).map(segno));
   await tx.glsRigaAperta.deleteMany({ where: { data: a.data, genere: a.genere } });
   await tx.glsRigaAperta.updateMany({ where: { genere: a.genere, rivista: a.data }, data: { rivista: null, rivistaFatto: null } });
+  await tx.glsRigaAperta.updateMany({ where: { genere: a.genere, riuscitaIl: a.data }, data: { riuscitaIl: null } });
+  await tx.glsRigaAperta.updateMany({ where: { genere: a.genere, giacenzaIl: a.data }, data: { giacenzaIl: null } });
   if (a.righe.length) await tx.glsRigaAperta.createMany({ data: a.righe.map((r) => ({ ...r, fileId })) });
   await segnaViste(tx, a);
   // la giornata era già chiusa e questa stampa porta righe che allora non c'erano: torna da controllare, e la pagina lo dice
@@ -47,7 +54,7 @@ export async function scriviRigheAperte(tx: Prisma.TransactionClient, a: Aperte 
  * nelle stampe dei giorni dopo, che il sito ha già. Se la stampa è l'ultima non c'è niente da fare.
  */
 export async function rivediDopo(tipo: "CONSEGNE" | "RITIRI_ORARIO", dal: string): Promise<number> {
-  const file = await db.glsFile.findMany({ where: { tipo, stato: "VALIDO", dal: { gt: dal, lte: addGiorni(dal, 15) } }, orderBy: { dal: "asc" }, take: STAMPE_DOPO, select: { id: true } });
+  const file = await db.glsFile.findMany({ where: { tipo, stato: "VALIDO", dal: { gt: dal, lte: addGiorni(dal, GIORNI_INDIETRO) } }, orderBy: { dal: "asc" }, select: { id: true } });
   for (const f of file) {
     const parti = await db.glsFileParte.findMany({ where: { fileId: f.id }, orderBy: { n: "asc" }, select: { dati: true } });
     const a = aperteDi(new Uint8Array(gunzipSync(Buffer.concat(parti.map((x) => Buffer.from(x.dati))))), tipo);
