@@ -1,0 +1,35 @@
+﻿Sezione;Voce;Valore;Unità;Fonte;Criterio di calcolo;Natura del dato
+Identificativo;Rotta;ROTTA-A;codice;Mandato GLS;Anonimizzato;Reale
+Identificativo;Data;2026-09-16;giorno;Mandato GLS;;Reale
+Identificativo;Station;GLS Castel Maggiore (E3);;Mandato GLS;;Reale
+Identificativo;Tipo di mezzo;Furgone diesel, contratto lungo;;Scheda del mezzo;;Reale
+Dati operativi;Giornata GG;1;giornate;Mandato GLS;;Reale
+Dati operativi;Affidate;65;spedizioni;Mandato GLS;;Reale
+Dati operativi;Consegnate a mano;59;spedizioni;Mandato GLS;;Reale
+Dati operativi;GLS Point;5;spedizioni;Mandato GLS;;Reale
+Dati operativi;Non consegnate;1;spedizioni;Mandato GLS;;Reale
+Dati operativi;Ritiri fatti;9;ritiri;Mandato GLS;;Reale
+Dati operativi;Ritiri non fatti;1;ritiri;Mandato GLS;;Reale
+Dati operativi;Fermate di consegna;57;fermate;Mandato GLS;;Reale
+Dati operativi;Fermate di ritiro;10;fermate;Mandato GLS;;Reale
+Dati operativi;Colli affidati;70;colli;Mandato GLS;;Reale
+Dati operativi;Chili affidati;380,4;kg;Mandato GLS;;Reale
+Dati operativi;Servizi;73;servizi;Mandato GLS;;Reale
+Dati operativi;Chilometri;93;km;Telematica;;Reale
+Dati operativi;Durata dall'arrivo alla fine;488;minuti;Log giornaliero;;Reale
+Costo secondo il sito;Personale;206,37;€;Contabilità 5565, settembre 2026: 323170,91 €;totale del mese ÷ 1566 rotte;Reale nel totale, medio sulla rotta
+Costo secondo il sito;Furgoni;52,45;€;Contabilità 5565, settembre 2026: 82142,82 €;totale del mese ÷ 1566 rotte;Reale nel totale, medio sulla rotta
+Costo secondo il sito;Carburante;20,12;€;Contabilità 5565, settembre 2026: 31509,58 €;totale del mese ÷ 1566 rotte;Reale nel totale, medio sulla rotta
+Costo secondo il sito;Elettricità;0,05;€;Contabilità 5565, settembre 2026: 81,96 €;totale del mese ÷ 1566 rotte;Reale nel totale, medio sulla rotta
+Costo secondo il sito;Pedaggi;0,01;€;Contabilità 5565, settembre 2026: 14,30 €;totale del mese ÷ 1566 rotte;Reale nel totale, medio sulla rotta
+Costo secondo il sito;Parcheggi;0,00;€;Contabilità 5565, settembre 2026: 0,00 €;totale del mese ÷ 1566 rotte;Reale nel totale, medio sulla rotta
+Costo secondo il sito;Altri costi;6,18;€;Contabilità 5565, settembre 2026: 9677,15 €;totale del mese ÷ 1566 rotte;Reale nel totale, medio sulla rotta
+Costo secondo il sito;Costo totale;285,18;€;Somma delle voci;446596,72 ÷ 1566 rotte;Medio
+Costo secondo il sito;Ricavo;327,14;€;Contabilità 5565, settembre 2026;512307,40 ÷ 1566 rotte;Medio
+Costo secondo il sito;Margine;41,96;€;Ricavo − costo;Deriva dal contratto open book;Medio
+Confronto, non è nel sito;Canone mensile del mezzo;640,00;€/mese;Scheda del mezzo;;Reale
+Confronto, non è nel sito;Giorni di uscita del mezzo a settembre;16;giorni;Log giornaliero;;Reale
+Confronto, non è nel sito;Canone di settembre, dal 3 al 30;597,33;€;Elaborazione con la regola del sito;640 × 28 ÷ 30;Elaborazione
+Confronto, non è nel sito;Canone per uscita;37,33;€;Elaborazione;597,33 ÷ 16;Elaborazione
+Non ricostruibile;Personale di questa rotta;;€;;Servirebbe il costo della singola persona: dato personale;Non disponibile
+Non ricostruibile;Carburante di questa rotta;;€;;Il sito non lega i rifornimenti alla rotta;Non disponibile
