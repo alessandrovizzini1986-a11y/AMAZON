@@ -63,7 +63,7 @@ describe("un gruppo per appalto (titolare 23/12/2026)", () => {
   const menu = (id: string, nascosti: string[] = []) => comeVoceMenu(menuPer("ADMIN", nascosti).find((g) => g.id === id) ?? { id, label: "", icon: "home", items: [] }).items;
   it("Amazon e GLS stanno subito dopo Oggi, con dentro le loro pagine; gli indirizzi sono quelli di sempre", () => {
     expect(menu("amazon").map((v) => [v.label, v.href])).toEqual([["Rotte previste", "/fatture-amazon/forecast"], ["Rotte fatte", "/portale-amazon"], ["Fatturato, fatture e rimborsi", "/fatture-amazon"], ["Premi di Natale da Amazon", "/incentivi-peak"], ["Come ci giudica Amazon", "/qualita-amazon"], ["Costo di un pacco Amazon", "/costo-pacco"], ["Documenti da mandare", "/compliance"]]);
-    expect(menu("gls").map((v) => [v.label, v.href])).toEqual([["Com'è andata GLS", "/gls/controllo"], ["Carica i file GLS", "/gls/file"], ["Penali e mandati GLS", "/costi/gls/mandati"], ["Costo di un pacco GLS", "/gls/pacco"], ["Costo del personale GLS", "/costi/gls"], ["Presenze GLS", "/presenze/gls"]]);
+    expect(menu("gls").map((v) => [v.label, v.href])).toEqual([["Cruscotto GLS", "/gls/cruscotto"], ["Carica i file GLS", "/gls/file"], ["Penali e mandati GLS", "/costi/gls/mandati"], ["Costo di un pacco GLS", "/gls/pacco"], ["Costo del personale GLS", "/costi/gls"], ["Presenze GLS", "/presenze/gls"]]);
     // in Soldi resta quello che vale per tutti e due gli appalti
     expect(menu("soldi").map((v) => v.label)).toEqual(["Quanto ci resta", "Quanto costa una rotta", "Costo del personale Amazon", "Gasolio", "Telepass e Area C"]);
     // nessuna pagina di GLS o di Amazon è rimasta fuori dal menu o in un altro gruppo
@@ -105,7 +105,7 @@ describe("un gruppo per appalto (titolare 23/12/2026)", () => {
     expect(menu("gls", SOLO_SUPER).map((v) => v.href)).toEqual(["/gls/file", "/costi/gls/mandati", "/gls/pacco", "/costi/gls", "/presenze/gls"]);
   });
   it("sul telefono i due appalti sono tra i quattro pulsanti in basso", () => {
-    expect(vociBarra("ADMIN").barra.map((b) => [b.label, b.href])).toEqual([["Oggi", "/inizio"], ["Amazon", "/panoramica/amazon"], ["GLS", "/gls/controllo"], ["Soldi", "/panoramica/soldi"]]);
+    expect(vociBarra("ADMIN").barra.map((b) => [b.label, b.href])).toEqual([["Oggi", "/inizio"], ["Amazon", "/panoramica/amazon"], ["GLS", "/gls/cruscotto"], ["Soldi", "/panoramica/soldi"]]);
     // chi non vede la panoramica di Amazon né il controllo giornaliero (non è il titolare) apre la prima pagina che vede
     expect(vociBarra("ADMIN", 4, SOLO_SUPER).barra.map((b) => [b.label, b.href])).toEqual([["Oggi", "/inizio"], ["Amazon", "/fatture-amazon/forecast"], ["GLS", "/gls/file"], ["Soldi", "/conto-economico"]]);
     // un ruolo che non ha niente dei due appalti non vede i gruppi
@@ -421,18 +421,18 @@ describe("ordine del sito: un modo solo di dire dove sta una pagina", () => {
     // la scheda che si chiama come la sua sezione non si ripete
     expect(percorsoMenu("/costi")).toBe("Soldi → Costo del personale Amazon");
   });
-  it("il nome della sezione non si ripete nemmeno in forma corta: «Com'è andata GLS → Com'è andata» non si legge", () => {
-    expect(percorsoMenu("/gls/controllo")).toBe("GLS → Com'è andata GLS");
+  it("il nome della sezione non si ripete nemmeno in forma corta: «Cruscotto GLS → Cruscotto» non si legge", () => {
+    expect(percorsoMenu("/gls/cruscotto")).toBe("GLS → Cruscotto GLS");
     expect(percorsoMenu("/vehicles")).toBe("Mezzi → Elenco dei furgoni");
     // una scheda con un nome suo resta
-    expect(percorsoMenu("/gls/giornata")).toBe("GLS → Com'è andata GLS → Giornata tipo");
+    expect(percorsoMenu("/gls/giornata")).toBe("GLS → Cruscotto GLS → Giornata tipo");
     expect(percorsoMenu("/fatture-amazon/fatturato")).toBe("Amazon → Fatturato, fatture e rimborsi → Fatturato");
   });
   it("la scritta sopra il titolo è «Gruppo · voce»", () => {
     expect(scrittaSopra("/vehicles/costi")).toBe("Mezzi · Stima costi dei mezzi");
     expect(scrittaSopra("/officine")).toBe("Mezzi · Elenco dei furgoni");
     expect(scrittaSopra("/fatture-amazon/rimborsi")).toBe("Amazon · Fatturato, fatture e rimborsi");
-    expect(scrittaSopra("/gls/giornata")).toBe("GLS · Com'è andata GLS");
+    expect(scrittaSopra("/gls/giornata")).toBe("GLS · Cruscotto GLS");
     expect(scrittaSopra("/conto-economico/rotta")).toBe("Soldi · Quanto costa una rotta");
     expect(scrittaSopra("/personale-buste/tredicesime")).toBe("Persone · Buste paga");
     expect(scrittaSopra("/fatture-amazon/fatturato", "DER2")).toBe("Amazon · Fatturato, fatture e rimborsi · DER2");

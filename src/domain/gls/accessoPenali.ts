@@ -1,19 +1,24 @@
 /**
- * Il ruolo «Penali GLS» (titolare 28/12/2026): chi segue le penali di GLS vede solo quella parte del sito e carica i file che servono
- * al controllo di ogni giorno. Qui le regole, senza database: quali pagine apre. Come per gli operations, il blocco è sul server
- * (`requireUser`) e non nel menu, e il ruolo ha un permesso suo (`gls.penali`): nessuna azione dell'ufficio gli risponde.
+ * Chi segue GLS (titolare 28/12/2026): vede solo la parte di GLS e carica i file del controllo di ogni giorno. Due ruoli:
+ * - `GLS_PENALI`: KPI, autisti, penali. **Niente costi, e la telematica non si nomina mai** («senza citare mai la telematica»).
+ * - `GLS_COMPLETO`: in più i costi di GLS (`gls.costi`) e la telematica nella pagina di un autista (`gls.telematica`).
+ * Qui le regole, senza database: quali pagine si aprono. Come per gli operations, il blocco è sul server (`requireUser`) e non nel
+ * menu, e i permessi sono suoi: nessuna azione dell'ufficio risponde a questi ruoli.
  */
 
 /** Pagina d'ingresso. */
-export const CASA_PENALI = "/gls/mattina";
-/** La pagina delle istruzioni e il corso che spiegano le penali: gli unici che apre. */
+export const CASA_PENALI = "/gls/cruscotto";
+/** La pagina delle istruzioni e il corso che spiegano le penali: gli unici che aprono. */
 export const ISTRUZIONI_PENALI = "/vademecum/21-penali-gls";
 export const CORSO_PENALI = "penali-gls";
 
 /**
- * Percorsi aperti. Fuori apposta: `/api/gls/file` (gli originali, con nomi e indirizzi dei destinatari: solo il titolare), le altre
- * pagine dei numeri di GLS (com'è andata, giornata tipo, costi, costo per pacco) e tutto il resto.
+ * Percorsi aperti a tutti e due. Fuori apposta: `/api/gls/file` (gli originali, con nomi e indirizzi dei destinatari: solo il titolare),
+ * il costo del personale (`/costi/gls`: ci sono le paghe delle persone), le pagine della telematica (tutte le station) e il resto.
  */
-const APERTI = [CASA_PENALI, "/gls/file", "/costi/gls/mandati", "/corsi/mattina-gls", `/corsi/${CORSO_PENALI}`, ISTRUZIONI_PENALI, "/segnala", "/account",
-  "/api/gls/mattina", "/api/gls/penali", "/api/corsi/mattina-gls", "/api/segnala", "/api/errore-client", "/api/uso"];
-export const soloPenaliGls = (percorso: string) => APERTI.some((p) => percorso === p || percorso.startsWith(`${p}/`));
+const APERTI = [CASA_PENALI, "/gls/controllo", "/gls/giornata", "/gls/mattina", "/gls/file", "/costi/gls/mandati", "/corsi/mattina-gls", `/corsi/${CORSO_PENALI}`, ISTRUZIONI_PENALI, "/segnala", "/account",
+  "/api/gls/cruscotto", "/api/gls/mattina", "/api/gls/penali", "/api/corsi/mattina-gls", "/api/segnala", "/api/errore-client", "/api/uso"];
+/** Solo per chi vede anche i costi: le due pagine mostrano sempre e solo GLS a chi ha questo ruolo. */
+const APERTI_COSTI = ["/gls/pacco", "/conto-economico/rotta"];
+const dentro = (elenco: readonly string[], percorso: string) => elenco.some((p) => percorso === p || percorso.startsWith(`${p}/`));
+export const soloPenaliGls = (percorso: string, role: string = "GLS_PENALI") => dentro(APERTI, percorso) || (role === "GLS_COMPLETO" && dentro(APERTI_COSTI, percorso));

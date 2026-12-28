@@ -32,7 +32,7 @@ export default async function LezionePage({ params, searchParams }: { params: Pr
     const vicine = [c.lezioni[i - 1], c.lezioni[i + 1]];
     return (
       <article className="mx-auto flex max-w-4xl flex-col gap-6">
-        <PageHeader eyebrow={`${c.titolo} · lezione ${i + 1} di ${c.lezioni.length}`} title={l.titolo} subtitle={l.obiettivo} backHref={CASA_PENALI} backLabel="Controllo di ogni mattina" />
+        <PageHeader eyebrow={`${c.titolo} · lezione ${i + 1} di ${c.lezioni.length}`} title={l.titolo} subtitle={l.obiettivo} backHref="/gls/mattina" backLabel="Controllo di ogni mattina" />
         <div className="card p-4 md:p-6"><VademecumContent html={renderMarkdown(l.testo)} /></div>
         <nav className="flex flex-wrap justify-between gap-3 border-t border-line pt-4 text-sm" aria-label="Lezioni vicine">
           {vicine.map((x, k) => (x ? <Link key={x.slug} className="btn-secondary" href={`/corsi/${c.id}/${x.slug}`}>{k ? `${x.titolo} →` : `← ${x.titolo}`}</Link> : <span key={k} />))}

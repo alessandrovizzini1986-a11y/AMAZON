@@ -10,8 +10,9 @@ import { nascostiDaSalvare } from "@/components/navModel";
 import { assertCan } from "@/lib/rbac";
 import { audit } from "@/lib/audit";
 import { stationsOperations } from "@/domain/presenze/operations";
+import { eRuoloGls } from "@/domain/ruoli";
 
-const ROLES = ["ADMIN", "RESP_MEZZI", "DRIVER", "CONTROLLO", "STAGISTA", "COMPLIANCE", "OPERATIONS", "GLS_PENALI"] as const;
+const ROLES = ["ADMIN", "RESP_MEZZI", "DRIVER", "CONTROLLO", "STAGISTA", "COMPLIANCE", "OPERATIONS", "GLS_PENALI", "GLS_COMPLETO"] as const;
 
 const userSchema = z.object({
   email: z.string().email().transform((v) => v.toLowerCase().trim()),
@@ -28,16 +29,16 @@ const errore = (m: string): never => redirect(`/users?error=${encodeURIComponent
 const erroreCrea = (m: string): never => redirect(`/users?error=${encodeURIComponent(m)}&nuovo=1`);
 /**
  * Solo il super admin tocca un super admin e solo lui dà il ruolo Admin: altrimenti un Admin potrebbe prendersi tutto. Lo stesso per
- * «Penali GLS», che apre pagine riservate al titolare: con un'utenza creata da sé, o con una password rifatta, un Admin le vedrebbe.
+ * i due ruoli di GLS, che aprono pagine riservate al titolare: con un'utenza creata da sé, o con una password rifatta, un Admin le vedrebbe.
  */
 async function proteggi(admin: SessionUser, x: { bersaglio?: string; nuovoRuolo?: string }, no = errore) {
   if (admin.superAdmin) return;
   if (x.nuovoRuolo === "ADMIN") no("Il ruolo Fleet Manager lo può dare solo il titolare.");
-  if (x.nuovoRuolo === "GLS_PENALI") no("Il ruolo Penali GLS lo può dare solo il titolare: apre pagine riservate.");
+  if (x.nuovoRuolo && eRuoloGls(x.nuovoRuolo)) no("I ruoli di GLS li può dare solo il titolare: aprono pagine riservate.");
   if (x.bersaglio) {
     const u = await db.user.findUnique({ where: { id: x.bersaglio }, select: { superAdmin: true, role: true } });
     if (u?.superAdmin) errore("Questo è l'utente del titolare: non si può cambiare.");
-    if (u?.role === "GLS_PENALI") errore("Questo accesso lo gestisce solo il titolare: apre pagine riservate.");
+    if (u && eRuoloGls(u.role)) errore("Questo accesso lo gestisce solo il titolare: apre pagine riservate.");
     if (x.nuovoRuolo && u?.role === "ADMIN") errore("Il ruolo di un Fleet Manager lo può cambiare solo il titolare.");
   }
 }
@@ -105,8 +106,8 @@ export async function changeUserRoleAction(userId: string, formData: FormData) {
   const stazioni = role === "OPERATIONS" ? stationsOperations(formData.getAll("stazioni").map(String)) : [];
   if (role === "OPERATIONS" && !stazioni.length) redirect(`/users?error=${encodeURIComponent("Per un Operations scegli almeno una station (le caselle accanto al ruolo).")}`);
   // le voci nascoste restano: un ruolo con poche pagine non le guarda (`requireUser`), e se torna quello di prima le ritrova.
-  // «Penali GLS» apre pagine riservate: la password di prima può averla data un altro, quindi se ne fa una nuova che vede solo il titolare
-  const nuova = role === "GLS_PENALI" && user.role !== role ? crypto.randomBytes(6).toString("base64url") : null;
+  // i ruoli di GLS aprono pagine riservate: la password di prima può averla data un altro, quindi se ne fa una nuova che vede solo il titolare
+  const nuova = eRuoloGls(role) && !eRuoloGls(user.role) ? crypto.randomBytes(6).toString("base64url") : null;
   await db.user.update({ where: { id: userId }, data: { role, stationId, stazioni, ...(nuova ? { passwordHash: await hashPassword(nuova), deveCambiarePassword: true } : {}) } });
   await audit({ userId: admin.id, action: "user.role", entity: "User", entityId: userId, meta: { email: user.email, da: user.role, a: role, stationId, ...(stazioni.length ? { stazioni } : {}) } });
   revalidatePath("/users");

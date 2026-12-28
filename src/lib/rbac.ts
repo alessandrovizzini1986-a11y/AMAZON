@@ -48,6 +48,8 @@ export type Action =
   | "compliance.manage" // stati, scadenze, anagrafica, genera mese, import, mail
   | "presenze.station" // operations: i tracking delle proprie station (caricare, verificare, cambiare lo stato di un errore)
   | "gls.penali" // chi segue le penali di GLS: controllo di ogni mattina, file di GLS, mandati e contestazioni (il titolare li apre comunque)
+  | "gls.costi" // i costi di GLS: costo di un pacco e di una rotta (mai Amazon, mai le paghe delle persone)
+  | "gls.telematica" // nella pagina di un autista GLS, la giornata vista dalla telematica
   | "segnala.invia"; // mandare una richiesta di modifica dalla sua pagina, senza assistente
 
 const MATRIX: Record<Role, Action[]> = {
@@ -90,6 +92,12 @@ const MATRIX: Record<Role, Action[]> = {
   // chi segue le penali di GLS (src/domain/gls/accessoPenali.ts). Niente permessi dell'ufficio, come sopra
   GLS_PENALI: [
     "gls.penali",
+    "segnala.invia",
+  ],
+  GLS_COMPLETO: [
+    "gls.penali",
+    "gls.costi",
+    "gls.telematica",
     "segnala.invia",
   ],
   // stagista in training: solo il percorso e il vademecum

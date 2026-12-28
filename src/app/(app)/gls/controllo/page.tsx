@@ -6,7 +6,7 @@ import { ThSpiegato } from "@/components/ThSpiegato";
 import { SelettoreMese } from "@/components/SelettoreMese";
 import { LineeSerie, ColonneAffiancate, ScaricaExcel } from "@/components/panoramica/Grafici";
 import { COLORI } from "@/components/panoramica/colori";
-import { requireSuperAdmin } from "@/lib/auth";
+import { requirePenaliGls } from "@/lib/auth";
 import { etichettaMese, isMese, settimanaScritta } from "@/lib/mesi";
 import { datiControlloGls, targheSenzaTipo, totaliPerMezzo } from "@/lib/gls/controllo";
 import { NOME_GRUPPO, chiaveWeek, colorePerformance, confrontoGiorno, confrontoPeriodo, frecciaDi, giorniCheNonTornano, giornoAnnoPrima, gruppiSommati, meseAnnoPrima, mesiConRotte, perMezzo, riepilogo, settimanaAnnoPrima, type ConfrontoAnno, type Freccia, type Riepilogo, type RigaGiorno, type RigaGruppo, type Scarto } from "@/domain/gls/controllo";
@@ -72,7 +72,7 @@ const dettaglioRotte = (g: RigaGiorno) => [g.report?.giri != null ? `Giri scritt
 const dettaglioPerf = (g: RigaGiorno) => (g.volumi ? [`Consegnati ${n(g.volumi.consegnate)}`, `Non consegnati ${n(g.volumi.nonConsegnate)}`, `Affidati ${n(g.volumi.affidate)}`, ...(g.perfPrevista !== null ? [`La sera prima il sito prevedeva ${pc(g.perfPrevista)}`] : []), ...(g.anomalo ? ["Giorno con meno della metà delle rotte di solito: non entra nelle medie"] : [])] : []);
 
 export default async function ControlloGlsPage({ searchParams }: { searchParams: Promise<{ mese?: string; week?: string; mezzi?: string }> }) {
-  const user = await requireSuperAdmin();
+  const user = await requirePenaliGls();
   const oggi = oggiRoma(), sp = await searchParams;
   const d = await datiControlloGls(oggi);
   const conDati = d.righe.filter((g) => g.haMandato), ultimo = conDati.at(-1) ?? null;
@@ -334,10 +334,10 @@ export default async function ControlloGlsPage({ searchParams }: { searchParams:
 
       {diviso && senzaTipo.length > 0 && (
         <Esplodi id="targhe" titolo="Targhe senza il tipo di mezzo" riassunto={<>{n(senzaTipo.length)} targhe, {n(senzaTipo.reduce((t, x) => t + x.giornate, 0))} giornate: le loro rotte sono in «Non abbinato».</>}>
-          <p className="mb-2 text-sm text-ink-muted">Tocca la targa e scegli il tipo nella scheda del mezzo: le rotte passano da sole nel gruppo giusto.<Guida cosa="Le targhe che nel log giornaliero di GLS sono uscite con un palmare e che non hanno il tipo di mezzo." da="Il log giornaliero di GLS e le schede dei mezzi del sito." come="Una riga per targa, con quante giornate (palmare e giorno) ha fatto nel periodo e l'ultima volta che è uscita." perche="Il tipo non si indovina dal modello quando lo stesso modello esiste furgone e cassonato (Daily, Transit, Master): lo deve dire chi conosce il mezzo." /></p>
+          <p className="mb-2 text-sm text-ink-muted">{user.superAdmin ? "Tocca la targa e scegli il tipo nella scheda del mezzo: le rotte passano da sole nel gruppo giusto." : "Il tipo lo mette il titolare nella scheda del mezzo: scrivigli quale è in «Richieste modifica»."}<Guida cosa="Le targhe che nel log giornaliero di GLS sono uscite con un palmare e che non hanno il tipo di mezzo." da="Il log giornaliero di GLS e le schede dei mezzi del sito." come="Una riga per targa, con quante giornate (palmare e giorno) ha fatto nel periodo e l'ultima volta che è uscita." perche="Il tipo non si indovina dal modello quando lo stesso modello esiste furgone e cassonato (Daily, Transit, Master): lo deve dire chi conosce il mezzo." /></p>
           <table className="table-base text-sm" data-tabella-intera>
             <thead><tr><ThSpiegato cosa="La targa scritta nel log.">Targa</ThSpiegato><ThSpiegato cosa="Il modello nella scheda del sito, se la scheda c'è.">Modello</ThSpiegato><ThSpiegato className="text-right" cosa="Quante giornate (un palmare in un giorno) ha fatto nel periodo.">Giornate</ThSpiegato><ThSpiegato cosa="L'ultimo giorno in cui è uscita nel periodo.">Ultima uscita</ThSpiegato></tr></thead>
-            <tbody>{senzaTipo.map((x) => <tr key={x.targa}><td className="font-mono">{x.id ? <Link href={`/vehicles/${x.id}`} className="text-brand underline">{x.targa}</Link> : x.targa}</td><td>{x.modello ?? <span className="text-ink-muted">non c&apos;è tra i mezzi del sito</span>}</td><td className="text-right">{n(x.giornate)}</td><td>{lunga(x.ultima)}</td></tr>)}</tbody>
+            <tbody>{senzaTipo.map((x) => <tr key={x.targa}><td className="font-mono">{x.id && user.superAdmin ? <Link href={`/vehicles/${x.id}`} className="text-brand underline">{x.targa}</Link> : x.targa}</td><td>{x.modello ?? <span className="text-ink-muted">non c&apos;è tra i mezzi del sito</span>}</td><td className="text-right">{n(x.giornate)}</td><td>{lunga(x.ultima)}</td></tr>)}</tbody>
             <tfoot><tr className="font-bold"><td>Totale</td><td>{n(senzaTipo.length)} targhe</td><td className="text-right">{n(senzaTipo.reduce((t, x) => t + x.giornate, 0))}</td><td></td></tr></tfoot>
           </table>
         </Esplodi>
@@ -359,11 +359,11 @@ export default async function ControlloGlsPage({ searchParams }: { searchParams:
       </Esplodi>
 
       {/* buste e assenze di GLS stanno in Persone, dietro la scelta del cliente: da qui ci si arriva già su GLS */}
-      <div className="flex flex-wrap items-center gap-2 text-sm">
+      {user.superAdmin && <div className="flex flex-wrap items-center gap-2 text-sm">
         <span className="text-ink-muted">Le persone di GLS:</span>
         <Link href="/personale-buste?cliente=gls" className="btn-secondary">Buste degli autisti</Link>
         <Link href="/personale-assenze?cliente=gls" className="btn-secondary">Assenze degli autisti</Link>
-      </div>
+      </div>}
     </div>
   );
 }

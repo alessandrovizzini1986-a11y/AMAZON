@@ -199,10 +199,11 @@ export function BarreClassifica({ righe, formato, descrizione, riferimento, colo
     if (nomeSopra) {
       const sopra = (
         <>
-          <span className="block text-sm font-medium leading-snug text-ink">{r.nome}</span>
+          {/* la scritta piccola sta accanto al nome, non accanto alla barra: se no accorcia la barra e la classifica si legge storta */}
+          <span className="flex items-baseline justify-between gap-3"><span className="min-w-0 text-sm font-medium leading-snug text-ink">{r.nome}</span>{r.dopo && <span className="shrink-0 text-xs text-ink-muted">{r.dopo}</span>}</span>
           <span className="mt-0.5 flex items-center gap-3">
             <span className="relative h-5 flex-1">{r.valore !== null && <span aria-hidden className="absolute left-0 top-1/2 h-3.5 -translate-y-1/2" style={{ width: `max(${w}%, 2px)`, background: r.spento ? COLORI.grigio : colore, borderRadius: "0 4px 4px 0" }} />}</span>
-            <span className="shrink-0 text-right text-sm tabular-nums text-ink">{r.valore === null ? <span className="text-ink-faint">manca</span> : <b className="font-semibold">{fmt(r.valore, formato)}</b>}{r.dopo && <span className="ml-1.5 text-xs font-normal text-ink-muted">{r.dopo}</span>}</span>
+            <span className="min-w-[4.25rem] shrink-0 text-right text-sm tabular-nums text-ink">{r.valore === null ? <span className="text-ink-faint">manca</span> : <b className="font-semibold">{fmt(r.valore, formato)}</b>}</span>
           </span>
         </>
       );
