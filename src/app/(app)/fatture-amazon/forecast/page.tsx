@@ -15,6 +15,8 @@ import { ExportForecast, ForecastUpload } from "./ForecastClient";
 import { SCHEDE_FORECAST, SchedeForecast } from "./SchedeForecast";
 import { GraficoSettimane } from "./Grafico";
 import { StimaDelMese } from "./StimaDelMese";
+import { RotteDelMese } from "./RotteDelMese";
+import { Suspense } from "react";
 import { Aiuto } from "@/components/Aiuto";
 import { oggiRoma, puoGiro } from "@/lib/portale-sync/server";
 import { Esplodi } from "@/components/Esplodi";
@@ -22,6 +24,8 @@ import { BarreClassifica } from "@/components/panoramica/Grafici";
 import { forecastLettiNonSalvati, indirizzoRiprendi } from "@/lib/forecast/nonSalvati";
 
 export const dynamic = "force-dynamic";
+// a freddo le rotte mese per mese rifanno previsione e prove: poi restano in memoria finché i dati non cambiano
+export const maxDuration = 60;
 export const metadata = { title: "Rotte previste — FleetDSP" };
 
 const eur = (x: number | null | undefined) => (x === null || x === undefined ? "—" : x.toLocaleString("it-IT", { minimumFractionDigits: 0, maximumFractionDigits: 0, useGrouping: "always" }));
@@ -61,17 +65,19 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
   for (const f of [...vers].sort((a, b) => `${a.versione}|${a.caricatoIl}`.localeCompare(`${b.versione}|${b.caricatoIl}`))) ultimoPerLinea.set(f.linea, f.id);
   const nmPerFile = new Map(nm.map((x) => [x.fileId, x._count._all]));
   const previsione = d?.previsione ?? [], backtest = d?.backtest ?? [];
-  // ?ds=: le tabelle mostrano solo quella DS (i totali restano di tutte, per confronto)
+  // ?ds=: numeri, grafici e tabelle sono di quella station; nelle tabelle la colonna Totale resta di tutte, per confronto
   const dsSel = dsScelta(p.ds);
   const ds = [...new Set([...previsione.map((x) => x.ds), ...backtest.map((x) => x.ds)])].sort().filter((x) => !dsSel || x === dsSel);
   const settimane = [...new Set(previsione.map((x) => x.settimana))].sort();
   const cella = (w: string, s: string) => previsione.find((x) => x.settimana === w && x.ds === s);
   const totW = (w: string) => previsione.filter((x) => x.settimana === w).reduce((s, x) => s + x.totale, 0);
+  const mieW = (w: string) => previsione.filter((x) => x.settimana === w && (!dsSel || x.ds === dsSel)).reduce((s, x) => s + x.totale, 0);
   const btSett = [...new Set(backtest.map((x) => x.settimana))].sort();
   const bt = (w: string) => { const r = backtest.filter((x) => x.settimana === w); const pr = r.reduce((s, x) => s + x.previsto, 0), re = r.reduce((s, x) => s + x.reale, 0); return { pr, re, err: re ? ((pr - re) / re) * 100 : 0 }; };
+  const mia = (x: { ds: string }) => !dsSel || x.ds === dsSel;
   const punti = [
-    ...btSett.map((w) => ({ label: sett(w), previsto: bt(w).pr, reale: bt(w).re })),
-    ...settimane.filter((w) => previsione.some((x) => x.settimana === w && !x.soloSD)).map((w) => { const f = previsione.filter((x) => x.settimana === w && x.fatturato !== null); return { label: sett(w), previsto: totW(w), reale: f.length ? f.reduce((s, x) => s + (x.fatturato ?? 0), 0) : null }; }),
+    ...btSett.map((w) => { const r = backtest.filter((x) => x.settimana === w && mia(x)); return { label: sett(w), previsto: r.reduce((s, x) => s + x.previsto, 0), reale: r.reduce((s, x) => s + x.reale, 0) }; }),
+    ...settimane.filter((w) => previsione.some((x) => x.settimana === w && !x.soloSD)).map((w) => { const f = previsione.filter((x) => x.settimana === w && x.fatturato !== null && mia(x)); return { label: sett(w), previsto: mieW(w), reale: f.length ? f.reduce((s, x) => s + (x.fatturato ?? 0), 0) : null }; }),
   ];
   const dsCal = Object.keys(d?.cal.settimane ?? {}).sort();
   // tabelle lunghe: subito le ultime settimane chiuse e gli ultimi file, il resto con "Mostra tutte" (il grafico e l'Excel hanno sempre tutto)
@@ -82,7 +88,7 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader pagina="/fatture-amazon/forecast" title="Rotte previste" subtitle="Quanto fattureremo con le rotte previste da Amazon. Quante rotte sono si vede in «Quanto sono giuste»." />
+      <PageHeader pagina="/fatture-amazon/forecast" title="Rotte previste" subtitle="Quanto fattureremo e quante rotte faremo, mese per mese. Scegli una station per vedere solo i suoi numeri." />
 
       {nonSalvati.length > 0 && (
         <div role="alert" className="rounded-card border-2 border-warn bg-warn-soft px-4 py-3 text-sm">
@@ -103,13 +109,14 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
       <SchedeForecast attiva={scheda} url={url} />
       {(scheda === "previsione" || scheda === "confronto") && <FiltroDs base="/fatture-amazon/forecast" parametri={{ ...(p.n ? { n: String(n) } : {}), ...(p.oggi ? { oggi } : {}), ...(scheda !== "previsione" ? { scheda } : {}) }} attiva={dsSel} />}
 
-      {scheda === "previsione" && d && <StimaDelMese stima={d.stima} affidabilita={d.affidabilita} erroriMese={d.erroriMese} scostamento={d.scostamento} />}
+      {scheda === "previsione" && d && <StimaDelMese stima={d.stima} affidabilita={d.affidabilita} erroriMese={d.erroriMese} scostamento={d.scostamento} solo={dsSel || null} />}
+      {scheda === "previsione" && !p.oggi && <Suspense key={dsSel || "tutte"} fallback={<section id="rotte-mese" className="card p-4 text-sm text-ink-muted md:p-5">Sto contando le rotte mese per mese…</section>}><RotteDelMese ds={dsSel || null} /></Suspense>}
 
       {puoImport && scheda === "file" && <ForecastUpload regole={regole} />}
       {scheda === "previsione" && avvisoNonMappate}
       {peak && peak.nonPagati.mesi.length > 0 && (
         <section className="card p-4 text-sm md:p-5">
-          <h2 className="mb-1 text-[19px] font-semibold">In più, i premi di Natale che Amazon deve ancora pagare<Guida
+          <h2 className="mb-1 text-[19px] font-semibold">In più, i premi di Natale che Amazon deve ancora pagare{dsSel ? ", tutte le station" : ""}<Guida
             cosa="I premi delle settimane che Amazon non ha ancora pagato, mese per mese. Non sono dentro la stima qui sopra."
             da="La pagina Premi di Natale da Amazon."
             come="Ogni premio è diviso sui giorni della settimana in cui si sono fatte le rotte. Le settimane già pagate sono nel fatturato e qui non entrano."
@@ -133,7 +140,7 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
 
       {scheda === "confronto" && punti.length > 0 && (
         <section className="card p-4 md:p-5">
-          <h2 className="mb-3 text-[19px] font-semibold">Previsto e fatturato, tutte le station insieme<Guida cosa={"Settimana per settimana quanto era previsto e quanto si è fatturato."} da={"le rotte previste da Amazon e le fatture Amazon"} come={"Previsto = rotte previste × tariffa media delle ultime settimane chiuse, più gli extra per rotta."} perche={"Per vedere se la stima segue il fatturato vero."} /></h2>
+          <h2 className="mb-3 text-[19px] font-semibold">Previsto e fatturato, {dsSel || "tutte le station insieme"}<Guida cosa={"Settimana per settimana quanto era previsto e quanto si è fatturato."} da={"le rotte previste da Amazon e le fatture Amazon"} come={"Previsto = rotte previste × tariffa media delle ultime settimane chiuse, più gli extra per rotta."} perche={"Per vedere se la stima segue il fatturato vero."} /></h2>
           <GraficoSettimane punti={punti} />
         </section>
       )}
@@ -142,15 +149,15 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
         <h2 className="mb-1 text-[19px] font-semibold">Quanto entrerà nelle prossime settimane<Guida cosa={"Il fatturato previsto per ogni settimana non ancora chiusa, station per station."} da={"le rotte previste da Amazon e le tariffe delle fatture"} come={"Rotte previste × la loro tariffa nelle ultime settimane chiuse, più gli extra per rotta. Premi e voci una tantum non ci sono."} perche={"Per sapere quanto entrerà."} /></h2>
         {settimane.length === 0 ? <p className="text-sm text-ink-muted">Mancano le rotte previste per le prossime settimane: il file si carica qui sotto.</p> : (
           <>
-            <p className="mb-3 text-sm text-ink-muted">Tutte le station insieme{dsSel ? <> (la tabella sotto mostra solo {dsSel})</> : null}.</p>
-            <BarreClassifica formato="euro" largoNome={104} descrizione="Fatturato previsto per settimana, tutte le station."
-              righe={settimane.map((w) => ({ nome: `${sett(w)}, ${gg(w)}`, valore: totW(w) }))} />
-            <div className="mt-4"><Esplodi dentro titolo="Settimana per settimana e station per station" riassunto={<>{settimane.length} settimane · {eur(settimane.reduce((a, w) => a + totW(w), 0))} € in tutto</>}>
+            <p className="mb-3 text-sm text-ink-muted">{dsSel ? `Solo ${dsSel}.` : "Tutte le station insieme."}</p>
+            <BarreClassifica formato="euro" largoNome={104} descrizione={`Fatturato previsto per settimana, ${dsSel || "tutte le station"}.`}
+              righe={settimane.map((w) => ({ nome: `${sett(w)}, ${gg(w)}`, valore: mieW(w) }))} />
+            <div className="mt-4"><Esplodi dentro titolo={dsSel ? "Settimana per settimana" : "Settimana per settimana e station per station"} riassunto={<>{settimane.length} settimane · {eur(settimane.reduce((a, w) => a + mieW(w), 0))} € in tutto</>}>
               <p className="mb-3 text-sm text-ink-muted"><span className="badge-neutral">Same day: media</span> Amazon non dà le Same day: vale la media delle ultime {n} settimane. <span className="badge-warn">tariffa stimata</span> vale la tariffa media delle altre station. <span className="badge-warn">solo Same day</span> mancano le Next: la cifra è parziale.</p>
               <div className="overflow-x-auto">
         
           <table className="table-base text-sm">
-            <thead><tr><th>Settimana</th>{ds.map((s) => <th key={s} className="text-right">{s}</th>)}<th className="text-right">Totale</th></tr></thead>
+            <thead><tr><th>Settimana</th>{ds.map((s) => <th key={s} className="text-right">{s}</th>)}<th className="text-right">{dsSel ? "Tutte" : "Totale"}</th></tr></thead>
             <tbody>
               {settimane.map((w) => (
                 <tr key={w}>

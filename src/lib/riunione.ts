@@ -15,7 +15,8 @@ import { inFila, MOTIVI_CONSEGNE, MOTIVI_RITIRI, sommaMotivi } from "@/domain/gl
 import { LETTURE } from "@/domain/cruscotto";
 import { DS_FATTURATO, dsAmazon } from "@/domain/fatture/fatturato";
 import { addGiorni, inizioSettimana } from "@/domain/forecast/settimane";
-import { prevediTipi, guardaAvantiTipi, settimanaInFattura, storicoMassime, unAnnoFa, type GiornoStorico, type TipoRotta } from "@/domain/forecast/previsioneRotte";
+import { prevediTipi, guardaAvantiTipi, settimanaInFattura, storicoMassime, TIPI_ROTTA, unAnnoFa, type GiornoStorico, type TipoRotta } from "@/domain/forecast/previsioneRotte";
+import { baseAnnoPrima, provaAnnoPrima, type BaseAnnoPrima } from "@/domain/forecast/rotteMese";
 import { meseSpostato } from "@/lib/mesi";
 import { datiPenaliGls } from "@/lib/gls/penali";
 import { attesoInTutto } from "@/domain/gls/penali";
@@ -39,7 +40,9 @@ export type PeriodoAmazon = {
   /** station con almeno un giorno chiuso che non ha ancora le rotte: il numero è incompleto e non si confronta */ senza: string[];
   /** giorni del periodo per cui Amazon non ha ancora dato il forecast: il totale è un pezzo e non si confronta */ giorniSenza: number;
 };
-export type AmazonDi = { settimane: PeriodoAmazon[]; mesi: PeriodoAmazon[] };
+/** Un mese da qui in avanti (pagina Rotte previste): le stesse rotte del periodo, divise per tipo, e la stima dal solo anno prima. */
+export type MeseAvanti = PeriodoAmazon & { perTipo: Record<TipoRotta, number> | null; base: { rotte: number | null; massima: number | null; nuovi: TipoRotta[]; annoFa: Record<TipoRotta, number | null>; fattori: Record<TipoRotta, number | null> | null } };
+export type AmazonDi = { settimane: PeriodoAmazon[]; mesi: PeriodoAmazon[]; /** questo mese e i due dopo */ avanti: MeseAvanti[]; /** errore medio della stima dal solo anno prima */ prova: { errore: number | null; mesi: number } };
 
 const giorniTra = (dal: string, al: string) => { const o: string[] = []; for (let d = dal; d <= al; d = addGiorni(d, 1)) o.push(d); return o; };
 const fineMese = (m: string) => addGiorni(`${meseSpostato(m, 1)}-01`, -1);
@@ -69,7 +72,9 @@ async function amazon(oggi: string) {
 
   const guarda = (ds: readonly string[]) => {
     const c = prevediTipi(st.giorni, oggi, "chiusura", ds, DS_FATTURATO), d = prevediTipi(st.giorni, oggi, "dopo", ds, DS_FATTURATO);
-    return { c, d, avanti: guardaAvantiTipi(st.giorni, oggi, ds, c, d, SETTIMANE_AVANTI, SETTIMANE_INDIETRO + 1).settimane };
+    // le settimane in vista sono SETTIMANE_AVANTI; quelle dopo servono solo per i ritiri dei mesi più lontani
+    const tutto = guardaAvantiTipi(st.giorni, oggi, ds, c, d, 11, SETTIMANE_INDIETRO + 1).settimane;
+    return { c, d, avanti: tutto.slice(0, SETTIMANE_INDIETRO + SETTIMANE_AVANTI + 2), tutto };
   };
   const visto = new Map(DS_FATTURATO.map((s) => [s, guarda([s])])), insieme = guarda(DS_FATTURATO);
 
@@ -78,7 +83,7 @@ async function amazon(oggi: string) {
   // gennaio risulterebbe più piccolo delle sue settimane e a chi fa i ritiri sembrerebbe servire qualche furgone in meno.
   const ritiri = new Map<string, number>(), conRitiri = new Set<string>();
   const prezzoRitiro = (s: string) => { const r = righeEuro.filter((x) => x.ds === s && x.classe === "ND_SWA" && x.data >= addGiorni(oggi, -90)), q = r.reduce((a, x) => a + x.quantita, 0); return q ? r.reduce((a, x) => a + x.avere, 0) / q : 0; };
-  for (const [s, v] of visto) for (const w of v.avanti) {
+  for (const [s, v] of visto) for (const w of v.tutto) {
     const m = w.perTipo.mfn; if (w.domenica <= questa || m.da !== "storico" || !m.attese || !w.forecastCompleto) continue;
     const gg = giorniTra(w.domenica, addGiorni(w.domenica, 6)).filter((d) => (per.get(`${s}|${d}`)?.uso ?? 0) > 0), manca = m.attese - gg.reduce((a, d) => a + (per.get(`${s}|${d}`)?.tipi?.uso?.mfn ?? 0), 0);
     if (!gg.length || manca <= 0) continue;
@@ -89,6 +94,9 @@ async function amazon(oggi: string) {
     const x = per.get(`${s}|${g}`), p = furgoniPrevisti(x), prev = p === null ? null : p + (ritiri.get(`${s}|${g}`) ?? 0), v = che === "veri" ? furgoniVeri(x) : che === "previsti" ? prev : furgoniVeri(x) ?? prev;
     return v !== null && v > (m?.v ?? -1) ? { g, v } : m;
   }, null);
+
+  const memoBasi = new Map<string, BaseAnnoPrima>();
+  const baseDi = (s: string, m: string) => memoBasi.get(`${s}|${m}`) ?? memoBasi.set(`${s}|${m}`, baseAnnoPrima(st.giorni, oggi, s, m)).get(`${s}|${m}`)!;
 
   const di = (ds: readonly string[], { c, d, avanti }: ReturnType<typeof guarda>): AmazonDi => {
     const euroSett = (dom: string): { v: number | null; certo: number; tipi: Set<string> } => {
@@ -131,6 +139,16 @@ async function amazon(oggi: string) {
       }
       return { ora: n ? Math.round(ora) : null, previste: buchi.size || !previste || stimati ? null : Math.round(previste), fatte, buchi: buchi.size };
     };
+    // le stesse rotte di `rotteMese`, un tipo alla volta
+    const tipiMese = (m: string) => {
+      const o: Record<TipoRotta, number> = { next: 0, same: 0, mfn: 0 };
+      for (const g of giorniTra(`${m}-01`, fineMese(m))) for (const s of ds) {
+        const k = `${s}|${g}`, x = per.get(k), p = c.giorni.has(k) ? c : d.giorni.has(k) ? d : null;
+        for (const t of TIPI_ROTTA) o[t] += chiuso(x, oggi) ? x!.rotteTipi?.[t] ?? 0 : p ? p.perTipo[t].giorni.get(k) ?? 0 : x?.tipi?.uso?.[t] ?? 0;
+        if (!chiuso(x, oggi)) o.mfn += ritiri.get(k) ?? 0;
+      }
+      return o;
+    };
     const veri = (m: string) => (senzaDati(ds, `${m}-01`, fineMese(m)).length ? null : tondo(tutte(ds.map((s) => { const xs = giorniDi(s, `${m}-01`, fineMese(m)).filter((x) => chiuso(x, oggi)); return xs.length ? xs.reduce((a, x) => a + x.rotte!, 0) : null; }))));
     const euroMese = (m: string) => {
       const vere = ds.map((s) => euro.mese.get(`${s}|${m}`)?.alPari ?? 0), stime = ds.map((s) => f.stima.find((x) => x.ds === s && x.mese === m));
@@ -140,7 +158,7 @@ async function amazon(oggi: string) {
     // il giorno più pieno del mese si cerca tra i giorni del mese: una settimana a cavallo porterebbe il picco di un altro mese
     const maxMese = (m: string) => tutte(ds.map((s) => tondo(piuPieno(s, `${m}-01`, fineMese(m), "misti")?.v ?? null)));
     const tuttoInFattura = (m: string) => ds.every((s) => settimanaInFattura(giorniDi(s, `${m}-01`, fineMese(m)), fineMese(m), st.fatturatoFinoAl[s]));
-    const mesi = [-1, 0, 1].map((k): PeriodoAmazon => {
+    const periodoMese = (k: number): PeriodoAmazon => {
       const m = meseSpostato(mese, k), p = meseSpostato(m, -1), a = annoPrima(m), r = rotteMese(m), e = euroMese(m), buchi = Math.max(r.buchi, e.buchi), intero = buchi <= 1; // un giorno solo che manca (di solito una domenica) non cambia il confronto
       return {
         chiave: m, dal: `${m}-01`, al: fineMese(m), stato: k < 0 ? "finita" : k === 0 ? "in corso" : "prevista",
@@ -150,11 +168,30 @@ async function amazon(oggi: string) {
         euro: { ora: tondo(e.v), previste: null, prima: intero ? tondo(euroMese(p).v) : null, annoFa: intero ? tutte(ds.map((s) => euro.mese.get(`${s}|${a}`)?.alPari)) : null, inFattura: Math.round(e.certo), tipo: e.tipo },
         senza: k <= 0 ? senzaDati(ds, `${m}-01`, fineMese(m)) : [], giorniSenza: buchi,
       };
+    };
+    const mesi = [-1, 0, 1].map(periodoMese);
+    const avantiMesi = [0, 1, 2].map((k): MeseAvanti => {
+      const p = k < 2 ? mesi[k + 1] : periodoMese(k), t = tipiMese(p.chiave), basi = ds.map((s) => baseDi(s, p.chiave));
+      // il totale di pagina è già arrotondato: le Next prendono la rotta che resta, così i tre tipi sommati lo danno sempre
+      const same = Math.round(t.same), mfn = Math.round(t.mfn), somma = (f: (b: BaseAnnoPrima) => number | null) => tutte(basi.map(f));
+      const annoFa = { next: somma((b) => b.tipi.next.annoFa), same: somma((b) => b.tipi.same.annoFa), mfn: somma((b) => b.tipi.mfn.annoFa) };
+      return { ...p, perTipo: p.rotte.ora === null ? null : { next: p.rotte.ora - same - mfn, same, mfn }, base: { rotte: somma((b) => b.rotte), massima: somma((b) => b.massima), nuovi: [...new Set(basi.flatMap((b) => b.nuovi))], annoFa, fattori: ds.length === 1 ? { next: basi[0].tipi.next.fattore, same: basi[0].tipi.same.fattore, mfn: basi[0].tipi.mfn.fattore } : null } };
     });
-    return { settimane, mesi };
+    return { settimane, mesi, avanti: avantiMesi, prova: provaAnnoPrima(st.giorni, oggi, ds) };
   };
   const altro = [...euro.mese].filter(([k]) => k.endsWith(`|${mese}`)).reduce((a, [, x]) => a + x.altro, 0);
   return { questa, tutte: di(DS_FATTURATO, insieme), perDs: Object.fromEntries(DS_FATTURATO.map((s) => [s, di([s], visto.get(s)!)])) as Record<string, AmazonDi>, fatturatoFinoAl: st.fatturatoFinoAl, incentiviMese: Math.round(altro) };
+}
+
+/** Lo stesso conto serve alla Riunione e a Rotte previste: resta nella memoria del server finché i dati non cambiano, al massimo un'ora. */
+let ultimoAmazon: { chiave: string; fino: number; dati: ReturnType<typeof amazon> } | null = null;
+export async function amazonTenuto(oggi = oggiRoma()): ReturnType<typeof amazon> {
+  const v = await versioneDati(), chiave = `${oggi}|${v}`;
+  if (ultimoAmazon && ultimoAmazon.chiave === chiave && ultimoAmazon.fino > Date.now()) return ultimoAmazon.dati;
+  const questo = { chiave, fino: Date.now() + (v ? CACHE_MAX_SECONDI * 1000 : MINUTI_A_META * 60_000), dati: amazon(oggi) };
+  ultimoAmazon = questo;
+  questo.dati.catch(() => { if (ultimoAmazon === questo) ultimoAmazon = null; });
+  return questo.dati;
 }
 
 // ───────────────────────── GLS ─────────────────────────
@@ -210,7 +247,7 @@ async function gls(oggi: string) {
 async function pesanti(oggi: string) {
   const falliti: string[] = [];
   const prova = async <T,>(nome: string, f: () => Promise<T>): Promise<T | null> => { try { return await f(); } catch (e) { console.error(`[riunione] ${nome}`, e); falliti.push(nome); return null; } };
-  const [a, pan, fab, std, g] = await Promise.all([prova("rotte e fatturato di Amazon", () => amazon(oggi)), prova("furgoni", () => datiPanoramica(oggi)), prova("persone", () => fabbisognoPersone(oggi)), prova("contratti dei somministrati", () => ultimaQueryStd()), prova("GLS", () => gls(oggi))]);
+  const [a, pan, fab, std, g] = await Promise.all([prova("rotte e fatturato di Amazon", () => amazonTenuto(oggi)), prova("furgoni", () => datiPanoramica(oggi)), prova("persone", () => fabbisognoPersone(oggi)), prova("contratti dei somministrati", () => ultimaQueryStd()), prova("GLS", () => gls(oggi))]);
   const flotta = DS_FATTURATO.map((ds) => { const f = pan?.mezzi.flotta.find((x) => x.ds === ds); return { ds, ho: f?.disponibili ?? null, servono: f?.rottaMax ?? null }; });
   // la panoramica non lancia errori: dice da sé cosa non è riuscita a leggere
   if (g?.senzaStima) falliti.push("stima delle penali di GLS");
