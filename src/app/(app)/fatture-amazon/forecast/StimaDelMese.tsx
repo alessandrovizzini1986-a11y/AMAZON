@@ -19,7 +19,10 @@ const eur = (x: number) => (Math.round(x) || 0).toLocaleString("it-IT", { useGro
 const pct = (x: number) => `${(x * 100).toLocaleString("it-IT", { maximumFractionDigits: 0, useGrouping: "always" })} %`;
 
 /** Stima del fatturato del mese: fatturato già arrivato + previsto dal forecast per il resto, per DS. */
-export function StimaDelMese({ stima, affidabilita = [], erroriMese = [], scostamento }: { stima: RigaStimaMese[]; affidabilita?: Affidabilita[]; erroriMese?: ErroreMese[]; scostamento?: DatiForecast["scostamento"] }) {
+/** `solo` = la station scelta in testa: numeri, mesi, intervallo ed errore sono i suoi (titolare 28/12/2026). */
+export function StimaDelMese({ stima: tutte, affidabilita = [], erroriMese = [], scostamento: scostamentoTutte, solo = null }: { solo?: string | null; stima: RigaStimaMese[]; affidabilita?: Affidabilita[]; erroriMese?: ErroreMese[]; scostamento?: DatiForecast["scostamento"] }) {
+  const stima = solo ? tutte.filter((x) => x.ds === solo) : tutte, chi = solo ?? "Totale", affMostrate = solo ? affidabilita.filter((a) => a.ds === solo) : affidabilita;
+  const scostamento = scostamentoTutte && solo ? { ...scostamentoTutte, righe: scostamentoTutte.righe.filter((x) => x.ds === solo) } : scostamentoTutte;
   const aff = (d: string) => affidabilita.find((a) => a.ds === d);
   const meseCorrente = new Date().toISOString().slice(0, 7);
   const mesi = [...new Set(stima.map((x) => x.mese))];
@@ -29,18 +32,20 @@ export function StimaDelMese({ stima, affidabilita = [], erroriMese = [], scosta
   const sintesi = mesi.map((m) => {
     const del = stima.filter((x) => x.mese === m), s = (k: "fatturato" | "previsto" | "previstoPagato" | "totale") => del.reduce((a, x) => a + x[k], 0);
     const T = s("totale"), F = s("fatturato"), PP = s("previstoPagato");
-    const fascia = affidabilita.length && m >= meseCorrente ? intervallo(F + PP, s("previsto") - PP, aff("Totale")?.mae ?? null) : null;
+    const fascia = affidabilita.length && m >= meseCorrente ? intervallo(F + PP, s("previsto") - PP, aff(chi)?.mae ?? null) : null;
     const prima = del.some((x) => x.annoPrima !== null) ? del.reduce((a, x) => a + (x.annoPrima ?? 0), 0) : null;
     return { m, nome: `${MESI[Number(m.slice(5))][0].toUpperCase()}${MESI[Number(m.slice(5))].slice(1)} ${m.slice(0, 4)}`, T, F, fascia, prima, senza: del.reduce((a, x) => a + x.giorniSenza, 0), buchi: { station: del.filter((x) => x.giorniSenza > 0).length, su: del.length, giorni: Math.max(0, ...del.map((x) => x.giorniSenza)) } };
   });
-  const primo = sintesi[0];
+  // in testa il mese in corso e quello dopo: il mese passato è già quasi tutto in fattura e sta nell'elenco sotto
+  const testa = sintesi.filter((s) => s.m >= meseCorrente).slice(0, 2), resto = sintesi.filter((s) => !testa.includes(s)), primo = testa[0] ?? sintesi[0];
   // `senza` somma i giorni di tutte le station: «77 giorni» su un mese di 31 sembrava un errore, quindi si dice quanti per station
   const buchi = (b: { station: number; su: number; giorni: number }) => { const g = b.giorni === 1 ? "manca un giorno" : `mancano ${b.station > 1 ? "fino a " : ""}${b.giorni} giorni`; return b.su === 1 ? g : `${b.station === b.su ? "a ogni station" : b.station === 1 ? "a una station" : `a ${b.station} station`} ${g}`; };
   return (
     <section className="card p-4 md:p-5" aria-label="Stima del fatturato del mese">
-      <h2 className="mb-1 text-[19px] font-semibold">Stima del fatturato del mese<Guida cosa={"Per ogni station quanto dovresti fatturare nel mese: la parte già in fattura più quella prevista per i giorni che mancano."} da={"le fatture Amazon arrivate e l'ultimo file di Amazon con le rotte previste"} come={"Totale stimato = fatturato + previsto. Il previsto vale solo per le settimane non ancora in fattura; una settimana a cavallo di due mesi si divide per giorni."} perche={"Per sapere prima della fine del mese dove chiuderà il fatturato."} /></h2>
+      <h2 className="mb-1 text-[19px] font-semibold">Stima del fatturato del mese{solo ? `, ${solo}` : ""}<Guida cosa={"Per ogni station quanto dovresti fatturare nel mese: la parte già in fattura più quella prevista per i giorni che mancano."} da={"le fatture Amazon arrivate e l'ultimo file di Amazon con le rotte previste"} come={"Totale stimato = fatturato + previsto. Il previsto vale solo per le settimane non ancora in fattura; una settimana a cavallo di due mesi si divide per giorni."} perche={"Per sapere prima della fine del mese dove chiuderà il fatturato."} /></h2>
+      <p className="mb-3 text-sm"><a className="text-brand underline" href="#rotte-mese">Quante rotte faremo e quanti furgoni servono, mese per mese ↓</a></p>
       <div className="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {sintesi.slice(0, 2).map((s) => (
+        {testa.map((s) => (
           <a key={s.m} href={`#mese-${s.m}`} className="min-w-0 rounded-control border border-line bg-surface p-4 hover:bg-surface-sunken">
             <span className="block text-sm text-ink-muted">{s.nome}, mese intero (stima)</span>
             <span className="block text-[32px] font-semibold leading-tight tracking-tight">{eur(s.T)} €</span>
@@ -50,9 +55,9 @@ export function StimaDelMese({ stima, affidabilita = [], erroriMese = [], scosta
           </a>
         ))}
       </div>
-      {sintesi.length > 2 && (
+      {resto.length > 0 && (
         <ul className="mb-4 flex flex-col text-sm">
-          {sintesi.slice(2).map((s) => (
+          {resto.map((s) => (
             <li key={s.m} className="border-t border-line first:border-t-0"><a href={`#mese-${s.m}`} className="flex flex-wrap items-baseline gap-x-3 py-2 hover:bg-surface">
               <span className="w-32 text-ink-muted">{s.nome}</span><b className="font-mono">{eur(s.T)} €</b>
               {s.senza > 0 && <span className="text-xs text-warn">incompleta: {buchi(s.buchi)}</span>}
@@ -62,9 +67,9 @@ export function StimaDelMese({ stima, affidabilita = [], erroriMese = [], scosta
       )}
       {primo && primo.T > 0 && (
         <figure className="mb-4">
-          <figcaption className="mb-2 text-sm font-semibold">{primo.nome}, station per station</figcaption>
-          <BarrePezzi formato="euro" descrizione={`Stima di ${primo.nome} per station: già in fattura e previsto.`} serie={[{ nome: "Già in fattura", colore: COLORI.blu }, { nome: "Previsto", colore: COLORI.grigio }]}
-            righe={ds.map((d) => { const x = stima.find((y) => y.mese === primo.m && y.ds === d); return { nome: d, parti: [x?.fatturato ?? null, x?.previsto ?? null] }; })} />
+          <figcaption className="mb-2 text-sm font-semibold">{solo ? `${solo}, mese per mese` : `${primo.nome}, station per station`}</figcaption>
+          <BarrePezzi formato="euro" largoNome={solo ? 72 : 56} descrizione={solo ? `Stima di ${solo} mese per mese: già in fattura e previsto.` : `Stima di ${primo.nome} per station: già in fattura e previsto.`} serie={[{ nome: "Già in fattura", colore: COLORI.blu }, { nome: "Previsto", colore: COLORI.grigio }]}
+            righe={solo ? sintesi.filter((s) => !s.senza).map((s) => ({ nome: mBreve(s.m), parti: [s.F, s.T - s.F] })) : ds.map((d) => { const x = stima.find((y) => y.mese === primo.m && y.ds === d); return { nome: d, parti: [x?.fatturato ?? null, x?.previsto ?? null] }; })} />
         </figure>
       )}
       {nessunFatturato && <p className="mb-3 rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">Manca lo storico delle fatture, quindi la stima è solo il previsto. Si carica in <Link className="underline" href="/fatture-amazon/allinea#storico">Controllo con il tuo file</Link>.</p>}
@@ -83,18 +88,18 @@ export function StimaDelMese({ stima, affidabilita = [], erroriMese = [], scosta
             ["Già in fattura", (d) => pct(r(d).quotaCerta), T ? pct(F / T) : "—"],
             ["Giorni senza dati", (d) => String(r(d).giorniSenza), ""],
             ...(affidabilita.length && m >= meseCorrente ? [
-              ["Tra quanto e quanto (± errore medio)", (d: string) => { const i = intervallo(r(d).fatturato + r(d).previstoPagato, r(d).previsto - r(d).previstoPagato, aff(d)?.mae ?? null); return i ? `${eur(i.basso)}–${eur(i.alto)}` : "—"; }, (() => { const i = intervallo(F + tot("previstoPagato"), tot("previsto") - tot("previstoPagato"), aff("Totale")?.mae ?? null); return i ? `${eur(i.basso)}–${eur(i.alto)}` : "—"; })()] as [string, (d: string) => string, string],
-              ["Quanto fidarsi delle rotte previste", (d: string) => LIV_T[aff(d)?.livello ?? "nd"], LIV_T[aff("Totale")?.livello ?? "nd"]] as [string, (d: string) => string, string],
+              ["Tra quanto e quanto (± errore medio)", (d: string) => { const i = intervallo(r(d).fatturato + r(d).previstoPagato, r(d).previsto - r(d).previstoPagato, aff(d)?.mae ?? null); return i ? `${eur(i.basso)}–${eur(i.alto)}` : "—"; }, (() => { const i = intervallo(F + tot("previstoPagato"), tot("previsto") - tot("previstoPagato"), aff(chi)?.mae ?? null); return i ? `${eur(i.basso)}–${eur(i.alto)}` : "—"; })()] as [string, (d: string) => string, string],
+              ["Quanto fidarsi delle rotte previste", (d: string) => LIV_T[aff(d)?.livello ?? "nd"], LIV_T[aff(chi)?.livello ?? "nd"]] as [string, (d: string) => string, string],
             ] : []),
             ...(apTot !== null ? [["Stesso mese, un anno prima", (d: string) => eur(r(d).annoPrima ?? 0), eur(apTot)] as [string, (d: string) => string, string],
               ["In più o in meno di un anno prima", (d: string) => { const a = r(d).annoPrima; return a ? `${((r(d).totale - a) / a * 100).toLocaleString("it-IT", { maximumFractionDigits: 1, signDisplay: "always", useGrouping: "always" })} %` : "—"; }, apTot ? `${((T - apTot) / apTot * 100).toLocaleString("it-IT", { maximumFractionDigits: 1, signDisplay: "always", useGrouping: "always" })} %` : "—"] as [string, (d: string) => string, string]] : []),
           ];
           return (
-            <Esplodi key={m} dentro id={`mese-${m}`} titolo={`${sintesi.find((s) => s.m === m)?.nome ?? m}: voce per voce e station per station`} riassunto={<>{eur(T)} € stimati{T ? <> · {pct(F / T)} già in fattura</> : null}</>}>
+            <Esplodi key={m} dentro id={`mese-${m}`} titolo={`${sintesi.find((s) => s.m === m)?.nome ?? m}: voce per voce${solo ? "" : " e station per station"}`} riassunto={<>{eur(T)} € stimati{T ? <> · {pct(F / T)} già in fattura</> : null}</>}>
               <p className="mb-2 text-sm"><BadgeDato info={{ stato: "stima", periodo: `${MESI[Number(m.slice(5))]} ${m.slice(0, 4)}`, fonte: "fatture arrivate più rotte previste da Amazon per i giorni che mancano", nota: "Non è il fatturato: è la stima del mese intero." }} /></p>
               <div className="overflow-x-auto"><table className="table-base text-sm">
-                <thead><tr><th>Voce</th>{ds.map((d) => <th key={d} className="text-right">{d}</th>)}<th className="text-right">Totale</th></tr></thead>
-                <tbody>{righe.map(([l, f, t]) => <tr key={l} className={l === "Totale stimato" ? "font-semibold" : ""}><td>{l}</td>{ds.map((d) => <td key={d} className={`text-right font-mono ${l === "Giorni senza dati" && r(d).giorniSenza ? "bg-warn-soft text-warn" : ""}`}>{f(d)}</td>)}<td className="text-right font-mono">{t}</td></tr>)}</tbody>
+                <thead><tr><th>Voce</th>{ds.map((d) => <th key={d} className="text-right">{d}</th>)}{!solo && <th className="text-right">Totale</th>}</tr></thead>
+                <tbody>{righe.map(([l, f, t]) => <tr key={l} className={l === "Totale stimato" ? "font-semibold" : ""}><td>{l}</td>{ds.map((d) => <td key={d} className={`text-right font-mono ${l === "Giorni senza dati" && r(d).giorniSenza ? "bg-warn-soft text-warn" : ""}`}>{f(d)}</td>)}{!solo && <td className="text-right font-mono">{t}</td>}</tr>)}</tbody>
               </table></div>
             </Esplodi>
           );
@@ -108,7 +113,7 @@ export function StimaDelMese({ stima, affidabilita = [], erroriMese = [], scosta
         </Esplodi>
       </div>
       {affidabilita.length > 0 && (
-        <div className="mt-2"><Esplodi dentro id="affidabilita" titolo="Quanto ci si può fidare di questa stima" riassunto={<><b>{aff("Totale")?.livello === undefined || aff("Totale")?.livello === "nd" ? "Non si sa ancora" : LIV_T[aff("Totale")!.livello][0].toUpperCase() + LIV_T[aff("Totale")!.livello].slice(1)}</b>{aff("Totale")?.mae != null ? <>: errore medio nei mesi passati {aff("Totale")!.mae!.toLocaleString("it-IT", { maximumFractionDigits: 1, useGrouping: "always" })}%</> : null}</>}>
+        <div className="mt-2"><Esplodi dentro id="affidabilita" titolo="Quanto ci si può fidare di questa stima" riassunto={<><b>{aff(chi)?.livello === undefined || aff(chi)?.livello === "nd" ? "Non si sa ancora" : LIV_T[aff(chi)!.livello][0].toUpperCase() + LIV_T[aff(chi)!.livello].slice(1)}</b>{aff(chi)?.mae != null ? <>: errore medio nei mesi passati {aff(chi)!.mae!.toLocaleString("it-IT", { maximumFractionDigits: 1, useGrouping: "always" })}%</> : null}</>}>
           <h3 className="font-semibold">Quanto ci abbiamo preso nei mesi passati<Guida cosa={"Di quanto si è sbagliato nei mesi chiusi, station per station."} da={"le rotte previste da Amazon il giorno prima che il mese cominciasse e le fatture del mese"} come={`Errore % = (previsto − fatturato) ÷ fatturato, su rotte ed extra (senza premi e voci una tantum). Ci si può fidare molto fino al ${SOGLIE_AFFIDABILITA.alta}% di errore medio, abbastanza fino al ${SOGLIE_AFFIDABILITA.media}%, poco oltre; servono almeno ${MESI_MINIMI} mesi.`} perche={"Un numero senza il suo errore sembra più preciso di quello che è."} /></h3>
           <div className="mt-2 overflow-x-auto"><table className="table-base text-sm">
             <thead><tr>
@@ -118,7 +123,7 @@ export function StimaDelMese({ stima, affidabilita = [], erroriMese = [], scosta
               <ThSpiegato className="text-right" cosa="Se di solito si prevede troppo (+) o troppo poco (−)." come="Media degli errori con il loro segno.">Di solito</ThSpiegato>
               <ThSpiegato cosa="Molto, abbastanza o poco, secondo l'errore medio.">Fidarsi</ThSpiegato>
             </tr></thead>
-            <tbody>{affidabilita.map((a) => (
+            <tbody>{affMostrate.map((a) => (
               <tr key={a.ds} className={a.ds === "Totale" ? "font-semibold" : ""}>
                 <td>{a.ds}</td>
                 {[...new Set(erroriMese.map((e) => e.mese))].sort().map((m) => {
@@ -150,7 +155,7 @@ export function StimaDelMese({ stima, affidabilita = [], erroriMese = [], scosta
             </tr></thead>
             <tbody>
               {scostamento.righe.map((x) => <tr key={x.ds}><td>{x.ds}</td><td className="text-right font-mono">{eur(x.rotteP)}</td><td className="text-right font-mono">{eur(x.rotteR)}</td><td className="text-right font-mono">{segno(x.scostamento)}</td><td className="text-right font-mono">{segno(x.effettoRotte)}</td><td className="text-right font-mono">{segno(x.effettoPrezzo)}</td></tr>)}
-              {(() => { const t = (k: "rotteP" | "rotteR" | "scostamento" | "effettoRotte" | "effettoPrezzo") => scostamento.righe.reduce((a, x) => a + x[k], 0); return <tr className="font-semibold"><td>Totale</td><td className="text-right font-mono">{eur(t("rotteP"))}</td><td className="text-right font-mono">{eur(t("rotteR"))}</td><td className="text-right font-mono">{segno(t("scostamento"))}</td><td className="text-right font-mono">{segno(t("effettoRotte"))}</td><td className="text-right font-mono">{segno(t("effettoPrezzo"))}</td></tr>; })()}
+              {!solo && (() => { const t = (k: "rotteP" | "rotteR" | "scostamento" | "effettoRotte" | "effettoPrezzo") => scostamento.righe.reduce((a, x) => a + x[k], 0); return <tr className="font-semibold"><td>Totale</td><td className="text-right font-mono">{eur(t("rotteP"))}</td><td className="text-right font-mono">{eur(t("rotteR"))}</td><td className="text-right font-mono">{segno(t("scostamento"))}</td><td className="text-right font-mono">{segno(t("effettoRotte"))}</td><td className="text-right font-mono">{segno(t("effettoPrezzo"))}</td></tr>; })()}
             </tbody>
           </table></div>
         </Esplodi></div>

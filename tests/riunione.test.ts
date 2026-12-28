@@ -3,7 +3,9 @@ import { settimanaInFattura, type GiornoStorico } from "@/domain/forecast/previs
 import { describe, expect, it } from "vitest";
 import { confrontabile, daRileggere, euroPer, furgoniInsieme, furgoniRiunione, ilGiorno, penaliPerMese, proposte, scarto, testeDs, testeInsieme, type Decisione, type TesteSettimana } from "@/domain/riunione";
 import { differenza, euroVoce, fraseFurgoni, fraseGiornata, fraseGls, frasePenali, frasePersone, frasiAmazon, inTesto, riga } from "@/app/(app)/riunione/sintesi";
-import type { PeriodoAmazon, PeriodoGls } from "@/lib/riunione";
+import type { MeseAvanti, PeriodoAmazon, PeriodoGls } from "@/lib/riunione";
+import { baseAnnoPrima, provaAnnoPrima } from "@/domain/forecast/rotteMese";
+import { chiMancaBase, fraseMese } from "@/app/(app)/fatture-amazon/forecast/sintesiRotte";
 
 const p = (x: Partial<Omit<PeriodoAmazon, "rotte" | "massime" | "euro">> & { rotte?: Partial<PeriodoAmazon["rotte"]>; massime?: Partial<PeriodoAmazon["massime"]>; euro?: Partial<PeriodoAmazon["euro"]> } = {}): PeriodoAmazon => ({
   chiave: "2031-03-09", dal: "2031-03-09", al: "2031-03-15", stato: "finita", senza: [], giorniSenza: 0, tipi: null, ...x,
@@ -135,4 +137,28 @@ it("le decisioni aperte si rileggono finché non sono chiuse; una chiusa resta u
   const d = (settimana: string, stato: Decisione["stato"], chiusaIl: string | null = null): Decisione => ({ id: settimana + stato, appalto: "AMAZON", settimana, testo: "x", chi: null, entro: null, stato, chiusaIl });
   const xs = [d("2031-03-09", "APERTA"), d("2031-01-12", "FATTA", "2031-03-11"), d("2031-02-23", "FATTA", "2031-02-28"), d("2031-01-05", "APERTA")];
   expect(daRileggere(xs, "2031-03-11").map((x) => x.settimana + x.stato)).toEqual(["2031-01-12FATTA", "2031-01-05APERTA"]); // conta quando è stata chiusa, non quando è stata presa
+});
+
+describe("rotte del mese, anche dal solo anno prima (28/12/2026)", () => {
+  // un anno e mezzo di una station finta: 10 Next al giorno un anno fa, 12 quest'anno; SWA/Micro cominciata solo quest'anno
+  const g = (data: string, next: number, mfn: number): GiornoStorico => ({ data, ds: "DER1", rotte: next + mfn, fonte: "fattura", rotteTipi: { next, same: 0, mfn }, furgoniTipi: { next, same: 0, mfn }, uso: null, settimana: null, prima: null } as GiornoStorico);
+  const giorni: GiornoStorico[] = []; for (let t = Date.UTC(2030, 0, 1); t < Date.UTC(2031, 11, 28); t += 86_400_000) { const d = new Date(t).toISOString().slice(0, 10); giorni.push(g(d, d < "2031-01-01" ? 10 : 12, d < "2031-06-01" ? 0 : 2)); }
+  it("stesso mese dell'anno prima per la crescita delle ultime otto settimane; un tipo nuovo non si inventa e si dice", () => {
+    const b = baseAnnoPrima(giorni, "2031-12-28", "DER1", "2032-01");
+    expect(b.tipi.next).toEqual({ annoFa: 372, fattore: 1.2, stima: 372 * 1.2 }); expect(b).toMatchObject({ rotte: 446, massima: 14, nuovi: ["mfn"] });
+    expect(chiMancaBase(b.nuovi)).toBe("Qui mancano SWA/Micro di chi un anno fa non ne faceva: il numero è un po' basso.");
+  });
+  it("un mese dell'anno prima letto a metà non fa da base", () => {
+    const xs = giorni.map((x) => (x.data === "2031-01-10" ? { ...x, rotte: null, fonte: null, uso: 12, tipi: { uso: { next: 12, same: 0, mfn: 0 }, settimana: null, prima: null } } : x));
+    expect(baseAnnoPrima(xs, "2031-12-28", "DER1", "2032-01").rotte).toBeNull();
+  });
+  it("la prova sui mesi chiusi dà un errore, e senza mesi non lo inventa", () => {
+    expect(provaAnnoPrima(giorni, "2031-12-28", ["DER1"]).mesi).toBeGreaterThan(5);
+    expect(provaAnnoPrima(giorni.filter((x) => x.data > "2031-06-01"), "2031-12-28", ["DER1"])).toEqual({ errore: null, mesi: 0 });
+  });
+  it("la frase in testa", () => {
+    const m = { ...p({ chiave: "2032-01", stato: "prevista", rotte: { ora: 1313, annoFa: 1190 }, massime: { ora: 65 } }), perTipo: null, base: {} } as unknown as MeseAvanti;
+    expect(fraseMese(m, "DER1")).toBe("A gennaio 2032 DER1 dovrebbe fare circa 1.313 rotte: 123 in più (10,3%) rispetto al 2031. Nel giorno più pieno servono 65 furgoni.");
+    expect(fraseMese({ ...m, giorniSenza: 9 }, null)).toBe("A gennaio 2032 non lo so ancora: Amazon non ha dato le rotte di 9 giorni.");
+  });
 });
