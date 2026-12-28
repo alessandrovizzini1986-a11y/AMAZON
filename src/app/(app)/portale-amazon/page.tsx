@@ -369,7 +369,7 @@ export default async function PortaleAmazonPage({ searchParams }: { searchParams
         <p className="mb-2 text-sm text-ink-muted">Le rotte e i km che Amazon paga, il giorno dopo.<Guida
           cosa="Le rotte che Amazon paga e i km che rimborsa, per station e giorno, senza aspettare la fattura."
           da="Il file dell'«Esportazione settimanale» di Harmony (portale Amazon), uno per station: lo scarica il giro del portale. Si può anche caricare a mano qui sotto."
-          come="Una rotta con due autisti conta una. Una rotta «esclusa» (le SWA chieste e non ancora confermate) si conta come pagata ed è provvisoria. Km pagati = Indennità Distanza Totale. Un file più vecchio non sostituisce mai uno più nuovo."
+          come="Una rotta con due autisti conta una, ogni rescue conta una. Una rotta «esclusa» (le SWA chieste e non ancora confermate) si conta come pagata ed è provvisoria. Km pagati = Indennità Distanza Totale. Un file più vecchio non sostituisce mai uno più nuovo."
           perche="Per vedere subito rotte e km pagati e accorgersi delle SWA che mancano." /></p>
         <div className="mb-3 rounded-control border border-line p-3 text-sm">
           <p className="mb-2 flex flex-wrap items-center gap-2">
