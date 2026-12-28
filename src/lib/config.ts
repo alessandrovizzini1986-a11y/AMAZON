@@ -31,6 +31,12 @@ export const CONFIG_DEFAULTS: Record<
     type: "string[]",
     description: "I primi giorni di malattia (la carenza) pagati meno dalla quarta malattia breve dell'anno accanto a un riposo (contratto Logistica, art. 54 bis): le station dove l'ufficio paghe lo fa già, dopo la verifica con i sindacati. Lì un pagamento pieno è un caso da verificare; nelle altre il sito dice solo quanto varrebbe",
   },
+  "flotta.targhe.corrette": {
+    nome: "Targhe scritte male nella Lista Targhe", gruppo: "Lista Targhe",
+    value: "[]",
+    type: "string[]",
+    description: "Come vanno lette le targhe che nella Lista Targhe sono scritte male, così il sito non crea un doppione. Prima la targa sbagliata, poi quella giusta: [\"AA000AA=AA111AA\"]",
+  },
   "flotta.riconsegne.destinatario": {
     nome: "Il nome nel saluto del messaggio", gruppo: "Riconsegne dei furgoni",
     value: "",

@@ -101,6 +101,11 @@ export async function anteprimaConfig(key: string, value: string): Promise<{ err
       const ignote = nuovi.filter((x) => !codici.has(x.toUpperCase()));
       return { errore: ignote.length ? `station che non esistono: ${ignote.join(", ")}` : null, righe: [piu.length ? `Aggiunte: ${piu.join(", ")}.` : "", meno.length ? `Tolte: ${meno.join(", ")}.` : "", key === "telematica.soste.station" && piu.length + meno.length ? VALE_SOSTE : ""].filter(Boolean) };
     }
+    if (key === "flotta.targhe.corrette") {
+      const { targheCorrette } = await import("@/domain/flotta/riconcilia");
+      const male = nuovi.filter((x) => !targheCorrette([x]).size);
+      return { errore: male.length ? `scrivi prima la targa sbagliata e poi quella giusta, con «=» in mezzo: ${male.join(", ")}` : null, righe: [...[...targheCorrette(nuovi)].map(([a, b]) => `Se nella Lista Targhe c'è ${a}, il sito legge ${b}.`), "Vale dal prossimo caricamento della Lista Targhe."] };
+    }
     if (key === "completezza.responsabili") {
       const { responsabili } = await import("@/domain/completezza");
       const r = responsabili(nuovi), scartate = nuovi.filter((x) => !Object.keys(responsabili([x])).length);

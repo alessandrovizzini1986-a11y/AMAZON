@@ -8,6 +8,27 @@ import { normalizeLeasingCompany, normalizeModello } from "@/domain/vehicleNames
 
 export const normTarga = (s: string | null | undefined) => (s ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 
+/** «HF107FL=HF107FD» → HF107FL si legge HF107FD. Una riga scritta male o che rimanda a sé stessa si salta. */
+export function targheCorrette(coppie: string[]): Map<string, string> {
+  const m = new Map<string, string>();
+  for (const c of coppie) {
+    const [sbagliata, giusta, ...altro] = c.split("=").map(normTarga);
+    if (sbagliata && giusta && !altro.length && sbagliata !== giusta) m.set(sbagliata, giusta);
+  }
+  return m;
+}
+
+/** Le righe della Lista con le targhe scritte male già corrette. Se la targa giusta c'è anche per conto suo, vale quella riga. */
+export function correggiTarghe<T extends { targa: string }>(righe: T[], corrette: Map<string, string>, doppioni = false): T[] {
+  if (!corrette.size) return righe;
+  const scritte = new Set(righe.map((r) => normTarga(r.targa)));
+  return righe.flatMap((r) => {
+    const giusta = corrette.get(normTarga(r.targa));
+    if (!giusta) return [r];
+    return !doppioni && scritte.has(giusta) ? [] : [{ ...r, targa: giusta }];
+  });
+}
+
 export type StatoSito = "ATTIVO" | "IN_OFFICINA" | "SOSTITUTIVO" | "UFFICIO" | "DISMESSO";
 export type TipoContratto = "MT" | "LT" | "BT" | "SOST" | "UFFICIO";
 
