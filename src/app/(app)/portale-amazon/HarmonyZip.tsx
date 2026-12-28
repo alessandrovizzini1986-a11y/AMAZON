@@ -71,7 +71,7 @@ export function HarmonyZip() {
                 <table className="table-base text-sm">
                   <thead><tr>
                     <ThSpiegato cosa="Station e giorno del file." da="file «Service Details Report»">Giorno</ThSpiegato>
-                    <ThSpiegato cosa="Rotte pagate del giorno, SWA comprese." come="Una rotta con due autisti conta una. Le rotte che Amazon non ha ancora confermato contano e sono provvisorie.">Rotte</ThSpiegato>
+                    <ThSpiegato cosa="Rotte pagate del giorno, SWA comprese." come="Una rotta con due autisti conta una, ogni rescue conta una. Le rotte che Amazon non ha ancora confermato contano e sono provvisorie.">Rotte</ThSpiegato>
                     <ThSpiegato cosa="Km pagati da Amazon (Indennità Distanza Totale)." come="Una cella vuota nel file vale zero.">Km pagati</ThSpiegato>
                     <ThSpiegato cosa="I ritiri SWA (MFN) e i loro km.">SWA</ThSpiegato>
                     <ThSpiegato cosa="Rotte contate come pagate, in attesa che Amazon le confermi.">Provvisorie</ThSpiegato>
