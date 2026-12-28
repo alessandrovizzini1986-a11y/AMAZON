@@ -3,7 +3,7 @@ import { mesiStima, settimaneFatturate, stimaMese } from "@/domain/forecast/stim
 import type { Previsione } from "@/domain/forecast/previsione";
 
 const prev = (ds: string, settimana: string, perGiorno: Record<string, number>, soloSD = false): Previsione => ({
-  ds, settimana, week: 0, rotteND: 1, rotteSD: 0, sdDaMedia: false, soloSD, previstoND: 0, previstoSD: 0, previstoExtra: 0, totale: Object.values(perGiorno).reduce((a, b) => a + b, 0), tariffeStimate: [], nonMappate: 0, perGiorno,
+  ds, settimana, week: 0, rotteND: 1, rotteSD: 0, rotteContate: 0, sdDaMedia: false, soloSD, previstoND: 0, previstoSD: 0, previstoExtra: 0, totale: Object.values(perGiorno).reduce((a, b) => a + b, 0), tariffeStimate: [], nonMappate: 0, perGiorno,
 });
 
 describe("stima del mese", () => {

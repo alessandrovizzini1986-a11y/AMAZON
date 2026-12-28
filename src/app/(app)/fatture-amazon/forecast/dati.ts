@@ -72,7 +72,7 @@ export function tabelleExport(d: DatiForecast): TabellaExport[] {
 }
 
 /** Calibrazione, previsione delle settimane aperte e backtest delle settimane chiuse con forecast. */
-/** `conBacktest: false` salta il confronto con le settimane chiuse (serve solo alla scheda "Previsto e fatturato" e all'Excel; Costi a fine mese usa la stima). */
+/** `conBacktest: false` salta il confronto con le settimane chiuse (serve solo alla scheda "Ci abbiamo preso?" e all'Excel; Costi a fine mese usa la stima). */
 /** `vers`: le versioni dei file, se chi chiama le ha già chieste (così non si leggono due volte). */
 export async function calcolaForecast(n: number, oggi: string, { conBacktest = true, conAffidabilita = conBacktest, vers: versGia }: { conBacktest?: boolean; conAffidabilita?: boolean; vers?: ReturnType<typeof versioniForecast> } = {}): Promise<DatiForecast> {
   // prima e ultima data del forecast: bastano a sapere da quando servono le fatture, così rotte e fatture si leggono insieme

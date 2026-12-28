@@ -21,6 +21,8 @@ export function ultimoForecast(righe: Required<RigaForecast>[]): RigaForecast[] 
 export type Previsione = {
   ds: string; settimana: string; week: number;
   rotteND: number; rotteSD: number; sdDaMedia: boolean;
+  /** rotte contate come in fattura: same day ogni giorno A + il maggiore tra B e C (`rotteSD` somma tutti i giri, perché ognuno è pagato) */
+  rotteContate: number;
   /** forecast solo SD per la settimana (il next-day non arriva così lontano): previsione parziale */
   soloSD: boolean;
   previstoND: number; previstoSD: number; previstoExtra: number; totale: number;
@@ -47,13 +49,14 @@ export function prevedi(forecast: RigaForecast[], cal: Calibrazione): Previsione
     let rotteND = 0, rotteSD = 0, previstoND = 0, previstoSD = 0, nonMappate = 0;
     const stimate = new Set<string>();
     let haSD = false;
+    const giri = new Map<string, { a: number; b: number; c: number }>();
     for (const r of rs) {
       if (!isRotta(r.classe)) { nonMappate += r.routes; continue; }
       const t = tariffaDi(cal, ds, r.classe);
       if (!t) { nonMappate += r.routes; continue; }
       if (t.stimata) stimate.add(r.classe);
       const v = r.routes * t.tariffa;
-      if (r.classe.startsWith("SD_")) { haSD = true; rotteSD += r.routes; previstoSD += v; } else { rotteND += r.routes; previstoND += v; }
+      if (r.classe.startsWith("SD_")) { haSD = true; rotteSD += r.routes; previstoSD += v; const g = giri.get(r.data) ?? giri.set(r.data, { a: 0, b: 0, c: 0 }).get(r.data)!; g[r.classe === "SD_B" ? "b" : r.classe === "SD_C" ? "c" : "a"] += r.routes; } else { rotteND += r.routes; previstoND += v; }
       perGiorno[r.data] = (perGiorno[r.data] ?? 0) + v + r.routes * epr;
     }
     // nessun forecast SD per la DS ma storico SD: media settimanale delle N settimane, spalmata sui 7 giorni
@@ -66,7 +69,7 @@ export function prevedi(forecast: RigaForecast[], cal: Calibrazione): Previsione
     }
     const previstoExtra = epr * (rotteND + rotteSD);
     out.push({
-      ds, settimana, week: numeroSettimana(settimana), rotteND, rotteSD: Math.round(rotteSD * 10) / 10, sdDaMedia, soloSD: rotteND === 0 && haSD,
+      ds, settimana, week: numeroSettimana(settimana), rotteND, rotteSD: Math.round(rotteSD * 10) / 10, rotteContate: Math.round((rotteND + (sdDaMedia ? rotteSD : [...giri.values()].reduce((s, g) => s + g.a + Math.max(g.b, g.c), 0))) * 10) / 10, sdDaMedia, soloSD: rotteND === 0 && haSD,
       previstoND: r2(previstoND), previstoSD: r2(previstoSD), previstoExtra: r2(previstoExtra), totale: r2(previstoND + previstoSD + previstoExtra),
       tariffeStimate: [...stimate], nonMappate, perGiorno,
     });
@@ -130,7 +133,7 @@ export function confronta(p: Previsione[], righe: RigaCalibrazione[]): Backtest[
   for (const x of p) {
     const r = reale(righe, x.ds, x.settimana);
     if (!r) continue;
-    const rp = x.rotteND + x.rotteSD;
+    const rp = x.rotteContate;
     out.push({
       ds: x.ds, settimana: x.settimana, week: x.week, previsto: x.totale, reale: r.avere, erroreTot: Math.round(((x.totale - r.avere) / r.avere) * 1000) / 10,
       rottePreviste: Math.round(rp * 10) / 10, rotteFatturate: r.rotte, erroreRotte: r.rotte ? Math.round(((rp - r.rotte) / r.rotte) * 1000) / 10 : 0,

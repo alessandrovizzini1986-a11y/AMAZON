@@ -4,7 +4,7 @@ import { Guida } from "@/components/Guida";
 import { can } from "@/lib/rbac";
 import { db } from "@/lib/db";
 import { PageHeader } from "@/components/ui";
-import { numeroSettimana, addGiorni } from "@/domain/forecast/settimane";
+import { numeroSettimana, addGiorni, inizioSettimana } from "@/domain/forecast/settimane";
 import { utenteCon } from "../dati";
 import { calcolaForecast } from "./dati";
 import { versioniForecast } from "@/lib/forecastVersioni";
@@ -13,7 +13,7 @@ import { meseScritto, settimanaScritta } from "@/lib/mesi";
 import { nomeClasse } from "../classi";
 import { ExportForecast, ForecastUpload } from "./ForecastClient";
 import { SCHEDE_FORECAST, SchedeForecast } from "./SchedeForecast";
-import { GraficoSettimane } from "./Grafico";
+import { Confronto } from "./Confronto";
 import { StimaDelMese } from "./StimaDelMese";
 import { RotteDelMese } from "./RotteDelMese";
 import { Suspense } from "react";
@@ -30,6 +30,8 @@ export const metadata = { title: "Rotte previste — FleetDSP" };
 
 const eur = (x: number | null | undefined) => (x === null || x === undefined ? "—" : x.toLocaleString("it-IT", { minimumFractionDigits: 0, maximumFractionDigits: 0, useGrouping: "always" }));
 const pct = (x: number) => `${x > 0 ? "+" : ""}${x.toLocaleString("it-IT", { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: "always" })}%`;
+/** fatto meno previsto, in % del previsto */
+const scarto = (previsto: number, fatto: number) => (previsto ? ((fatto - previsto) / previsto) * 100 : 0);
 const gg = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 const LINEA: Record<string, string> = { ND: "Next day", SD: "Same day" };
 const sett = (w: string) => `sett. ${numeroSettimana(w)}`;
@@ -73,12 +75,11 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
   const totW = (w: string) => previsione.filter((x) => x.settimana === w).reduce((s, x) => s + x.totale, 0);
   const mieW = (w: string) => previsione.filter((x) => x.settimana === w && (!dsSel || x.ds === dsSel)).reduce((s, x) => s + x.totale, 0);
   const btSett = [...new Set(backtest.map((x) => x.settimana))].sort();
-  const bt = (w: string) => { const r = backtest.filter((x) => x.settimana === w); const pr = r.reduce((s, x) => s + x.previsto, 0), re = r.reduce((s, x) => s + x.reale, 0); return { pr, re, err: re ? ((pr - re) / re) * 100 : 0 }; };
+  const bt = (w: string) => { const r = backtest.filter((x) => x.settimana === w); const pr = r.reduce((s, x) => s + x.previsto, 0), re = r.reduce((s, x) => s + x.reale, 0); return { pr, re, err: scarto(pr, re) }; };
   const mia = (x: { ds: string }) => !dsSel || x.ds === dsSel;
-  const punti = [
-    ...btSett.map((w) => { const r = backtest.filter((x) => x.settimana === w && mia(x)); return { label: sett(w), previsto: r.reduce((s, x) => s + x.previsto, 0), reale: r.reduce((s, x) => s + x.reale, 0) }; }),
-    ...settimane.filter((w) => previsione.some((x) => x.settimana === w && !x.soloSD)).map((w) => { const f = previsione.filter((x) => x.settimana === w && x.fatturato !== null && mia(x)); return { label: sett(w), previsto: mieW(w), reale: f.length ? f.reduce((s, x) => s + (x.fatturato ?? 0), 0) : null }; }),
-  ];
+  // la stima della settimana in corso, solo se le Next ci sono per ogni station
+  const inCorso = previsione.filter((x) => x.settimana === inizioSettimana(oggi) && mia(x));
+  const questa = inCorso.length && !inCorso.some((x) => x.soloSD) ? { settimana: inizioSettimana(oggi), previsto: inCorso.reduce((a, x) => a + x.totale, 0) } : null;
   const dsCal = Object.keys(d?.cal.settimane ?? {}).sort();
   // tabelle lunghe: subito le ultime settimane chiuse e gli ultimi file, il resto con "Mostra tutte" (il grafico e l'Excel hanno sempre tutto)
   const btMostrate = tutte ? btSett : btSett.slice(-SETTIMANE_SUBITO);
@@ -138,12 +139,7 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
         <p className="mt-2 text-sm text-ink-muted">Se un file ha righe non lette, aggiungi la regola in <Link className="text-brand underline" href={url({ scheda: "tariffe" })}>Come si calcola</Link>.</p>
       </section>}
 
-      {scheda === "confronto" && punti.length > 0 && (
-        <section className="card p-4 md:p-5">
-          <h2 className="mb-3 text-[19px] font-semibold">Previsto e fatturato, {dsSel || "tutte le station insieme"}<Guida cosa={"Settimana per settimana quanto era previsto e quanto si è fatturato."} da={"le rotte previste da Amazon e le fatture Amazon"} come={"Previsto = rotte previste × tariffa media delle ultime settimane chiuse, più gli extra per rotta."} perche={"Per vedere se la stima segue il fatturato vero."} /></h2>
-          <GraficoSettimane punti={punti} />
-        </section>
-      )}
+      {scheda === "confronto" && <Confronto righe={backtest} ds={dsSel || null} questa={questa} linkDs={(x) => url({ scheda: "confronto", ds: x })} linkMese={url({ scheda: "previsione" })} />}
 
       {scheda === "previsione" && <section className="card p-4 md:p-5">
         <h2 className="mb-1 text-[19px] font-semibold">Quanto entrerà nelle prossime settimane<Guida cosa={"Il fatturato previsto per ogni settimana non ancora chiusa, station per station."} da={"le rotte previste da Amazon e le tariffe delle fatture"} come={"Rotte previste × la loro tariffa nelle ultime settimane chiuse, più gli extra per rotta. Premi e voci una tantum non ci sono."} perche={"Per sapere quanto entrerà."} /></h2>
@@ -179,25 +175,24 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
       </section>}
       {puoImport && scheda === "previsione" && <ForecastUpload regole={regole} compatta />}
 
-      {scheda === "confronto" && <section className="card overflow-x-auto p-4 md:p-5">
-        <h2 className="mb-1 text-[19px] font-semibold">Quanto ci abbiamo preso, settimana per settimana<Guida cosa={"Per le settimane già chiuse, quello che si era previsto e quello che si è fatturato."} da={"le rotte previste da Amazon e le fatture Amazon"} come={`Previsto con le tariffe delle ${n} settimane prima. Errore = (previsto − fatturato) ÷ fatturato. L'errore sulle rotte dice se si è sbagliato il numero di rotte o la tariffa.`} perche={"Per capire quanto ci si può fidare della stima."} /></h2>
-        <p className="mb-3 text-sm text-ink-muted">Il giudizio sul mese intero è in <Link className="underline" href={`${url({ scheda: "previsione" })}#affidabilita`}>Quanto ci si può fidare di questa stima</Link>.</p>
-        {btSett.length === 0 ? <p className="text-sm text-ink-muted">Ancora nessuna settimana chiusa con le sue rotte previste.</p> : (
+      {scheda === "confronto" && btSett.length > 0 && <Esplodi id="settimane" aperto={tutte} titolo="Tutti i numeri: ogni settimana, station per station" riassunto={`${btSett.length} settimane in fattura, con le rotte`}>
+        <p className="mb-3 text-sm text-ink-muted">Con il più è entrato più del previsto, con il meno di meno.<Guida cosa={"Per le settimane già in fattura, quello che si era previsto e quello che è entrato."} da={"le rotte previste da Amazon e le fatture Amazon"} come={`Previsto con le tariffe delle ${n} settimane prima. Differenza = (fatturato − previsto) ÷ previsto. Le rotte si contano come in fattura: due giri Same day dello stesso furgone sono una rotta.`} perche={"La differenza sulle rotte dice se si è sbagliato il numero di rotte o la tariffa."} /></p>
+        <div className="overflow-x-auto">
           <table className="table-base text-sm">
-            <thead><tr><th>Settimana</th><th>Station</th><th className="text-right">Previsto</th><th className="text-right">Fatturato</th><th className="text-right">Errore</th><th className="text-right">Rotte previste</th><th className="text-right">Rotte fatturate</th><th className="text-right">Errore rotte</th></tr></thead>
+            <thead><tr><th>Settimana</th><th>Station</th><th className="text-right">Previsto</th><th className="text-right">Fatturato</th><th className="text-right">Differenza</th><th className="text-right">Rotte previste</th><th className="text-right">Rotte fatturate</th><th className="text-right">Differenza rotte</th></tr></thead>
             <tbody>
-              {btMostrate.flatMap((w) => [
+              {[...btMostrate].reverse().flatMap((w) => [
                 ...backtest.filter((x) => x.settimana === w && (!dsSel || x.ds === dsSel)).map((x) => (
                   <tr key={w + x.ds}><td>sett. {x.week}</td><td className="font-mono">{x.ds}</td><td className="text-right font-mono">{eur(x.previsto)}</td><td className="text-right font-mono">{eur(x.reale)}</td>
-                    <td className={`text-right font-mono ${Math.abs(x.erroreTot) > 5 ? "font-semibold text-warn" : ""}`}>{pct(x.erroreTot)}</td><td className="text-right">{x.rottePreviste}</td><td className="text-right">{x.rotteFatturate}</td><td className="text-right font-mono">{pct(x.erroreRotte)}</td></tr>
+                    <td className={`text-right font-mono ${Math.abs(scarto(x.previsto, x.reale)) > 5 ? "font-semibold text-warn" : ""}`}>{pct(scarto(x.previsto, x.reale))}</td><td className="text-right">{x.rottePreviste}</td><td className="text-right">{x.rotteFatturate}</td><td className="text-right font-mono">{pct(scarto(x.rottePreviste, x.rotteFatturate))}</td></tr>
                 )),
                 <tr key={w + "tot"} className="border-t-2 font-bold"><td>{sett(w)}</td><td>Totale</td><td className="text-right font-mono">{eur(bt(w).pr)}</td><td className="text-right font-mono">{eur(bt(w).re)}</td><td className="text-right font-mono">{pct(Math.round(bt(w).err * 10) / 10)}</td><td colSpan={3} /></tr>,
               ])}
             </tbody>
           </table>
-        )}
+        </div>
         {btSett.length > SETTIMANE_SUBITO && <p className="mt-3 text-sm text-ink-muted">{tutte ? <><Link className="text-brand underline" href={url({ scheda: "confronto" })}>Mostra solo le ultime {SETTIMANE_SUBITO} settimane</Link></> : <>Qui le ultime {SETTIMANE_SUBITO} settimane. <Link className="btn-secondary ml-1 px-3 py-1 text-sm" href={url({ scheda: "confronto", tutte: "1" })}>Mostra tutte le {btSett.length} settimane</Link></>}</p>}
-      </section>}
+      </Esplodi>}
 
       {scheda === "tariffe" && d && <section className="card overflow-x-auto p-4 md:p-5">
         <h2 className="mb-1 text-[19px] font-semibold">Quanto vale una rotta nella stima<Guida cosa={"Le tariffe medie e gli extra che il sito usa per trasformare le rotte previste in euro."} da={"le fatture Amazon delle ultime settimane chiuse"} come={"Tariffa = importo in fattura di quel tipo di rotta ÷ numero di rotte. Extra per rotta = extra ÷ tutte le rotte della station."} perche={"Per controllare su quali numeri si basa la stima."} /></h2>
