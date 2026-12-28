@@ -2,12 +2,27 @@ import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import ExcelJS from "exceljs";
-import { canoniFatturati, riconcilia, sceltaCanone, statoDaLista, type FatturaRiga, type ListaRiga, type VeicoloSito } from "@/domain/flotta/riconcilia";
+import { canoniFatturati, correggiTarghe, riconcilia, sceltaCanone, statoDaLista, targheCorrette, type FatturaRiga, type ListaRiga, type VeicoloSito } from "@/domain/flotta/riconcilia";
 import { leggiFattureAld, leggiFattureArval, leggiFattureAvis, leggiFattureEuropcar, leggiListaAttivi, leggiListaCessati, numero, type Matrice } from "@/lib/flotta/leggi";
 
 const L = (p: Partial<ListaRiga>): ListaRiga => ({ targa: "AA111AA", station: "DLO2", marca: "Ford", modello: "Transit", stato: "Attivo", societa: "ALD MT", tipo: "MT", ra: null, inizio: "2026-10-01", fine: null, note: null, tariffa: 900, franchigiaDanni: null, ...p });
 const V = (p: Partial<VeicoloSito>): VeicoloSito => ({ id: "v", targa: "AA111AA", station: "DLO2", stato: "ATTIVO", modello: "Ford Transit", leasingCompany: "ALD MT", tipoContratto: "MT", contrattoLeasingNo: null, contrattoDataInizio: "2026-10-01", contrattoDataFine: null, canoneMese: 900, note: null, franchigiaDanni: null, ...p });
 const F = (p: Partial<FatturaRiga>): FatturaRiga => ({ fornitore: "ALD", fattura: "X", targa: "AA111AA", voce: "CANONE", dal: "2026-10-01", al: "2026-10-31", mese: "2026-10", importo: 720, mesePieno: true, cdc: "5569", ...p });
+
+describe("flotta: targhe scritte male nella Lista", () => {
+  const giuste = targheCorrette(["zz111 zz=AA111AA", "BB222BB", "CC333CC=CC333CC", "A=B=C"]);
+  it("si leggono solo le coppie scritte bene", () => expect([...giuste]).toEqual([["ZZ111ZZ", "AA111AA"]]));
+  it("la targa sbagliata aggiorna il mezzo giusto e non crea un doppione", () => {
+    const lista = [L({ targa: "ZZ111ZZ", station: "DLO4" })];
+    expect(riconcilia({ lista, cessati: [], fatture: [], sito: [V({})] }).crea).toHaveLength(1);
+    const e = riconcilia({ lista: correggiTarghe(lista, giuste), cessati: [], fatture: [], sito: [V({})] });
+    expect([e.crea.length, e.daVerificare.length, e.aggiorna.map((a) => a.veicolo.targa)]).toEqual([0, 0, ["AA111AA"]]);
+  });
+  it("se c'è anche la targa giusta vale la sua riga; nei Cessati le righe restano tutte", () => {
+    expect(correggiTarghe([L({ targa: "ZZ111ZZ" }), L({ note: "giusta" })], giuste).map((r) => r.note)).toEqual(["giusta"]);
+    expect(correggiTarghe([L({ targa: "ZZ111ZZ" }), L({})], giuste, true)).toHaveLength(2);
+  });
+});
 
 describe("flotta: regole", () => {
   it("lo stesso mese in due fatture diverse non diventa il canone: resta quello di prima e si segnala", () => {

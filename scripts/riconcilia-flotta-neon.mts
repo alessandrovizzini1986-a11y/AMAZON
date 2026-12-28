@@ -13,7 +13,7 @@ import crypto from "node:crypto";
 import ExcelJS from "exceljs";
 import { neon } from "@neondatabase/serverless";
 import { ProxyAgent, setGlobalDispatcher } from "undici";
-import { datiDaLista, perStation, riconcilia, type FatturaRiga, type VeicoloSito } from "../src/domain/flotta/riconcilia";
+import { correggiTarghe, datiDaLista, perStation, riconcilia, targheCorrette, type FatturaRiga, type VeicoloSito } from "../src/domain/flotta/riconcilia";
 import { readFileSync } from "node:fs";
 import { matriceFoglio } from "../src/lib/fatture/xlsxStream";
 import { leggiFattureAld, leggiFattureArval, leggiFattureAvis, leggiFattureEuropcar, leggiFattureHertz, leggiFattureNoleggiare, leggiListaAttivi, leggiListaCessati, type Matrice } from "../src/lib/flotta/leggi";
@@ -57,7 +57,12 @@ const righe = (await sql.query(`SELECT v.id, v.targa, s.code station, v.stato::t
   v."contrattoDataInizio"::date::text "contrattoDataInizio", v."contrattoDataFine"::date::text "contrattoDataFine", v."canoneMese"::float "canoneMese", v.note, v."franchigiaDanni"::float "franchigiaDanni", v."updatedAt"::text "updatedAt"
   FROM "Vehicle" v JOIN "Station" s ON s.id = v."stationId" WHERE v.proprieta = false`)) as VeicoloSito[]; // i mezzi di proprietà non sono nella Lista dei noleggi: non si toccano (come veicoliSito in src/lib/flotta/aggiorna.ts)
 
-const e = riconcilia({ lista, cessati, fatture, sito: righe, preferisciSito: PREFERISCI_SITO });
+// targhe scritte male nella Lista (Configurazione), come fa la pagina
+const [cfg] = (await sql.query(`SELECT value FROM "AppConfig" WHERE key = 'flotta.targhe.corrette'`)) as { value: string }[];
+const giuste = targheCorrette(cfg ? JSON.parse(cfg.value) : []);
+if (giuste.size) console.log("targhe corrette:", [...giuste].map(([a, b]) => `${a} → ${b}`).join(", "));
+
+const e = riconcilia({ lista: correggiTarghe(lista, giuste), cessati: correggiTarghe(cessati, giuste, true), fatture, sito: righe, preferisciSito: PREFERISCI_SITO });
 const prima = perStation(righe);
 console.log(`Lista: ${lista.length} attivi · Cessati: ${cessati.length} righe · fatture: ${fatture.length} righe`);
 console.log({ crea: e.crea.length, riattiva: e.riattiva.length, aggiorna: e.aggiorna.length, dismetti: e.dismetti.length, daVerificare: e.daVerificare.map((d) => d.veicolo.targa) });

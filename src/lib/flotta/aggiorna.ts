@@ -1,9 +1,10 @@
 import "server-only";
 import type { ContractType, Prisma, VehicleStatus } from "@prisma/client";
 import { db } from "@/lib/db";
-import { datiDaLista, normTarga, perStation, riconcilia, type CessatoRiga, type Esito, type FatturaRiga, type ListaRiga, type VeicoloSito } from "@/domain/flotta/riconcilia";
+import { correggiTarghe, datiDaLista, normTarga, perStation, riconcilia, targheCorrette, type CessatoRiga, type Esito, type FatturaRiga, type ListaRiga, type VeicoloSito } from "@/domain/flotta/riconcilia";
 import { normalizeLeasingCompany, normalizeModello } from "@/domain/vehicleNames";
 import { stimaCanone } from "@/domain/flotta/canoni";
+import { getConfigStringArray } from "@/lib/config";
 
 const iso = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
 const data = (s: string | number | null) => (s === null || s === "" ? null : new Date(`${String(s).slice(0, 10)}T00:00:00Z`));
@@ -22,9 +23,12 @@ export async function veicoliSito(): Promise<VeicoloSito[]> {
 
 export type DatiFlotta = { lista: ListaRiga[]; cessati: CessatoRiga[]; fatture: FatturaRiga[]; preferisciSito: boolean };
 
+/** Le targhe scritte male nella Lista e come vanno lette (Configurazione, `flotta.targhe.corrette`). Se non si legge è un errore: senza, il sito ricreerebbe un doppione. */
+const corrette = async () => targheCorrette(await getConfigStringArray("flotta.targhe.corrette"));
+
 export async function calcola(d: DatiFlotta) {
-  const sito = await veicoliSito();
-  const esito = riconcilia({ lista: d.lista, cessati: d.cessati, fatture: d.fatture, sito, preferisciSito: d.preferisciSito });
+  const [sito, giuste] = await Promise.all([veicoliSito(), corrette()]);
+  const esito = riconcilia({ lista: correggiTarghe(d.lista, giuste), cessati: correggiTarghe(d.cessati, giuste, true), fatture: d.fatture, sito, preferisciSito: d.preferisciSito });
   const stazioni = new Set((await db.station.findMany({ select: { code: true } })).map((s) => s.code));
   const senzaStation = [...esito.crea.map((c) => c.lista), ...esito.riattiva.map((r) => r.lista)].filter((r) => !stazioni.has(r.station)).map((r) => `${r.targa} (${r.station})`);
   return { esito, sito, senzaStation };
@@ -99,8 +103,9 @@ export async function applicaEsito(esito: Esito, userId: string, fonte: string) 
 }
 
 /** Controlli dopo la scrittura, rileggendo il sito. */
-export async function controlli(lista: ListaRiga[]) {
-  const sito = await veicoliSito();
+export async function controlli(scritta: ListaRiga[]) {
+  const [sito, giuste] = await Promise.all([veicoliSito(), corrette()]);
+  const lista = correggiTarghe(scritta, giuste);
   const vivi = sito.filter((v) => v.stato !== "DISMESSO");
   const L = new Set(lista.map((r) => r.targa));
   const conta = new Map<string, number>();
