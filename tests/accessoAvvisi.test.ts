@@ -16,8 +16,8 @@ describe("chi viene disattivato mentre è dentro esce subito", () => {
   });
   it("lo guarda requireUser, prima di tutto il resto, e una lettura fallita resta diversa da «non c'è più»", () => {
     const t = leggi("src/lib/auth.ts"), corpo = t.slice(t.indexOf("export async function requireUser"));
-    expect(corpo.indexOf("if (accessoTolto(f)) await mandaFuori()")).toBeGreaterThan(0);
-    expect(corpo.indexOf("accessoTolto(f)")).toBeLessThan(corpo.indexOf("bloccato("));
+    expect(corpo.indexOf("if (accessoTolto(suoi)) await mandaFuori()")).toBeGreaterThan(0);
+    expect(corpo.indexOf("accessoTolto(suoi)")).toBeLessThan(corpo.indexOf("bloccato("));
     expect(t).toContain("catch { return undefined; }");
   });
   it("la pagina di uscita è pubblica, e chi l'accesso ce l'ha non lo fa uscire", () => {

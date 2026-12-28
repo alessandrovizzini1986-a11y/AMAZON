@@ -3,6 +3,7 @@
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { allegatiNonValidi, IMMAGINE_DA_RIDURRE, LATO_IMMAGINE, MAX_ALLEGATI, TIPI_MESSAGGIO, type TipoMessaggio } from "@/domain/segnala";
+import { SOLO_GUARDARE } from "@/domain/guardaCome";
 import { inviaMessaggio } from "./actions";
 
 /** Una foto o una schermata pesante si rimpicciolisce qui, prima di allegarla: si legge lo stesso e l'invio non fallisce. */
@@ -60,7 +61,7 @@ export function Scrivi({ da }: { da: string }) {
       if (!r.ok) { setErrore(r.errore); return; }
       setFatto(r.numero); setTesto(""); setFile([]);
       router.refresh();
-    } catch { setErrore("Non ho avuto risposta: non so se la richiesta è partita. Ricarica la pagina e guarda se è nell'elenco. Se non c'è, riprova con un allegato in meno."); }
+    } catch (e) { if (e instanceof Error && e.message === SOLO_GUARDARE) { setErrore(SOLO_GUARDARE); return; } setErrore("Non ho avuto risposta: non so se la richiesta è partita. Ricarica la pagina e guarda se è nell'elenco. Se non c'è, riprova con un allegato in meno."); }
   });
 
   return (

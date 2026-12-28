@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { eVersioneVecchia, ricaricaSeVersioneVecchia, segnalaErrore } from "@/lib/erroreClient";
 
+import { SOLO_GUARDARE } from "@/domain/guardaCome";
+
 export default function AppError({
   error,
   reset,
@@ -12,11 +14,14 @@ export default function AppError({
 }) {
   // il codice da mandare a chi sistema il sito: con quello si trova l'errore nel registro
   const [codice, setCodice] = useState<string | null>(null);
+  const guarda = error.message === SOLO_GUARDARE;
   useEffect(() => {
+    if (guarda) return; // «Guarda come»: il pulsante era fermo apposta, non è un guasto
     console.error(error);
     setCodice(segnalaErrore("pagina", error, error.digest));
     ricaricaSeVersioneVecchia(error);
-  }, [error]);
+  }, [error, guarda]);
+  if (guarda) return <div className="card mx-auto mt-10 max-w-md p-8 text-center"><p className="mb-6">{SOLO_GUARDARE}</p><button type="button" className="btn-primary" onClick={() => reset()}>Torna alla pagina</button></div>;
 
   return (
     <div className="flex min-h-[60vh] items-center justify-center p-4">

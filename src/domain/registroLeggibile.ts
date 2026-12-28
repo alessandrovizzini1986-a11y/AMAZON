@@ -35,7 +35,7 @@ const ETICHETTA: Record<string, string> = {
   anomalie: "anomalie", aggiornati: "aggiornati", azione: "azione", giorni: "giorni", codice: "codice", messaggio: "messaggio", dove: "dove", anno: "anno",
   versione: "versione", valore: "valore", chiave: "chiave", motivo: "motivo",
   finoA: "fino al", persone: "persone", badgebox: "persone nel controllo Badgebox", orari: "orari scritti", controlli: "cosa si è potuto controllare", malattie: "malattie", timbrature: "timbrature", orario: "orario di contratto",
-  quante: "quante", formato: "formato", mancano: "file che mancavano", destinatario: "a chi", segnato: "segnato", cosa: "cosa", gruppo: "gruppo", fatto: "fatto", cause: "cause", ticket: "ticket",
+  guardaCome: "guardando il sito come un'altra persona", quante: "quante", formato: "formato", mancano: "file che mancavano", destinatario: "a chi", segnato: "segnato", cosa: "cosa", gruppo: "gruppo", fatto: "fatto", cause: "cause", ticket: "ticket",
 };
 
 const ISO = /^\d{4}-\d{2}-\d{2}(T[\d:.]+Z?)?$/;

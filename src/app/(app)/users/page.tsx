@@ -11,6 +11,8 @@ import type { Role } from "@prisma/client";
 import Link from "next/link";
 
 import { NOME_RUOLO } from "@/domain/ruoli";
+import { siPuoGuardare } from "@/domain/guardaCome";
+import { PulsantiGuardaCome } from "@/components/GuardaCome";
 import { fraseUtenti } from "./sintesi";
 import { BottoneConferma } from "./BottoneConferma";
 
@@ -95,6 +97,7 @@ export default async function UsersPage({
                 <td><StatusBadge tone={u.active ? "ok" : "danger"}>{u.active ? "può entrare" : "senza accesso"}</StatusBadge>{u.deveCambiarePassword && <span className="mt-1 block text-xs text-ink-muted">deve ancora cambiare la password</span>}</td>
                 <td>
                   <div className="flex flex-wrap gap-2">
+                    {io.superAdmin && siPuoGuardare(u) && <PulsantiGuardaCome persone={[{ id: u.id, nome: u.firstName }]} piccolo />}
                     <form action={toggleUserActiveAction.bind(null, u.id)}>
                       {u.active
                         ? <BottoneConferma className="btn-secondary py-1 px-2 text-xs" domanda={`${u.firstName} ${u.lastName} non potrà più entrare nel sito, finché non gli ridai l'accesso. Se è dentro adesso, esce subito. Lo faccio?`}>Togli l&apos;accesso</BottoneConferma>
