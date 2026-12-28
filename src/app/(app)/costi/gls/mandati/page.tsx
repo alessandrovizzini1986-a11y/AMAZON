@@ -27,7 +27,7 @@ const pct = (a: number, b: number) => (b ? `${((a / b) * 100).toLocaleString("it
 const quando = (d: Date) => d.toLocaleString("it-IT", { timeZone: "Europe/Rome", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
 export default async function MandatiGlsPage() {
-  const segue = can(await requireUser(), "gls.penali"), user = segue ? await requirePenaliGls() : await utenteCosti("costi.view"), dettaglio = segue || !!user.superAdmin;
+  const segue = can(await requireUser(), "gls.penali"), user = segue ? await requirePenaliGls() : await utenteCosti("costi.view"), dettaglio = segue || !!user.superAdmin, costi = can(user, "costi.view") || can(user, "gls.costi");
   const [rotte, volumi, file, log, fuori, puoFile, pen, chiudere] = await Promise.all([rotteGls(), volumiGls(), fileMandati(), statoLogMezzi(), pdaFuori(), apreFileGls(user), datiPenaliGls().catch(() => null), dettaglio ? ritiriDaChiudere().catch(() => null) : null]);
   // mandato e log si caricano in «Carica i file GLS» (titolare 24/12/2026); chi segue i costi ma quella pagina non la può aprire tiene qui le sue zone
   const zonaQui = !puoFile && can(user, "costi.run");
@@ -60,7 +60,7 @@ export default async function MandatiGlsPage() {
           <a href="#mesi" className={`card flex flex-col gap-0.5 p-4 hover:border-brand ${buchi.length ? "border-danger" : ""}`}><span className="text-sm font-semibold text-ink-muted">Mesi che mancano</span><span className={`text-[26px] font-bold leading-tight ${buchi.length ? "text-danger" : ""}`}>{buchi.length}<span aria-hidden className="ml-1 text-sm font-normal text-ink-muted">›</span></span><span className="text-xs text-ink-muted">{buchi.length ? buchi.map(meseScritto).join(", ") : "ci sono tutti, dal primo all'ultimo"}</span></a>
         </div>
       )}
-      {buchi.length > 0 && <p className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">Manca il mandato di <b>{buchi.map(meseScritto).join(" e di ")}</b>: senza, il costo per rotta di GLS non si calcola. {puoFile ? <>Si carica in <Link className="underline" href="/gls/file#carica">Carica i file GLS</Link>.</> : zonaQui ? "Si carica qui sotto." : "Lo carica chi segue i file di GLS."}</p>}
+      {buchi.length > 0 && <p className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">Manca il mandato di <b>{buchi.map(meseScritto).join(" e di ")}</b>: senza, {costi ? "il costo per rotta di GLS non si calcola" : "le rotte e le penali di quel mese non si sanno"}. {puoFile ? <>Si carica in <Link className="underline" href="/gls/file#carica">Carica i file GLS</Link>.</> : zonaQui ? "Si carica qui sotto." : "Lo carica chi segue i file di GLS."}</p>}
 
       {pulsanti.length > 0 && <div className="flex flex-wrap gap-2 text-sm">{pulsanti.map((p) => <Link key={p.href} href={p.href} className="btn-secondary">{p.nome}</Link>)}</div>}
 
@@ -78,7 +78,7 @@ export default async function MandatiGlsPage() {
 
       {rotte.length > 0 && (
         <section id="mesi" className="card scroll-mt-28 overflow-x-auto p-4 md:p-5">
-          <h2 className="mb-1 text-[19px] font-semibold">Mese per mese<Guida cosa="Per ogni mese caricato: giorni lavorati, rotte, quante con un furgone elettrico, pacchi, ritiri e penali." da="I mandati caricati; il furgone di ogni rotta dal «GLS Log Giornaliero»." come={`Rotta = un palmare che in un giorno ha fatto la giornata (colonna GG maggiore di zero; mezza giornata vale una rotta), della nostra società. Fuori le motrici di terzi (${fuori.join(", ")}). Le rotte elettriche si contano solo nei mesi in cui il log dei furgoni copre almeno il 90% delle rotte. Pacchi e ritiri contano tutte le righe del mandato, anche quelle dei terzi: sono gli stessi totali delle altre pagine di GLS. Consegnati = a mano più lasciati ai GLS Point. Le penali sono della nostra società, e GLS le scrive una volta al mese.`} perche="Sono le rotte che dividono i costi di GLS in Quanto costa una rotta." /></h2>
+          <h2 className="mb-1 text-[19px] font-semibold">Mese per mese<Guida cosa="Per ogni mese caricato: giorni lavorati, rotte, quante con un furgone elettrico, pacchi, ritiri e penali." da="I mandati caricati; il furgone di ogni rotta dal «GLS Log Giornaliero»." come={`Rotta = un palmare che in un giorno ha fatto la giornata (colonna GG maggiore di zero; mezza giornata vale una rotta), della nostra società. Fuori le motrici di terzi (${fuori.join(", ")}). Le rotte elettriche si contano solo nei mesi in cui il log dei furgoni copre almeno il 90% delle rotte. Pacchi e ritiri contano tutte le righe del mandato, anche quelle dei terzi: sono gli stessi totali delle altre pagine di GLS. Consegnati = a mano più lasciati ai GLS Point. Le penali sono della nostra società, e GLS le scrive una volta al mese.`} perche={costi ? "Sono le rotte che dividono i costi di GLS in Quanto costa una rotta." : "Per vedere, mese per mese, quanto lavoro abbiamo fatto e quante penali ci sono costate."} /></h2>
           <p className="mb-3 text-xs text-ink-muted">«—» = manca il dato, non è zero.{puoControllo && " Tocca un mese per vederlo giorno per giorno."}</p>
           <table className="table-base text-sm" data-tabella-intera>
             <thead><tr>
@@ -114,7 +114,7 @@ export default async function MandatiGlsPage() {
       )}
 
       <section id="furgoni" className="card scroll-mt-28 p-4 md:p-5">
-        <h2 className="mb-2 text-[19px] font-semibold">Con che furgone è uscita ogni rotta<Guida cosa="Fino a che giorno il sito sa con che furgone è uscito ogni palmare." da="Il «GLS Log Giornaliero» del deposito, foglio LOG_GIORNALIERO." come="Si salvano solo giorno, codice del palmare e targa. Elettrico o no lo dice la scheda del mezzo." perche="Il gasolio si divide solo sulle rotte normali e l'elettricità solo su quelle elettriche." /></h2>
+        <h2 className="mb-2 text-[19px] font-semibold">Con che furgone è uscita ogni rotta<Guida cosa="Fino a che giorno il sito sa con che furgone è uscito ogni palmare." da="Il «GLS Log Giornaliero» del deposito, foglio LOG_GIORNALIERO." come="Si salvano solo giorno, codice del palmare e targa. Elettrico o no lo dice la scheda del mezzo." perche={costi ? "Il gasolio si divide solo sulle rotte normali e l'elettricità solo su quelle elettriche." : "Un giro si confronta solo con quelli fatti con lo stesso tipo di mezzo."} /></h2>
         <p className="mb-3 text-sm">{log.righe ? <>Il sito ha il furgone di <b>{n(log.righe)}</b> uscite, dal <b>{it(log.dal)}</b> al <b>{it(log.al)}</b>.{log.dal && mesi.length && log.dal.slice(0, 7) > mesi[0] ? ` Di prima non so quante rotte sono elettriche.` : ""}</> : "Manca il log dei furgoni: non so quante rotte sono elettriche."}</p>
         {zonaQui ? <CaricaLog finoAl={log.al} /> : puoFile && <p className="text-sm text-ink-muted">Il «GLS Log Giornaliero» si carica in <Link className="text-brand underline" href="/gls/file#carica">Carica i file GLS</Link>.</p>}
       </section>

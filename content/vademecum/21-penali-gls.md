@@ -15,9 +15,22 @@ Fonti: contratto di appalto PUD Bologna (1/1/2026) con gli allegati A, B, B bis,
 2. **Quello che non è registrato nel sistema GLS, per GLS non è successo**: codice giusto e ticket ServiceNow il giorno stesso.
 3. **Si contesta per iscritto**: storno su ServiceNow entro **5 giorni lavorativi** (PO.00 §9.7); verso GLS per il contratto con **raccomandata o PEC entro 30 giorni** (art. 16), altrimenti l'importo è accettato.
 
+## Il cruscotto: come sta andando GLS
+
+Si parte da qui: [Cruscotto GLS](/gls/cruscotto). La aprono il titolare e chi segue GLS.
+
+- **Stiamo migliorando?** Le ultime 4 settimane contro le 4 prima. Puoi sceglierne 8 o 13.
+- **Chi riporta più pacchi degli altri.** Un autista si confronta con chi guida lo stesso tipo di mezzo.
+- **Autista per autista.** Chi migliora, chi peggiora, chi è stabile. Tocca un nome per la sua scheda, con la giornata tipo.
+- **Quando il sito dice «migliora».** La resa deve cambiare di almeno un punto, e più di quanto balla da sola da un giorno all'altro. Servono sei giornate in tutti e due i periodi.
+
+Una zona difficile può pesare più della persona. Prima di parlarne con un autista guarda i motivi nella sua scheda.
+
+**Per rifare i conti** c'è «Scarica l'Excel con le formule», in alto. Apri il foglio «Prova del nove»: deve dire «torna» in ogni riga. In «Giorni» trovi il totale di ogni mandato, da confrontare con il file di GLS.
+
 ## Il controllo di ogni mattina
 
-Una pagina sola, sempre gli stessi cinque passi: [Controllo di ogni mattina](/gls/mattina), in GLS. La aprono il titolare e chi segue le penali.
+Una pagina sola, sempre gli stessi cinque passi: [Controllo di ogni mattina](/gls/mattina), in GLS. La aprono il titolare e chi segue GLS.
 
 **Per imparare senza rischi** c'è [Impara il controllo di ogni mattina](/corsi/mattina-gls). È la stessa pagina con una giornata inventata: una guida dice cosa toccare e niente viene salvato. Poi ci sono dieci casi con il conto e un Excel di prova. La apre anche tutto l'ufficio.
 
@@ -71,7 +84,7 @@ In [Penali e mandati GLS](/costi/gls/mandati#stima) trovi:
 - **quanto costano in media le penali piccole ogni giorno**, e quante devono ancora arrivare: quelle delle consegne in ritardo arrivano due mesi dopo;
 - **quelle che non tornano con i nostri file**, con la data entro cui contestarle. Guardale appena arriva il mandato: i 30 giorni passano in fretta.
 
-**Per contestarle** c'è [Contesta le penali GLS](/costi/gls/mandati/contesta) (la aprono il titolare e chi segue le penali). Per ogni penale trovi la riga del mandato da cui nasce, la riga della stampa con la prova, il testo pronto e cosa manca ancora. Scegli quelle da mandare e scarica il pacchetto: lettera, Excel con le prove e righe dei file, con i dati dei clienti coperti. La lettera va firmata e mandata con la PEC o con raccomandata. Quando sono partite il titolare le segna come mandate: se le hai mandate tu, diglielo.
+**Per contestarle** c'è [Contesta le penali GLS](/costi/gls/mandati/contesta) (la aprono il titolare e chi segue GLS). Per ogni penale trovi la riga del mandato da cui nasce, la riga della stampa con la prova, il testo pronto e cosa manca ancora. Scegli quelle da mandare e scarica il pacchetto: lettera, Excel con le prove e righe dei file, con i dati dei clienti coperti. La lettera va firmata e mandata con la PEC o con raccomandata. Quando sono partite il titolare le segna come mandate: se le hai mandate tu, diglielo.
 
 La resa mancata e l'arretrato del lunedì sono fuori dal conto: GLS li calcola sul mese intero e dai file di ogni giorno non si riescono a rifare.
 

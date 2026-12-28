@@ -33,27 +33,27 @@ export type DatiExcelMattina = {
   /** i totali come li dice il sito, letti a parte: servono alla prova del nove */ sito: { affidate: number | null; consegnate: number | null; resaContratto: number | null; penali: number; nonRiuscite: number; inMeno: number; daChiudere: number };
 };
 
-const BLU = "FF1D3A6B", VERDE = "FF1F6F5C", ANTRACITE = "FF5B6070", GRIGIO = "FFF2F4F7", GIALLO = "FFFFF4CC", MUTO = "FF667085", LINK = "FF1D4ED8";
+export const BLU = "FF1D3A6B", VERDE = "FF1F6F5C", ANTRACITE = "FF5B6070", GRIGIO = "FFF2F4F7", GIALLO = "FFFFF4CC", MUTO = "FF667085", LINK = "FF1D4ED8";
 /** Un carattere solo in tutto il file: senza il nome, Excel ne userebbe un altro per le celle in grassetto. */
-const scritta = (x: Partial<ExcelJS.Font> = {}): Partial<ExcelJS.Font> => ({ name: "Calibri", size: 11, ...x });
-const pieno = (argb: string): ExcelJS.FillPattern => ({ type: "pattern", pattern: "solid", fgColor: { argb } });
-const TESTO: Partial<ExcelJS.Alignment> = { wrapText: true, vertical: "top", horizontal: "left", indent: 1 };
-const giorno = (d: string | null) => (d ? new Date(`${d}T00:00:00Z`) : null);
+export const scritta = (x: Partial<ExcelJS.Font> = {}): Partial<ExcelJS.Font> => ({ name: "Calibri", size: 11, ...x });
+export const pieno = (argb: string): ExcelJS.FillPattern => ({ type: "pattern", pattern: "solid", fgColor: { argb } });
+export const TESTO: Partial<ExcelJS.Alignment> = { wrapText: true, vertical: "top", horizontal: "left", indent: 1 };
+export const giorno = (d: string | null) => (d ? new Date(`${d}T00:00:00Z`) : null);
 const oraXls = (m: number | null) => (m === null ? null : m / 1440);
-const centesimi = (x: number) => Math.round(x * 100) / 100;
-type F = { formula: string; result: number | string };
-const f = (formula: string, result: number | string | null): F => ({ formula, result: result ?? "" });
-type Colonna = { t: string; w: number; /** cosa si legge, da dove viene, come si calcola: diventa la nota sul titolo e una riga di «Come si legge» */ nota: string; fmt?: string; /** il colore del titolo: blu = i dati, verde = il conto, grigio = il resto */ tinta?: string };
-const PCT = "0.0%", NUM = "#,##0", EUR = "#,##0.00 €", EUR_O_NIENTE = `#,##0.00 €;-#,##0.00 €;"–"`, DATA = "ddd dd/mm/yyyy", GMA = "dd/mm/yyyy";
+export const centesimi = (x: number) => Math.round(x * 100) / 100;
+export type F = { formula: string; result: number | string };
+export const f = (formula: string, result: number | string | null): F => ({ formula, result: result ?? "" });
+export type Colonna = { t: string; w: number; /** cosa si legge, da dove viene, come si calcola: diventa la nota sul titolo e una riga di «Come si legge» */ nota: string; fmt?: string; /** il colore del titolo: blu = i dati, verde = il conto, grigio = il resto */ tinta?: string };
+export const PCT = "0.0%", NUM = "#,##0", EUR = "#,##0.00 €", EUR_O_NIENTE = `#,##0.00 €;-#,##0.00 €;"–"`, DATA = "ddd dd/mm/yyyy", GMA = "dd/mm/yyyy";
 /** Prima riga dei dati: titolo, spiegazione, titoli delle colonne. */
-const DA = 4;
+export const DA = 4;
 /** I nomi dei fogli dentro le formule. */
 const G = "Giorni", R = "'Da chiudere'", P = "Palmari", PP = "'Palmari per giorno'", M = "Motivi", X = "'Penali arrivate'", K = "'Soglie e importi'";
 
-const titoli = (r: ExcelJS.Row, altezza: number) => { r.height = altezza; r.eachCell((c) => { c.font = scritta({ bold: true, color: { argb: "FFFFFFFF" } }); c.fill = pieno(BLU); c.alignment = { horizontal: "center", vertical: "middle", wrapText: true }; }); return r; };
-const intesta = (ws: ExcelJS.Worksheet, v: string[]) => titoli(ws.addRow(v), 32);
-const grassetto = (r: ExcelJS.Row) => { r.eachCell({ includeEmpty: true }, (c) => { c.font = scritta({ bold: true }); c.fill = pieno(GRIGIO); }); return r; };
-function foglio(wb: ExcelJS.Workbook, nome: string, titolo: string, spiega: string, col: readonly Colonna[], colore = BLU): ExcelJS.Worksheet {
+export const titoli = (r: ExcelJS.Row, altezza: number) => { r.height = altezza; r.eachCell((c) => { c.font = scritta({ bold: true, color: { argb: "FFFFFFFF" } }); c.fill = pieno(BLU); c.alignment = { horizontal: "center", vertical: "middle", wrapText: true }; }); return r; };
+export const intesta = (ws: ExcelJS.Worksheet, v: string[]) => titoli(ws.addRow(v), 32);
+export const grassetto = (r: ExcelJS.Row) => { r.eachCell({ includeEmpty: true }, (c) => { c.font = scritta({ bold: true }); c.fill = pieno(GRIGIO); }); return r; };
+export function foglio(wb: ExcelJS.Workbook, nome: string, titolo: string, spiega: string, col: readonly Colonna[], colore = BLU): ExcelJS.Worksheet {
   const ws = wb.addWorksheet(nome, { views: [{ state: "frozen", ySplit: DA - 1, xSplit: 1 }], pageSetup: { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: "3:3" }, properties: { tabColor: { argb: colore } } });
   ws.columns = col.map((c) => ({ width: c.w }));
   ws.addRow([titolo]).font = scritta({ bold: true, size: 14 }); ws.addRow([spiega]).font = scritta({ color: { argb: MUTO } });
@@ -61,7 +61,7 @@ function foglio(wb: ExcelJS.Workbook, nome: string, titolo: string, spiega: stri
   return ws;
 }
 const DATE: readonly (string | undefined)[] = [DATA, GMA, "hh:mm", "mm/yyyy"];
-function metti(ws: ExcelJS.Worksheet, col: readonly Colonna[], valori: ExcelJS.CellValue[], stile?: "totale"): ExcelJS.Row {
+export function metti(ws: ExcelJS.Worksheet, col: readonly Colonna[], valori: ExcelJS.CellValue[], stile?: "totale"): ExcelJS.Row {
   const r = ws.addRow(valori);
   col.forEach((c, i) => { const x = r.getCell(i + 1); if (c.fmt) x.numFmt = c.fmt; x.alignment = c.w >= 30 ? TESTO : c.fmt && !DATE.includes(c.fmt) ? { vertical: "top" } : { horizontal: c.w >= 20 ? "left" : "center", vertical: "top" }; });
   return stile ? grassetto(r) : r;

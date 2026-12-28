@@ -208,7 +208,7 @@ describe("autisti del log di GLS", () => {
   it("il nome del log si legge solo sul server", () => {
     const file = (d: string): string[] => readdirSync(d).flatMap((f) => { const p = path.join(d, f); return statSync(p).isDirectory() ? file(p) : /\.tsx?$/.test(f) ? [p] : []; });
     const chi = file("src").filter((f) => /gls\/autisti"|from "\.\/autisti"/.test(readFileSync(f, "utf8")));
-    expect(chi.map((f) => f.replaceAll("\\", "/")).sort()).toEqual(["src/lib/gls/autisti.ts", "src/lib/gls/file.ts", "src/lib/gls/leggiFile.ts", "src/lib/telematica/soste.ts"]);
+    expect(chi.map((f) => f.replaceAll("\\", "/")).sort()).toEqual(["src/lib/gls/autisti.ts", "src/lib/gls/autistiKpi.ts", "src/lib/gls/file.ts", "src/lib/gls/leggiFile.ts", "src/lib/telematica/soste.ts"]);
     for (const f of chi) expect(readFileSync(f, "utf8"), f).not.toContain('"use client"');
   });
 });

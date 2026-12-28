@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { assertCan, can } from "@/lib/rbac";
-import { CASA_PENALI, ISTRUZIONI_PENALI } from "@/domain/gls/accessoPenali";
+import { ISTRUZIONI_PENALI } from "@/domain/gls/accessoPenali";
 import { PageHeader } from "@/components/ui";
 import { getDoc, getPages, renderMarkdown } from "@/lib/vademecum";
 import { VademecumContent } from "../VademecumContent";
@@ -39,7 +39,7 @@ export default async function VademecumPage({ params }: { params: Promise<{ slug
       <PageHeader pagina="/vademecum" poi={doc.category} title={doc.title} subtitle={`Aggiornato il ${fmtUpdated(doc.updated)}`} />
       {/* HTML prodotto da renderMarkdown, già sanificato con whitelist */}
       <VademecumContent html={renderMarkdown(doc.content, { sigle: doc.slug !== "18-glossario" })} />
-      {soloPenali ? <p className="mt-12 border-t border-line pt-6 print:hidden"><Link href={CASA_PENALI} className="btn-secondary">← Controllo di ogni mattina</Link></p> : <nav className="mt-12 flex flex-wrap justify-between gap-3 border-t border-line pt-6 print:hidden" aria-label="Pagine vicine">
+      {soloPenali ? <p className="mt-12 border-t border-line pt-6 print:hidden"><Link href="/gls/mattina" className="btn-secondary">← Controllo di ogni mattina</Link></p> : <nav className="mt-12 flex flex-wrap justify-between gap-3 border-t border-line pt-6 print:hidden" aria-label="Pagine vicine">
         {prev ? (
           <Link href={`/vademecum/${prev.slug}`} className="btn-secondary">← {prev.title}</Link>
         ) : <span />}

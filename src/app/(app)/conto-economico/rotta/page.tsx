@@ -72,9 +72,11 @@ function Numero({ titolo, valore, sotto, href, base }: { titolo: string; valore:
 
 export default async function CostiPerRottaPage({ searchParams }: { searchParams: Promise<{ cliente?: string; ds?: string; anno?: string }> }) {
   const user = await requireUser();
-  if (!can(user, "costi.view")) redirect("/");
+  const ufficio = can(user, "costi.view");
+  // chi segue GLS vede solo GLS, qualunque cosa ci sia nell'indirizzo
+  if (!ufficio && !can(user, "gls.costi")) redirect("/");
   const sp = await searchParams;
-  const cliente: Cliente = sp.cliente === "gls" ? "gls" : "amazon";
+  const cliente: Cliente = !ufficio || sp.cliente === "gls" ? "gls" : "amazon";
   const ds = cliente === "amazon" ? dsScelta(sp.ds) : "";
   const oggi = oggiRoma().slice(0, 4);
   // senza un anno nell'indirizzo: quello di oggi, o quello prima finché l'anno nuovo non ha un mese buono
@@ -135,12 +137,12 @@ export default async function CostiPerRottaPage({ searchParams }: { searchParams
       <PageHeader pagina="/conto-economico/rotta" title="Quanto costa una rotta"
         subtitle="Quanto spendiamo per ogni rotta, voce per voce, e quanto resta." />
       <div className="flex flex-wrap items-center gap-2">
-        <Link href={qs({ cliente: "amazon", anno: annoChiesto })} className={pill(cliente === "amazon")} aria-current={cliente === "amazon" ? "page" : undefined}>Amazon</Link>
-        <Link href={qs({ cliente: "gls", ds: undefined, anno: annoChiesto })} className={pill(cliente === "gls")} aria-current={cliente === "gls" ? "page" : undefined}>GLS</Link>
+        {ufficio && <><Link href={qs({ cliente: "amazon", anno: annoChiesto })} className={pill(cliente === "amazon")} aria-current={cliente === "amazon" ? "page" : undefined}>Amazon</Link>
+        <Link href={qs({ cliente: "gls", ds: undefined, anno: annoChiesto })} className={pill(cliente === "gls")} aria-current={cliente === "gls" ? "page" : undefined}>GLS</Link></>}
         <span className="ml-auto flex flex-wrap gap-2 text-sm">
           <Link href={qs({ anno: String(Number(anno) - 1) })} className="btn-secondary">‹ {Number(anno) - 1}</Link>
           {anno < oggi && <Link href={qs({ anno: String(Number(anno) + 1) })} className="btn-secondary">{Number(anno) + 1} ›</Link>}
-          <Link href="/conto-economico" className="btn-secondary">Quanto ci resta</Link>
+          {ufficio ? <Link href="/conto-economico" className="btn-secondary">Quanto ci resta</Link> : <Link href="/gls/pacco" className="btn-secondary">Costo di un pacco GLS</Link>}
           {cliente === "gls" && pulsantiGls(user, [{ href: "/costi/gls/mandati", nome: "Penali e mandati GLS" }]).map((p) => <Link key={p.href} href={p.href} className="btn-secondary">{p.nome}</Link>)}
         </span>
       </div>
@@ -164,7 +166,7 @@ export default async function CostiPerRottaPage({ searchParams }: { searchParams
           </div>
           <div id="voci" className="card scroll-mt-28 p-4 md:p-5">
             <h2 className="mb-2 flex items-center text-[17px] font-semibold">Di cosa è fatto il costo di una rotta<Guida cosa={`Il costo di una rotta di ${nome} diviso nelle sue voci: la media dei mesi completi e, scegliendo in alto, ogni mese.`} da="Gli stessi numeri delle tessere qui sopra e della tabella mese per mese: i costi di «Quanto ci resta» divisi per le rotte dello stesso mese." come={`Ogni voce in euro per rotta, con il suo peso sul costo di una rotta. Ogni voce ha il suo nome e il suo colore, sempre lo stesso. Toccando «Altri costi» si vede di cosa sono fatti, tipologia per tipologia, come li scrive la contabilità.`} perche="Per vedere dove vanno i soldi di una rotta, e se un mese è diverso dagli altri." /></h2>
-            <CostoPerMese periodi={periodiBarra} fornitori="/costi/consuntivo#fornitori" />
+            <CostoPerMese periodi={periodiBarra} fornitori={ufficio ? "/costi/consuntivo#fornitori" : undefined} />
           </div>
         </>
       )}
@@ -232,7 +234,7 @@ export default async function CostiPerRottaPage({ searchParams }: { searchParams
       )}
 
       <section id="mesi" className="card scroll-mt-28 p-4 md:p-5">
-        <h2 className="mb-1 flex items-center text-[19px] font-semibold">{nome}, mese per mese: euro per rotta<Guida cosa={`Per ogni mese del ${anno} quanto rende una rotta, quanto costa voce per voce e quanto resta.`} da={`Ricavi e costi: «Quanto ci resta» (stessi numeri). Rotte: ${fonteRotte}.`} come="Ogni voce del mese ÷ le rotte del mese. Le voci sommate danno il costo di una rotta; ricavo − costo = quello che resta. Il totale somma i mesi completi: costi sommati ÷ rotte sommate, non la media delle medie." perche="Per confrontare Amazon e GLS, e i mesi tra loro, sulla stessa misura: la rotta." /></h2>
+        <h2 className="mb-1 flex items-center text-[19px] font-semibold">{nome}, mese per mese: euro per rotta<Guida cosa={`Per ogni mese del ${anno} quanto rende una rotta, quanto costa voce per voce e quanto resta.`} da={`Ricavi e costi: «Quanto ci resta» (stessi numeri). Rotte: ${fonteRotte}.`} come="Ogni voce del mese ÷ le rotte del mese. Le voci sommate danno il costo di una rotta; ricavo − costo = quello che resta. Il totale somma i mesi completi: costi sommati ÷ rotte sommate, non la media delle medie." perche={ufficio ? "Per confrontare Amazon e GLS, e i mesi tra loro, sulla stessa misura: la rotta." : "Per confrontare i mesi tra loro sulla stessa misura: la rotta."} /></h2>
         <p className="mb-3 text-sm text-ink-muted">{p.mesi.length ? `${p.mesi.length === 1 ? "Un mese completo" : `${p.mesi.length} mesi completi`} su ${d.mesi.length}${fuori.length ? `; fuori ${fuori.map((m) => soloMese(m.mese).toLowerCase()).join(", ")}` : ""}.` : "Nessun mese ha ancora tutti i costi."} Un mese è completo se ha tutte le rotte e tutti i costi; gli altri nei grafici non ci sono.</p>
         {p.mesi.length > 0 && (
           <div className="grid gap-5 lg:grid-cols-2">
@@ -276,7 +278,7 @@ export default async function CostiPerRottaPage({ searchParams }: { searchParams
           <tbody>
             {d.mesi.map((m) => { const x = perRotta(m), ok = meseBuono(m), info = infoMese(m); return (
               <tr key={m.mese} className={ok ? "" : "text-ink-muted"}>
-                <td className="whitespace-nowrap"><Link className="underline decoration-dotted" href={`/conto-economico?mese=${m.mese}${ds ? `&ds=${ds}` : ""}#per-ds`}>{soloMese(m.mese)}</Link>{info.stato !== "definitivo" && <BadgeDato info={info} className="ml-1" />}</td>
+                <td className="whitespace-nowrap">{ufficio ? <Link className="underline decoration-dotted" href={`/conto-economico?mese=${m.mese}${ds ? `&ds=${ds}` : ""}#per-ds`}>{soloMese(m.mese)}</Link> : soloMese(m.mese)}{info.stato !== "definitivo" && <BadgeDato info={info} className="ml-1" />}</td>
                 <td className="text-right font-mono">{num(m.rotte)}{m.rotte !== null && !m.intero && <span className="block text-xs">non tutto il mese</span>}</td>
                 <td className="text-right font-mono">{ok ? eur2(x.ricavo) : "—"}</td>
                 {voci.map((v) => <td key={v} className="text-right font-mono">{ok && v in m.costi ? eur2(x.voci[v]) : "—"}{ok && <Quota valore={x.voci[v]} base={x.ricavo} su="" className="block" />}</td>)}

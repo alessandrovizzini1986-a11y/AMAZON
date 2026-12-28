@@ -182,9 +182,9 @@ describe("panoramiche: menu", () => {
     expect(di("flotta")).toBe("/panoramica/mezzi");
     expect(di("soldi")).toBe("/panoramica/soldi");
     expect(di("amazon")).toBe("/panoramica/amazon");
-    // GLS non ha una panoramica: apre «Com'è andata GLS»
-    expect(di("gls")).toBe("/gls/controllo");
-    expect(vociBarra("ADMIN").barra.map((b) => b.href)).toEqual(["/inizio", "/panoramica/amazon", "/gls/controllo", "/panoramica/soldi"]);
+    // GLS non ha una panoramica: apre il cruscotto GLS
+    expect(di("gls")).toBe("/gls/cruscotto");
+    expect(vociBarra("ADMIN").barra.map((b) => b.href)).toEqual(["/inizio", "/panoramica/amazon", "/gls/cruscotto", "/panoramica/soldi"]);
     // un admin che non è il titolare: solo i Mezzi hanno la panoramica
     const altri = menuPer("ADMIN", SOLO_SUPER);
     expect(di("home", altri)).toBe("/inizio");

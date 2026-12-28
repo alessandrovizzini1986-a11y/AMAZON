@@ -11,7 +11,7 @@ import { bloccato, FUORI_MENU_SUPER, SOLO_SUPER } from "@/components/navModel";
 import { soloCompliance } from "@/domain/compliance/stato";
 import { CASA_OPERATIONS, soloOperations } from "@/domain/presenze/operations";
 import { CASA_PENALI, soloPenaliGls } from "@/domain/gls/accessoPenali";
-import { ruoloChiuso } from "@/domain/ruoli";
+import { eRuoloGls, ruoloChiuso } from "@/domain/ruoli";
 import { can } from "./rbac";
 import { getConfigStringArray } from "./config";
 
@@ -155,7 +155,7 @@ export async function requireUser(): Promise<SessionUser> {
   if (percorso && user.role === "COMPLIANCE" && !soloCompliance(percorso)) redirect("/compliance");
   // gli operations: le due pagine dei tracking, le richieste di modifica e il proprio account, nient'altro
   if (percorso && user.role === "OPERATIONS" && !soloOperations(percorso)) redirect(CASA_OPERATIONS);
-  if (percorso && user.role === "GLS_PENALI" && !soloPenaliGls(percorso)) redirect(CASA_PENALI);
+  if (percorso && eRuoloGls(user.role) && !soloPenaliGls(percorso, user.role)) redirect(CASA_PENALI);
   return user;
 }
 
@@ -166,7 +166,7 @@ export async function requireSuperAdmin(): Promise<SessionUser> {
   return user;
 }
 
-/** Il controllo di ogni mattina e le penali di GLS: il titolare e chi ha il ruolo «Penali GLS» (titolare 28/12/2026). */
+/** Cruscotto, controllo di ogni mattina e penali di GLS: il titolare e chi segue GLS (titolare 28/12/2026). */
 export async function requirePenaliGls(): Promise<SessionUser> {
   const user = await requireUser();
   if (!user.superAdmin && !can(user, "gls.penali")) redirect("/");

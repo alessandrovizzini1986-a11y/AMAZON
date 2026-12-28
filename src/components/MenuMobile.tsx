@@ -43,7 +43,8 @@ export function MenuMobile({ gruppi, attivo, utente, pagine, segnaposto }: { gru
             <button type="button" className="flex h-11 w-11 items-center justify-center rounded-control text-ink-muted" aria-label="Chiudi il menu" onClick={() => ref.current?.close()}>✕</button>
           </div>
           {/* la casella riparte vuota a ogni apertura; mentre si cerca il menu lascia il posto ai risultati */}
-          <div className="mb-3"><RicercaPagine pagine={pagine} segnaposto={segnaposto} onScrivi={setCerca} onVai={() => ref.current?.close()} /></div>
+          {/* chi apre solo poche pagine non ha la ricerca */}
+          {pagine.length > 0 && <div className="mb-3"><RicercaPagine pagine={pagine} segnaposto={segnaposto} onScrivi={setCerca} onVai={() => ref.current?.close()} /></div>}
           <nav aria-label="Tutte le sezioni" className={`flex flex-col divide-y divide-line border-y border-line ${cerca.trim() ? "hidden" : ""}`}>
             {gruppi.map(comeVoceMenu).map((g) => {
               // un gruppo con una voce sola si chiama come la voce: toccando un nome si apre la pagina con quel nome

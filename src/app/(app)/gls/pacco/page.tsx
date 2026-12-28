@@ -64,7 +64,8 @@ function Numero({ titolo, valore, sotto, base, su, rosso = false }: { titolo: st
 
 export default async function CostoPaccoGlsPage({ searchParams }: { searchParams: Promise<{ anno?: string; mese?: string }> }) {
   const user = await requireUser();
-  if (!can(user, "costi.view")) redirect("/");
+  const ufficio = can(user, "costi.view");
+  if (!ufficio && !can(user, "gls.costi")) redirect("/");
   const sp = await searchParams;
   const oggi = oggiRoma().slice(0, 4);
   // senza un anno nell'indirizzo: quello di oggi, o quello prima finché l'anno nuovo non ha un mese buono
@@ -131,7 +132,7 @@ export default async function CostoPaccoGlsPage({ searchParams }: { searchParams
         {anno < oggi && <Link href={`/gls/pacco?anno=${Number(anno) + 1}`} className="btn-secondary">{Number(anno) + 1} ›</Link>}
         <span className="ml-auto flex flex-wrap gap-2">
           {pulsantiGls(user, [{ href: ROTTA_GLS, nome: "Quanto costa una rotta" }]).map((p) => <Link key={p.href} href={p.href} className="btn-secondary">{p.nome}</Link>)}
-          <Link href="/costo-pacco" className="btn-secondary">Costo di un pacco Amazon</Link>
+          {ufficio ? <Link href="/costo-pacco" className="btn-secondary">Costo di un pacco Amazon</Link> : <Link href={ROTTA_GLS} className="btn-secondary">Quanto costa una rotta</Link>}
         </span>
       </div>
 
@@ -164,7 +165,7 @@ export default async function CostoPaccoGlsPage({ searchParams }: { searchParams
             </div>
             {!scelto && notaRicavo && <p className="text-xs text-ink-muted">{notaRicavo}</p>}
             <p className="flex items-center text-xs text-ink-muted">I ritiri non entrano nel conto{vista && tot && !scelto ? `: sono ${num(tot.ritiri)}` : rigaScelta?.p ? `: sono ${num(rigaScelta.p.ritiri)}` : ""}.
-              <Guida cosa="I cinque numeri del costo per pacco di GLS: costo per pacco affidato e consegnato, ricavo per pacco affidato e consegnato, e quanto resta." da="Costi e ricavi: quelli di GLS in «Quanto ci resta» (contabilità, e dove manca le stime di Costo del personale GLS), gli stessi di «Quanto costa una rotta». Pacchi: i mandati GLS, gli stessi totali di «Com'è andata GLS»." come="Costi del mese ÷ pacchi affidati e ÷ pacchi consegnati (consegnati a mano più GLS Point). Lo stesso per i ricavi. Resta = ricavo − costo per pacco consegnato. La media è costi sommati ÷ pacchi sommati dei mesi completi, non la media delle medie." perche="Per sapere se un pacco di GLS si paga da solo, e per confrontarlo con un pacco di Amazon con gli stessi cinque numeri." />
+              <Guida cosa="I cinque numeri del costo per pacco di GLS: costo per pacco affidato e consegnato, ricavo per pacco affidato e consegnato, e quanto resta." da="Costi e ricavi: quelli di GLS in «Quanto ci resta» (contabilità, e dove manca le stime di Costo del personale GLS), gli stessi di «Quanto costa una rotta». Pacchi: i mandati GLS, gli stessi totali di «Com'è andata GLS»." come="Costi del mese ÷ pacchi affidati e ÷ pacchi consegnati (consegnati a mano più GLS Point). Lo stesso per i ricavi. Resta = ricavo − costo per pacco consegnato. La media è costi sommati ÷ pacchi sommati dei mesi completi, non la media delle medie." perche={`Per sapere se un pacco di GLS si paga da solo${ufficio ? ", e per confrontarlo con un pacco di Amazon con gli stessi cinque numeri" : ""}.`} />
             </p>
           </section>
 
@@ -180,7 +181,7 @@ export default async function CostoPaccoGlsPage({ searchParams }: { searchParams
 
           <section id="voci" className="card scroll-mt-28 p-4 md:p-5">
             <h2 className="mb-2 flex items-center text-[17px] font-semibold">Di cosa è fatto il costo di un pacco consegnato<Guida cosa="Il costo di un pacco consegnato di GLS diviso nelle sue voci: la media dei mesi completi e, scegliendo in alto, ogni mese." da="Le voci di costo di GLS, le stesse di «Quanto costa una rotta», divise per i pacchi consegnati dello stesso mese." come="Ogni voce in euro per pacco consegnato. «Altri costi» si apre e dice di cosa è fatto, per tipologia della contabilità." perche="Per vedere quale voce pesa di più su un pacco: quasi sempre il personale, poi i furgoni." /></h2>
-            <CostoPerMese periodi={periodiBarra} fornitori="/costi/consuntivo#fornitori" cosa="un pacco consegnato" per="pacco consegnato" />
+            <CostoPerMese periodi={periodiBarra} fornitori={ufficio ? "/costi/consuntivo#fornitori" : undefined} cosa="un pacco consegnato" per="pacco consegnato" />
           </section>
         </>
       )}

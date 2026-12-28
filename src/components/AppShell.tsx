@@ -113,7 +113,7 @@ export function AppShell({ user, fileGls, children }: { user: SessionUser; /** a
 
       <Suspense fallback={null}><BarraCaricamento /></Suspense>
       <Suspense fallback={null}><Interfaccia /></Suspense>
-      <main className="mx-auto max-w-[1240px] px-4 pb-24 pt-6 md:px-8 md:pb-16 md:pt-10 print:max-w-none print:p-0"><FontiVisibili nascoste={user.nascosti ?? []} apribili={pagineApribili(user, fileGls)}>{children}</FontiVisibili></main>
+      <main className="mx-auto max-w-[1240px] px-4 pb-24 pt-6 md:px-8 md:pb-16 md:pt-10 print:max-w-none print:p-0"><FontiVisibili nascoste={user.nascosti ?? []} apribili={pagineApribili(user, fileGls)} solo={ruoloChiuso(user.role)}>{children}</FontiVisibili></main>
       <TabelleMobile />
       <TotaleVisibile />
 
@@ -122,7 +122,7 @@ export function AppShell({ user, fileGls, children }: { user: SessionUser; /** a
       <nav data-tour="menu" className="fixed inset-x-0 bottom-0 z-20 flex border-t border-line bg-surface-raised pb-[env(safe-area-inset-bottom)] md:hidden print:hidden">
         <Passa>
         {gruppiBarra.map((g) => <BottomGruppoLink key={g.id} gruppo={g} tutti={gruppi} />)}
-        {gruppi.flatMap((g) => g.items).length > gruppiBarra.length && <MenuAttivoBarra gruppi={gruppi} inBarra={gruppiBarra.map((g) => g.id)} utente={{ nome: user.name, ruolo: ROLE_LABEL[user.role] }} pagine={pagine} segnaposto={segnaposto} />}
+        {gruppi.flatMap((g) => g.items).length > gruppiBarra.length && <MenuAttivoBarra gruppi={gruppi} inBarra={gruppiBarra.map((g) => g.id)} utente={{ nome: user.name, ruolo: ROLE_LABEL[user.role] }} pagine={ruoloChiuso(user.role) ? [] : pagine} segnaposto={segnaposto} />}
         </Passa>
       </nav>
       </Passa>
