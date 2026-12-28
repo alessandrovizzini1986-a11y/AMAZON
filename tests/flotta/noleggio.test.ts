@@ -75,6 +75,16 @@ describe("(e) cessati", () => {
     expect(letti({ dismesso: true })).toEqual([]);
     expect(letti({ dismesso: true, storia: [h("DVN1", "2025-01-10", null)] })).toEqual([]);
   });
+  it("con l'uscita scritta e una riga rimasta aperta da prima, si ferma all'uscita (titolare 28/12/2026)", () => {
+    const storia = [h("DVN1", "2024-02-23", "2026-10-03"), h("DVN1", "2026-07-08", null)];
+    expect(letti({ dismesso: true, fine: "2028-02-22", storia })).toEqual([["DVN1", "2024-02-23", "2026-10-03"]]);
+    expect(letti({ dismesso: true, storia })).toEqual([["DVN1", "2024-02-23", "2026-10-03"]]); // anche senza la fine del contratto
+    expect(letti({ dismesso: false, storia })).toEqual([["DVN1", "2024-02-23", null]]); // in flotta non cambia niente
+  });
+  it("se la riga aperta comincia con l'uscita o dopo, il mezzo era passato di station o tornato: vale la fine del contratto", () => {
+    expect(letti({ dismesso: true, fine: "2026-12-20", storia: [h("GLS", "2026-01-01", "2026-12-10"), h("DVN1", "2026-12-10", null)] })).toEqual([["GLS", "2026-01-01", "2026-12-09"], ["DVN1", "2026-12-10", "2026-12-20"]]);
+    expect(letti({ dismesso: true, fine: "2026-12-20", storia: [h("GLS", "2026-01-01", "2026-06-30"), h("DVN1", "2026-11-01", null)] })).toEqual([["GLS", "2026-01-01", "2026-06-30"], ["DVN1", "2026-11-01", "2026-12-20"]]);
+  });
 });
 
 describe("(f) e (g): note, foglio F.O. e tabella danno lo stesso totale", () => {
