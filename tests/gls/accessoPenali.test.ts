@@ -1,0 +1,70 @@
+import { describe, expect, it } from "vitest";
+import fs from "node:fs";
+import path from "node:path";
+import { can } from "@/lib/rbac";
+import { bloccato, menuPer, paginaIniziale, puoAprire, vociBarra, SOLO_SUPER } from "@/components/navModel";
+import { puoUsareAssistente } from "@/domain/assistente";
+import { NOME_RUOLO, ruoloChiuso } from "@/domain/ruoli";
+import { CASA_PENALI, CORSO_PENALI, ISTRUZIONI_PENALI, soloPenaliGls } from "@/domain/gls/accessoPenali";
+import { corso } from "@/content/corsi";
+import { regole, REGOLE_GLS } from "@/content/regoleGls";
+
+// Il ruolo «Penali GLS» (titolare 28/12/2026): «vedano solo la parte questa sulle penali GLS e possano caricare i file».
+const leggi = (p: string) => fs.readFileSync(path.join(process.cwd(), p), "utf8"), RUOLO = "GLS_PENALI" as const;
+
+describe("chi segue le penali di GLS apre solo quella parte", () => {
+  it("aperte: il controllo, i file, le penali, la prova, le regole, le richieste e il proprio account", () => {
+    for (const p of ["/gls/mattina", "/gls/file", "/costi/gls/mandati", "/costi/gls/mandati/contesta", "/corsi/mattina-gls", "/corsi/penali-gls/chi-paga", ISTRUZIONI_PENALI, "/segnala", "/account", "/api/gls/mattina", "/api/gls/penali", "/api/segnala/abc"]) expect(soloPenaliGls(p), p).toBe(true);
+  });
+  it("chiuse: gli originali con i nomi dei destinatari, gli altri numeri di GLS, i costi e tutto il resto", () => {
+    for (const p of ["/", "/api/gls/file/abc", "/api/gls/file", "/gls/controllo", "/gls/giornata", "/gls/pacco", "/gls/mattinata", "/costi/gls", "/costi", "/costi/consuntivo", "/conto-economico", "/conto-economico/rotta", "/riunione", "/inizio", "/panoramica", "/home", "/richieste", "/users", "/corsi", "/corsi/sicurezza", "/vademecum", "/vademecum/01-contatti", "/presenze/gls", "/personale-buste", "/caricamenti", "/api/cerca", "/api/assistente", "/api/mcp", "/fatture-amazon/registro"]) expect(soloPenaliGls(p), p).toBe(false);
+  });
+  it("ha solo i suoi due permessi: le azioni dell'ufficio non gli rispondono", () => {
+    const tutti = [...leggi("src/lib/rbac.ts").split("const MATRIX")[0].matchAll(/^ {2}\| "([^"]+)"/gm)].map((m) => m[1]) as Parameters<typeof can>[1][];
+    expect(tutti.length).toBeGreaterThan(30);
+    expect(tutti.filter((a) => can({ role: RUOLO }, a)).sort()).toEqual(["gls.penali", "segnala.invia"]);
+    // e nessun altro ruolo prende il suo permesso: agli altri quelle pagine restano chiuse
+    for (const r of Object.keys(NOME_RUOLO).filter((x) => x !== RUOLO)) expect(can({ role: r as typeof RUOLO }, "gls.penali"), r).toBe(false);
+  });
+  it("menu: quattro voci, tutte aperte, senza «Menu» sul telefono; niente assistente né ricerca", () => {
+    const voci = menuPer(RUOLO).flatMap((g) => g.items.map((i) => i.href));
+    expect(voci).toEqual(["/gls/mattina", "/gls/file", "/costi/gls/mandati", "/segnala"]);
+    expect(voci.every(soloPenaliGls)).toBe(true);
+    expect(vociBarra(RUOLO).conMenu).toBe(false);
+    expect(paginaIniziale(RUOLO)).toBe(CASA_PENALI);
+    expect(puoUsareAssistente(RUOLO)).toBe(false);
+    expect(ruoloChiuso(RUOLO) && ruoloChiuso("OPERATIONS") && !ruoloChiuso("ADMIN")).toBe(true);
+  });
+  it("il controllo di ogni mattina resta chiuso all'ufficio", () => {
+    expect(bloccato(CASA_PENALI, SOLO_SUPER)).toBe(true);
+    expect(puoAprire({ role: "ADMIN", nascosti: SOLO_SUPER }, CASA_PENALI)).toBe(false);
+  });
+  it("ogni regola citata porta a una lezione e a istruzioni che si aprono", () => {
+    expect(corso(CORSO_PENALI)).toBeTruthy();
+    for (const r of regole(Object.keys(REGOLE_GLS) as (keyof typeof REGOLE_GLS)[])) { expect(soloPenaliGls(r.lezione.split("#")[0]), r.lezione).toBe(true); expect(soloPenaliGls(r.istruzioni.split("#")[0]), r.istruzioni).toBe(true); }
+  });
+});
+
+describe("i blocchi stanno sul server", () => {
+  it("pagine e azioni delle penali chiedono requirePenaliGls, ognuna da sé", () => {
+    for (const p of ["src/app/(app)/gls/mattina/page.tsx", "src/app/(app)/costi/gls/mandati/contesta/page.tsx", "src/app/api/gls/penali/route.ts", "src/app/api/gls/mattina/route.ts"]) expect(leggi(p), p).toMatch(/await requirePenaliGls\(\)/);
+    const azioni = leggi("src/app/(app)/gls/mattina/actions.ts").split(/export async function /).slice(1);
+    expect(azioni).toHaveLength(6);
+    for (const a of azioni) expect(a.slice(0, 40)).toSatisfy(() => a.includes("await requirePenaliGls()"));
+  });
+  it("restano solo del titolare: gli originali, confermare un file che non torna, decidere una penale", () => {
+    expect(leggi("src/app/api/gls/file/[id]/route.ts")).toMatch(/superAdmin|requireSuperAdmin/);
+    expect(leggi("src/app/(app)/gls/file/actions.ts").split("export async function confermaFile")[1]).toMatch(/^[\s\S]{0,160}requireSuperAdmin\(\)/);
+    expect(leggi("src/app/(app)/controlli/actions.ts").split("export async function segnaCaso")[1]).toMatch(/requireSuperAdmin\(\)/);
+  });
+  it("il ruolo lo dà solo il titolare, e solo lui rifà la password: apre pagine riservate", () => {
+    const s = leggi("src/app/(app)/users/actions.ts").split("async function proteggi")[1].split("export async function")[0];
+    expect(s).toMatch(/x\.nuovoRuolo === "GLS_PENALI"\) no\(/);
+    expect(s).toMatch(/u\?\.role === "GLS_PENALI"\) errore\(/);
+  });
+  it("dandolo a un'utenza che c'è già la password cambia, e il ruolo vale subito", () => {
+    const s = leggi("src/app/(app)/users/actions.ts").split("async function changeUserRoleAction")[1].split("export async function")[0];
+    expect(s).toMatch(/role === "GLS_PENALI" && user\.role !== role \? crypto/); expect(s).toMatch(/hashPassword\(nuova\), deveCambiarePassword: true/); expect(s).not.toContain("menuNascosti");
+    expect(leggi("src/lib/auth.ts")).toMatch(/\{ \.\.\.cookie, role: f\.role, stationId: f\.stationId \}/);
+  });
+});

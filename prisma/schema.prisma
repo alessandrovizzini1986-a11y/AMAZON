@@ -23,6 +23,7 @@ enum Role {
   STAGISTA // percorso di training: solo /training e /vademecum
   COMPLIANCE // chi fornisce i documenti del Compliance Tool: vede solo /compliance
   OPERATIONS // operation supervisor: solo Presenze → Archivio file e Verifica tracking, e solo le sue station (User.stazioni)
+  GLS_PENALI // chi segue le penali di GLS: controllo di ogni mattina, file, penali e richieste di modifica (src/domain/gls/accessoPenali.ts)
 }
 
 enum VehicleStatus {

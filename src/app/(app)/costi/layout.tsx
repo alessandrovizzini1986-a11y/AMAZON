@@ -23,6 +23,8 @@ const giorni = (n = 0) => `${n} ${n === 1 ? "giorno" : "giorni"}`;
 
 export default async function CostiLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
+  // chi segue le penali di GLS qui apre solo quella pagina (`soloPenaliGls`): niente schede, avvisi e letture dei costi
+  if (can(user, "gls.penali")) return children;
   if (!can(user, "costi.view")) redirect("/");
   const [allerte, versioni, mog, percorsi, metaMese] = await Promise.all([allerteTariffe(), versioniCDL(), versioniMog(), can(user, "costi.run") ? percorsiCosti() : Promise.resolve([]), percorsoMetaMeseOra(user)]);
   const ultima = versioni[0];

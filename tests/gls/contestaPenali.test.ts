@@ -105,7 +105,7 @@ expect(a.testo).toBe("Mandato di maggio 2031 (file E3_AL_310531.txt, riga 45): Â
   it("la prova salvata tiene file e riga, in ordine di giorno, senza ripetere il numero", () => {
     expect(provaDa([{ ...pr({ giorno: "2031-05-06" }), chiave: "X" }, { ...pr({}), chiave: "X" }]).map((r) => [r.giorno, "chiave" in r])).toEqual([["2031-05-04", false], ["2031-05-06", false]]);
   });
-  it("pagina e pacchetto sono solo del titolare", () => {
-    for (const p of ["src/app/(app)/costi/gls/mandati/contesta/page.tsx", "src/app/api/gls/penali/route.ts"]) expect(readFileSync(p, "utf8")).toContain("await requireSuperAdmin()");
+  it("pagina e pacchetto sono del titolare e di chi segue le penali", () => {
+    for (const p of ["src/app/(app)/costi/gls/mandati/contesta/page.tsx", "src/app/api/gls/penali/route.ts"]) expect(readFileSync(p, "utf8")).toContain("await requirePenaliGls()");
   });
 });

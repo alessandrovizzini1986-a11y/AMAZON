@@ -40,6 +40,8 @@ export async function SchedeGls({ attiva }: { attiva?: string }) {
  * vede una pagina sola la riga non ce l'ha, e li tiene tutti.
  */
 export function pulsantiGls<T extends { href: string }>(user: { role: Role; nascosti?: string[]; fuoriMenu?: string[] }, pulsanti: T[]): T[] {
+  // chi segue le penali apre solo le quattro pagine del suo menu: un pulsante in più lo rimanderebbe indietro
+  if (can(user, "gls.penali")) return [];
   const schede = schedeGls(user);
   return schede.length >= 2 ? pulsanti.filter((p) => !schede.some((s) => s.href === p.href)) : pulsanti;
 }

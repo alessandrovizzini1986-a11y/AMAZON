@@ -3,7 +3,7 @@ import { PageHeader } from "@/components/ui";
 import { Guida } from "@/components/Guida";
 import { Esplodi } from "@/components/Esplodi";
 import { ThSpiegato } from "@/components/ThSpiegato";
-import { requireSuperAdmin } from "@/lib/auth";
+import { requirePenaliGls } from "@/lib/auth";
 import { meseScritto } from "@/lib/mesi";
 import { oggiRoma } from "@/lib/portale-sync/server";
 import { datiMattina, type GiornoInTesta } from "@/lib/gls/mattina";
@@ -30,15 +30,15 @@ const ORARI: [string, string, string, string][] = [
   ["20:00", "Sede", "Esiti chiusi", "Niente senza esito, giacenze aperte, chiesto il perché di ogni «non consegnata»"],
   ["23:45", "Sede", "Fine giornata", "Merce rimasta contata zona per zona"],
   ["La mattina dopo", "Chi carica i file", "Carica i file di ieri", "Mandato, consegne, ritiri, pannello, log e report"],
-  ["Subito dopo", "Il titolare", "Questa pagina", "Resa, perché, cose da chiudere, e la giornata si chiude"],
+  ["Subito dopo", "Chi segue le penali", "Questa pagina", "Resa, perché, cose da chiudere, e la giornata si chiude"],
 ];
 
 export default async function MattinaGls({ searchParams }: { searchParams: Promise<{ giorno?: string }> }) {
-  await requireSuperAdmin();
+  const user = await requirePenaliGls();
   const oggi = oggiRoma(), { giorno } = await searchParams, d = await datiMattina(oggi, /^\d{4}-\d{2}-\d{2}$/.test(giorno ?? "") ? giorno! : null);
   const testa = (
-    <PageHeader pagina="/gls/mattina" title="Controllo di ogni mattina" subtitle="La resa del giorno, il perché, e cosa chiudere prima che diventi una penale."
-      action={<Guida cosa="Cinque passi, sempre gli stessi, per una giornata di Castel Maggiore." da="Mandato, stampe di consegne e ritiri, log e report di GLS, caricati in Carica i file GLS." come="Consegnati = consegnati e lasciati al GLS Point ÷ affidati, come in «Com'è andata GLS». La resa del contratto conta anche la merce rimasta in deposito: è una stima. Le cose da chiudere sono le righe delle stampe rimaste senza esito, senza motivo, senza giacenza o ferme. La giornata si chiude solo quando non manca niente." perche="Un ritiro senza esito o una giacenza non aperta costano se nessuno li chiude. E GLS tiene conto di una causa esterna solo con il ticket." />} />
+    <PageHeader pagina="/gls/mattina" {...(user.superAdmin ? {} : { eyebrow: "GLS" })} title="Controllo di ogni mattina" subtitle="La resa del giorno, il perché, e cosa chiudere prima che diventi una penale."
+      action={<Guida cosa="Cinque passi, sempre gli stessi, per una giornata di Castel Maggiore." da="Mandato, stampe di consegne e ritiri, log e report di GLS, caricati in Carica i file GLS." come={`Consegnati = consegnati e lasciati al GLS Point ÷ affidati${user.superAdmin ? ", come in «Com'è andata GLS»" : ""}. La resa del contratto conta anche la merce rimasta in deposito: è una stima. Le cose da chiudere sono le righe delle stampe rimaste senza esito, senza motivo, senza giacenza o ferme. La giornata si chiude solo quando non manca niente.`} perche="Un ritiro senza esito o una giacenza non aperta costano se nessuno li chiude. E GLS tiene conto di una causa esterna solo con il ticket." />} />
   );
   if (!d.giorno) return <div className="flex flex-col gap-4">{testa}<p className="card p-5 text-[15px]">Non c'è ancora nessun mandato di GLS. <Link href="/gls/file" className="font-semibold text-brand underline">Carica i file GLS</Link></p></div>;
   const dopo = d.testa.filter((x) => x.stato === "file" && x.data > d.giorno), mese = d.giorno.slice(0, 7), aperte = d.aperte.filter((x) => x !== d.giorno);
@@ -87,7 +87,8 @@ export default async function MattinaGls({ searchParams }: { searchParams: Promi
       <Esplodi id="processo" titolo="Il processo: chi fa cosa e a che ora" riassunto="Sette controlli in sede durante il giorno, poi questa pagina la mattina dopo.">
         <div className="overflow-x-auto"><table className="w-full text-[14px]" data-tabella-intera><thead><tr><th>Quando</th><th>Chi</th><th>Cosa si controlla</th><th>Cosa deve essere fatto</th></tr></thead><tbody>{ORARI.map(([a, b, c, e]) => <tr key={`${a}${c}`}><td className="whitespace-nowrap font-semibold">{a}</td><td>{b}</td><td>{c}</td><td>{e}</td></tr>)}</tbody></table></div>
         <ul className="mt-3 list-disc pl-5 text-[14.5px]">
-          <li><b>Il lunedì</b>: guarda la resa della settimana passata in <Link href="/gls/controllo" className="text-brand underline">Com'è andata GLS</Link> e porta le cause in <Link href="/riunione" className="text-brand underline">Riunione</Link>.</li>
+          {user.superAdmin ? <li><b>Il lunedì</b>: guarda la resa della settimana passata in <Link href="/gls/controllo" className="text-brand underline">Com'è andata GLS</Link> e porta le cause in <Link href="/riunione" className="text-brand underline">Riunione</Link>.</li>
+            : <li><b>Il lunedì</b>: rileggi le cause della settimana passata nel <a href="#registro" className="text-brand underline">registro del mese</a>.</li>}
           <li><b>Il venerdì</b>: conta la merce rimasta in deposito e decidi se uscire il sabato. L'arretrato del lunedì è la penale più cara dopo la resa.</li>
           <li><b>Quando arriva il mandato con le penali</b>: quelle sbagliate si contestano entro 30 giorni in <Link href="/costi/gls/mandati" className="text-brand underline">Penali e mandati GLS</Link>.</li>
         </ul>

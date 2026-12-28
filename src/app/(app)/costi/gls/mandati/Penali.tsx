@@ -14,7 +14,7 @@ const it = (g: string) => `${g.slice(8)}/${g.slice(5, 7)}/${g.slice(0, 4)}`;
 const euro = (x: number) => n(x, Number.isInteger(x) ? 0 : 2);
 
 /** Le penali di GLS: quanto costano in media ogni giorno, quali non tornano con i nostri file, e una per una con il giorno vero (titolare 26/12/2026). */
-export function Penali({ d, chiudere, oggi, titolare }: { d: DatiPenali | null; chiudere: GiornoDaChiudere[] | null; oggi: string; /** palmari e giorni li vede solo lui, come nelle altre pagine dei numeri di GLS */ titolare: boolean }) {
+export function Penali({ d, chiudere, oggi, dettaglio }: { d: DatiPenali | null; chiudere: GiornoDaChiudere[] | null; oggi: string; /** penali una per una, palmari e contestazione: il titolare e chi ha il ruolo «Penali GLS» */ dettaglio: boolean }) {
   if (!d) return <p className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">In questo momento non riesco a leggere le penali: ricarica la pagina.</p>;
   if (!d.pezzi.length) return null;
   const s = d.stima, r = risposta(s), una = d.pezzi.filter((p) => p.famiglia !== "mese"), grandi = d.pezzi.filter((p) => p.famiglia === "mese"), somma = (xs: { euro: number }[]) => xs.reduce((a, x) => a + x.euro, 0);
@@ -49,7 +49,7 @@ export function Penali({ d, chiudere, oggi, titolare }: { d: DatiPenali | null; 
           <h2 className="mb-1 text-[19px] font-semibold">{d.guardare.length === 1 ? "Una penale non torna" : `${d.guardare.length} penali non tornano`} con i nostri file<Guida cosa="Le penali in cui le stampe di GLS dicono una cosa diversa dalla sanzione." da="Mandati GLS, stampe di consegne e ritiri." come="Ritiro multato come non fatto, ma fatto al primo passaggio. Reso multato su una spedizione mai consegnata. Lo stesso numero due volte. Express 12: entro 5 minuti dalle 12 non si paga, fino a 30 minuti sono 15 €, dopo 30 €." perche="Per contestarle: con GLS c'è tempo 30 giorni, con raccomandata o PEC." /></h2>
           <p className="text-sm font-semibold">{fraseContestare(d.guardare, oggi)}</p>
           <p className="mb-3 mt-1 text-sm">Guardale prima di contestarle: un ritiro può risultare fatto sul palmare e non esserlo.</p>
-          {titolare && <p className="mb-3"><Link className="btn-primary" href="/costi/gls/mandati/contesta">Contestale: prove, testo e pacchetto per la PEC</Link></p>}
+          {dettaglio && <p className="mb-3"><Link className="btn-primary" href="/costi/gls/mandati/contesta">Contestale: prove, testo e pacchetto per la PEC</Link></p>}
           <div className="overflow-x-auto"><table className="table-base text-sm" data-tabella-intera>
             <thead><tr><ThSpiegato cosa="Il mandato in cui GLS l'ha scritta.">Mandato</ThSpiegato><ThSpiegato cosa="Sigla della sede e numero della spedizione o del ritiro, come nella nota del mandato.">Numero</ThSpiegato><th>Penale</th><ThSpiegato cosa="Perché non torna." da="Stampe di consegne e ritiri.">Cosa dicono i file</ThSpiegato><ThSpiegato cosa="Fino a quando si può contestare." come="30 giorni dalla fine del mese del mandato (contratto, art. 16).">Entro il</ThSpiegato><ThSpiegato className="text-right" cosa="Quanto GLS ha messo in più, se hanno ragione i file.">In più €</ThSpiegato></tr></thead>
             <tbody>{d.guardare.map((x, i) => <tr key={i}><td className="whitespace-nowrap">{etichettaMese(x.mandato)}</td><td className="whitespace-nowrap font-mono text-xs">{x.chiave}</td><td>{FAMIGLIE[x.famiglia].nome}</td><td>{x.perche}</td><td className="whitespace-nowrap">{x.entro >= oggi ? it(x.entro) : <span className="text-ink-muted">passato</span>}</td><td className="text-right font-mono">{euro(x.diff)}</td></tr>)}</tbody>
@@ -58,7 +58,7 @@ export function Penali({ d, chiudere, oggi, titolare }: { d: DatiPenali | null; 
         </section>
       )}
 
-      {titolare && chiudere && chiudere.length > 0 && (
+      {dettaglio && chiudere && chiudere.length > 0 && (
         <Esplodi id="ritiri" titolo="I ritiri da chiudere bene, giorno per giorno" riassunto={`Il ${it(chiudere[0].data)}: ${n(chiudere[0].nonFatti)} non fatti, ${n(chiudere[0].senzaEsito)} rimasti senza esito.`}>
           <p className="mb-2 text-sm">Per ogni ritiro non fatto serve la prova del passaggio firmata: se manca sono 25 €. Un ritiro dimenticato ne costa 100.<Guida cosa="I ritiri non fatti degli ultimi dieci giorni, e quelli chiusi male." da="Stampa Ritiri del Giorno." come="Senza esito = nessuno l'ha chiuso sul palmare. Senza motivo = chiuso con «nessuna giustificazione»." perche="Le penali sui ritiri nascono qui, quasi sempre da «niente da ritirare» senza la prova firmata. Quale verrà multato non si può sapere: capita a circa uno su 600." /></p>
           <table className="table-base text-sm max-sm:[&_td]:px-1.5 max-sm:[&_th]:whitespace-normal max-sm:[&_th]:px-1.5 max-sm:[&_th]:text-[11px]" data-tabella="larga" data-tabella-intera>
@@ -69,7 +69,7 @@ export function Penali({ d, chiudere, oggi, titolare }: { d: DatiPenali | null; 
         </Esplodi>
       )}
 
-      {titolare && <Esplodi id="una-per-una" titolo="Ogni penale, con il giorno vero" riassunto={`${una.length} penali. Di ${d.trovati} su ${d.cercati} ho trovato il giorno nei file.`}>
+      {dettaglio && <Esplodi id="una-per-una" titolo="Ogni penale, con il giorno vero" riassunto={`${una.length} penali. Di ${d.trovati} su ${d.cercati} ho trovato il giorno nei file.`}>
         <p className="mb-2 text-sm">Nel mandato hanno tutte la data del primo del mese. Il giorno vero viene dal numero della spedizione o del ritiro, cercato nelle stampe di ogni giorno. Una riga del mandato può valere due penali: qui sono {una.length}, in {d.righe - grandi.length} righe.<Guida cosa="Tutte le penali piccole, una per una, dal giorno più recente." da="Sanzioni dei mandati, stampe di consegne e ritiri." come="Il numero nella nota del mandato si cerca nelle stampe dei tre mesi prima." perche="Per sapere cosa è successo davvero, e con quale palmare." /></p>
         <p className="mb-2"><ScaricaExcel file="Penali GLS una per una" colonne={["Giorno", "Mandato", "Penale", "Numero", "Palmare", "Zona", "Cosa dicono i file", "Euro"]} formati={[null, null, null, null, null, null, null, "euro2"]}
           righe={una.map((p) => [p.traccia ? it(p.traccia.giorno) : "—", etichettaMese(p.mandato), FAMIGLIE[p.famiglia].nome, p.chiave ?? "—", p.traccia?.pda ? String(p.traccia.pda) : "—", p.traccia?.zona ?? "—", cosaDice(p), p.euro])} totale={["Totale", "", "", "", "", "", "", somma(una)]} /></p>
@@ -83,7 +83,7 @@ export function Penali({ d, chiudere, oggi, titolare }: { d: DatiPenali | null; 
         </table></div>
       </Esplodi>}
 
-      {titolare && palmari.length > 0 && (
+      {dettaglio && palmari.length > 0 && (
         <Esplodi id="palmari" titolo="Su quali palmari capitano" riassunto={`Il ${palmari[0].pda}: ${palmari[0].quante} penali. Sono solo quelle delle consegne: i ritiri nel file hanno la zona.`}>
           <p className="mb-2 text-sm">Il palmare è il codice, non una persona.<Guida cosa="Le penali sulle consegne, raggruppate per palmare." da="Mandati e stampa delle consegne." come="Il palmare che aveva la spedizione il primo giorno." perche="Per vedere se si concentrano su pochi giri." /></p>
           <table className="table-base text-sm max-sm:[&_td]:px-1.5 max-sm:[&_th]:whitespace-normal max-sm:[&_th]:px-1.5 max-sm:[&_th]:text-[11px]" data-tabella="larga">

@@ -9,7 +9,7 @@
 // iniziale e l'obbligo di cambiarla).
 // «--dopo-prova» (titolare 21/12/2026: «falle fare una simulazione, poi la resettiamo»): dopo che qualcuno dell'ufficio ha
 // provato un'utenza al posto dell'operations, la riporta com'era appena creata: password iniziale, obbligo di cambiarla,
-// giro guidato da rifare, e i messaggi «Scrivi all'ufficio» mandati durante la prova e mai decisi segnati come scartati
+// giro guidato da rifare, e le «Richieste modifica» mandate durante la prova e mai decise segnate come scartate
 // (non si cancella niente). Le righe della verifica e i file caricati durante la prova NON si toccano: sono dati veri.
 import crypto from "node:crypto";
 import bcrypt from "bcryptjs";

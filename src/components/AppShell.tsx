@@ -22,7 +22,7 @@ import { Interfaccia } from "./Interfaccia";
 import { Addobbi } from "./natale/Addobbi";
 import { Suspense } from "react";
 import { Passa } from "./Passa";
-import { NOME_RUOLO } from "@/domain/ruoli";
+import { NOME_RUOLO, ruoloChiuso } from "@/domain/ruoli";
 
 const ROLE_LABEL: Record<SessionUser["role"], string> = NOME_RUOLO;
 
@@ -85,8 +85,8 @@ export function AppShell({ user, fileGls, children }: { user: SessionUser; /** a
             <Campanella />
             {/* assistente con intelligenza artificiale: compare solo quando la chiave Anthropic è impostata sul server */}
             {!!process.env.ANTHROPIC_API_KEY && puoUsareAssistente(user.role) && <Assistente />}
-            {/* gli operations hanno tre pagine in tutto: niente ricerca */}
-            {pagine.length > 2 && user.role !== "OPERATIONS" && <CercaPagine pagine={pagine} segnaposto={segnaposto} />}
+            {/* gli operations e chi segue le penali di GLS hanno poche pagine in tutto: niente ricerca */}
+            {pagine.length > 2 && !ruoloChiuso(user.role) && <CercaPagine pagine={pagine} segnaposto={segnaposto} />}
             <Link
               href="/account"
               className="flex h-9 w-9 items-center justify-center rounded-full border border-[#d5dbe3] text-xs font-semibold text-ink transition-colors hover:border-brand hover:text-brand md:h-10 md:w-10 md:text-sm"

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireSuperAdmin } from "@/lib/auth";
+import { requirePenaliGls } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { isMese } from "@/lib/mesi";
 import { oggiRoma } from "@/lib/portale-sync/server";
@@ -11,7 +11,7 @@ export const maxDuration = 60;
 
 /** L'Excel del controllo di ogni mattina di GLS, un mese per file: `?mese=AAAA-MM`. Solo il titolare; nel registro restano mese e conteggi. */
 export async function GET(req: Request) {
-  const user = await requireSuperAdmin();
+  const user = await requirePenaliGls();
   const mese = new URL(req.url).searchParams.get("mese") ?? "", testo = (t: string, status: number) => new NextResponse(t, { status, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
   if (!isMese(mese)) return testo("Non ho capito di quale mese parli: torna alla pagina e riprova.", 400);
   try {

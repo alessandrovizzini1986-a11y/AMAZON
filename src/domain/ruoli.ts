@@ -7,4 +7,11 @@ export const NOME_RUOLO: Record<string, string> = {
   STAGISTA: "Stagista",
   COMPLIANCE: "Compliance",
   OPERATIONS: "Operations",
+  GLS_PENALI: "Penali GLS",
 };
+
+/**
+ * I ruoli che aprono solo le poche pagine di un elenco (`soloOperations`, `soloPenaliGls`): niente assistente, ricerca, voci nascoste
+ * né archivio generale dei file. Un ruolo nuovo di questo tipo va aggiunto qui.
+ */
+export const ruoloChiuso = (role: string): boolean => role === "OPERATIONS" || role === "GLS_PENALI";

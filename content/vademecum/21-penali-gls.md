@@ -5,7 +5,7 @@ category: "GLS"
 updated: "2026-12-26"
 ---
 
-Pagina da consultare quando arriva un addebito o un dubbio. Per imparare le regole una alla volta, con gli esempi, c'è il corso [Penali GLS e come evitarle](/corsi).
+Pagina da consultare quando arriva un addebito o un dubbio. Per imparare le regole una alla volta, con gli esempi, c'è il corso [Penali GLS e come evitarle](/corsi/penali-gls/chi-paga).
 
 Fonti: contratto di appalto PUD Bologna (1/1/2026) con gli allegati A, B, B bis, 1, 2ter, 3; procedura GLS **PO.00 Addebiti & Sanzioni Rev.65** (30/04/2026); allegati ALL.12 (codici magazzino) e ALL.47 (codici PDX); procedure PO.07, PO.10, PO.11, PO.26, PO.35, PS.08, IO.42, IO.53; Report FIFO. I documenti originali non stanno nel sito.
 
@@ -17,9 +17,9 @@ Fonti: contratto di appalto PUD Bologna (1/1/2026) con gli allegati A, B, B bis,
 
 ## Il controllo di ogni mattina
 
-Una pagina sola, sempre gli stessi cinque passi: [Controllo di ogni mattina](/gls/mattina), in GLS. La apre il titolare.
+Una pagina sola, sempre gli stessi cinque passi: [Controllo di ogni mattina](/gls/mattina), in GLS. La aprono il titolare e chi segue le penali.
 
-**Per imparare senza rischi** c'è [Impara il controllo di ogni mattina](/corsi/mattina-gls), in Aiuto → Corsi. È la stessa pagina con una giornata inventata: una guida dice cosa toccare e niente viene salvato. Poi ci sono dieci casi con il conto e un Excel di prova. La apre tutto l'ufficio.
+**Per imparare senza rischi** c'è [Impara il controllo di ogni mattina](/corsi/mattina-gls). È la stessa pagina con una giornata inventata: una guida dice cosa toccare e niente viene salvato. Poi ci sono dieci casi con il conto e un Excel di prova. La apre anche tutto l'ufficio.
 
 In testa c'è la **resa come la conta il contratto**, stimata: consegnati diviso affidati più merce rimasta in deposito. Sotto, in piccolo, i consegnati sui soli pacchi usciti con gli autisti: è sempre più alta.
 
@@ -71,7 +71,7 @@ In [Penali e mandati GLS](/costi/gls/mandati#stima) trovi:
 - **quanto costano in media le penali piccole ogni giorno**, e quante devono ancora arrivare: quelle delle consegne in ritardo arrivano due mesi dopo;
 - **quelle che non tornano con i nostri file**, con la data entro cui contestarle. Guardale appena arriva il mandato: i 30 giorni passano in fretta.
 
-**Per contestarle** c'è [Contesta le penali GLS](/costi/gls/mandati/contesta) (la apre il titolare). Per ogni penale trovi la riga del mandato da cui nasce, la riga della stampa con la prova, il testo pronto e cosa manca ancora. Scegli quelle da mandare e scarica il pacchetto: lettera, Excel con le prove e righe dei file, con i dati dei clienti coperti. La lettera va firmata e mandata con la PEC o con raccomandata. Poi segna quelle che hai mandato.
+**Per contestarle** c'è [Contesta le penali GLS](/costi/gls/mandati/contesta) (la aprono il titolare e chi segue le penali). Per ogni penale trovi la riga del mandato da cui nasce, la riga della stampa con la prova, il testo pronto e cosa manca ancora. Scegli quelle da mandare e scarica il pacchetto: lettera, Excel con le prove e righe dei file, con i dati dei clienti coperti. La lettera va firmata e mandata con la PEC o con raccomandata. Quando sono partite il titolare le segna come mandate: se le hai mandate tu, diglielo.
 
 La resa mancata e l'arretrato del lunedì sono fuori dal conto: GLS li calcola sul mese intero e dai file di ogni giorno non si riescono a rifare.
 

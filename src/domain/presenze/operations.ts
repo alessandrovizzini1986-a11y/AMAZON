@@ -9,10 +9,10 @@ import { STATIONS, type Station } from "./regole";
 export const CASA_OPERATIONS = "/presenze/archivio";
 /** Il controllo di fine mese con Zucchetti, visto da un operations (titolare 22/12/2026). */
 export const PAGINA_ZUCCHETTI = "/presenze/fine-mese";
-/** Dove scrive all'ufficio (senza assistente). */
+/** Dove manda le richieste di modifica (senza assistente). */
 export const PAGINA_SEGNALA = "/segnala";
 
-/** Percorsi aperti a un operations: le tre pagine delle presenze, le loro chiamate, i messaggi all'ufficio, il proprio account. */
+/** Percorsi aperti a un operations: le tre pagine delle presenze, le loro chiamate, le richieste di modifica, il proprio account. */
 const APERTI = ["/presenze/archivio", "/presenze/verifica", PAGINA_ZUCCHETTI, "/api/presenze/condivisi", "/api/presenze/csv-amazon", PAGINA_SEGNALA, "/api/segnala", "/account", "/api/errore-client", "/api/uso"];
 export const soloOperations = (percorso: string) => APERTI.some((p) => percorso === p || percorso.startsWith(`${p}/`));
 
