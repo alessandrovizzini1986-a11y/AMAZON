@@ -142,3 +142,36 @@ describe("Harmony: casi del file", () => {
     expect(giorniHarmony(rotteHarmony(righeServiceDetails(t))).map((g) => [g.data, g.km])).toEqual([["2026-12-01", 10], ["2026-12-02", 20]]);
   });
 });
+
+describe("Harmony: ogni rescue vale una rotta (titolare 28/12/2026)", () => {
+  const R = (x: Parameters<typeof riga>[0] = {}) => riga({ driver: "", percorso: "Elf", tipo: "Rescue", km: "100", ...x });
+  const RIEP = "Data,Stazione,Codice breve del fornitore,Tipo di servizio,Durata pianificata,Distanza totale pianificata,Indennità Distanza Totale,Unità di distanza pianificata,Annullamento AMZL in ritardo,Annullamento tardivo del provider,Copertura bonus,accettato,completato";
+  const riep = (km: number, n: number) => [RIEP, `2026-12-01,Bologna (DER1),PROF,Rescue,7 h 48 min,,${km},chilometri,,,,${n},${n}`].join("\n");
+  const due = [riga({ driver: "DRIVER_A", km: "80", pacchi: "10" }), riga({ driver: "DRIVER_B", pacchi: "5" })];
+
+  it("cinque righe con lo stesso percorso sono cinque rotte, con nomi diversi e gli stessi km", () => {
+    const f = leggiFileHarmony([TESTA, ...due, R(), R(), R(), R(), R()].join("\n"));
+    expect(f.rotte.filter((r) => r.tipoServizio === "Rescue").map((r) => [r.percorso, r.kmPagati])).toEqual([["Elf", 100], ["Elf #2", 100], ["Elf #3", 100], ["Elf #4", 100], ["Elf #5", 100]]);
+    expect([f.giorni[0].rotte, f.giorni[0].km]).toEqual([6, 580]); // la rotta con due driver resta una
+    expect(new Set(f.rotte.map((r) => `${r.stazione}|${r.data}|${r.percorso}`)).size).toBe(f.rotte.length);
+  });
+
+  it("anche senza chilometri: due righe vuote sono due rescue", () => {
+    expect(leggiFileHarmony([TESTA, R({ km: "" }), R({ km: "" })].join("\n")).giorni[0].rotte).toBe(2);
+  });
+
+  it("una rescue ancora esclusa e la stessa confermata non si contano due volte", () => {
+    const f = leggiFileHarmony([TESTA, R({ escluso: "sì" }), R()].join("\n"));
+    expect([f.giorni[0].rotte, f.giorni[0].provvisorie]).toEqual([1, 0]);
+  });
+
+  it("se Amazon ne mette più d'una su una riga sola vale il numero del riepilogo, e i km non cambiano", () => {
+    const f = leggiFileHarmony([TESTA, R({ km: "500" })].join("\n"), riep(500, 5));
+    expect([f.giorni[0].rotte, f.giorni[0].km, f.avvisi]).toEqual([5, 500, []]);
+    expect(leggiFileHarmony([TESTA, R({ km: "250" })].join("\n"), riep(250, 3)).rotte.map((r) => r.kmPagati)).toEqual([84, 83, 83]);
+  });
+
+  it("se il conto e il riepilogo non tornano lo dice", () => {
+    expect(leggiFileHarmony([TESTA, R(), R()].join("\n"), riep(200, 3)).avvisi.join()).toContain("le rescue contate dal sito sono 2, il riepilogo di Amazon ne scrive 3");
+  });
+});

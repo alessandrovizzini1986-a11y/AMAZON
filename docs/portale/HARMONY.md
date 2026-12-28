@@ -12,6 +12,8 @@ Consegne del titolare del 16/12/2026 (raccolte in sola lettura dal portale Amazo
 1. Rotta = station + `Data` + `Percorso`.
 2. Se nel gruppo c'è almeno una riga `Escluso? = no` valgono solo quelle; se ci sono solo righe `sì` la rotta si conta come pagata ed è **provvisoria** (regola confermata dal titolare).
 3. Due driver = due righe, una rotta: pacchi sommati, km su una riga sola.
+   **Eccezione, le rescue** (titolare 28/12/2026): hanno tutte lo stesso `Percorso` del giorno, quindi conta ogni riga. Se sono su una riga sola
+   vale il numero di «completato» nel Weekly Report, e i km si dividono.
 4. Km pagati = somma di `Indennità Distanza Totale`; cella vuota = 0.
 5. Un escluso che non è MFN Pickup (SWA) **non si conta** e si segnala: decide il titolare.
 6. La riga `Training Day` (senza driver né km) **conta come rotta** (titolare 16/12/2026).

@@ -11,7 +11,10 @@
  * 4. km pagati = somma di `Indennità Distanza Totale`; una cella vuota vuol dire nessun km su quella riga;
  * 5. gli esclusi finora sono quasi tutti MFN Pickup (SWA). Un escluso di un altro tipo **si conta come pagato** (titolare
  *    17/12/2026: «quelle escluse vengono pagate, mettile pagate di default; dopo due settimane arriva la fattura e quella è
- *    ufficiale»): resta provvisorio e segnato (`daVerificare`), per dire quante sono.
+ *    ufficiale»): resta provvisorio e segnato (`daVerificare`), per dire quante sono;
+ * 6. **ogni rescue vale una rotta** (titolare 28/12/2026): le rescue di un giorno hanno tutte lo stesso `Percorso` (un codice
+ *    «D…» uguale per tutte le station, o «Elf» alla vigilia), quindi per loro la regola 1 ne conterebbe una sola. Conta ogni
+ *    riga, e la fattura fa lo stesso («Rescue - Block of 7 Hours 48 Minutes», quantità = quante sono).
  */
 import { classifica } from "@/domain/fatture/classifica";
 
@@ -98,6 +101,7 @@ export function durataMinuti(s: string | undefined): number | null {
 export const stazioneDa = (s: string) => (/\(([A-Z]{3}\d)\)/.exec(s)?.[1] ?? s.trim().toUpperCase());
 const SI = (s: string) => /^s[iì]$/i.test(s.trim()) || /^true$/i.test(s.trim());
 export const eSwa = (tipo: string) => /MFN/i.test(tipo);
+export const eRescue = (tipo: string) => /^rescue\b/i.test(tipo.trim());
 
 const COLONNE = {
   data: "Data", stazione: "Stazione", driver: "Affiliato consegna", percorso: "Percorso", tipo: "Tipo di servizio", durata: "Durata pianificata",
@@ -191,26 +195,65 @@ const arr = (n: number) => Math.round(n * 100) / 100;
 const minimo = (xs: (string | null)[]) => xs.filter((x): x is string => !!x).sort()[0] ?? null;
 const massimo = (xs: (string | null)[]) => xs.filter((x): x is string => !!x).sort().at(-1) ?? null;
 
-/** Le rotte pagate: una per station, giorno e percorso, con le regole in testa al file. */
-export function rotteHarmony(righe: RigaHarmony[]): RottaHarmony[] {
+const chiaveRescue = (stazione: string, data: string, durataMin: number | null) => `${stazione}|${data}|${durataMin ?? ""}`;
+/** Quante rescue Amazon scrive nel riepilogo «PROF Weekly Report» (colonna «completato»), per station, giorno e durata. */
+export function rescueWeeklyReport(testo: string): Map<string, number> {
+  const [testa, ...corpo] = leggiCsv(testo);
+  const col = (nome: string) => testa?.findIndex((c) => c.trim() === nome) ?? -1;
+  const iD = col("Data"), iS = col("Stazione"), iT = col("Tipo di servizio"), iH = col("Durata pianificata"), iC = col("completato");
+  const m = new Map<string, number>();
+  if (iD < 0 || iS < 0 || iT < 0 || iC < 0) return m;
+  for (const r of corpo) {
+    const n = numero(r[iC]);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(r[iD] ?? "") || !eRescue(r[iT] ?? "") || !n) continue;
+    const k = chiaveRescue(stazioneDa(r[iS]), r[iD], iH < 0 ? null : durataMinuti(r[iH]));
+    m.set(k, (m.get(k) ?? 0) + n);
+  }
+  return m;
+}
+
+/** Un totale diviso in n parti che, sommate, danno di nuovo il totale: il resto va sulla prima. */
+function parti(totale: number, n: number): number[] {
+  const una = Math.floor(totale / n);
+  return Array.from({ length: n }, (_, i) => (i ? una : arr(totale - una * (n - 1))));
+}
+
+/**
+ * Le rotte pagate: una per station, giorno e percorso, con le regole in testa al file; le rescue una per riga («Elf», «Elf #2»…).
+ * `rescue` (dal riepilogo) serve se Amazon ne scrive più d'una su una riga sola: la riga si divide, i km totali non cambiano.
+ */
+export function rotteHarmony(righe: RigaHarmony[], rescue?: Map<string, number>): RottaHarmony[] {
   const gruppi = new Map<string, RigaHarmony[]>();
   for (const r of righe) { const k = `${r.stazione}|${r.data}|${r.percorso}`; (gruppi.get(k) ?? gruppi.set(k, []).get(k)!).push(r); }
   const out: RottaHarmony[] = [];
-  for (const g of gruppi.values()) {
-    const valide = g.filter((r) => !r.escluso);
-    const solo = valide.length ? valide : g;
-    const provvisoria = !valide.length;
+  const rotta = (solo: RigaHarmony[], percorso: string, provvisoria: boolean): RottaHarmony => {
     const tipo = solo.find((r) => r.tipo)?.tipo ?? "";
     const somma = (f: (r: RigaHarmony) => number | null) => arr(solo.reduce((t, r) => t + (f(r) ?? 0), 0));
-    out.push({
-      data: g[0].data, stazione: g[0].stazione, percorso: g[0].percorso, tipoServizio: tipo,
+    return {
+      data: solo[0].data, stazione: solo[0].stazione, percorso, tipoServizio: tipo,
       durataMin: solo.map((r) => r.durataMin).find((x) => x !== null) ?? null,
       kmPianificati: somma((r) => r.kmPianificati), kmPagati: somma((r) => r.kmPagati),
       pacchiConsegnati: somma((r) => r.consegnati), pacchiResi: somma((r) => r.resi), ritiri: somma((r) => r.ritiri),
       nDriver: new Set(solo.map((r) => r.driver).filter(Boolean)).size,
       checkIn: minimo(solo.map((r) => r.inizio)), checkOut: massimo(solo.map((r) => r.fine)),
       swa: eSwa(tipo), provvisoria, daVerificare: provvisoria && !eSwa(tipo),
-    });
+    };
+  };
+  const nome = (percorso: string, i: number) => (i ? `${percorso} #${i + 1}` : percorso);
+  for (const g of gruppi.values()) {
+    const valide = g.filter((r) => !r.escluso);
+    const solo = valide.length ? valide : g;
+    const provvisoria = !valide.length;
+    const normali = solo.filter((r) => !eRescue(r.tipo)), soccorsi = solo.filter((r) => eRescue(r.tipo));
+    if (normali.length) out.push(rotta(normali, g[0].percorso, provvisoria));
+    soccorsi.forEach((r, i) => out.push(rotta([r], nome(g[0].percorso, i + (normali.length ? 1 : 0)), provvisoria)));
+  }
+  // una sola riga per più rescue: si divide per quante ne dice il riepilogo di Amazon
+  for (const [k, n] of rescue ?? []) {
+    const qui = out.filter((r) => eRescue(r.tipoServizio) && !r.provvisoria && chiaveRescue(r.stazione, r.data, r.durataMin) === k);
+    if (qui.length !== 1 || n < 2 || !Number.isInteger(n)) continue;
+    const r = qui[0], km = parti(r.kmPagati, n), kmP = parti(r.kmPianificati, n), pc = parti(r.pacchiConsegnati, n), rs = parti(r.pacchiResi, n), rt = parti(r.ritiri, n);
+    out.splice(out.indexOf(r), 1, ...km.map((x, i) => ({ ...r, percorso: nome(r.percorso, i), kmPagati: x, kmPianificati: kmP[i], pacchiConsegnati: pc[i], pacchiResi: rs[i], ritiri: rt[i] })));
   }
   return out.sort((a, b) => a.stazione.localeCompare(b.stazione) || a.data.localeCompare(b.data) || a.percorso.localeCompare(b.percorso, "it", { numeric: true }));
 }
@@ -261,11 +304,16 @@ export function leggiFileHarmony(serviceDetails: string, weeklyReport?: string |
   const righe = righeServiceDetails(serviceDetails);
   if (!righe.length) throw new Error("Il CSV delle rotte non ha righe.");
   const stazioni = [...new Set(righe.map((r) => r.stazione))];
-  const rotte = rotteHarmony(righe);
+  const rescue = weeklyReport ? rescueWeeklyReport(weeklyReport) : undefined;
+  const rotte = rotteHarmony(righe, rescue);
   const controllo = weeklyReport ? kmWeeklyReport(weeklyReport) : undefined;
   const giorni = giorniHarmony(rotte, controllo, weeklyReport ? annullateWeeklyReport(weeklyReport) : undefined, weeklyReport ? annullateTipiWeeklyReport(weeklyReport) : undefined);
   const avvisi: string[] = [];
   for (const r of rotte.filter((x) => x.daVerificare)) avvisi.push(`${r.stazione} ${r.data}, rotta ${r.percorso} (${r.tipoServizio || "tipo vuoto"}): è solo «esclusa» e non è una SWA. È contata come pagata: la fattura dirà se Amazon la paga.`);
+  for (const [k, n] of rescue ?? []) {
+    const [stazione, data] = k.split("|"), contate = rotte.filter((r) => eRescue(r.tipoServizio) && !r.provvisoria && chiaveRescue(r.stazione, r.data, r.durataMin) === k).length;
+    if (contate !== n) avvisi.push(`${stazione} ${data}: le rescue contate dal sito sono ${contate}, il riepilogo di Amazon ne scrive ${n}.`);
+  }
   for (const g of giorni) {
     if (g.kmControllo === null) continue;
     const conf = kmConfermati(rotte, g.stazione, g.data);
