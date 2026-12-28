@@ -10,8 +10,9 @@ import type { PeriodoStation } from "./spostamenti";
  *    la ripresa della storia, dopo l'uscita.
  *  - In flotta: non ha un'uscita, anche se la fine del contratto è passata (spesso è quella del noleggio di prima) e anche
  *    se la storia è rimasta chiusa: da lì in poi conta nella station scritta nella scheda.
- *  - Cessato: fino all'ultimo giorno nella storia; se la storia manca o è rimasta aperta, fino alla fine del contratto.
- *    Senza nessuna delle due non si può contare.
+ *  - Cessato: fino all'ultima uscita scritta nella storia, anche se una riga cominciata prima è rimasta aperta (titolare
+ *    28/12/2026: quattro furgoni restituiti si contavano ancora). Se la storia manca, o se dopo l'ultima uscita comincia
+ *    una riga rimasta aperta, fino alla fine del contratto. Senza nessuna delle due non si può contare.
  *  - Ogni giorno conta una volta sola: se due periodi si toccano o si sovrappongono vale quello cominciato più tardi, quindi
  *    il giorno del passaggio è della station nuova.
  *
@@ -41,7 +42,13 @@ export function periodiNoleggio(v: MezzoANoleggio): PeriodoStation[] {
   const righe = v.storia.map((p) => ({ station: p.station, da: p.da, a: p.a ?? PER_SEMPRE })).sort((x, y) => x.da.localeCompare(y.da) || x.a.localeCompare(y.a));
   const chiusa = righe.every((p) => p.a !== PER_SEMPRE), ultimoGiorno = righe.reduce((m, p) => (p.a > m ? p.a : m), "");
   let uscita = PER_SEMPRE;
-  if (v.dismesso) { const u = chiusa ? ultimoGiorno : v.fine; if (!u) return []; uscita = u; }
+  if (v.dismesso) {
+    const uscite = righe.filter((p) => p.a !== PER_SEMPRE).map((p) => p.a).sort(), aperte = righe.filter((p) => p.a === PER_SEMPRE);
+    // un'uscita dopo l'inizio di ogni riga aperta è la riconsegna; lo stesso giorno è il passaggio da una station all'altra
+    const ultima = uscite.at(-1), u = ultima && aperte.every((p) => p.da < ultima) ? ultima : v.fine;
+    if (!u) return [];
+    uscita = u;
+  }
   // in flotta, ma la storia dice uscito: è tornato (contratto nuovo) oppure non è mai uscito
   else if (chiusa) righe.push({ station: v.station, da: v.inizio && v.inizio > ultimoGiorno ? v.inizio : piu(ultimoGiorno, 1), a: PER_SEMPRE });
 
