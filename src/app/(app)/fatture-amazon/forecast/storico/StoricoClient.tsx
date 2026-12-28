@@ -15,10 +15,12 @@ import { storicoCompleto } from "./actions";
 import { SETTIMANE_ROTTA_MAX, capacitaInsieme } from "@/domain/flotta/capacita";
 import { furgoniDisponibili } from "@/domain/flotta/stati";
 import { Esplodi } from "@/components/Esplodi";
+import { FurgoniAvanti } from "./FurgoniAvanti";
+import type { DatiFurgoniAvanti } from "@/lib/forecast/furgoniAvanti";
 import { fraseErrore, fraseFiltri, riassuntoFurgoni } from "./sintesi";
 
 /** `punti` e `reale` arrivano solo per le settimane recenti e future (`completo` = non c'è altro): il resto si chiede con `storicoCompleto`. */
-type Props = Omit<DatiStorico, "punti"> & { n: number; punti: PuntiCompatti; primaSettimana: string; completo: boolean };
+type Props = Omit<DatiStorico, "punti"> & { n: number; punti: PuntiCompatti; primaSettimana: string; completo: boolean; /** null = lo storico di un anno fa non si legge adesso */ avanti: DatiFurgoniAvanti | null };
 type Tutto = { per: PuntiCompatti; punti: PuntoVersione[]; reale: DatiStorico["reale"] };
 type Misura = "eur" | "rotte" | "picco";
 type Periodo = "12" | "26" | "ytd";
@@ -66,13 +68,16 @@ export function StoricoClient(p0: Props) {
   const [misura, setMisura] = useState<Misura>("eur");
   const S = p.settimanaCorrente;
   const [periodo, setPeriodo] = useState<Periodo>("12");
-  const [sposta, setSposta] = useState(0); // settimane di spostamento all'indietro (solo 12 e 26 settimane)
+  const [sposta, setSposta] = useState(0); // settimane di spostamento all'indietro; negativo = in avanti (solo 12 e 26 settimane)
   // se la pagina manda dati nuovi lo storico intero letto prima non vale più: si torna al periodo che i dati in pagina coprono,
   // invece di mostrare un periodo lungo con le sole settimane recenti
-  if (!p0.completo && !tutto && (periodo !== "12" || sposta !== 0)) { setPeriodo("12"); setSposta(0); }
+  if (!p0.completo && !tutto && (periodo !== "12" || sposta > 0)) { setPeriodo("12"); setSposta(0); }
   const primaSett = p0.primaSettimana;
   const cambiaPeriodo = async (v: Periodo) => { if (v !== "12" && !(await serveTutto())) return; setPeriodo(v); setSposta(0); };
-  const indietro = async () => { if (!(await serveTutto())) return; setSposta((x) => x + (periodo === "26" ? 13 : 4)); };
+  const passo = periodo === "26" ? 13 : 4;
+  const indietro = async () => { if (sposta + passo > 0 && !(await serveTutto())) return; setSposta((x) => x + passo); };
+  // in avanti si va fino all'ultima settimana per cui Amazon ha scritto le rotte: quelle settimane sono già in pagina
+  const ultimaSett = p.punti.reduce((m, x) => (x.settimana > m ? x.settimana : m), S), piuAvanti = Math.max(0, Math.round((Date.parse(ultimaSett) - Date.parse(S)) / (7 * 864e5)) - 2);
   const finestra = useMemo(() => {
     if (periodo === "ytd") { let w = S; for (let i = 0; i < 60 && numeroSettimana(w) !== 1; i++) w = addGiorni(w, -7); const n = Math.round((Date.parse(S) - Date.parse(w)) / (7 * 864e5)) + 3; return Array.from({ length: n }, (_, i) => addGiorni(w, 7 * i)); }
     const n = Number(periodo);
@@ -153,7 +158,7 @@ export function StoricoClient(p0: Props) {
   const tick = Array.from({ length: 5 }, (_, i) => lo + ((hi - lo) * i) / 4);
   const lastPath = finestra.map((w, i) => (ultimo(w) ? `${X(i)},${Y(ultimo(w)!.v)}` : null)).filter(Boolean).map((s, i) => `${i ? "L" : "M"}${s}`).join(" ");
   const realPath = finestra.map((w, i) => (reale(w) !== null ? `${X(i)},${Y(reale(w)!)}` : null)).filter(Boolean).map((s, i) => `${i ? "L" : "M"}${s}`).join(" ");
-  const iCorr = finestra.indexOf(S);
+  const iFuturo = finestra[0] > S ? 0 : finestra.indexOf(S);
 
   // evoluzione settimana selezionata
   const evo = perSett(sel);
@@ -241,7 +246,7 @@ export function StoricoClient(p0: Props) {
         <div className="flex items-center gap-1.5">
           <button type="button" className="btn-secondary h-10 px-3" aria-label="Periodo precedente" disabled={carico || periodo === "ytd" || finestra[0] <= primaSett} onClick={() => { void indietro(); }}>‹</button>
           <span className="min-w-28 text-center text-sm text-ink-muted">{wk(finestra[0])} – {wk(finestra.at(-1)!)}</span>
-          <button type="button" className="btn-secondary h-10 px-3" aria-label="Periodo successivo" disabled={periodo === "ytd" || sposta === 0} onClick={() => setSposta((x) => Math.max(0, x - (periodo === "26" ? 13 : 4)))}>›</button>
+          <button type="button" className="btn-secondary h-10 px-3" aria-label="Periodo successivo" disabled={periodo === "ytd" || sposta <= -piuAvanti} onClick={() => setSposta((x) => Math.max(x > 0 ? 0 : -piuAvanti, x - passo))}>›</button>
         </div>
         {carico && <span className="text-sm text-ink-muted" role="status">Leggo le settimane di prima…</span>}
         {errore && <span className="text-sm text-danger" role="alert">Non riesco a leggere le settimane di prima. Riprova.</span>}
@@ -262,7 +267,7 @@ export function StoricoClient(p0: Props) {
         <div className="overflow-x-auto">
           <svg viewBox={`0 0 ${W} ${H}`} className="block w-full min-w-[760px]" role="img" aria-label={`Rotte previste e fatturato, ${wk(finestra[0])} – ${wk(finestra.at(-1)!)}`}>
             {tick.map((t, i) => <g key={i}><line x1={L} x2={R} y1={Y(t)} y2={Y(t)} stroke="#e7e9ee" /><text x={L - 8} y={Y(t) + 4} textAnchor="end" fontSize="11" fill="#5b6778">{misura === "eur" ? `${it(t / 1000)} mila` : it(t)}</text></g>)}
-            {iCorr >= 0 && <><rect x={X(iCorr) - step / 2} y={T} width={R - (X(iCorr) - step / 2)} height={B - T} fill="#f0f2f5" /><text x={X(iCorr) - step / 2 + 8} y={T + 14} fontSize="11" fill="#5b6778">settimana in corso e prossime</text></>}
+            {iFuturo >= 0 && <><rect x={X(iFuturo) - step / 2} y={T} width={R - (X(iFuturo) - step / 2)} height={B - T} fill="#f0f2f5" /><text x={X(iFuturo) - step / 2 + 8} y={T + 14} fontSize="11" fill="#5b6778">settimana in corso e prossime</text></>}
             {finestra.map((w, i) => <rect key={`c-${w}`} x={X(i) - step / 2} y={T} width={step} height={B - T + 30} fill="transparent" style={{ cursor: "pointer" }} onClick={() => scegliSettimana(w)}><title>{`${wk(w)}: tocca per vedere come è cambiata`}</title></rect>)}
             {finestra.map((w, i) => { const xs = perSett(w).map((a) => a.v); return xs.length > 1 ? <rect key={w} x={X(i) - (fitta ? 3 : 6)} y={Y(Math.max(...xs))} width={fitta ? 6 : 12} pointerEvents="none" height={Math.max(1, Y(Math.min(...xs)) - Y(Math.max(...xs)))} fill={BLU} fillOpacity={0.1} rx={6} /> : null; })}
             {realPath && <path d={realPath} fill="none" stroke={ARANCIO} strokeWidth={2.5} strokeLinejoin="round" />}
@@ -298,7 +303,7 @@ export function StoricoClient(p0: Props) {
             <>
               {piccoPrev && <span>Giorno più pieno previsto: <b className="font-mono">{it(piccoPrev.v)}</b> rotte ({giornoDi(piccoPrev.settimana, iMax(piccoPrev.g))}, {wk(piccoPrev.settimana)})</span>}
               {conf.length > 0 && <span>Giorno più pieno fatturato: <b className="font-mono">{it(sReal)}</b> rotte</span>}
-              <span className="text-ink-muted">Qui si contano le rotte, cargo bike comprese. Quanti furgoni servono è <a className="underline" href="#furgoni">più sotto</a>.</span>
+              <span className="text-ink-muted">Qui si contano le rotte, cargo bike comprese. Quanti furgoni servono, anche più avanti, è <a className="underline" href="#avanti">qui sotto</a>.</span>
             </>
           ) : conf.length === 0 ? <span className="text-ink-muted">nessuna settimana ha insieme il previsto e il fatturato</span> : (
             <>
@@ -318,6 +323,9 @@ export function StoricoClient(p0: Props) {
         <p className="text-sm text-ink-muted">I punti chiari sono le previsioni di 1, 2 e 3 settimane prima: se stanno sotto la linea blu, Amazon ha aggiunto rotte avvicinandosi alla settimana. La distanza tra la linea blu e quella arancione è l&apos;errore finale. I ritiri SWA più lontani di tre settimane sono una stima. Con <b>Giorno più pieno (rotta massima)</b> vedi il giorno con più rotte: le Next più il giro Same day più grande di quel giorno.</p>
         </Esplodi>
       </section>
+
+      {p0.avanti ? <FurgoniAvanti dati={p0.avanti} station={p.stations} scelta={ds === "TUTTE" ? null : ds} questa={S} ho={flottaDisp} previste={(s, w) => { const x = ult.get(`${s}|${w}`); return x && !x.parziale ? servono(x) : null; }} />
+        : <p id="avanti" className="card scroll-mt-28 p-5 text-sm">Quanti furgoni serviranno non lo so dire adesso: le rotte di un anno fa non si leggono. Ricarica la pagina.</p>}
 
       <Esplodi id="evoluzione" titolo={`Come è cambiata la previsione della ${wk(sel)}`} riassunto={evo.length === 0 ? "Nessun file di Amazon arriva a questa settimana" : evo.length === 1 ? `Un file solo: ${fmtM(evo[0].v, misura)}` : `Da ${fmtM(evo[0].v, misura)} a ${fmtM(evo.at(-1)!.v, misura)} in ${evo.length} file`}>
         <div className="flex max-w-3xl flex-col gap-3">
@@ -364,7 +372,7 @@ export function StoricoClient(p0: Props) {
         </div>
       </Esplodi>
 
-      <Esplodi id="furgoni" titolo="Quanti furgoni servono nelle prossime settimane" riassunto={riassuntoFurgoni(p.stations.map((s) => ({ ds: s, flotta: flottaDisp(s), max: massimoDs(s) })), { settimane: settFut.length, ultima: settFut.length ? wk(settFut[settFut.length - 1]) : "" })}>
+      <Esplodi id="furgoni" titolo="Furgoni station per station, con le sole rotte di Amazon" riassunto={riassuntoFurgoni(p.stations.map((s) => ({ ds: s, flotta: flottaDisp(s), max: massimoDs(s) })), { settimane: settFut.length, ultima: settFut.length ? wk(settFut[settFut.length - 1]) : "" })}>
         <div className="flex flex-col gap-3">
           <p className="text-xs text-ink-muted">Nel giorno più pieno (rotta massima) di ogni settimana, station per station.<Guida cosa={"Quanti furgoni servono nel giorno più pieno di ogni settimana, contro quelli che possono uscire."} da={"le rotte previste da Amazon e l'elenco dei mezzi"} come={"Per ogni giorno: le Next con furgone (senza cargo bike) più il giro Same day più grande di quel giorno; si prende il giorno più pieno, da oggi in avanti. «Ne servono» guarda questa settimana e le due dopo, con le sole rotte scritte da Amazon: è lo stesso numero di «Come va?». Le altre colonne contano anche i ritiri SWA che Amazon non ha ancora scritto, stimati, e guardano più avanti: per questo possono essere più alte. Il totale è la somma del giorno più pieno di ogni station. Un sostitutivo prende il posto di un furgone guasto: non si somma."} perche={"In rosso le settimane in cui i furgoni non bastano: così li cerchi per tempo."} /></p>
         <div className="overflow-x-auto"><table className="table-base text-sm">

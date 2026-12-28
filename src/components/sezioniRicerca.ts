@@ -13,6 +13,7 @@ export const SEZIONI_RICERCA: SezioneRicerca[] = [
   { href: "/riunione#gls", label: "GLS per la riunione", parole: "gls riunione stop ritiri spedizioni medie per rotta" },
   { href: "/riunione#decidiamo", label: "Decisioni della riunione", parole: "decisioni prese deciso riunione cosa avevamo deciso" },
   { href: "/account#notifiche", label: "Ricevere gli avvisi su questo telefono", parole: "notifiche push telefono cellulare avvisi attivare ricevere campanella suoneria" },
+  { href: "/fatture-amazon/forecast/storico#avanti", label: "Quanti furgoni serviranno", parole: "rotta massima avanti prossimi mesi previsione anno prima quanti furgoni servono" },
   { href: "/fatture-amazon/forecast/storico#furgoni", label: "Furgoni necessari nelle prossime settimane", parole: "rotta massima furgoni necessari servono" },
   { href: "/portale-amazon#giro", label: "Fare il giro del portale", parole: "giro delle 14 scaricare dati amazon preferito logistics aggiornare rotte pacchi" },
   { href: "/portale-amazon#harmony", label: "Rotte e km pagati (Harmony)", parole: "harmony zip esportazione settimanale worksheet km pagati" },

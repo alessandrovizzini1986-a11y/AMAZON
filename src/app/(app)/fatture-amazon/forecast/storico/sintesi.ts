@@ -1,4 +1,5 @@
 /** Le frasi di «Quanto sono giuste le rotte previste» (ordine del sito, P82): nessun conto nuovo, solo numeri che la pagina mostra già. */
+import type { RigaServono } from "@/domain/forecast/furgoniAvanti";
 
 const n1 = (x: number) => x.toLocaleString("it-IT", { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: "always" });
 
@@ -31,4 +32,29 @@ export function riassuntoFurgoni(righe: { ds: string; flotta: number; max: numbe
   const quando = `Nelle prossime ${periodo.settimane} settimane (fino alla ${periodo.ultima})`; // «sett. 12»
   if (!corte.length) return `${quando} bastano ${note.length === 1 ? `a ${note[0].ds}` : `in tutte le ${note.length} station`} anche nel giorno più pieno${resto}`;
   return `${quando} non bastano in ${corte.length} station su ${note.length}: ${corte.map((r) => `${r.ds} ne mancano ${r.max - r.flotta}`).join(", ")}${resto}`;
+}
+
+export type StationAvanti = { ds: string; furgoni: number | null; righe: RigaServono[] };
+/**
+ * Bastano i furgoni? Prima le settimane con le rotte di Amazon, poi quelle stimate da un anno fa: sono due risposte, perché la
+ * seconda è una stima. Una station senza numero non conta come a posto.
+ */
+export function fraseFurgoniAvanti(station: readonly StationAvanti[], questa: string, sett: (domenica: string) => string): { risposta: string; dopo: string | null } {
+  const picco = (s: StationAvanti, da: "amazon" | "storico") => s.righe.filter((r) => r.domenica >= questa && r.da === da).reduce<RigaServono | null>((m, r) => (r.servono! > (m?.servono ?? -1) ? r : m), null);
+  const parla = (da: "amazon" | "storico") => {
+    const con = station.map((s) => ({ ds: s.ds, furgoni: s.furgoni, p: picco(s, da) })), noti = con.filter((x) => x.p && x.furgoni !== null), ignote = con.length - noti.length;
+    const corte = noti.filter((x) => x.p!.servono! > x.furgoni!), fino = noti.length ? station.flatMap((s) => s.righe.filter((r) => r.da === da)).map((r) => r.domenica).sort().at(-1)! : null;
+    return { noti, corte, ignote, fino };
+  };
+  const elenco = (xs: { ds: string; furgoni: number | null; p: RigaServono | null }[]) => xs.map((x) => `${x.ds} ne mancano ${x.p!.servono! - x.furgoni!} (${sett(x.p!.domenica)})`).join(", ");
+  const uno = station.length === 1, a = parla("amazon"), b = parla("storico");
+  const nonSo = (n: number) => (n && !uno ? ` Di ${n} station non lo so.` : "");
+  const risposta = !a.noti.length ? "Non lo so ancora: mancano le rotte previste da Amazon."
+    : uno ? `${a.corte.length ? "No" : "Sì"}. Fino alla ${sett(a.fino!)} a ${station[0].ds} servono al massimo ${a.noti[0].p!.servono} furgoni (${sett(a.noti[0].p!.domenica)}) e ne hai ${a.noti[0].furgoni}.`
+    : a.corte.length ? `No, non dappertutto. Fino alla ${sett(a.fino!)}: ${elenco(a.corte)}.${nonSo(a.ignote)}`
+    : a.ignote ? `Sì, bastano nelle station che conosco, fino alla ${sett(a.fino!)}.${nonSo(a.ignote)}` : `Sì, bastano in tutte le station, fino alla ${sett(a.fino!)}.`;
+  const dopo = !b.noti.length ? null
+    : uno ? `Più avanti Amazon non ha ancora scritto le rotte. Da un anno fa ne stimo al massimo ${b.noti[0].p!.servono} (${sett(b.noti[0].p!.domenica)}).`
+    : `Più avanti Amazon non ha ancora scritto le rotte. Con la stima da un anno fa, fino alla ${sett(b.fino!)} ${b.corte.length ? `non bastano: ${elenco(b.corte)}` : "bastano"}.${nonSo(b.ignote)}`;
+  return { risposta, dopo };
 }

@@ -3,7 +3,7 @@ import Link from "next/link";
 /** Le schede di Rotte previste: [indirizzo, nome, cosa c'è]. Ognuna legge e calcola solo quello che mostra. */
 export const SCHEDE_FORECAST = [
   ["previsione", "Quanto entrerà", "nel mese e nelle prossime settimane"],
-  ["confronto", "Previsto e fatturato", "quanto ci abbiamo preso, settimana per settimana"],
+  ["confronto", "Ci abbiamo preso?", "quanto avevamo previsto e quanto è entrato davvero"],
   ["tariffe", "Come si calcola", "i numeri e le regole della stima"],
   ["file", "File caricati", "i file di Amazon con le rotte previste"],
 ] as const;

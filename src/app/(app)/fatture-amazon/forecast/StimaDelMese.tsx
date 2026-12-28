@@ -137,7 +137,7 @@ export function StimaDelMese({ stima: tutte, affidabilita = [], erroriMese = [],
               </tr>
             ))}</tbody>
           </table></div>
-          <p className="mt-1 text-xs text-ink-muted">In arancione i mesi con un errore oltre il {SOGLIE_AFFIDABILITA.media}%. Settimana per settimana è in <Link className="underline" href="/fatture-amazon/forecast?scheda=confronto">Previsto e fatturato</Link>.</p>
+          <p className="mt-1 text-xs text-ink-muted">In arancione i mesi con un errore oltre il {SOGLIE_AFFIDABILITA.media}%. Settimana per settimana è in <Link className="underline" href="/fatture-amazon/forecast?scheda=confronto">Ci abbiamo preso?</Link>.</p>
         </Esplodi></div>
       )}
       {scostamento && scostamento.righe.length > 0 && (
