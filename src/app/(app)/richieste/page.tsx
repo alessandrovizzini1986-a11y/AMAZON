@@ -17,7 +17,7 @@ const STATO: Record<string, { testo: string; classe: string }> = {
 };
 const quando = (d: Date) => d.toLocaleString("it-IT", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" });
 
-/** Le richieste di modifica dalla chat dell'assistente e da «Scrivi all'ufficio»: le lavora la sessione di sviluppo e qui si vede a che punto sono. */
+/** Le richieste di modifica dalla chat dell'assistente e da «Richieste modifica»: le lavora la sessione di sviluppo e qui si vede a che punto sono. */
 export default async function RichiestePage() {
   await requireSuperAdmin();
   const tutte = await db.richiestaSviluppo.findMany({ orderBy: { creatoIl: "desc" }, take: 200, include: { allegati: { select: { id: true, nome: true } } } });
@@ -58,7 +58,7 @@ export default async function RichiestePage() {
             <b>{daDecidere === 1 ? "1 aspetta" : `${daDecidere} aspettano`} il tuo sì</b> · {aperte.length - daDecidere} da fare · {chiuse.length} chiuse
             <Guida
               cosa="Le richieste di modifica del sito: prima quelle che aspettano il tuo sì, poi quelle da fare. Fatte e scartate sono in fondo."
-              da="Da «Chiedi», in alto, quando confermi la richiesta, e da «Scrivi all'ufficio», dove ogni messaggio diventa una richiesta che aspetta il tuo sì."
+              da="Da «Chiedi», in alto, quando confermi la richiesta, e da «Richieste modifica», dove ogni messaggio diventa una richiesta che aspetta il tuo sì."
               come="Le ultime 200, dalla più recente. Aspettano il tuo sì quelle chieste dagli altri. Le modifiche si fanno in una sessione di lavoro con Claude."
               perche="Per sapere cosa aspetta te e cosa è già stato fatto, con la risposta."
             />

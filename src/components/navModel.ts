@@ -213,7 +213,15 @@ export const MENU_OPERATIONS: NavGroup[] = [
   { id: "ops-archivio", label: "Archivio file", icon: "presenze", items: [{ href: "/presenze/archivio", label: "Archivio file", icon: "presenze", descr: "carica i tracking delle tue station" }] },
   { id: "ops-verifica", label: "Verifica tracking", icon: "audit", items: [{ href: "/presenze/verifica", label: "Verifica tracking", icon: "audit", descr: "gli errori trovati nei tuoi file" }] },
   { id: "ops-zucchetti", label: "Controllo Zucchetti", icon: "swap", items: [{ href: "/presenze/fine-mese", label: "Controllo Zucchetti", icon: "swap", descr: "a fine mese: le ore tornano con Zucchetti?" }] },
-  { id: "ops-segnala", label: "Scrivi all'ufficio", icon: "users", items: [{ href: "/segnala", label: "Scrivi all'ufficio", icon: "users", descr: "un problema, una richiesta, una schermata" }] },
+  { id: "ops-segnala", label: "Richieste modifica", icon: "users", items: [{ href: "/segnala", label: "Richieste modifica", icon: "users", descr: "un errore, un'idea, una schermata" }] },
+];
+
+/** Il menu di chi segue le penali di GLS (titolare 28/12/2026): quattro voci, fuori da GRUPPI per lo stesso motivo. I nomi sono quelli delle voci di GLS. */
+export const MENU_PENALI_GLS: NavGroup[] = [
+  { id: "pen-mattina", label: "Controllo di ogni mattina", icon: "audit", items: [{ href: "/gls/mattina", label: "Controllo di ogni mattina", short: "Ogni mattina", icon: "audit", descr: "la resa di ieri, il perché, cosa chiudere" }] },
+  { id: "pen-file", label: "Carica i file GLS", icon: "import", items: [{ href: "/gls/file", label: "Carica i file GLS", short: "Carica i file", icon: "import", descr: "i file di ogni giorno, e quali mancano" }] },
+  { id: "pen-penali", label: "Penali e mandati GLS", icon: "receipt", items: [{ href: "/costi/gls/mandati", label: "Penali e mandati GLS", short: "Penali", icon: "receipt", descr: "quanto costano, quali non tornano, cosa contestare" }] },
+  { id: "pen-segnala", label: "Richieste modifica", icon: "users", items: [{ href: "/segnala", label: "Richieste modifica", icon: "users", descr: "un errore, un'idea, una schermata" }] },
 ];
 
 /**
@@ -233,6 +241,7 @@ export const GRUPPI_DESTRA = ["aiuto", "gestione"];
  */
 export function menuPer(role: Role, nascosti: string[] = []): NavGroup[] {
   if (role === "OPERATIONS") return MENU_OPERATIONS;
+  if (role === "GLS_PENALI") return MENU_PENALI_GLS;
   return GRUPPI.map((g) => ({
     id: g.id, label: g.label, icon: g.icon, descr: g.descr,
     items: g.voci.filter((v) => can({ role }, v.perm) && !nascosta(v.href, nascosti)).map(({ perm: _p, ...v }) => v),
@@ -412,7 +421,7 @@ export function menuAttivo(pathname: string, role: Role, n = 4): boolean {
 export function paginaIniziale(role: Role, nascosti: string[] = [], superAdmin = false): string {
   // il titolare (super admin) atterra sulla panoramica dell'azienda (17/12/2026; prima il Cruscotto, che resta a un tocco); gli altri sulle cose da fare
   // dal 20/12/2026 chi vede le rotte contro il forecast (il titolare e l'amministrazione) atterra su «In breve»: tre numeri e basta
-  const candidate = [superAdmin || can({ role }, "forecast.view") ? "/inizio" : null, superAdmin ? "/panoramica" : null, superAdmin ? "/cruscotto" : null, can({ role }, "home.view") ? "/home" : null, can({ role }, "dashboard.station") ? "/dashboard" : null, role === "STAGISTA" ? "/training" : null, role === "COMPLIANCE" ? "/compliance" : null, role === "OPERATIONS" ? "/presenze/archivio" : null, "/vehicles"];
+  const candidate = [superAdmin || can({ role }, "forecast.view") ? "/inizio" : null, superAdmin ? "/panoramica" : null, superAdmin ? "/cruscotto" : null, can({ role }, "home.view") ? "/home" : null, can({ role }, "dashboard.station") ? "/dashboard" : null, role === "STAGISTA" ? "/training" : null, role === "COMPLIANCE" ? "/compliance" : null, role === "OPERATIONS" ? "/presenze/archivio" : null, role === "GLS_PENALI" ? "/gls/mattina" : null, "/vehicles"];
   // se anche la pagina iniziale è stata nascosta, si atterra sul proprio account (che non si può nascondere)
   // `bloccato` e non «è tra le nascoste»: /training non è più una voce di menu e segue la voce a cui appartiene
   return candidate.find((h): h is string => !!h && !bloccato(h, nascosti)) ?? "/account";

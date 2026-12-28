@@ -7,6 +7,7 @@ import { audit } from "@/lib/audit";
 import { getConfigStringArray } from "@/lib/config";
 import { puoAprire } from "@/components/navModel";
 import { MAX_PARTE, MAX_PARTI } from "@/domain/presenze/condivisi";
+import { ruoloChiuso } from "@/domain/ruoli";
 import { GIORNI_CONDIVISI, vedeFile } from "@/domain/archivio/condivisi";
 
 export type FileSulSito = {
@@ -19,8 +20,8 @@ const riservatiIds = () => getConfigStringArray("archivio.riservati.utenti").cat
 /** Elenco dei file condivisi che questo utente può vedere (di una pagina, di più pagine, o tutti), dal più recente. Senza contenuto. */
 export async function elencoFileCondivisi(pagina?: string | string[]): Promise<FileSulSito[]> {
   const user = await requireUser();
-  // gli operations non usano l'archivio generale dei file: i loro tracking stanno nell'archivio delle presenze
-  if (user.role === "OPERATIONS") return [];
+  // operations e «Penali GLS» non usano l'archivio generale dei file: i loro stanno nell'archivio delle presenze e in quello di GLS
+  if (ruoloChiuso(user.role)) return [];
   const ids = await riservatiIds();
   const righe = await db.fileCondiviso.findMany({
     where: { completo: true, scadeIl: { gt: new Date() }, ...(pagina ? { pagina: Array.isArray(pagina) ? { in: pagina } : pagina } : {}) },
@@ -50,7 +51,7 @@ const testata = z.object({
 /** Riceve una parte di un file trascinato in una pagina. Quando sono arrivate tutte il file compare agli altri. */
 export async function caricaParteFile(fd: FormData): Promise<{ stato: "parte" | "completo" | "gia" }> {
   const user = await requireUser();
-  if (user.role === "OPERATIONS") throw new Error("Permesso negato");
+  if (ruoloChiuso(user.role)) throw new Error("Permesso negato");
   const t = testata.parse(JSON.parse(String(fd.get("testata") ?? "")));
   // si condivide solo da una pagina che si può aprire
   if (!puoAprire(user, t.pagina)) throw new Error("Permesso negato");

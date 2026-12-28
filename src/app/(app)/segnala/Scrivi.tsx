@@ -22,7 +22,7 @@ async function alleggerisci(f: File): Promise<File> {
 const peso = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1).replace(".", ",")} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
 /**
- * Il riquadro per scrivere all'ufficio: di cosa si tratta, il testo, gli allegati (anche una schermata incollata con
+ * Il riquadro per mandare una richiesta: di cosa si tratta, il testo, gli allegati (anche una schermata incollata con
  * Ctrl+V). Nessun assistente: quello che scrivi è quello che arriva.
  */
 export function Scrivi({ da }: { da: string }) {
@@ -60,11 +60,11 @@ export function Scrivi({ da }: { da: string }) {
       if (!r.ok) { setErrore(r.errore); return; }
       setFatto(r.numero); setTesto(""); setFile([]);
       router.refresh();
-    } catch { setErrore("Non ho avuto risposta: non so se il messaggio è partito. Ricarica la pagina e guarda se è qui sotto. Se non c'è, riprova con un allegato in meno."); }
+    } catch { setErrore("Non ho avuto risposta: non so se la richiesta è partita. Ricarica la pagina e guarda se è nell'elenco. Se non c'è, riprova con un allegato in meno."); }
   });
 
   return (
-    <section className="card flex flex-col gap-3 p-4 md:p-5" aria-label="Scrivi un messaggio">
+    <section className="card flex flex-col gap-3 p-4 md:p-5" aria-label="Scrivi una richiesta">
       <fieldset className="flex flex-wrap gap-2">
         <legend className="mb-1 text-xs font-semibold text-ink-muted">Di cosa si tratta?</legend>
         {(Object.keys(TIPI_MESSAGGIO) as TipoMessaggio[]).map((t) => (
@@ -74,9 +74,9 @@ export function Scrivi({ da }: { da: string }) {
         ))}
       </fieldset>
       <label className="flex flex-col gap-1 text-xs font-semibold text-ink-muted">
-        {tipo === "ERRORE" ? "Cosa stavi facendo e cosa è successo? Se hai visto un codice (per esempio E2112-AB3D), scrivilo." : tipo === "MODIFICA" ? "Cosa vorresti diverso, e perché ti servirebbe?" : "Scrivi qui"}
+        {tipo === "ERRORE" ? "Cosa stavi facendo e cosa è successo? Se hai visto un codice (per esempio E2112-AB3D), scrivilo." : tipo === "MODIFICA" ? "Cosa vorresti diverso, e perché ti servirebbe?" : tipo === "SUGGERIMENTO" ? "Cosa proponi, o su cosa vorresti un consiglio?" : "Scrivi qui"}
         <textarea className="input min-h-32 w-full py-2 text-sm font-normal text-ink" value={testo} maxLength={6000} onChange={(e) => setTesto(e.target.value)} onPaste={incolla}
-          placeholder={tipo === "ERRORE" ? "Per esempio: ho caricato il tracking di dicembre e la verifica dice che manca, ma il file c'è." : ""} />
+          placeholder={tipo === "ERRORE" ? "Per esempio: ho caricato il file di ieri e il sito dice che manca, ma l'ho mandato." : ""} />
       </label>
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <input ref={input} type="file" multiple className="hidden" accept="image/*,.pdf,.xlsx,.xlsm,.xls,.csv,.txt,.docx" onChange={(e) => { void aggiungi([...(e.target.files ?? [])]); e.target.value = ""; }} />
@@ -94,8 +94,8 @@ export function Scrivi({ da }: { da: string }) {
         </ul>
       )}
       {errore && <p role="alert" className="rounded-control bg-danger-soft px-3 py-2 text-sm text-danger">{errore}</p>}
-      {fatto !== null && <p role="status" className="rounded-control bg-ok-soft px-3 py-2 text-sm text-ok">Mandato: è il messaggio n. {fatto}. Lo ritrovi qui sopra, con la risposta quando arriva.</p>}
-      <span><button type="button" className="btn-primary h-11" onClick={manda} disabled={attesa || testo.trim().length < 10}>{attesa ? "Lo mando…" : "Manda all'ufficio"}</button></span>
+      {fatto !== null && <p role="status" className="rounded-control bg-ok-soft px-3 py-2 text-sm text-ok">Mandata: è la richiesta n. {fatto}. La ritrovi qui sopra, con la risposta quando arriva.</p>}
+      <span><button type="button" className="btn-primary h-11" onClick={manda} disabled={attesa || testo.trim().length < 10}>{attesa ? "La mando…" : "Manda la richiesta"}</button></span>
     </section>
   );
 }

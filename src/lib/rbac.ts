@@ -47,7 +47,8 @@ export type Action =
   | "compliance.view" // vedere il registro, scaricare i fac-simile, spuntare "Caricato"
   | "compliance.manage" // stati, scadenze, anagrafica, genera mese, import, mail
   | "presenze.station" // operations: i tracking delle proprie station (caricare, verificare, cambiare lo stato di un errore)
-  | "segnala.invia"; // scrivere all'ufficio dalla pagina dei messaggi, senza assistente
+  | "gls.penali" // chi segue le penali di GLS: controllo di ogni mattina, file di GLS, mandati e contestazioni (il titolare li apre comunque)
+  | "segnala.invia"; // mandare una richiesta di modifica dalla sua pagina, senza assistente
 
 const MATRIX: Record<Role, Action[]> = {
   DRIVER: [
@@ -80,10 +81,15 @@ const MATRIX: Record<Role, Action[]> = {
   COMPLIANCE: [
     "compliance.view",
   ],
-  // operation supervisor: solo i tracking delle sue station (User.stazioni) e i messaggi all'ufficio. Niente permessi
+  // operation supervisor: solo i tracking delle sue station (User.stazioni) e le richieste di modifica. Niente permessi
   // dell'ufficio (presenze.view, presenze.run): così nessuna azione del fine mese, del MOG o della configurazione gli risponde
   OPERATIONS: [
     "presenze.station",
+    "segnala.invia",
+  ],
+  // chi segue le penali di GLS (src/domain/gls/accessoPenali.ts). Niente permessi dell'ufficio, come sopra
+  GLS_PENALI: [
+    "gls.penali",
     "segnala.invia",
   ],
   // stagista in training: solo il percorso e il vademecum

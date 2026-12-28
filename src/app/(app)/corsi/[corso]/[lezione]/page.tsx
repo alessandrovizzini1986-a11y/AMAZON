@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { PageHeader } from "@/components/ui";
 import { renderMarkdown } from "@/lib/vademecum";
 import { corso } from "@/content/corsi";
+import { CASA_PENALI, CORSO_PENALI } from "@/domain/gls/accessoPenali";
 import { chiaveLezione, statoLezioni, vista } from "@/domain/corsi/corsi";
 import { VademecumContent } from "../../../vademecum/VademecumContent";
 import { corsiBloccati, progresso } from "../../dati";
@@ -25,6 +26,20 @@ export default async function LezionePage({ params, searchParams }: { params: Pr
   const c = corso(id), i = c?.lezioni.findIndex((l) => l.slug === slug) ?? -1;
   if (!c || i < 0) notFound();
   const l = c.lezioni[i];
+  // chi segue le penali di GLS legge le lezioni di quel corso nell'ordine che vuole: ci arriva dalla regola citata, senza test da superare
+  if (can(user, "gls.penali")) {
+    if (c.id !== CORSO_PENALI) redirect(CASA_PENALI);
+    const vicine = [c.lezioni[i - 1], c.lezioni[i + 1]];
+    return (
+      <article className="mx-auto flex max-w-4xl flex-col gap-6">
+        <PageHeader eyebrow={`${c.titolo} · lezione ${i + 1} di ${c.lezioni.length}`} title={l.titolo} subtitle={l.obiettivo} backHref={CASA_PENALI} backLabel="Controllo di ogni mattina" />
+        <div className="card p-4 md:p-6"><VademecumContent html={renderMarkdown(l.testo)} /></div>
+        <nav className="flex flex-wrap justify-between gap-3 border-t border-line pt-4 text-sm" aria-label="Lezioni vicine">
+          {vicine.map((x, k) => (x ? <Link key={x.slug} className="btn-secondary" href={`/corsi/${c.id}/${x.slug}`}>{k ? `${x.titolo} →` : `← ${x.titolo}`}</Link> : <span key={k} />))}
+        </nav>
+      </article>
+    );
+  }
   const mostraFac = !!l.facSimile && can(user, "compliance.view");
   // tre letture indipendenti: partono insieme
   const [bloccati, mio, fac] = await Promise.all([

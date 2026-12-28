@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { can } from "@/lib/rbac";
+import { requirePenaliGls, requireUser } from "@/lib/auth";
 import { PageHeader } from "@/components/ui";
 import { Guida } from "@/components/Guida";
 import { Esplodi } from "@/components/Esplodi";
@@ -26,8 +27,8 @@ const pct = (a: number, b: number) => (b ? `${((a / b) * 100).toLocaleString("it
 const quando = (d: Date) => d.toLocaleString("it-IT", { timeZone: "Europe/Rome", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
 export default async function MandatiGlsPage() {
-  const user = await utenteCosti("costi.view");
-  const [rotte, volumi, file, log, fuori, puoFile, pen, chiudere] = await Promise.all([rotteGls(), volumiGls(), fileMandati(), statoLogMezzi(), pdaFuori(), apreFileGls(user), datiPenaliGls().catch(() => null), user.superAdmin ? ritiriDaChiudere().catch(() => null) : null]);
+  const segue = can(await requireUser(), "gls.penali"), user = segue ? await requirePenaliGls() : await utenteCosti("costi.view"), dettaglio = segue || !!user.superAdmin;
+  const [rotte, volumi, file, log, fuori, puoFile, pen, chiudere] = await Promise.all([rotteGls(), volumiGls(), fileMandati(), statoLogMezzi(), pdaFuori(), apreFileGls(user), datiPenaliGls().catch(() => null), dettaglio ? ritiriDaChiudere().catch(() => null) : null]);
   // mandato e log si caricano in «Carica i file GLS» (titolare 24/12/2026); chi segue i costi ma quella pagina non la può aprire tiene qui le sue zone
   const zonaQui = !puoFile && can(user, "costi.run");
   const puoControllo = puoAprire(user, "/gls/controllo");
@@ -63,7 +64,7 @@ export default async function MandatiGlsPage() {
 
       {pulsanti.length > 0 && <div className="flex flex-wrap gap-2 text-sm">{pulsanti.map((p) => <Link key={p.href} href={p.href} className="btn-secondary">{p.nome}</Link>)}</div>}
 
-      <Penali d={pen} chiudere={chiudere} oggi={new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" })} titolare={!!user.superAdmin} />
+      <Penali d={pen} chiudere={chiudere} oggi={new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" })} dettaglio={dettaglio} />
 
       <section id="carica" className="card scroll-mt-28 p-4 md:p-5">
         <h2 className="mb-2 text-[19px] font-semibold">{zonaQui ? "Carica un mandato" : "Dove si carica il mandato"}<Guida cosa="Dove si trascina il file di testo del mandato." da="Il file «E3_AL_ggmmaa.txt» che arriva da GLS." come="Il sito legge ogni colonna dall'intestazione, rifà le somme di ogni blocco, della società, delle penali e del magazzino e le confronta con i totali scritti nel file: se una non torna, o c'è una riga che non riconosce, il file non entra. Lo stesso file non si carica due volte. Per ogni giorno vale il file con il periodo più lungo." perche="Un mandato letto male darebbe rotte sbagliate senza che nessuno se ne accorga." /></h2>
@@ -77,7 +78,7 @@ export default async function MandatiGlsPage() {
 
       {rotte.length > 0 && (
         <section id="mesi" className="card scroll-mt-28 overflow-x-auto p-4 md:p-5">
-          <h2 className="mb-1 text-[19px] font-semibold">Mese per mese<Guida cosa="Per ogni mese caricato: giorni lavorati, rotte, quante con un furgone elettrico, pacchi, ritiri e penali." da="I mandati caricati; il furgone di ogni rotta dal «GLS Log Giornaliero»." come={`Rotta = un palmare che in un giorno ha fatto la giornata (colonna GG maggiore di zero; mezza giornata vale una rotta), della nostra società. Fuori le motrici di terzi (${fuori.join(", ")}). Le rotte elettriche si contano solo nei mesi in cui il log dei furgoni copre almeno il 90% delle rotte. Pacchi e ritiri contano tutte le righe del mandato, anche quelle dei terzi: sono gli stessi totali di «Com'è andata GLS» e del costo di un pacco. Consegnati = a mano più lasciati ai GLS Point. Le penali sono della nostra società, e GLS le scrive una volta al mese.`} perche="Sono le rotte che dividono i costi di GLS in Quanto costa una rotta." /></h2>
+          <h2 className="mb-1 text-[19px] font-semibold">Mese per mese<Guida cosa="Per ogni mese caricato: giorni lavorati, rotte, quante con un furgone elettrico, pacchi, ritiri e penali." da="I mandati caricati; il furgone di ogni rotta dal «GLS Log Giornaliero»." come={`Rotta = un palmare che in un giorno ha fatto la giornata (colonna GG maggiore di zero; mezza giornata vale una rotta), della nostra società. Fuori le motrici di terzi (${fuori.join(", ")}). Le rotte elettriche si contano solo nei mesi in cui il log dei furgoni copre almeno il 90% delle rotte. Pacchi e ritiri contano tutte le righe del mandato, anche quelle dei terzi: sono gli stessi totali delle altre pagine di GLS. Consegnati = a mano più lasciati ai GLS Point. Le penali sono della nostra società, e GLS le scrive una volta al mese.`} perche="Sono le rotte che dividono i costi di GLS in Quanto costa una rotta." /></h2>
           <p className="mb-3 text-xs text-ink-muted">«—» = manca il dato, non è zero.{puoControllo && " Tocca un mese per vederlo giorno per giorno."}</p>
           <table className="table-base text-sm" data-tabella-intera>
             <thead><tr>
@@ -87,7 +88,7 @@ export default async function MandatiGlsPage() {
               <ThSpiegato className="text-right" cosa="Le rotte del mese." come="Righe del mandato con GG maggiore di zero, della nostra società." da="Mandato.">Rotte</ThSpiegato>
               <ThSpiegato className="text-right" cosa="Rotte fatte con un furgone elettrico." come="Il palmare quel giorno è uscito con una targa che nella scheda del mezzo è elettrica." da="Log dei furgoni e scheda del mezzo.">Elettriche</ThSpiegato>
               <ThSpiegato className="text-right" cosa="Rotte di cui nel log non c'è la targa." da="Log dei furgoni.">Senza targa</ThSpiegato>
-              <ThSpiegato className="text-right" cosa="Pacchi affidati in consegna." come="Somma di tutte le righe del mese con un palmare, anche dei terzi: lo stesso numero di «Com'è andata GLS»." da="Mandato, colonna Cons. Affid.">Pacchi affidati</ThSpiegato>
+              <ThSpiegato className="text-right" cosa="Pacchi affidati in consegna." come="Somma di tutte le righe del mese con un palmare, anche dei terzi: lo stesso numero delle altre pagine di GLS." da="Mandato, colonna Cons. Affid.">Pacchi affidati</ThSpiegato>
               <ThSpiegato className="text-right" cosa="Quanti pacchi sono stati consegnati, su quelli affidati." come="(A mano + GLS Point) ÷ affidati.">Consegnati</ThSpiegato>
               <ThSpiegato className="text-right" cosa="Ritiri fatti sul totale dei ritiri." come="Fatti ÷ (fatti + non fatti).">Ritiri fatti</ThSpiegato>
             </tr></thead>

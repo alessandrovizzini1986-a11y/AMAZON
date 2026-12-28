@@ -87,7 +87,7 @@ export function ArchivioOps({ mese, stations, portale, oggi }: { mese: string; s
     const arrivati = new Set(r.sito.map((f) => f.hash));
     for (const x of letti) {
       if (arrivati.has(x.hash)) segna(x.i, { esito: "ok" });
-      else if (r.rifiutati?.includes(x.nome)) segna(x.i, { esito: "errore", msg: "l'ufficio aveva tolto proprio questo file dal sito: non l'ho rimesso. Se è quello giusto, scrivi all'ufficio." });
+      else if (r.rifiutati?.includes(x.nome)) segna(x.i, { esito: "errore", msg: "l'ufficio aveva tolto proprio questo file dal sito: non l'ho rimesso. Se è quello giusto, scrivilo in «Richieste modifica»." });
       else segna(x.i, { esito: "errore", msg: `l'ho letto ma non so se è arrivato sul sito: non lo vedo. Controlla la connessione e trascinalo di nuovo.` });
     }
     setLavoro(false);
@@ -117,7 +117,7 @@ export function ArchivioOps({ mese, stations, portale, oggi }: { mese: string; s
   const mancaPerPrima = pronto && !sync?.errore && primaScadenza
     ? mancaPerScadenza(primaScadenza, stations, presentiNel(primaScadenza.mese), { mese, file: [...testa.mancano, ...testa.senzaZucchetti.map((station) => ({ station, cosa: "ZUCCHETTI" as const }))] }, oggi) : [];
 
-  if (!stations.length) return <p className="card p-5 text-sm text-warn">Alla tua utenza non è ancora stata assegnata una station: scrivi all&apos;ufficio.</p>;
+  if (!stations.length) return <p className="card p-5 text-sm text-warn">Alla tua utenza non è ancora stata assegnata una station: scrivilo in «Richieste modifica».</p>;
 
   return (
     <div className="flex flex-col gap-4">

@@ -74,7 +74,7 @@ export function FineMeseOps({ stations, ultimo = null }: { stations: string[]; /
   const tutte = fraseTutte(righe, etichettaMese(esito?.mese ?? mese).toLowerCase());
   const quanti = (q: number, uno: string, tanti: string) => `${q} ${q === 1 ? uno : tanti}`;
 
-  if (!stations.length) return <p className="card p-5 text-sm text-warn">Alla tua utenza non è ancora stata assegnata una station: scrivi all&apos;ufficio.</p>;
+  if (!stations.length) return <p className="card p-5 text-sm text-warn">Alla tua utenza non è ancora stata assegnata una station: scrivilo in «Richieste modifica».</p>;
 
   return (
     <div className="flex flex-col gap-4">

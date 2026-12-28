@@ -22,7 +22,7 @@ async function chiedi(parametri: [string, string][]): Promise<Response> {
 }
 const fraseErrore = (e: unknown) => (e as { frase?: string })?.frase ?? erroreLeggendo(e);
 
-function Scheda({ x, stato, scelta, gira, bolla, giraBolla, oggi }: { x: Contestazione; stato?: StatoCaso; scelta: boolean; gira: () => void; bolla: boolean | null; giraBolla: () => void; oggi: string }) {
+function Scheda({ x, stato, scelta, gira, bolla, giraBolla, oggi, decide }: { decide: boolean; x: Contestazione; stato?: StatoCaso; scelta: boolean; gira: () => void; bolla: boolean | null; giraBolla: () => void; oggi: string }) {
   const [righe, setRighe] = useState<string | null>(null), [errore, setErrore] = useState(""), [copiato, setCopiato] = useState(false), decisa = stato?.stato === "GESTITO";
   const leggi = async () => { if (righe !== null) return; try { setErrore(""); setRighe(((await (await chiedi([["id", x.id], ["formato", "righe"]])).json()) as { testo: string }).testo); } catch (e) { setErrore(fraseErrore(e)); } };
   const copia = async () => { try { await navigator.clipboard.writeText(x.testo); setCopiato(true); setTimeout(() => setCopiato(false), 2500); } catch { setErrore("Non riesco a copiare da solo: seleziona il testo e copialo."); } };
@@ -42,7 +42,7 @@ function Scheda({ x, stato, scelta, gira, bolla, giraBolla, oggi }: { x: Contest
       </p>}
       <dl className="space-y-2 rounded-control bg-surface-sunken p-3">
         <div><dt className="font-semibold">Da dove nasce</dt><dd>{x.origine.file ? <>Mandato <span className="font-mono text-xs">{x.origine.file}</span></> : `Mandato di ${meseScritto(x.mandato)}`}{x.origine.riga ? `, riga ${x.origine.altraRiga && x.tipo === "doppia" ? `${x.origine.riga} (uguale alla ${x.origine.altraRiga})` : x.origine.riga}` : ""}: «{x.origine.causale}», {euroPenale(x.messa)}. Nota: «{x.origine.nota}».</dd></div>
-        <div><dt className="font-semibold">Dove si vede la prova</dt><dd>{x.alleghiProve ? "" : "Nelle due righe del mandato. "}{x.prove.length > 0 && <>{!x.alleghiProve && "Questa invece resta tra noi, perché dice com'è andato il ritiro la prima volta:"}<ul className="space-y-1.5">{x.prove.map((p, i) => <li key={i}>{p.stampa} del <b>{it(p.giorno)}</b>, riga <b>{p.riga}</b>{p.pda ? `, palmare ${p.pda}` : ""}{p.zona ? `, zona ${p.zona}` : ""}: {p.cosa}. <a className="whitespace-nowrap text-brand underline" href={`/api/gls/file/${p.file}`}>Scarica la stampa intera</a></li>)}</ul></>}</dd></div>
+        <div><dt className="font-semibold">Dove si vede la prova</dt><dd>{x.alleghiProve ? "" : "Nelle due righe del mandato. "}{x.prove.length > 0 && <>{!x.alleghiProve && "Questa invece resta tra noi, perché dice com'è andato il ritiro la prima volta:"}<ul className="space-y-1.5">{x.prove.map((p, i) => <li key={i}>{p.stampa} del <b>{it(p.giorno)}</b>, riga <b>{p.riga}</b>{p.pda ? `, palmare ${p.pda}` : ""}{p.zona ? `, zona ${p.zona}` : ""}: {p.cosa}.{/* la stampa intera ha nomi e indirizzi dei destinatari: la scarica solo il titolare */ decide && <> <a className="whitespace-nowrap text-brand underline" href={`/api/gls/file/${p.file}`}>Scarica la stampa intera</a></>}</li>)}</ul></>}</dd></div>
         <div><dt className="font-semibold">La regola</dt><dd>{x.regola}</dd></div>
       </dl>
       <details onToggle={(e) => { if (e.currentTarget.open) void leggi(); }}><summary className="cursor-pointer font-semibold text-brand">Vedi le righe dei file</summary>
@@ -57,12 +57,12 @@ function Scheda({ x, stato, scelta, gira, bolla, giraBolla, oggi }: { x: Contest
         {bolla !== null && <label className="mt-2 flex items-start gap-2 font-semibold"><input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0" checked={bolla} onChange={giraBolla} />{bolla ? "Ce l'ho: ricordati di allegarla tu alla PEC" : "Ho la bolla firmata, o la conferma del cliente"}</label>}
       </div>}
       {errore && <p className="text-danger" role="alert">{errore}</p>}
-      <SegnaCaso controllo="PENALE_GLS" chiave={x.id} titolo={`${x.numero}: ${x.titolo}`.slice(0, 200)} stato={stato} domanda="Cosa hai deciso? (per esempio: mandata con PEC, non la contesto perché è giusta, GLS ha risposto di sì)" />
+      {decide ? <SegnaCaso controllo="PENALE_GLS" chiave={x.id} titolo={`${x.numero}: ${x.titolo}`.slice(0, 200)} stato={stato} domanda="Cosa hai deciso? (per esempio: mandata con PEC, non la contesto perché è giusta, GLS ha risposto di sì)" /> : decisa && <p className="text-ink-muted">Già decisa dal titolare{stato?.nota ? `: ${stato.nota}` : ""}.</p>}
     </article>
   );
 }
 
-export function Contesta({ xs: tutte, stati, societa, oggi }: { xs: Contestazione[]; stati: Record<string, StatoCaso>; societa: string; oggi: string }) {
+export function Contesta({ xs: tutte, stati, societa, oggi, decide }: { xs: Contestazione[]; stati: Record<string, StatoCaso>; societa: string; oggi: string; /** segna le penali come mandate o decise: solo il titolare (`segnaCaso` lo ricontrolla) */ decide: boolean }) {
   const router = useRouter(), [attesa, parti] = useTransition(), [errore, setErrore] = useState(""), [copiato, setCopiato] = useState(false), [scarico, setScarico] = useState("");
   const [bolle, setBolle] = useState<ReadonlySet<string>>(new Set()), decisa = (x: Contestazione) => stati[x.id]?.stato === "GESTITO", tempo = (x: Contestazione) => x.entro >= oggi;
   const xs = tutte.map((x) => (bolle.has(x.id) ? conBolla(x) : x)), aperte = xs.filter((x) => !decisa(x)), fatte = xs.filter(decisa);
@@ -84,12 +84,13 @@ export function Contesta({ xs: tutte, stati, societa, oggi }: { xs: Contestazion
     if (nota === null) return;
     parti(async () => { try { setErrore(""); for (const x of mie) await segnaCaso({ controllo: "PENALE_GLS", chiave: x.id, titolo: `${x.numero}: ${x.titolo}`.slice(0, 200), stato: "GESTITO", nota }); } catch (e) { setErrore(erroreSalvando(e)); } router.refresh(); });
   };
-  const gruppo = (titolo: string, ys: Contestazione[]) => ys.length > 0 && <section className="space-y-3"><h2 className="text-[19px] font-semibold">{titolo}: {ys.length}, {euroPenale(somma(ys))}</h2><div className="grid items-start gap-3 lg:grid-cols-2">{ys.map((x) => <Scheda key={x.id} x={x} stato={stati[x.id]} scelta={scelte.has(x.id)} gira={() => setScelte((s) => gira(s, x.id))} bolla={tutte.find((t) => t.id === x.id)!.manca.some((m) => m.id === "bolla") ? bolle.has(x.id) : null} giraBolla={() => { if (!bolle.has(x.id)) setScelte((s) => new Set(s).add(x.id)); setBolle((s) => gira(s, x.id)); }} oggi={oggi} />)}</div></section>;
+  const gruppo = (titolo: string, ys: Contestazione[]) => ys.length > 0 && <section className="space-y-3"><h2 className="text-[19px] font-semibold">{titolo}: {ys.length}, {euroPenale(somma(ys))}</h2><div className="grid items-start gap-3 lg:grid-cols-2">{ys.map((x) => <Scheda key={x.id} x={x} stato={stati[x.id]} scelta={scelte.has(x.id)} gira={() => setScelte((s) => gira(s, x.id))} bolla={tutte.find((t) => t.id === x.id)!.manca.some((m) => m.id === "bolla") ? bolle.has(x.id) : null} giraBolla={() => { if (!bolle.has(x.id)) setScelte((s) => new Set(s).add(x.id)); setBolle((s) => gira(s, x.id)); }} oggi={oggi} decide={decide} />)}</div></section>;
   return (
     <>
       {aperte.length > 0 && (
         <section id="pacchetto" className="card scroll-mt-28 space-y-3 p-4 md:p-5">
           <h2 className="text-[19px] font-semibold">Il pacchetto da mandare<Guida cosa="Un file solo (zip) da allegare alla PEC: lettera in Word, Excel con le penali e le prove, righe copiate dai file di GLS." da="Mandati e stampe di GLS in archivio." come="Entrano solo le penali scelte. Quelle nei 30 giorni sono una contestazione, le altre una richiesta di verifica. I riquadri gialli restano qui." perche="I dati dei clienti sono coperti: a GLS bastano il giorno e il numero." /></h2>
+          {!decide && <p className="rounded-control bg-warn-soft px-3 py-2 text-sm text-warn">Prima di mandarla chiedi al titolare se è già partita. Una penale resta qui finché lui non la segna come mandata.</p>}
           <p className="text-sm" role="status">{fraseScelte(mie, aperte, oggi)}</p>
           <div className="flex flex-wrap items-center gap-2 text-sm"><span className="text-ink-muted">Scegli:</span>
             <button type="button" className="btn-secondary" onClick={() => metti(aperte)}>Tutte</button>
@@ -102,7 +103,7 @@ export function Contesta({ xs: tutte, stati, societa, oggi }: { xs: Contestazion
               <button type="button" className="btn-primary" disabled={!!scarico} onClick={() => scarica("zip")}>{scarico === "zip" ? "Lo preparo…" : "Scarica il pacchetto (zip)"}</button>
               <button type="button" className="btn-secondary" disabled={!!scarico} onClick={() => scarica("xlsx")}>{scarico === "xlsx" ? "Lo preparo…" : "Scarica solo l'Excel"}</button>
               <button type="button" className="btn-secondary" onClick={copia}>{copiato ? "Copiato ✓" : "Copia il testo della PEC"}</button>
-              <button type="button" className="btn-secondary" disabled={attesa} onClick={segnaTutte}>{attesa ? "Salvo…" : mie.length === 1 ? "Segna come mandata" : `Segna le ${mie.length} come mandate`}</button>
+              {decide && <button type="button" className="btn-secondary" disabled={attesa} onClick={segnaTutte}>{attesa ? "Salvo…" : mie.length === 1 ? "Segna come mandata" : `Segna le ${mie.length} come mandate`}</button>}
             </div>
             {conBolle.length > 0 && <p className="rounded-control bg-warn-soft px-3 py-2 text-sm text-warn">Nel pacchetto {conBolle.length === 1 ? "la conferma del ritiro non c'è: aggiungi tu quella di" : "le conferme dei ritiri non ci sono: aggiungi tu quelle di"} <b>{conBolle.map((x) => x.numero).join(", ")}</b>.</p>}
             <details className="text-sm"><summary className="cursor-pointer font-semibold text-brand">Leggi il testo</summary>

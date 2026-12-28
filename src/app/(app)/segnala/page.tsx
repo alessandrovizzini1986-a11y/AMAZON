@@ -8,12 +8,12 @@ import { STATO_MESSAGGIO } from "@/domain/segnala";
 import { Scrivi } from "./Scrivi";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Scrivi all'ufficio — FleetDSP" };
+export const metadata = { title: "Richieste modifica — FleetDSP" };
 
 const quando = (d: Date) => d.toLocaleString("it-IT", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" });
 
 /**
- * «Scrivi all'ufficio» (titolare 21/12/2026): una chat senza intelligenza artificiale. In alto i messaggi già mandati con
+ * «Richieste modifica» (titolare 21 e 28/12/2026): una chat senza intelligenza artificiale. In alto i messaggi già mandati con
  * lo stato e la risposta, in basso dove si scrive. Ogni messaggio è una richiesta di modifica «da approvare» (/richieste).
  */
 export default async function SegnalaPage({ searchParams }: { searchParams: Promise<{ da?: string }> }) {
@@ -28,11 +28,11 @@ export default async function SegnalaPage({ searchParams }: { searchParams: Prom
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-4">
-      <PageHeader eyebrow="Tracking" title="Scrivi all'ufficio" subtitle="Un errore, una cosa che vorresti diversa, un dubbio. Ti risponde una persona, in questa pagina." />
+      <PageHeader eyebrow={can(user, "gls.penali") ? "GLS" : "Tracking"} title="Richieste modifica" subtitle="Un errore, una modifica, un suggerimento. Ti risponde una persona, in questa pagina." />
       {partenza && <p className="-mt-2 text-sm"><Link href={partenza} className="font-semibold text-brand underline">← Torna alla pagina di prima</Link></p>}
 
-      {miei.length === 0 ? <p className="card p-4 text-sm text-ink-muted">Non hai ancora mandato messaggi. Quando ne mandi uno resta qui, con lo stato e la risposta.</p> : (
-        <ol className="flex flex-col gap-3" aria-label="I tuoi messaggi">
+      {miei.length === 0 ? <p className="card p-4 text-sm text-ink-muted">Non hai ancora mandato richieste. Quando ne mandi una resta qui, con lo stato e la risposta.</p> : (
+        <ol className="flex flex-col gap-3" aria-label="Le tue richieste">
           {miei.map((r) => (
             <li key={r.id} className="flex flex-col gap-2">
               <div className="ml-auto w-full max-w-[92%] rounded-card rounded-br-sm border border-line bg-brand-light p-3 text-sm">
@@ -42,7 +42,7 @@ export default async function SegnalaPage({ searchParams }: { searchParams: Prom
               </div>
               {r.risposta && (
                 <div className="mr-auto w-full max-w-[92%] rounded-card rounded-bl-sm border border-line bg-surface-raised p-3 text-sm">
-                  <p className="mb-1 text-xs font-semibold text-ink-muted">L&apos;ufficio risponde</p>
+                  <p className="mb-1 text-xs font-semibold text-ink-muted">La risposta</p>
                   <p className="whitespace-pre-wrap break-words">{r.risposta}</p>
                 </div>
               )}

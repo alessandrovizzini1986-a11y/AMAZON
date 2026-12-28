@@ -118,7 +118,7 @@ export function VerificaClient({ mese: meseChiesto, utente, giustificativi, sigl
       const err = ops ? dati.avvisi.filter((a) => (ops.stations.some((s) => a.startsWith(`${s} `)) || !STATIONS.some((s) => a.startsWith(`${s} `))) && !a.includes("uso i pacchi del portale Amazon")) : [...dati.avvisi];
       const stations = STATIONS.filter((s) => dati.tracking.some((t) => t.station === s));
       if (!stations.length) { setAvvisi([`Mancano i tracking di ${meseScritto(p.mese)}: caricali in Archivio file.`]); return; }
-      if (!dati.flex.length) err.push(ops ? "Per questo mese non ci sono ancora i pacchi di Amazon: il controllo su chi ha lavorato davvero non si può fare. Li scarica l'ufficio: se mancano da giorni, scrivigli." : "Mancano i pacchi di Amazon di questo mese: senza, non so chi ha lavorato davvero. Arrivano con il giro del portale.");
+      if (!dati.flex.length) err.push(ops ? "Per questo mese non ci sono ancora i pacchi di Amazon: il controllo su chi ha lavorato davvero non si può fare. Arrivano con il giro del portale: se mancano da giorni, scrivilo in «Richieste modifica»." : "Mancano i pacchi di Amazon di questo mese: senza, non so chi ha lavorato davvero. Arrivano con il giro del portale.");
       const trovate: Richiesta[] = [], stato: StatoFile[] = [];
       const ignote: { sigla: string; station: string; giorno: string; cella: string }[] = [];
       for (const st of stations) {

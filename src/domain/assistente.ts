@@ -1,12 +1,13 @@
 /** Assistente del sito: regole pure (testate). */
+import { ruoloChiuso } from "@/domain/ruoli";
 
 /** Domande al giorno per persona: un tetto contro i costi imprevisti (con Opus una domanda costa qualche centesimo). */
 export const DOMANDE_AL_GIORNO = 40;
 /** Ultimi messaggi della conversazione mandati al modello. */
 export const MAX_STORIA = 12;
 
-// gli operations scrivono all'ufficio dalla loro pagina, senza assistente (titolare 21/12/2026)
-export const puoUsareAssistente = (role: string) => role !== "DRIVER" && role !== "COMPLIANCE" && role !== "OPERATIONS";
+// operations e chi segue le penali di GLS mandano le richieste di modifica dalla loro pagina, senza assistente (titolare 21 e 28/12/2026)
+export const puoUsareAssistente = (role: string) => role !== "DRIVER" && role !== "COMPLIANCE" && !ruoloChiuso(role);
 
 /** Ricerca nel vademecum: punteggio per parole in comune (titolo e sezione contano di più), senza accenti. */
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();

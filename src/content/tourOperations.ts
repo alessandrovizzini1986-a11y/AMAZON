@@ -1,7 +1,7 @@
 /**
  * Il giro guidato degli operations (richiesta n. 10 del sito, 21/12/2026): parte da solo al primo accesso e si rifà con
  * «Rivedi il tour». Segue l'ordine del lavoro: scadenze, carica, guarda cosa manca, verifica, correggi, segna, controllo con
- * Zucchetti a fine mese, scrivi all'ufficio.
+ * Zucchetti a fine mese, richieste di modifica.
  * Scritto come lo direbbe un collega: frasi intere, niente sigle non spiegate.
  */
 import type { PassoTour } from "./tour";
@@ -92,10 +92,10 @@ export function passiOperations({ nome, stations }: { nome: string; stations: st
       quando: "entro il primo del mese dopo",
     },
     {
-      id: "segnala", bersaglio: "ops-segnala", pagina: PAGINA_ZUCCHETTI, titolo: "Qualcosa non va? Scrivi all'ufficio",
+      id: "segnala", bersaglio: "ops-segnala", pagina: PAGINA_ZUCCHETTI, titolo: "Qualcosa non va? «Richieste modifica»",
       testo: [
         "Se il sito sbaglia, se una regola non ti torna o se vorresti una cosa diversa, scrivilo qui. Puoi allegare la schermata dell'errore o un file.",
-        "Non risponde un assistente automatico: il messaggio arriva al titolare, e la risposta la ritrovi nella stessa pagina.",
+        "Non risponde un assistente automatico: la richiesta arriva al titolare, e la risposta la ritrovi nella stessa pagina.",
       ],
     },
     {

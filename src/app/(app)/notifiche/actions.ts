@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { z } from "zod";
+import { ruoloChiuso } from "@/domain/ruoli";
 import { chiaviPush, inviaPush } from "@/lib/push";
 
 /** "Ho letto": l'avviso non compare più. Ognuno chiude solo i propri. */
@@ -26,8 +27,8 @@ export async function iscriviPush(input: z.infer<typeof iscr>) {
   const user = await requireUser();
   const x = iscr.parse(input);
   await db.pushIscrizione.upsert({ where: { endpoint: x.endpoint }, create: { userId: user.id, endpoint: x.endpoint, p256dh: x.keys.p256dh, auth: x.keys.auth, dove: x.dove }, update: { userId: user.id, p256dh: x.keys.p256dh, auth: x.keys.auth, dove: x.dove } });
-  const ops = user.role === "OPERATIONS";
-  await inviaPush([user.id], { titolo: "Notifiche attive", testo: ops ? "Da ora i promemoria delle scadenze dei tracking arrivano anche qui." : "Da ora gli avvisi urgenti del sito arrivano anche qui.", url: ops ? "/presenze/archivio" : "/cruscotto", tag: "prova" });
+  const ops = user.role === "OPERATIONS", chiuso = ruoloChiuso(user.role);
+  await inviaPush([user.id], { titolo: "Notifiche attive", testo: ops ? "Da ora i promemoria delle scadenze dei tracking arrivano anche qui." : "Da ora gli avvisi urgenti del sito arrivano anche qui.", url: ops ? "/presenze/archivio" : chiuso ? "/" : "/cruscotto", tag: "prova" });
 }
 
 export async function disiscriviPush(endpoint: string) {

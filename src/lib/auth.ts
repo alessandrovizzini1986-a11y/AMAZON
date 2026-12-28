@@ -10,6 +10,8 @@ import { accessoTolto, COOKIE_TOLTO, PAGINA_USCITA } from "@/domain/accesso";
 import { bloccato, FUORI_MENU_SUPER, SOLO_SUPER } from "@/components/navModel";
 import { soloCompliance } from "@/domain/compliance/stato";
 import { CASA_OPERATIONS, soloOperations } from "@/domain/presenze/operations";
+import { CASA_PENALI, soloPenaliGls } from "@/domain/gls/accessoPenali";
+import { ruoloChiuso } from "@/domain/ruoli";
 import { can } from "./rbac";
 import { getConfigStringArray } from "./config";
 
@@ -103,7 +105,7 @@ export async function getSession(): Promise<SessionUser | null> {
 
 /** Quello che di un utente può cambiare mentre è dentro. `null` = l'utenza non c'è più; `undefined` = non si è riusciti a leggere. */
 const permessiFreschi = cache(async (id: string) => {
-  try { return await db.user.findUnique({ where: { id }, select: { active: true, superAdmin: true, menuNascosti: true, stazioni: true, deveCambiarePassword: true } }); } catch { return undefined; }
+  try { return await db.user.findUnique({ where: { id }, select: { active: true, role: true, stationId: true, superAdmin: true, menuNascosti: true, stazioni: true, deveCambiarePassword: true } }); } catch { return undefined; }
 });
 
 /** Un modulo o una chiamata possono cancellare il cookie qui; una pagina no, e passa da PAGINA_USCITA. */
@@ -133,15 +135,17 @@ const fuoriGiro = cache(async (id: string): Promise<boolean> => { try { return !
 
 /** Da usare nelle pagine/azioni protette: redirect a /login se non autenticato, e fuori subito chi non ha più l'accesso. */
 export async function requireUser(): Promise<SessionUser> {
-  const session = await getSession();
-  if (!session) redirect("/login");
-  const f = await permessiFreschi(session.id);
+  const cookie = await getSession();
+  if (!cookie) redirect("/login");
+  const f = await permessiFreschi(cookie.id);
   if (accessoTolto(f)) await mandaFuori();
-  const vedeForecast = !f?.superAdmin && session.role !== "OPERATIONS" && can({ role: session.role }, "forecast.view");
+  // ruolo e station valgono come sono adesso, non com'erano all'accesso (28/12/2026): chi passa a un ruolo con poche pagine perde le altre subito
+  const session: SessionUser = f ? { ...cookie, role: f.role, stationId: f.stationId } : cookie;
+  const vedeForecast = !f?.superAdmin && can({ role: session.role }, "forecast.view");
   const fuori = [...(vedeForecast && (await fuoriFileGls(session.id)) ? ["/gls/file"] : []), ...(vedeForecast && (await fuoriGiro(session.id)) ? PAGINE_GIRO : [])];
   // il super admin non ha voci nascoste (apre tutto); alcune però non gli si mostrano nel menu: FUORI_MENU_SUPER.
-  // Nemmeno un operations: le sue pagine le decide soloOperations, più sotto (voci nascoste rimaste dal ruolo di prima lo chiuderebbero fuori)
-  const user: SessionUser = { ...session, superAdmin: f?.superAdmin ?? false, nascosti: f?.superAdmin || session.role === "OPERATIONS" ? [] : [...(f?.menuNascosti ?? []), ...SOLO_SUPER], fuoriMenu: f?.superAdmin ? FUORI_MENU_SUPER : fuori, stazioni: f?.stazioni ?? [], deveCambiarePassword: f?.deveCambiarePassword ?? false };
+  // Nemmeno un operations o chi segue le penali di GLS: le loro pagine le decidono soloOperations e soloPenaliGls, più sotto (voci nascoste rimaste dal ruolo di prima lo chiuderebbero fuori)
+  const user: SessionUser = { ...session, superAdmin: f?.superAdmin ?? false, nascosti: f?.superAdmin || ruoloChiuso(session.role) ? [] : [...(f?.menuNascosti ?? []), ...SOLO_SUPER], fuoriMenu: f?.superAdmin ? FUORI_MENU_SUPER : fuori, stazioni: f?.stazioni ?? [], deveCambiarePassword: f?.deveCambiarePassword ?? false };
   // voce di menu tolta dal super admin: la pagina (e le sue chiamate) non si apre nemmeno scrivendo l'indirizzo a mano
   const percorso = (await headers()).get("x-percorso");
   if (percorso && bloccato(percorso, user.nascosti ?? [])) redirect("/");
@@ -149,8 +153,9 @@ export async function requireUser(): Promise<SessionUser> {
   // password data da altri (utenza nuova, reset): prima di tutto il resto va cambiata, e si apre solo quella pagina
   if (percorso && user.deveCambiarePassword && percorso !== PAGINA_ACCOUNT && !percorso.startsWith(`${PAGINA_ACCOUNT}/`)) redirect(`${PAGINA_ACCOUNT}?cambia=1`);
   if (percorso && user.role === "COMPLIANCE" && !soloCompliance(percorso)) redirect("/compliance");
-  // gli operations: le due pagine dei tracking, i messaggi all'ufficio e il proprio account, nient'altro
+  // gli operations: le due pagine dei tracking, le richieste di modifica e il proprio account, nient'altro
   if (percorso && user.role === "OPERATIONS" && !soloOperations(percorso)) redirect(CASA_OPERATIONS);
+  if (percorso && user.role === "GLS_PENALI" && !soloPenaliGls(percorso)) redirect(CASA_PENALI);
   return user;
 }
 
@@ -158,6 +163,13 @@ export async function requireUser(): Promise<SessionUser> {
 export async function requireSuperAdmin(): Promise<SessionUser> {
   const user = await requireUser();
   if (!user.superAdmin) redirect("/");
+  return user;
+}
+
+/** Il controllo di ogni mattina e le penali di GLS: il titolare e chi ha il ruolo «Penali GLS» (titolare 28/12/2026). */
+export async function requirePenaliGls(): Promise<SessionUser> {
+  const user = await requireUser();
+  if (!user.superAdmin && !can(user, "gls.penali")) redirect("/");
   return user;
 }
 

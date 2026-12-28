@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
-import { requireSuperAdmin } from "@/lib/auth";
+import { requirePenaliGls } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { oggiRoma } from "@/lib/portale-sync/server";
 import { CAUSE, GRUPPI_MATTINA, cosaManca, stampaDi, type Giornata, type IdGruppo } from "@/domain/gls/mattina";
@@ -38,7 +38,7 @@ async function scrivi(data: string, user: { id: string; name: string }, cosa: (g
 }
 
 export async function salvaPerche(data: string, input: z.infer<typeof Perche>): Promise<Esito> {
-  const user = await requireSuperAdmin();
+  const user = await requirePenaliGls();
   if (!buono(data)) return NO;
   const x = Perche.safeParse(input);
   if (!x.success) return { ok: false, errore: "C'è un testo troppo lungo, o un numero che non va: accorcialo e riprova." };
@@ -49,7 +49,7 @@ export async function salvaPerche(data: string, input: z.infer<typeof Perche>): 
 }
 /** La spunta di un gruppo ricorda quante righe c'erano e da quale stampa: con una stampa nuova non vale più. */
 export async function segnaFatto(data: string, gruppo: string, si: boolean, viste?: { quante: number; file: string | null }): Promise<Esito> {
-  const user = await requireSuperAdmin();
+  const user = await requirePenaliGls();
   if (!buono(data) || gruppo === "tempo" || !GRUPPI_MATTINA.some((g) => g.id === gruppo)) return NO;
   const id = gruppo as Exclude<IdGruppo, "tempo">, s = si ? await situazione(data) : null;
   // la pagina può essere aperta da prima di una stampa nuova: non si spunta quello che nessuno ha visto
@@ -64,7 +64,7 @@ export async function segnaFatto(data: string, gruppo: string, si: boolean, vist
 }
 /** Si chiude solo se non manca niente, rileggendo adesso: quello che la pagina aveva capito non conta. */
 export async function chiudiGiornata(data: string): Promise<Esito> {
-  const user = await requireSuperAdmin();
+  const user = await requirePenaliGls();
   if (!buono(data)) return NO;
   const r = await db.$transaction(async (tx): Promise<Esito> => {
     await tx.$executeRaw`select pg_advisory_xact_lock(${LUCCHETTO})`;
@@ -81,7 +81,7 @@ export async function chiudiGiornata(data: string): Promise<Esito> {
   return r;
 }
 export async function riapriGiornata(data: string): Promise<Esito> {
-  const user = await requireSuperAdmin();
+  const user = await requirePenaliGls();
   if (!buono(data)) return NO;
   await db.glsGiornata.updateMany({ where: { data }, data: { chiusaIl: null, chiusaDa: null, foto: Prisma.DbNull, aggiornataDa: user.name } });
   await audit({ userId: user.id, action: "lavori.gls.mattina.riaperta", entity: "GlsGiornata", entityId: data });
@@ -89,12 +89,12 @@ export async function riapriGiornata(data: string): Promise<Esito> {
 }
 /** La giornata com'è adesso: chi torna con «Indietro» rivede la pagina di prima, e deve ritrovare quello che ha salvato. */
 export async function leggiGiornata(data: string): Promise<Esito> {
-  await requireSuperAdmin();
+  await requirePenaliGls();
   return buono(data) ? { ok: true, g: await giornata(data) } : NO;
 }
 /** La stampa è in archivio ma le sue righe non si vedono: si rifanno dall'originale, senza ricaricare niente. */
 export async function rileggiStampe(data: string): Promise<Esito> {
-  await requireSuperAdmin();
+  await requirePenaliGls();
   if (!buono(data)) return NO;
   await rileggiGiorno(data);
   return { ok: true, g: await giornata(data) };

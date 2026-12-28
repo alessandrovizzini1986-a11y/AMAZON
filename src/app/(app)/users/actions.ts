@@ -11,11 +11,13 @@ import { assertCan } from "@/lib/rbac";
 import { audit } from "@/lib/audit";
 import { stationsOperations } from "@/domain/presenze/operations";
 
+const ROLES = ["ADMIN", "RESP_MEZZI", "DRIVER", "CONTROLLO", "STAGISTA", "COMPLIANCE", "OPERATIONS", "GLS_PENALI"] as const;
+
 const userSchema = z.object({
   email: z.string().email().transform((v) => v.toLowerCase().trim()),
   firstName: z.string().min(2),
   lastName: z.string().min(2),
-  role: z.enum(["ADMIN", "RESP_MEZZI", "DRIVER", "CONTROLLO", "STAGISTA", "COMPLIANCE", "OPERATIONS"]),
+  role: z.enum(ROLES),
   stationId: z.string().optional(),
   licenseNo: z.string().optional(),
   phone: z.string().optional(),
@@ -24,13 +26,18 @@ const userSchema = z.object({
 const errore = (m: string): never => redirect(`/users?error=${encodeURIComponent(m)}`);
 /** Un errore del modulo «Crea un utente»: la pagina si riapre con il modulo aperto (gli altri errori della pagina no). */
 const erroreCrea = (m: string): never => redirect(`/users?error=${encodeURIComponent(m)}&nuovo=1`);
-/** Solo il super admin tocca un super admin e solo lui dà il ruolo Admin: altrimenti un Admin potrebbe prendersi tutto. */
+/**
+ * Solo il super admin tocca un super admin e solo lui dà il ruolo Admin: altrimenti un Admin potrebbe prendersi tutto. Lo stesso per
+ * «Penali GLS», che apre pagine riservate al titolare: con un'utenza creata da sé, o con una password rifatta, un Admin le vedrebbe.
+ */
 async function proteggi(admin: SessionUser, x: { bersaglio?: string; nuovoRuolo?: string }, no = errore) {
   if (admin.superAdmin) return;
   if (x.nuovoRuolo === "ADMIN") no("Il ruolo Fleet Manager lo può dare solo il titolare.");
+  if (x.nuovoRuolo === "GLS_PENALI") no("Il ruolo Penali GLS lo può dare solo il titolare: apre pagine riservate.");
   if (x.bersaglio) {
     const u = await db.user.findUnique({ where: { id: x.bersaglio }, select: { superAdmin: true, role: true } });
     if (u?.superAdmin) errore("Questo è l'utente del titolare: non si può cambiare.");
+    if (u?.role === "GLS_PENALI") errore("Questo accesso lo gestisce solo il titolare: apre pagine riservate.");
     if (x.nuovoRuolo && u?.role === "ADMIN") errore("Il ruolo di un Fleet Manager lo può cambiare solo il titolare.");
   }
 }
@@ -85,9 +92,7 @@ export async function resetUserPasswordAction(userId: string) {
   redirect(`/users?created=${encodeURIComponent(`${user.email} — password nuova: ${tempPassword}`)}`);
 }
 
-const ROLES = ["ADMIN", "RESP_MEZZI", "DRIVER", "CONTROLLO", "STAGISTA", "COMPLIANCE", "OPERATIONS"] as const;
-
-/** Cambia ruolo (e stazione) di un utente. Vale dal suo prossimo accesso. */
+/** Cambia ruolo (e stazione) di un utente. Vale subito: `requireUser` lo rilegge a ogni pagina. */
 export async function changeUserRoleAction(userId: string, formData: FormData) {
   const admin = await requireUser();
   assertCan(admin, "users.manage");
@@ -99,11 +104,14 @@ export async function changeUserRoleAction(userId: string, formData: FormData) {
   const user = await db.user.findUniqueOrThrow({ where: { id: userId } });
   const stazioni = role === "OPERATIONS" ? stationsOperations(formData.getAll("stazioni").map(String)) : [];
   if (role === "OPERATIONS" && !stazioni.length) redirect(`/users?error=${encodeURIComponent("Per un Operations scegli almeno una station (le caselle accanto al ruolo).")}`);
-  // un operations non ha voci di menu nascoste (ha tre pagine in tutto): quelle del ruolo di prima lo chiuderebbero fuori
-  await db.user.update({ where: { id: userId }, data: { role, stationId, stazioni, ...(role === "OPERATIONS" ? { menuNascosti: [] } : {}) } });
+  // le voci nascoste restano: un ruolo con poche pagine non le guarda (`requireUser`), e se torna quello di prima le ritrova.
+  // «Penali GLS» apre pagine riservate: la password di prima può averla data un altro, quindi se ne fa una nuova che vede solo il titolare
+  const nuova = role === "GLS_PENALI" && user.role !== role ? crypto.randomBytes(6).toString("base64url") : null;
+  await db.user.update({ where: { id: userId }, data: { role, stationId, stazioni, ...(nuova ? { passwordHash: await hashPassword(nuova), deveCambiarePassword: true } : {}) } });
   await audit({ userId: admin.id, action: "user.role", entity: "User", entityId: userId, meta: { email: user.email, da: user.role, a: role, stationId, ...(stazioni.length ? { stazioni } : {}) } });
   revalidatePath("/users");
-  redirect(`/users?ok=${encodeURIComponent(`${user.email}: ruolo salvato ✓. Vale dal prossimo accesso: deve uscire e rientrare.`)}`);
+  if (nuova) redirect(`/users?created=${encodeURIComponent(`${user.email}, ruolo salvato — password nuova: ${nuova}`)}`);
+  redirect(`/users?ok=${encodeURIComponent(`${user.email}: ruolo salvato ✓. Vale subito.`)}`);
 }
 
 /** Imposta una password scelta dall'admin (la password non viene mai salvata in chiaro). */

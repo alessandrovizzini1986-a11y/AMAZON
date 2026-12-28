@@ -60,11 +60,12 @@ export default async function AccountPage() {
         </dl>
       </section>
 
-      <section id="notifiche" className="card mb-6 max-w-sm scroll-mt-28 p-5">
+      {/* a chi segue le penali di GLS oggi non arriva nessuna notifica: non gliele promettiamo */}
+      {dbUser.role !== "GLS_PENALI" && <section id="notifiche" className="card mb-6 max-w-sm scroll-mt-28 p-5">
         <h2 className="mb-2 font-semibold">Avvisi su questo telefono o computer</h2>
         <p className="mb-3 text-sm text-ink-muted">Gli avvisi importanti ti arrivano come un messaggio, anche con il sito chiuso. Va acceso su ogni telefono o computer che usi.</p>
         <AttivaNotifiche />
-      </section>
+      </section>}
 
       <section id="password" className="card max-w-sm scroll-mt-28 p-5">
         <h2 className="font-semibold mb-3">Cambia la password</h2>

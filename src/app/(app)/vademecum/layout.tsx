@@ -1,5 +1,5 @@
 import { requireUser } from "@/lib/auth";
-import { assertCan } from "@/lib/rbac";
+import { assertCan, can } from "@/lib/rbac";
 import { CATEGORIES, docHref, getAllDocs } from "@/lib/vademecum";
 import { VademecumNav, type NavGroup } from "./VademecumNav";
 import { VademecumSearch } from "./VademecumSearch";
@@ -10,6 +10,8 @@ const PRINT_CSS = "@media print { @page { size: A4 landscape; margin: 12mm; } bo
 
 export default async function VademecumLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
+  // chi segue le penali di GLS apre solo la pagina delle penali: niente elenco e ricerca di pagine che non gli si aprono
+  if (can(user, "gls.penali")) return <><style>{PRINT_CSS}</style>{children}</>;
   assertCan(user, "vademecum.view");
 
   const docs = getAllDocs();
