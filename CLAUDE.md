@@ -691,6 +691,10 @@ Titolare 28/12/2026 («un account… dove vedano solo la parte questa sulle pena
 - **Il ruolo e la station si rileggono dal database a ogni pagina** (per tutti): un cambio in Utenti vale subito, non al prossimo accesso. Le voci di menu nascoste non si azzerano più cambiando ruolo.
 - `ruoloChiuso(role)` (`src/domain/ruoli.ts`) = i ruoli con poche pagine: uno nuovo va aggiunto lì, a `menuPer`, a `paginaIniziale` e a `requireUser`.
 - Utenze dalla sessione: `NEON_URL=… npx tsx scripts/crea-penali-gls-neon.mts "email|Nome|Cognome" [--completo] [applica]` (password a caso, scritta una volta sola). Nomi ed email mai nel repo.
+- **«Guarda come»** (titolare 28/12/2026: «sì, fai il pulsante»): il titolare vede il sito come una persona che segue GLS, senza la sua password. Pulsanti in testa al Cruscotto GLS e in Utenti, solo per lui. Regole in `src/domain/guardaCome.ts`, cookie firmato in `src/lib/guardaCome.ts` (un'ora, vale solo con il suo accesso), persona al posto sua in `requireUser` (`comeUnAltro`), prove in `tests/guardaCome.test.ts`.
+  - **La sola lettura la decide il middleware** (`fermaScritture`): ferma ogni richiesta che non è GET, da qualunque pagina. La barra in alto (`BarraGuardaCome`) spiega e basta. Quindi una GET non deve mai salvare niente, tranne la riga nel registro.
+  - Nel registro resta sempre il titolare (`audit` scambia l'id e scrive `guardaCome`), mai l'altra persona.
+  - Vale solo per i due ruoli di GLS (`siPuoGuardare`). Per un altro ruolo va provato prima: le pagine delle presenze leggono con chiamate POST, che qui si fermano.
 - **«Richieste modifica»** è il nome della chat `/segnala` per tutti (prima «Scrivi all'ufficio»), con in più il tipo «Un suggerimento».
 
 ## Cruscotto GLS e scheda dell'autista (`/gls/cruscotto`)

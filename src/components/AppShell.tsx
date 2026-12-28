@@ -23,6 +23,7 @@ import { Addobbi } from "./natale/Addobbi";
 import { Suspense } from "react";
 import { Passa } from "./Passa";
 import { NOME_RUOLO, ruoloChiuso } from "@/domain/ruoli";
+import { BarraGuardaCome } from "./GuardaCome";
 
 const ROLE_LABEL: Record<SessionUser["role"], string> = NOME_RUOLO;
 
@@ -56,6 +57,7 @@ export function AppShell({ user, fileGls, children }: { user: SessionUser; /** a
       <TracciaUso />
       <header className="sticky top-0 z-20 border-b border-line bg-surface-raised print:hidden">
         <Passa>
+        {user.guardaTitolare && <BarraGuardaCome nome={user.name} ruolo={ROLE_LABEL[user.role]} />}
         <Addobbi />
         <div className="mx-auto flex h-14 max-w-[1240px] items-center gap-3 px-4 md:h-[68px] md:gap-4 md:px-8">
           <Passa>
@@ -95,7 +97,8 @@ export function AppShell({ user, fileGls, children }: { user: SessionUser; /** a
             >
               {initials(user.name)}
             </Link>
-            <form action={logoutAction}>
+            {/* mentre si guarda come un altro si esce da «Torna al mio accesso», non dal sito */}
+            {!user.guardaTitolare && <form action={logoutAction}>
               <button
                 className="flex h-9 w-9 items-center justify-center rounded-control text-ink-muted transition-colors hover:bg-surface hover:text-ink"
                 title="Esci"
@@ -103,7 +106,7 @@ export function AppShell({ user, fileGls, children }: { user: SessionUser; /** a
               >
                 <NavIcon name="logout" className="h-4 w-4" />
               </button>
-            </form>
+            </form>}
             </Passa>
           </div>
           </Passa>

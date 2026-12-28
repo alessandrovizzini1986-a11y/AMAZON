@@ -15,6 +15,8 @@ import { ultimiFileGls } from "@/lib/gls/file";
 import { datiContestazioni } from "@/lib/gls/contestaPenali";
 import { datiPenaliGls } from "@/lib/gls/penali";
 import { db } from "@/lib/db";
+import { personeDaGuardare } from "@/lib/guardaComeElenco";
+import { PulsantiGuardaCome } from "@/components/GuardaCome";
 import { statoPerChiave } from "@/domain/casi";
 import { meseScritto, settimanaScritta } from "@/lib/mesi";
 import { NOME_GRUPPO } from "@/domain/gls/controllo";
@@ -42,8 +44,8 @@ async function daFare(oggi: string) {
 export default async function CruscottoGlsPage({ searchParams }: { searchParams: Promise<{ sett?: string; v?: string }> }) {
   const user = await requirePenaliGls(), sp = await searchParams, oggi = oggiRoma();
   const sett = SETTIMANE_SCELTE.find((x) => String(x) === sp.sett) ?? 4, filtro = sp.v === "migliora" || sp.v === "peggiora" ? (sp.v as Verso) : null;
-  const [c, f] = await Promise.all([datiCruscottoGls(oggi, sett), daFare(oggi)]);
-  const testa = <PageHeader pagina="/gls/cruscotto" title="Cruscotto GLS" subtitle="Come va Castel Maggiore, chi migliora e cosa guardare per primo." />;
+  const [c, f, persone] = await Promise.all([datiCruscottoGls(oggi, sett), daFare(oggi), personeDaGuardare(user)]);
+  const testa = <PageHeader pagina="/gls/cruscotto" title="Cruscotto GLS" subtitle="Come va Castel Maggiore, chi migliora e cosa guardare per primo." action={persone.length ? <div className="flex flex-wrap gap-2"><PulsantiGuardaCome persone={persone} /></div> : undefined} />;
   if (!c) return <div className="flex flex-col gap-4">{testa}<p className="card p-5">Non c&apos;è ancora nessun mandato di GLS. <Link href="/gls/file" className="font-semibold text-brand underline">Carica i file GLS</Link></p></div>;
   const p = c.periodo, r = rispostaCruscotto(c, sett), q = quantiVerso(c.righe), href = (x: { sett?: number; v?: Verso | null }) => { const s = x.sett ?? sett, v = x.v === undefined ? filtro : x.v; return `/gls/cruscotto?sett=${s}${v ? `&v=${v}` : ""}`; };
   const rit = quota(c.ora.ritiriFatti, c.ora.ritiri), ritPrima = quota(c.prima.ritiriFatti, c.prima.ritiri), perRotta = quota(c.ora.affidate, c.ora.rotte), perRottaPrima = quota(c.prima.affidate, c.prima.rotte), sm = quantiSenzaMotivo(c.motivi), smPrima = quantiSenzaMotivo(c.motiviPrima);

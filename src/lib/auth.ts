@@ -14,6 +14,8 @@ import { CASA_PENALI, soloPenaliGls } from "@/domain/gls/accessoPenali";
 import { eRuoloGls, ruoloChiuso } from "@/domain/ruoli";
 import { can } from "./rbac";
 import { getConfigStringArray } from "./config";
+import { COOKIE_GUARDA, FINE_GUARDA, ORE_GUARDA, siPuoGuardare } from "@/domain/guardaCome";
+import { creaGuarda, leggiGuarda } from "./guardaCome";
 
 const COOKIE = "fleet_session";
 const SESSION_HOURS = 12;
@@ -39,12 +41,15 @@ export type SessionUser = {
   stazioni?: string[];
   /** password data da altri: finché non la cambia apre solo «Il mio account» */
   deveCambiarePassword?: boolean;
+  /** «Guarda come»: il titolare sta vedendo il sito come questa persona, in sola lettura (il blocco è nel middleware). È il suo id */
+  guardaTitolare?: string;
 };
 
 /** Dove si cambia la password: l'unica pagina aperta a chi deve ancora cambiarla. */
 const PAGINA_ACCOUNT = "/account";
 
 export async function createSession(user: SessionUser) {
+  (await cookies()).delete(COOKIE_GUARDA);
   (await cookies()).delete(COOKIE_TOLTO);
   const token = await new SignJWT(user)
     .setProtectedHeader({ alg: "HS256" })
@@ -62,6 +67,37 @@ export async function createSession(user: SessionUser) {
 
 export async function destroySession() {
   (await cookies()).delete(COOKIE);
+  (await cookies()).delete(COOKIE_GUARDA);
+}
+
+/** «Guarda come»: comincia. Null = chi chiede non è il titolare, o quella persona non si può guardare. */
+export async function comincia(come: string): Promise<{ titolare: string; come: string } | null> {
+  const io = await getSession(), f = io && (await permessiFreschi(io.id));
+  if (!io || !f?.active || !f.superAdmin) return null;
+  const u = await db.user.findUnique({ where: { id: come }, select: { role: true, active: true, superAdmin: true } });
+  if (!u || !siPuoGuardare(u)) return null;
+  (await cookies()).set(COOKIE_GUARDA, await creaGuarda(io.id, come), { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", maxAge: ORE_GUARDA * 3600, path: "/" });
+  return { titolare: io.id, come };
+}
+export async function smettiDiGuardare() { (await cookies()).delete(COOKIE_GUARDA); }
+
+/** Come chi sta guardando chi è entrato (solo l'id scritto nel cookie). Fuori da una richiesta non c'è nessun cookie: null. */
+export const guardaAdesso = cache(async (): Promise<{ titolare: string; come: string } | null> => {
+  try {
+    const t = (await cookies()).get(COOKIE_GUARDA)?.value, io = t ? await getSession() : null, come = await leggiGuarda(t, io?.id);
+    return io && come ? { titolare: io.id, come } : null;
+  } catch { return null; }
+});
+/**
+ * L'altra persona al posto del titolare: da qui in poi valgono il suo ruolo, il suo menu e i suoi dati, letti adesso dal database.
+ * Se quella persona non si può più guardare, o chi è entrato non è più il titolare, si torna al proprio accesso.
+ */
+async function comeUnAltro(superAdmin: boolean | undefined): Promise<SessionUser | null> {
+  const g = await guardaAdesso();
+  if (!g) return null;
+  const u = superAdmin ? await db.user.findUnique({ where: { id: g.come }, select: { id: true, email: true, firstName: true, lastName: true, role: true, stationId: true, active: true, superAdmin: true } }) : null;
+  if (!u || !siPuoGuardare(u)) redirect(FINE_GUARDA);
+  return { id: u.id, email: u.email, name: `${u.firstName} ${u.lastName}`, role: u.role, stationId: u.stationId, guardaTitolare: g.titolare };
 }
 
 /** Fuori chi non ha più l'accesso: via il cookie, e un segno perché la pagina di accesso dica il motivo. */
@@ -135,17 +171,20 @@ const fuoriGiro = cache(async (id: string): Promise<boolean> => { try { return !
 
 /** Da usare nelle pagine/azioni protette: redirect a /login se non autenticato, e fuori subito chi non ha più l'accesso. */
 export async function requireUser(): Promise<SessionUser> {
-  const cookie = await getSession();
-  if (!cookie) redirect("/login");
-  const f = await permessiFreschi(cookie.id);
-  if (accessoTolto(f)) await mandaFuori();
+  const entrato = await getSession();
+  if (!entrato) redirect("/login");
+  const suoi = await permessiFreschi(entrato.id);
+  if (accessoTolto(suoi)) await mandaFuori();
+  // «Guarda come»: tutto quello che segue è deciso sull'altra persona, con le stesse regole di quando entra lei
+  const altro = suoi ? await comeUnAltro(suoi.superAdmin) : null, cookie = altro ?? entrato, f = altro ? await permessiFreschi(altro.id) : suoi;
   // ruolo e station valgono come sono adesso, non com'erano all'accesso (28/12/2026): chi passa a un ruolo con poche pagine perde le altre subito
   const session: SessionUser = f ? { ...cookie, role: f.role, stationId: f.stationId } : cookie;
   const vedeForecast = !f?.superAdmin && can({ role: session.role }, "forecast.view");
   const fuori = [...(vedeForecast && (await fuoriFileGls(session.id)) ? ["/gls/file"] : []), ...(vedeForecast && (await fuoriGiro(session.id)) ? PAGINE_GIRO : [])];
   // il super admin non ha voci nascoste (apre tutto); alcune però non gli si mostrano nel menu: FUORI_MENU_SUPER.
   // Nemmeno un operations o chi segue le penali di GLS: le loro pagine le decidono soloOperations e soloPenaliGls, più sotto (voci nascoste rimaste dal ruolo di prima lo chiuderebbero fuori)
-  const user: SessionUser = { ...session, superAdmin: f?.superAdmin ?? false, nascosti: f?.superAdmin || ruoloChiuso(session.role) ? [] : [...(f?.menuNascosti ?? []), ...SOLO_SUPER], fuoriMenu: f?.superAdmin ? FUORI_MENU_SUPER : fuori, stazioni: f?.stazioni ?? [], deveCambiarePassword: f?.deveCambiarePassword ?? false };
+  const user: SessionUser = { ...session, superAdmin: f?.superAdmin ?? false, nascosti: f?.superAdmin || ruoloChiuso(session.role) ? [] : [...(f?.menuNascosti ?? []), ...SOLO_SUPER], fuoriMenu: f?.superAdmin ? FUORI_MENU_SUPER : fuori, stazioni: f?.stazioni ?? [], // chi guarda non deve cambiare la password di un altro
+    deveCambiarePassword: !altro && (f?.deveCambiarePassword ?? false) };
   // voce di menu tolta dal super admin: la pagina (e le sue chiamate) non si apre nemmeno scrivendo l'indirizzo a mano
   const percorso = (await headers()).get("x-percorso");
   if (percorso && bloccato(percorso, user.nascosti ?? [])) redirect("/");

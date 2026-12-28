@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { jwtVerify } from "jose";
+import { fermaScritture } from "@/lib/guardaCome";
 
 // Percorsi pubblici: pagina login + asset che devono restare raggiungibili
 // SENZA sessione (favicon, icona PWA, immagine Open Graph, manifest) — browser,
@@ -69,8 +70,9 @@ export async function middleware(req: NextRequest) {
     return NextResponse.redirect(new URL(accesso(req), req.url));
   }
   try {
-    await jwtVerify(token, new TextEncoder().encode(process.env.AUTH_SECRET));
-    return avanti(req);
+    const { payload } = await jwtVerify(token, new TextEncoder().encode(process.env.AUTH_SECRET));
+    // il titolare che guarda il sito come un'altra persona non salva e non manda niente, da nessuna pagina
+    return (await fermaScritture(req, typeof payload.id === "string" ? payload.id : undefined)) ?? avanti(req);
   } catch {
     const res = NextResponse.redirect(new URL(accesso(req), req.url));
     res.cookies.delete("fleet_session");
