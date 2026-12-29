@@ -12,7 +12,7 @@ import { aumentoCaricato } from "@/lib/fatture/aumento";
 import { casiAumento } from "@/domain/fatture/aumento";
 import { datiContestazioni } from "@/lib/gls/contestaPenali";
 import { datiTessere } from "@/lib/carburante/tessere";
-import { titoloCaso } from "@/domain/carburante/tessere";
+import { daAvviso, titoloCaso } from "@/domain/carburante/tessere";
 import { inTempo } from "@/domain/gls/contestaPenali";
 import { chiaveCambioTariffa, chiaveTariffa, tariffeCambiate, testoCambioTariffa } from "@/domain/fatture/tariffeSotto";
 
@@ -20,7 +20,7 @@ import { chiaveCambioTariffa, chiaveTariffa, tariffeCambiate, testoCambioTariffa
 const prova = async <T,>(f: () => Promise<T>, vuoto: T): Promise<T> => { try { return await f(); } catch { return vuoto; } };
 
 /** Le tessere del gasolio con un segnale negli ultimi due mesi del file di Q8. */
-const casiDelleTessere = async (): Promise<Caso[]> => ((await datiTessere())?.recenti ?? []).map((c): Caso => ({ controllo: "TESSERA", chiave: c.chiave, titolo: titoloCaso(c), href: "/carburante-telepass/tessere" }));
+const casiDelleTessere = async (): Promise<Caso[]> => ((await datiTessere())?.recenti ?? []).filter(daAvviso).map((c): Caso => ({ controllo: "TESSERA", chiave: c.chiave, titolo: titoloCaso(c), href: "/carburante-telepass/tessere" }));
 
 /** I casi che i controlli trovano oggi, con una chiave stabile. I conti li fanno le sezioni di ogni controllo. */
 export async function casiAttuali(anno = Number(oggiRoma().slice(0, 4)), { soloAnno = false } = {}): Promise<Caso[]> {

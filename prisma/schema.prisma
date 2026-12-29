@@ -3313,3 +3313,25 @@ model TariffaNota {
 
   @@index([toltaIl, ordine])
 }
+
+// Fogli dei giri delle station Amazon («Giornale di bordo», «Attività day by day»: foglio GDB), dal 1° dicembre 2026:
+// per ogni giro il giorno, il furgone, i km di partenza e di arrivo, la tessera del gasolio (PAN) e il Telepass a bordo.
+// Serve al controllo delle tessere (rifornimento in un giorno in cui tessera e furgone non sono usciti, consumo del furgone).
+// `autista` è l'ID del portale Amazon, quando il foglio lo ha: mai il nome. I PIN delle carte non si leggono mai.
+// Ricaricando, i giorni di una station che il file copre si sostituiscono per intero.
+model GiornaleGiro {
+  station    String
+  giorno     String // AAAA-MM-GG
+  n          Int // riga del giorno nella station
+  targa      String
+  kmDa       Int?
+  kmA        Int?
+  pan        String   @default("")
+  telepass   String   @default("")
+  autista    String   @default("")
+  caricatoIl DateTime @default(now())
+
+  @@id([station, giorno, n])
+  @@index([pan, giorno])
+  @@index([targa, giorno])
+}
