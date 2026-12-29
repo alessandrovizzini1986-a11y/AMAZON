@@ -65,6 +65,8 @@ export const GRUPPI: Gruppo[] = [
       { href: "/costi/gls/mandati", label: "Penali e mandati GLS", short: "Penali e mandati", icon: "receipt", perm: "costi.view", descr: "le sanzioni, le rotte e i pacchi del mandato, mese per mese", prima: "Mandati GLS" },
       { href: "/gls/pacco", label: "Costo di un pacco GLS", short: "Costo di un pacco", icon: "orders", perm: "costi.view", descr: "quanto costa e quanto rende", prima: "Costo per pacco GLS" },
       { href: "/costi/gls", label: "Costo del personale GLS", short: "Costo del personale", icon: "euro", perm: "costi.view", descr: "le persone di Castel Maggiore, mese per mese", prima: "Costi GLS" },
+      // solo super admin (titolare 29/12/2026: «che posso vedere solo io»): file e ragionamenti della trattativa
+      { href: "/gls/tariffa", label: "Tariffa GLS", short: "Tariffa", icon: "euro", perm: "users.manage", descr: "l'offerta del 2027: i file da scaricare e perché quei numeri", parole: "offerta prezzo spedizione rotta simulatore piano 2027 malus trattativa gara file excel" },
       { href: "/presenze/gls", label: "Presenze GLS", short: "Presenze", icon: "presenze", perm: "presenze.view", descr: "ore, timbrature e malattie di Castel Maggiore", parole: "zucchetti log badge badgebox certificati verifica" },
     ],
   },
@@ -269,7 +271,7 @@ export const vociPer = (role: Role, nascosti: string[] = []) => menuPer(role, na
 const TUTTI_GLI_HREF = GRUPPI.flatMap((g) => g.voci.map((v) => v.href)).filter((h) => !h.includes("?"));
 
 /** Voci riservate al super admin: agli altri non compaiono mai e non si aprono (requireUser le aggiunge alle nascoste). */
-export const SOLO_SUPER = ["/riunione", "/gls/cruscotto", "/costi/gls/mandati/contesta", "/gls/controllo", "/gls/mattina", "/gls/giornata", "/cruscotto", "/panoramica", "/panoramica/soldi", "/panoramica/persone", "/panoramica/amazon", "/panoramica/controlli", "/panoramica/station", "/controlli", "/uso", "/personale-assenze", "/personale-buste", "/personale-buste/controlli", "/controlli/anomalie", "/controlli/totali", "/personale-buste/archivio", "/personale-buste/anagrafica", "/personale-malattia", "/personale-fabbisogno", "/personale-rotta", "/costi/ferie", "/richieste", "/telematica/furgoni-casa", "/telematica/soste", "/costo-pacco/driver", "/costo-pacco/collegamento", "/costo-pacco/importa"];
+export const SOLO_SUPER = ["/riunione", "/gls/tariffa", "/gls/cruscotto", "/costi/gls/mandati/contesta", "/gls/controllo", "/gls/mattina", "/gls/giornata", "/cruscotto", "/panoramica", "/panoramica/soldi", "/panoramica/persone", "/panoramica/amazon", "/panoramica/controlli", "/panoramica/station", "/controlli", "/uso", "/personale-assenze", "/personale-buste", "/personale-buste/controlli", "/controlli/anomalie", "/controlli/totali", "/personale-buste/archivio", "/personale-buste/anagrafica", "/personale-malattia", "/personale-fabbisogno", "/personale-rotta", "/costi/ferie", "/richieste", "/telematica/furgoni-casa", "/telematica/soste", "/costo-pacco/driver", "/costo-pacco/collegamento", "/costo-pacco/importa"];
 
 /**
  * Voci che al super admin non si mostrano nel menu (giro del sito del 18/12/2026, punto 11): «Situazione per station» per lui

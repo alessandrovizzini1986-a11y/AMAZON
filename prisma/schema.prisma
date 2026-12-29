@@ -3270,3 +3270,46 @@ model DecisioneRiunione {
 
   @@index([stato, settimana])
 }
+
+// Pagina «Tariffa» di GLS (docs/gls/PROMPT_tariffa.md): i file della trattativa e i ragionamenti. Solo il titolare: nessun'altra
+// pagina, né l'assistente, legge queste tabelle. Niente si cancella: sostituito e tolto si segnano.
+model TariffaFile {
+  id           String             @id @default(cuid())
+  nome         String
+  sha256       String
+  categoria    String // CONSEGNA | PARTENZA | DOCUMENTO
+  nota         String             @default("") // a cosa serve
+  dimensione   Int // byte dell'originale
+  pronto       Boolean            @default(false) // false = sta ancora arrivando
+  sostituitoIl DateTime? // è arrivata una versione nuova con lo stesso nome
+  toltoIl      DateTime?
+  caricatoDa   String
+  caricatoIl   DateTime           @default(now())
+  parti        TariffaFileParte[]
+
+  @@index([sha256])
+}
+
+model TariffaFileParte {
+  fileId String
+  n      Int
+  dati   Bytes // l'originale in gzip, a pezzi
+  file   TariffaFile @relation(fields: [fileId], references: [id], onDelete: Cascade)
+
+  @@id([fileId, n])
+}
+
+model TariffaNota {
+  id        String    @id @default(cuid())
+  ordine    Int
+  titolo    String
+  sintesi   String    @default("") // la conclusione, si legge da chiusa
+  testo     String    @db.Text // markdown
+  numeri    Json? // [{ nome, valore, sotto }]: i numeri grandi in testa
+  primaDi   String? // la correzione che l'ha sostituita
+  toltaIl   DateTime?
+  scrittaDa String
+  scrittaIl DateTime  @default(now())
+
+  @@index([toltaIl, ordine])
+}
