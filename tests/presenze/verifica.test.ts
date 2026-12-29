@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { fondiRichieste, leggiContratto, leggiGiorniContratto, ripartoAtteso, tettoAccordo, verificaOre, type OreGiorno, type Persona, type Richiesta } from "@/domain/presenze/verifica";
+import { fondiRichieste, leggiContratto, leggiGiorniContratto, ripartoAtteso, sestoGiorno, tettoAccordo, verificaOre, type OreGiorno, type Persona, type Richiesta } from "@/domain/presenze/verifica";
 import { addDays } from "@/domain/presenze/grid";
 
 const g = (std = 0, x: Partial<OreGiorno> = {}): OreGiorno => ({ std, sup: 0, acc: 0, str: 0, ass: 0, ...x });
@@ -414,5 +414,59 @@ describe("le feste non lavorate contano verso le 39 ore (titolare 29/12/2026)", 
   it("lo sciopero segnato in un giorno di festa vale una giornata sola", () => {
     expect(natale("CTI FT", [g(7.8), g(7.8), g(7.8), null, null, null, str], undefined, [[4, "S"]])).toEqual([]);
     expect(natale("CTI FT", [g(7.8), g(7.8), null, null, null, null, str], undefined, [[4, "S"]])).toEqual(["STR_PRIMA"]);
+  });
+});
+
+describe("il sesto giorno dei part time va in Straordinario (riunione sul controllo dei tracking, titolare 29/12/2026)", () => {
+  // settimana 14–20/12/2026, senza feste
+  const L = "2026-12-14", cop = new Map([["DER1|SIC", new Set(Array.from({ length: 31 }, (_, i) => addDays("2026-12-01", i)))]]);
+  const sett = (contratto: string, giorni: (OreGiorno | null)[], giorniContratto?: string, da = L) => {
+    const x: Persona = { ...persona(contratto, giorni, da), giorniContratto };
+    return { tipi: verificaOre([x], cop, { mese: "2026-12", finoA: "2026-12-27" }).richieste.map((r) => r.tipo), sesti: sestoGiorno(x, leggiContratto(contratto), Array.from({ length: 7 }, (_, i) => addDays(da, i))) };
+  };
+  const sup = (h: number) => g(0, { sup: h }), str = (h: number) => g(0, { str: h });
+  it("tre giorni di contratto e sei lavorati: quarto e quinto in Supplementare, il sesto tutto in Straordinario", () => {
+    // venerdì, sabato e domenica di contratto; martedì e mercoledì in più (7,8 e 7 ore), giovedì il sesto: 45,4 ore in tutto.
+    // Con la regola delle 39 ore 0,8 ore del giovedì sarebbero state Supplementare: era la segnalazione vista nella riunione
+    const r = sett("STD PT 60%", [null, sup(7.8), sup(7), str(7), g(7.8), g(7.8), g(7.8)], "ven.sab.dom");
+    expect(r).toEqual({ tipi: [], sesti: ["2026-12-17"] });
+  });
+  it("cinque giorni di contratto corti e il sesto in Straordinario: niente da chiedere", () => {
+    expect(sett("CTI PT OR 30H", [null, g(6), g(6, { sup: 2 }), g(6, { sup: 2 }), g(6, { sup: 2 }), g(6, { sup: 2 }), str(6)], "Mar-Mer-Gio-Ven-Sab").tipi).toEqual([]);
+  });
+  it("lo Straordinario nel quarto o nel quinto giorno resta un errore", () => {
+    const r = sett("STD PT 60%", [null, sup(7.8), str(7), sup(7), g(7.8), g(7.8), g(7.8)], "ven.sab.dom");
+    expect(r).toEqual({ tipi: ["STR_PRIMA"], sesti: ["2026-12-17"] });
+    // cinque giorni soli: nessun sesto giorno
+    expect(sett("STD PT 60%", [null, null, sup(7), str(7), g(7.8), g(7.8), g(7.8)], "ven.sab.dom")).toEqual({ tipi: ["STR_PRIMA"], sesti: [] });
+  });
+  it("settimana con le feste: i giorni di contratto che cadono di festa contano come giorni (il caso del 24/12)", () => {
+    // mercoledì, venerdì e sabato di contratto; 25 e 26 dicembre festa; lunedì e martedì in più, giovedì 24 il sesto
+    const r = sett("STD PT 60%", [sup(7.8), sup(7), g(7.8), g(0, { str: 7, acc: 1 }), null, null, null], "merc-ven.sab", "2026-12-21");
+    expect(r).toEqual({ tipi: [], sesti: ["2026-12-24"] });
+  });
+  it("un giorno di ferie in un giorno di contratto conta; un giorno di contratto vuoto no", () => {
+    const giorni = (ven: OreGiorno | null) => [null, sup(6), sup(6), str(6), ven, g(6), g(6)];
+    expect(sett("CTI PT 18H", giorni(g(0, { ass: 6 })), "VEN-SAB-DOM")).toEqual({ tipi: [], sesti: ["2026-12-17"] });
+    expect(sett("CTI PT 18H", giorni(null), "VEN-SAB-DOM")).toEqual({ tipi: ["STR_PRIMA"], sesti: [] });
+  });
+  it("senza i giorni di contratto scritti si contano i giorni in fila; tempo pieno e MOG restano com'erano", () => {
+    const sei = [g(6), g(6), g(6), g(6), g(6), str(6), null];
+    expect(sett("CTI PT 30H", sei)).toEqual({ tipi: [], sesti: ["2026-12-19"] });
+    expect(sett("CTI PT 30H", sei, "LUN-VEN").sesti).toEqual(["2026-12-19"]);
+    expect(sett("CTI FT", sei)).toEqual({ tipi: ["STR_PRIMA"], sesti: [] });
+    expect(sett("MOG 35%", sei)).toEqual({ tipi: ["STR_PRIMA"], sesti: [] });
+  });
+});
+
+describe("ore pagate con una riga Amazon a zero o pochi pacchi (riunione sul controllo dei tracking, titolare 29/12/2026)", () => {
+  it("la domanda non dice «non è su Amazon»; la riga di prima resta parola per parola", async () => {
+    const { richiesteDaAmazon } = await import("@/domain/presenze/verifica");
+    const giorno = (data: string, ore: number, pacchi: number | null) => ({ data, driver: "Rossi Mario", driverId: "AAA", tipo: "STD", ore, pacchi, categoria: "H", nota: "", extra: [] });
+    const e = { station: "DVN1", dettaglio: [giorno("2026-12-24", 4, 0), giorno("2026-12-23", 3.5, 6), giorno("2026-12-22", 3, 1), giorno("2026-12-21", 2, null)], nonInTracking: [], anomalie: [] };
+    const r = richiesteDaAmazon(e as never, "2026-12");
+    expect(r.map((x) => x.breve)).toEqual(["4 h a tracking, su Amazon zero pacchi: cosa ha fatto?", "3,5 h a tracking, su Amazon solo 6 pacchi: cosa ha fatto?", "3 h a tracking, su Amazon un pacco solo: cosa ha fatto?", "2 h a tracking, non è su Amazon: cosa ha fatto?"]);
+    expect(r[0].testo).toBe("il 24/12 ha ore nel tracking ma su Amazon quel giorno non ha consegnato nessun pacco, senza trasferta né giustificativo: cosa ha fatto? (tracking 4 h, Amazon 0 pacchi).");
+    expect(r[3].testo).toBe("il 21/12 ha ore nel tracking ma non è su Amazon, senza trasferta né giustificativo: cosa ha fatto? (tracking 2 h).");
   });
 });

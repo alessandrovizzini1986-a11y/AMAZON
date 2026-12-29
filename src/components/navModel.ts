@@ -81,7 +81,7 @@ export const GRUPPI: Gruppo[] = [
       // dal 17/12/2026 una sezione sola per il carburante (titolare): quanto mi rimborsano, quanto spendo, se i rifornimenti sono veri
       { href: "/fatture-amazon/carburante", label: "Gasolio: spesa e rimborso", short: "Rimborso e km", icon: "fuel", perm: "fatturato.view", descr: "quanto ci ridà Amazon al km e quanto paghiamo a Q8, stessi giorni", sez: "carburante", prima: "Carburante e km" },
       { href: "/carburante-telepass/q8", label: "Carburante Q8 del mese", short: "Spesa Q8 del mese", icon: "fuel", perm: "telepass.run", descr: "carica il file di Q8 e dividi la spesa per station", sez: "carburante" },
-      { href: "/carburante-telepass/tessere", label: "Tessere del gasolio da controllare", short: "Tessere da controllare", icon: "fuel", perm: "telepass.run", descr: "tessere Q8 usate di notte, con km inventati o in posti nuovi", sez: "carburante" },
+      { href: "/carburante-telepass/tessere", label: "Tessere del gasolio da controllare", short: "Tessere da controllare", icon: "fuel", perm: "telepass.run", descr: "tessere Q8 usate di notte, a station ferma o in posti nuovi", sez: "carburante" },
       { href: "/telematica/carburante", label: "Gasolio pagato e gasolio messo", short: "Pagato e messo", icon: "fuel", perm: "users.manage", descr: "quello pagato con Q8 contro i rifornimenti visti dai furgoni", sez: "carburante", prima: "Carburante: Q8 e telematica" },
       { href: "/carburante-telepass/telepass", label: "Telepass del mese", icon: "receipt", perm: "telepass.run", descr: "carica il file del mese", sez: "spese" },
       { href: "/carburante-telepass/anagrafiche", label: "Fuel card e Telepass", icon: "fuel", perm: "telepass.view", descr: "station, targa e PIN di ogni carta", sez: "spese" },

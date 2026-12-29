@@ -35,7 +35,7 @@ import { contestazioniPerSemaforo } from "@/lib/fatture/contestazioni";
 import { datiContestazioni } from "@/lib/gls/contestaPenali";
 import { inTempo } from "@/domain/gls/contestaPenali";
 import { chiaveTariffa } from "@/domain/fatture/tariffeSotto";
-import { eForte } from "@/domain/carburante/tessere";
+import { eForte, panInParole } from "@/domain/carburante/tessere";
 import { datiTessere } from "@/lib/carburante/tessere";
 import { nomeVoce, percorsoMenu } from "@/components/navModel";
 
@@ -262,7 +262,7 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4)), { soloAnno
   // grave se la station era ferma o con due segnali diversi sulla stessa tessera; con uno solo spesso c'è una spiegazione
   const tesA = tessere?.recenti.filter((c) => aperto("TESSERA")(c.chiave)) ?? null;
   metti({ id: "tessere-gasolio", gruppo: "Mezzi", titolo: "Tessere del gasolio usate in modo strano", casi: tesA ? tesA.length : null, grave: !!tesA?.some(eForte),
-    dettaglio: tessere ? [tesA!.length ? tesA!.slice(0, 3).map((c) => `${c.carta} (${c.station})`).join(" · ") : "nessuna", `file di Q8 fino al ${tessere.finoAl.split("-").reverse().join("/")}`].join(" · ") + gestiti(tessere.recenti.length, tesA!.length) : "manca il file di Q8",
+    dettaglio: tessere ? [tesA!.length ? tesA!.slice(0, 3).map((c) => `${c.carta} (${[panInParole(c), c.station].filter(Boolean).join(", ")})`).join(" · ") : "nessuna", `file di Q8 fino al ${tessere.finoAl.split("-").reverse().join("/")}`].join(" · ") + gestiti(tessere.recenti.length, tesA!.length) : "manca il file di Q8",
     href: "/carburante-telepass/tessere", impattoEuro: tesA?.reduce((a, c) => a + c.importo, 0) || undefined,
     guida: { cosa: "Tessere Q8 usate in un giorno in cui la station era ferma, di notte, con chilometri tondi scritti più volte, o di sera a un distributore dove non erano mai andate.", da: `il file del mese in ${percorsoMenu("/carburante-telepass/q8")}`, come: "Una tessera in un mese è un caso. Contano gli ultimi due mesi del file.", perche: "Una tessera persa o prestata si vede solo da come viene usata. È un segnale da verificare, non una prova." } });
   const pk = peak?.kpi ?? null;

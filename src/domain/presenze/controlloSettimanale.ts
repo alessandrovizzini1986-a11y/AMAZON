@@ -459,6 +459,9 @@ export function controlloSettimanale(
         esito = "ALERT -1";
         if (ore > sogliaOre) { cat = "D. Ore >4 nel tracking ma trasferta 0 (formula)"; nota = `Tracking ${g(ore)} h, trasferta 0; Amazon ${pacchi} pacchi`; }
         else if (ore === sogliaOre) { esito = "OK"; nota = ""; }
+        // poche ore di lavoro e il resto della giornata in permesso (ROL, ex festività, ferie a ore): le ore non mancano
+        // (riunione sul controllo dei tracking, titolare 29/12/2026: «3 ore di lavoro + 5 di ROL su 8» non è un'anomalia)
+        else if (ore > 0 && ass - (rec.ore_mal ?? 0) > 0 && ore + ass - (rec.ore_mal ?? 0) >= sogliaOre) { esito = "OK"; nota = `${g(ore)} h di lavoro e ${g(ass - (rec.ore_mal ?? 0))} h di permesso o ferie nello stesso giorno, Amazon ${pacchi} pacchi: giornata completa`; }
         else if (ore > 0) { cat = "D3. Ore <4 nel tracking, Amazon in rotta"; nota = `Tracking solo ${g(ore)} h, Amazon ${pacchi} pacchi: ore probabilmente incomplete`; }
         else { cat = "D. Nessuna ora nel tracking, Amazon in rotta"; nota = `Amazon ${pacchi} pacchi, tracking 0 h: giornata mancante nel tracking`; }
       }
@@ -666,10 +669,13 @@ function applicaRegoleNuove(x: {
     } else if (r.trasferta === 1 && r.inRotta === 1) {
       r.categoria = "ok";
       r.nota = r.notaBase;
-    } else if (r.ore > 0 && r.pacchi === null && r.trasferta === 0) {
+    } else if (r.ore > 0 && r.inRotta === 0 && r.trasferta === 0) {
+      // Ore pagate senza una rotta: nessuna riga su Amazon, oppure una riga con zero o pochi pacchi (riunione sul controllo dei
+      // tracking, titolare 29/12/2026: il 24/12 a DVN1 quattro ore per la restituzione dei mezzi, riga Amazon a zero pacchi,
+      // nessuna segnalazione). Prima si guardava solo chi su Amazon non c'era per niente.
       if (giust) { r.categoria = ""; r.nota = `Giustificativo ${giust}${noteCella}`; }
       else if (altrove) { r.categoria = ""; r.nota = `Rotta Amazon su ${[...new Set(altrove)].join(", ")}: prestito ad altra station`; }
-      else { r.categoria = "H"; r.nota = `${g(r.ore)} h nel tracking, nessuna riga Amazon, trasferta 0` + (r.riposo ? ` | riga RIPOSO: ${r.riposo}` : ""); if (ignote.length) r.sigleIgnote = ignote; }
+      else { r.categoria = "H"; r.nota = `${g(r.ore)} h nel tracking, ${r.pacchi === null ? "nessuna riga Amazon" : r.pacchi === 0 ? "su Amazon zero pacchi" : r.pacchi === 1 ? "su Amazon un pacco solo" : `su Amazon solo ${r.pacchi} pacchi`}, trasferta 0` + (r.riposo ? ` | riga RIPOSO: ${r.riposo}` : ""); if (ignote.length) r.sigleIgnote = ignote; }
     } else {
       r.categoria = "";
       r.nota = r.notaBase;
