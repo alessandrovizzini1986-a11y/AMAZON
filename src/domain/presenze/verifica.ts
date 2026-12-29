@@ -15,6 +15,7 @@ import { ASSENZE_NON_RETRIB, ASSENZE_RETRIB, leggiLavoratori, type Lavoratore } 
 import { alertDelGiorno, nomeInElenco, type EsitoSettimanale, type TrackingInput } from "./controlloSettimanale";
 import { findTrackingSheet } from "./tracking";
 import { normName, type Station } from "./regole";
+import { domenicaOFestivo, festiviAnno, type Festivo } from "../costi/festivi";
 
 export const ORE_FT = 39;
 export const TOLLERANZA = 0.5; // ore: sotto questa differenza non si segnala
@@ -66,6 +67,8 @@ export type Persona = {
   giorni: Map<string, OreGiorno>;
   /** giorno ISO → sigla della riga RIPOSO (solo i giorni del mese con una sigla) */
   sigle?: Map<string, string>;
+  /** i giorni della settimana del contratto come scritti nel tracking («LUN-MAR-MER») */
+  giorniContratto?: string;
 };
 
 /**
@@ -104,6 +107,49 @@ const contaVerso39 = (x: Persona, c: Contratto, d: string) => assenzaSenzaOre(x,
 const giorniPieniDellaSettimana = (x: Persona, d: string) => { let l = d; while (weekday(l) !== 0) l = addDays(l, -1); return [0, 1, 2, 3, 4, 5, 6].filter((k) => { const o = x.giorni.get(addDays(l, k)); return !!o && (lav(o) > 0 || o.ass > 0); }).length; };
 const chiediLeOre = (x: Persona, c: Contratto, d: string) => contaVerso39(x, c, d) && c.tipo !== "PT" && giorniPieniDellaSettimana(x, d) < 5;
 const assenzaSenzaOre = (x: Persona, d: string) => { const sg = x.sigle?.get(d); const g = x.giorni.get(d); return !!sg && sg in SIGLE_ASSENZA && !(g && (g.ass > 0 || lav(g) > 0)); };
+/**
+ * I giorni di contratto scritti nel tracking (0 = lunedì). null = non si sa: cella vuota, un'altra cosa scritta, o due giorni
+ * agli estremi («LUN-DOM», «LUN-VEN»), che possono voler dire «dal… al…».
+ */
+export function leggiGiorniContratto(s: string | undefined): Set<number> | null {
+  const t = (s ?? "").toUpperCase().split(/[^A-ZÌ]+/).filter(Boolean).map((x) => x.slice(0, 3));
+  const n = t.map((x) => ["LUN", "MAR", "MER", "GIO", "VEN", "SAB", "DOM"].indexOf(x));
+  if (!n.length || n.includes(-1) || (n.length === 2 && n[0] === 0 && n[1] >= 4)) return null;
+  return new Set(n);
+}
+
+const festiviDi = new Map<string, Festivo[]>();
+/** Festa infrasettimanale della station: nazionale o patrono, mai di domenica. Il 24 e il 31 dicembre sono semifestivi: a parte. */
+function festa(d: string, station: string): boolean {
+  const y = d.slice(0, 4); let f = festiviDi.get(y);
+  if (!f) festiviDi.set(y, (f = festiviAnno(Number(y)).filter((x) => !x.descrizione.startsWith("Semifestivo"))));
+  return weekday(d) !== 6 && domenicaOFestivo(d, station, f);
+}
+
+/**
+ * Ore che le feste non lavorate valgono verso le 39 ore della settimana (titolare 29/12/2026: «se lui è FT il 25 è festivo»).
+ * Una festa senza ore vale la giornata che la persona avrebbe fatto:
+ *  - tempo pieno: 7,8 ore, finché la settimana non arriva a cinque giorni; se i suoi giorni sono scritti, solo se è uno di quelli;
+ *  - part time: ore di contratto ÷ giorni di contratto, solo se i giorni sono scritti e la festa è uno di quelli;
+ *  - MOG: niente, non ha giorni fissi.
+ * Il 24 e il 31 dicembre sono semifestivi dalle 13: un'assenza scritta solo per la mattina vale la giornata intera.
+ */
+export function oreFeste(x: Persona, c: Contratto, dd: string[]): number {
+  if (c.tipo !== "FT" && c.tipo !== "PT") return 0;
+  const suoi = leggiGiorniContratto(x.giorniContratto);
+  const giornata = c.tipo === "FT" ? ORE_GIORNO_ASSENZA : suoi && c.ore ? c.ore / suoi.size : ORE_GIORNO_ASSENZA;
+  // i giorni già pieni della settimana: il sesto giorno, scritto tutto in Straordinario, non è uno di questi
+  const pieno = (d: string) => { const o = x.giorni.get(d); return !!o && o.std + o.sup + o.acc + o.ass + (o.nr ?? 0) > 0; };
+  let ore = 0, pieni = dd.filter((d) => pieno(d) || contaVerso39(x, c, d) || SIGLE_NON_RETRIB.has(x.sigle?.get(d) ?? "")).length;
+  for (const d of dd) {
+    const o = x.giorni.get(d);
+    if (/-12-(24|31)$/.test(d) && o && lav(o) === 0 && o.ass > 0 && o.ass <= 5) ore += Math.max(0, giornata - o.ass);
+    if (!festa(d, x.station) || o || SIGLE_NON_RETRIB.has(x.sigle?.get(d) ?? "")) continue;
+    const suo = suoi ? suoi.has(weekday(d)) : c.tipo === "FT";
+    if (suo && (c.tipo === "PT" || pieni < 5)) { ore += giornata; pieni++; }
+  }
+  return ore;
+}
 const r1 = (x: number) => Math.round(x * 100) / 100;
 const it = (x: number) => String(r1(x)).replace(".", ",");
 const ddmm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
@@ -161,7 +207,7 @@ export function personeDelMese(tracking: TrackingInput[], mese: string, preceden
         }
       }
       const sigle = new Map(Object.entries(l.riposo ?? {}).filter(([d]) => d.startsWith(mese + "-")));
-      persone.push({ station: t.station, pop: t.tipo, nome: l.nome, cf: l.cf.trim().toUpperCase(), driverId: l.driverId, contratto: l.contratto, giorni, sigle });
+      persone.push({ station: t.station, pop: t.tipo, nome: l.nome, cf: l.cf.trim().toUpperCase(), driverId: l.driverId, contratto: l.contratto, giorni, sigle, giorniContratto: l.giorniContratto });
     }
   }
   return { persone, coperti, avvisi };
@@ -286,7 +332,8 @@ export function verificaOre(persone: Persona[], coperti: Map<string, Set<string>
       // Contano verso le 39 anche le assenze non retribuite: le ore scritte nelle loro righe e le sigle (sciopero, PNR) senza ore.
       const assSigle = dd.filter((d) => contaVerso39(x, c, d)).length * ORE_GIORNO_ASSENZA
         + g.reduce((a, o) => a + (o?.nr ?? 0), 0)
-        + dd.filter((d) => { const sg = x.sigle?.get(d), o = x.giorni.get(d); return !!sg && SIGLE_NON_RETRIB.has(sg) && !(o && ((o.nr ?? 0) > 0 || lav(o) > 0)); }).length * ORE_GIORNO_ASSENZA;
+        + dd.filter((d) => { const sg = x.sigle?.get(d), o = x.giorni.get(d); return !!sg && SIGLE_NON_RETRIB.has(sg) && !(o && ((o.nr ?? 0) > 0 || lav(o) > 0)); }).length * ORE_GIORNO_ASSENZA
+        + oreFeste(x, c, dd);
       const tot = s.std + s.sup + s.acc + s.str, gg = g.filter((o) => lav(o) > 0).length;
       if (tot + s.ass === 0) continue;
 
