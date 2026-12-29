@@ -6,7 +6,12 @@ import { ThSpiegato } from "@/components/ThSpiegato";
 import { tariffeCaricate } from "@/lib/fatture/tariffeSotto";
 import { minutiBlocco, MINUTI_ROTTA_STANDARD } from "@/domain/fatture/fatturato";
 import { SOGLIA_TARIFFA, type TariffaRotta } from "@/domain/fatture/tariffeSotto";
-import { utenteCon } from "../dati";
+import { stationUtente, utenteCon } from "../dati";
+import { statiCasi } from "@/lib/casi";
+import { statoPerChiave } from "@/domain/casi";
+import { dsAmazon } from "@/domain/fatture/fatturato";
+import { aumentoCaricato } from "@/lib/fatture/aumento";
+import { Aumento } from "./Aumento";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Tariffe delle rotte — FleetDSP" };
@@ -21,10 +26,11 @@ const GIORNI_IN_USO = 60;
 const GIORNI_RECENTE = 90;
 
 export default async function TariffePage({ searchParams }: { searchParams: Promise<{ vista?: string }> }) {
-  await utenteCon("fatturato.view");
+  const user = await utenteCon("fatturato.view");
   const p = await searchParams;
   const vista = (p.vista && p.vista in VISTE ? p.vista : "vigore") as keyof typeof VISTE;
-  const tutte = await tariffeCaricate();
+  const [tutte, aumento, salvati] = await Promise.all([tariffeCaricate(), aumentoCaricato().catch(() => null), statiCasi()]);
+  const mia = await stationUtente(user);
   const ultimo = tutte.reduce((a, x) => (x.ultima > a ? x.ultima : a), "");
   const meno = (giorni: number) => (ultimo ? new Date(Date.parse(ultimo + "T00:00:00Z") - giorni * 864e5).toISOString().slice(0, 10) : "");
   const inUso = tutte.filter((x) => x.ultima >= meno(GIORNI_IN_USO));
@@ -57,6 +63,9 @@ export default async function TariffePage({ searchParams }: { searchParams: Prom
         </div>
         <p className="text-sm text-ink-muted">Le rotte pagate meno di così sono in <Link className="text-brand underline" href="/fatture-amazon/contestare">Rotte da contestare</Link>.</p>
       </section>
+
+      {aumento ? <Aumento e={aumento} solo={mia ? dsAmazon(mia) : null} casi={statoPerChiave(salvati, "AUMENTO")} segna={!!user.superAdmin} />
+        : <p id="aumento" className="card scroll-mt-28 p-4 text-sm">Non riesco a controllare adesso l&apos;aumento di gennaio 2027. Ricarica la pagina.</p>}
 
       <section id="elenco" className="space-y-3">
         <div className="flex flex-wrap items-center gap-2">

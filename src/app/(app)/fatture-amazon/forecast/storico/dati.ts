@@ -1,3 +1,4 @@
+import { salitaTariffe } from "@/lib/fatture/aumento";
 import "server-only";
 import { db } from "@/lib/db";
 import { calibra, finestra, type Calibrazione } from "@/domain/forecast/tariffe";
@@ -31,7 +32,8 @@ export async function calcolaStorico(n: number, oggi: string): Promise<DatiStori
     db.vehicle.groupBy({ by: ["stationId", "stato"], where: { stato: { in: ["ATTIVO", "SOSTITUTIVO", "IN_OFFICINA"] } }, _count: { _all: true } }),
     db.station.findMany({ select: { id: true, code: true } }),
   ]);
-  const calOggi = calibra(righe, finestra(righe, n, oggi));
+  const fin = finestra(righe, n, oggi);
+  const calOggi = { ...calibra(righe, fin), salita: await salitaTariffe(fin).catch(() => null) };
   // i conti su una settimana sola (calibrazione di una settimana chiusa, fatturato) si fanno sulle righe di quelle settimane: stesso risultato
   const sett = righePerSettimana(righe);
   const cache = new Map<string, Calibrazione>();

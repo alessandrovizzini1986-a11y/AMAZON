@@ -60,7 +60,7 @@ export default async function ContestarePage({ searchParams }: { searchParams: P
       <PageHeader pagina="/fatture-amazon/contestare" title="Rotte da contestare" subtitle="Le rotte che Amazon ha pagato meno del giusto: dove, quando e quanto manca." />
 
       <section className="space-y-3">
-        <h2 className="text-[19px] font-semibold">In breve<Guida cosa="Le rotte pagate meno del giusto e quanti soldi mancano." da="le fatture Amazon, dall'anno scorso a oggi" come={`Prezzo giusto = quello pagato più spesso per la stessa rotta nelle altre station, negli stessi giorni (entro 3; se mancano, 15 o 45). Da contestare se il nostro è più basso di oltre l'${pct}%. Le correzioni già arrivate in fattura si tolgono.`} perche="Amazon paga la stessa rotta allo stesso prezzo a tutti: una riga più bassa è un errore, e va contestato subito." /></h2>
+        <h2 className="text-[19px] font-semibold">In breve<Guida cosa="Le rotte pagate meno del giusto e quanti soldi mancano." da="le fatture Amazon, dall'anno scorso a oggi" come={`Prezzo giusto = quello pagato più spesso per la stessa rotta nelle altre station, lo stesso giorno (se sono meno di due, entro 3, 15 o 45 giorni). Da contestare se il nostro è più basso di oltre l'${pct}%. Le correzioni già arrivate in fattura si tolgono.`} perche="Amazon paga la stessa rotta allo stesso prezzo a tutti: una riga più bassa è un errore, e va contestato subito." /></h2>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <NumeroDettaglio etichetta="Da recuperare" valore={`${eur(somma(aperti))} €`} href={link("aperti")} attivo={vista === "aperti"} tono={aperti.length ? "danger" : "ok"} anteprima={anteprima(aperti)} totaleRighe={aperti.length}
             sotto={<Quota valore={somma(aperti)} base={baseAperti} su="del fatturato delle station e dei mesi in elenco" />}
@@ -85,6 +85,8 @@ export default async function ContestarePage({ searchParams }: { searchParams: P
           <li>Quando Amazon corregge, nelle fatture dopo arriva la differenza e la riga sparisce da sola.</li>
         </ol>
       </section>
+
+      <p className="text-sm">L&apos;aumento di Amazon dal 1° gennaio 2027, arretrato compreso, si controlla in <Link className="text-brand underline" href="/fatture-amazon/tariffe#aumento">Tariffe delle rotte</Link>.</p>
 
       <section id="segnate" className="scroll-mt-28 space-y-3">
         <h2 className="text-[19px] font-semibold">Segnate a mano · {manoElenco.length}<Guida cosa="Le contestazioni segnate da una persona, con quello che il sito sa di quel giorno." da="il modulo in fondo alla pagina, i dati di Amazon del giorno dopo (Harmony) e, quando arriva, la fattura" perche="Se una rotta lunga viene pagata come una corta il prezzo sembra giusto: l'errore lo vede solo chi sa che rotta era." /></h2>
@@ -134,7 +136,7 @@ export default async function ContestarePage({ searchParams }: { searchParams: P
                   <ThSpiegato cosa="I giorni del servizio pagati meno." da="la fattura (data del servizio, non della fattura)">Giorni</ThSpiegato>
                   <ThSpiegato className="text-right" cosa="Quante rotte sono state pagate meno." da="la fattura">Rotte</ThSpiegato>
                   <ThSpiegato className="text-right" cosa="Prezzo pagato per una rotta." come="Imponibile della riga ÷ rotte." da="la fattura">Pagato</ThSpiegato>
-                  <ThSpiegato className="text-right" cosa="Prezzo di una rotta con la stessa voce nelle altre station." come="Il prezzo più pagato (pesato sulle rotte) nelle altre station entro 3 giorni; se manca, 15 o 45." da="le altre fatture Amazon">Giusto</ThSpiegato>
+                  <ThSpiegato className="text-right" cosa="Prezzo di una rotta con la stessa voce nelle altre station." come="Il prezzo più pagato (pesato sulle rotte) nelle altre station lo stesso giorno; se sono meno di due, entro 3, 15 o 45 giorni." da="le altre fatture Amazon">Giusto</ThSpiegato>
                   <ThSpiegato className="text-right" cosa="Quanto manca in tutto." come="(Giusto − Pagato) × Rotte." da="calcolo">Differenza</ThSpiegato>
                   <ThSpiegato className="text-right" cosa="Correzioni già pagate da Amazon per questa voce e station." come="Righe «Modifiche - voce - stessa voce» arrivate dopo, assegnate prima ai casi più vecchi." da="le fatture successive">Corretto</ThSpiegato>
                   <ThSpiegato className="text-right" cosa="Quanto chiedere ad Amazon." come="Differenza − Corretto." da="calcolo">Da recuperare</ThSpiegato>

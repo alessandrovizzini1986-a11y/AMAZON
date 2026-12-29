@@ -207,6 +207,7 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
             <tbody>{Object.entries(d.cal.extraPerRotta).map(([s, v]) => <tr key={s}><td className="font-mono">{s}</td><td className="text-right font-mono font-semibold">{v.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: "always" })}</td><td className="text-xs text-ink-muted">{d.cal.extra.filter((e) => e.ds === s).map((e) => `${nomeClasse(e.classe).toLowerCase()} ${e.euroPerRotta.toLocaleString("it-IT", { maximumFractionDigits: 2, useGrouping: "always" })}`).join(" · ")}</td></tr>)}</tbody>
           </table>
         </div>
+        {d.cal.salita && Object.keys(d.cal.salita.perRotta).length > 0 && <p className="mt-3 text-sm">Dal 1° gennaio 2027 il sito aggiunge a queste tariffe l&apos;aumento scritto da Amazon (<Link className="text-brand underline" href="/fatture-amazon/tariffe#aumento">quali rotte</Link>). L&apos;arretrato delle prime settimane di gennaio arriva però in fattura a febbraio.</p>}
         {d.cal.nonPreviste.length > 0 && <p className="mt-3 text-xs text-ink-muted">Fuori dalla stima: {d.cal.nonPreviste.map((x) => `${x.ds} ${nomeClasse(x.classe).toLowerCase()} ${eur(x.avere)} €`).join(" · ")}.</p>}
       </section>}
 

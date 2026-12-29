@@ -31,6 +31,12 @@ export const CONFIG_DEFAULTS: Record<
     type: "string[]",
     description: "I primi giorni di malattia (la carenza) pagati meno dalla quarta malattia breve dell'anno accanto a un riposo (contratto Logistica, art. 54 bis): le station dove l'ufficio paghe lo fa già, dopo la verifica con i sindacati. Lì un pagamento pieno è un caso da verificare; nelle altre il sito dice solo quanto varrebbe",
   },
+  "fatture.aumento.2027": {
+    nome: "Prezzi nuovi scritti da Amazon, dal 1° gennaio 2027", gruppo: "Tariffe di Amazon",
+    value: "[\"Standard Parcel - Block of 7 Hours 48 Minutes=284,47\"]",
+    type: "string[]",
+    description: "Il nome della rotta come è scritto in fattura, uguale, il prezzo senza IVA. Il sito controlla che dal 1° gennaio Amazon paghi questi prezzi, arretrato compreso",
+  },
   "flotta.targhe.corrette": {
     nome: "Targhe scritte male nella Lista Targhe", gruppo: "Lista Targhe",
     value: "[]",

@@ -4,10 +4,12 @@ import { settimanaAmazon } from "@/lib/costo-pacco/periods";
  * Casi dei controlli: un caso è una cosa trovata da un controllo (una busta con forfait e straordinari, una persona
  * con una sospensione non trattenuta…). Il controllo li ricalcola ogni volta; qui c'è solo cosa ne è stato fatto.
  */
-export const CONTROLLI_CASO = { FORFAIT: "Straordinari pagati a chi ha il forfait", ASSENZE: "Assenze non retribuite pagate", NETTO: "Netto zero o negativo", CESSATI: "Busta dopo la cessazione", TRASFERTE: "Trasferte oltre i giorni lavorati", CARENZA: "Carenza di malattia da ridurre", COMPLIANCE: "Compliance: documento scaduto", DNR: "DNR in salita", TARIFFE: "Rotte pagate meno della tariffa", TARIFFA_NUOVA: "Tariffa Amazon cambiata", CONTESTA: "Contestazione segnata a mano", PENALE_GLS: "Penale di GLS da contestare" } as const;
+export const CONTROLLI_CASO = { FORFAIT: "Straordinari pagati a chi ha il forfait", ASSENZE: "Assenze non retribuite pagate", NETTO: "Netto zero o negativo", CESSATI: "Busta dopo la cessazione", TRASFERTE: "Trasferte oltre i giorni lavorati", CARENZA: "Carenza di malattia da ridurre", COMPLIANCE: "Compliance: documento scaduto", DNR: "DNR in salita", TARIFFE: "Rotte pagate meno della tariffa", TARIFFA_NUOVA: "Tariffa Amazon cambiata", AUMENTO: "Aumento di gennaio: Amazon ha pagato meno", CONTESTA: "Contestazione segnata a mano", PENALE_GLS: "Penale di GLS da contestare" } as const;
 export type ControlloCaso = keyof typeof CONTROLLI_CASO;
 /** Controlli gravi: un caso nuovo fa partire un avviso al titolare. */
-export const CASI_CON_AVVISO: ControlloCaso[] = ["FORFAIT", "ASSENZE", "COMPLIANCE", "TARIFFE", "TARIFFA_NUOVA"];
+export const CASI_CON_AVVISO: ControlloCaso[] = ["FORFAIT", "ASSENZE", "COMPLIANCE", "TARIFFE", "TARIFFA_NUOVA", "AUMENTO"];
+/** Controlli che avvisano anche al primo caso di sempre: prima di quel caso non c'era niente da trovare in silenzio. */
+const SUBITO: ControlloCaso[] = ["AUMENTO"];
 
 const quanti = (n: number, uno: string, piu: string) => (n === 1 ? uno : `${n} ${piu}`);
 /** Il titolo dell'avviso: cosa è successo, non come si chiama il controllo. Un caso delle tariffe è una riga di fattura, che può avere più rotte. */
@@ -16,6 +18,7 @@ const TITOLO_AVVISO: Partial<Record<ControlloCaso, (n: number) => string>> = {
   ASSENZE: (n) => `${quanti(n, "Un'assenza non retribuita risulta pagata", "assenze non retribuite risultano pagate")}: da verificare`,
   COMPLIANCE: (n) => (n === 1 ? "Scaduto: un documento da mandare" : `Scaduti: ${n} documenti da mandare`),
   TARIFFE: (n) => `Amazon ha pagato meno del giusto: ${quanti(n, "una riga di fattura", "righe di fattura")}`,
+  AUMENTO: (n) => `Aumento di gennaio: Amazon ha pagato meno del promesso, ${quanti(n, "un caso", "casi")}`,
   TARIFFA_NUOVA: (n) => `Amazon ha cambiato ${quanti(n, "una tariffa", "tariffe")}`,
 };
 export const titoloAvviso = (c: ControlloCaso, n: number): string => TITOLO_AVVISO[c]?.(n) ?? `${CONTROLLI_CASO[c]}: ${quanti(n, "un caso nuovo", "casi nuovi")}`;
@@ -46,7 +49,7 @@ export const statoPerChiave = (salvati: StatoCaso[], controllo: ControlloCaso): 
  */
 export function avvisiDaMandare(nuovi: Caso[], salvati: StatoCaso[]): { controllo: ControlloCaso; casi: Caso[] }[] {
   const conStoria = new Set(salvati.map((x) => x.controllo));
-  return CASI_CON_AVVISO.map((c) => ({ controllo: c, casi: nuovi.filter((x) => x.controllo === c) })).filter((x) => x.casi.length > 0 && conStoria.has(x.controllo));
+  return CASI_CON_AVVISO.map((c) => ({ controllo: c, casi: nuovi.filter((x) => x.controllo === c) })).filter((x) => x.casi.length > 0 && (conStoria.has(x.controllo) || SUBITO.includes(x.controllo)));
 }
 
 /**

@@ -55,7 +55,7 @@ export function prevedi(forecast: RigaForecast[], cal: Calibrazione): Previsione
       const t = tariffaDi(cal, ds, r.classe);
       if (!t) { nonMappate += r.routes; continue; }
       if (t.stimata) stimate.add(r.classe);
-      const v = r.routes * t.tariffa;
+      const v = r.routes * (t.tariffa + (cal.salita && r.data >= cal.salita.dal ? cal.salita.perRotta[`${ds}|${r.classe}`] ?? 0 : 0));
       if (r.classe.startsWith("SD_")) { haSD = true; rotteSD += r.routes; previstoSD += v; const g = giri.get(r.data) ?? giri.set(r.data, { a: 0, b: 0, c: 0 }).get(r.data)!; g[r.classe === "SD_B" ? "b" : r.classe === "SD_C" ? "c" : "a"] += r.routes; } else { rotteND += r.routes; previstoND += v; }
       perGiorno[r.data] = (perGiorno[r.data] ?? 0) + v + r.routes * epr;
     }

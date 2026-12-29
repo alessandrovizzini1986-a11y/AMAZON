@@ -2,11 +2,12 @@
  * Le impostazioni della pagina Configurazione divise per argomento, con il nome in parole. Il gruppo e il nome di ogni chiave
  * stanno accanto al suo valore di partenza (src/lib/config.ts); qui l'ordine dei gruppi e la regola per metterle in fila.
  */
-export const GRUPPI_IMPOSTAZIONI = ["Giro del portale Amazon", "GLS e gli altri appalti", "Furgoni la notte a casa", "Soste del giro", "Lista Targhe", "Riconsegne dei furgoni", "Malattia", "Chi riceve gli avvisi", "Chi fa cosa", "Widget del telefono"] as const;
+export const GRUPPI_IMPOSTAZIONI = ["Giro del portale Amazon", "Tariffe di Amazon", "GLS e gli altri appalti", "Furgoni la notte a casa", "Soste del giro", "Lista Targhe", "Riconsegne dei furgoni", "Malattia", "Chi riceve gli avvisi", "Chi fa cosa", "Widget del telefono"] as const;
 export type GruppoImpostazioni = (typeof GRUPPI_IMPOSTAZIONI)[number];
 /** Cosa si decide in ogni gruppo: la riga che si legge prima di aprirlo. */
 const COSA: Record<GruppoImpostazioni, string> = {
   "Giro del portale Amazon": "chi scarica ogni giorno i dati da Amazon, a che ora il sito lo ricorda e cosa si scarica",
+  "Tariffe di Amazon": "i prezzi nuovi che Amazon ha scritto, da confrontare con le fatture",
   "GLS e gli altri appalti": "chi carica i file di GLS e cosa conta come rotta o come furgone",
   "Furgoni la notte a casa": "quali station si controllano la sera e quanto vicino a casa conta",
   "Soste del giro": "dopo quanti minuti una sosta si segnala, e in quali station",

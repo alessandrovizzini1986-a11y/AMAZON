@@ -1,3 +1,4 @@
+import { salitaTariffe } from "@/lib/fatture/aumento";
 import "server-only";
 import { dsAmazon } from "@/domain/fatture/fatturato";
 import { db } from "@/lib/db";
@@ -94,7 +95,9 @@ export async function calcolaForecast(n: number, oggi: string, { conBacktest = t
   // ricaricare un file vecchio non scavalca i nuovi e le classi sparite dalla versione nuova non sopravvivono
   const fc: RigaForecast[] = statoAlla(vers, rotte, "9999-12-31")
     .map((r) => ({ data: r.data, station: r.station, classe: r.classe, routes: r.routes }));
-  const cal = calibra(righe, finestra(righe, n, oggi));
+  const fin = finestra(righe, n, oggi);
+  // i prezzi nuovi già annunciati valgono dal loro giorno: senza, la stima di gennaio li vedrebbe solo a febbraio
+  const cal = { ...calibra(righe, fin), salita: await salitaTariffe(fin).catch(() => null) };
 
   // fatturato per DS e settimana: una passata sola sulle righe (stesso ordine di somma di prima)
   const fatt = new Map<string, number>();

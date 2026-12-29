@@ -48,7 +48,7 @@ export function ImportaClient({ ultimo, note, macro }: {
   const [registrato, setRegistrato] = useState(false);
   const [precompila, setPrecompila] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
-  const [meno, setMeno] = useState<{ casi: number; euro: number; esempi: string[]; tariffe: string[] } | null>(null);
+  const [meno, setMeno] = useState<{ casi: number; euro: number; esempi: string[]; tariffe: string[]; aumento: string | null } | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
 
   const carica = async (files: File[]) => {
@@ -107,7 +107,7 @@ export function ImportaClient({ ultimo, note, macro }: {
     setStato("");
     setRegistrato(true);
     // rotte pagate meno della tariffa nelle fatture appena registrate: vanno contestate subito
-    try { const m = await rottePagateMenoIn(daInviare.map((f) => f.numero)); setMeno(m.casi || m.tariffe.length ? m : null); } catch { /* il controllo resta comunque in Fatture → Da contestare */ }
+    try { const m = await rottePagateMenoIn(daInviare.map((f) => f.numero)); setMeno(m.casi || m.tariffe.length || m.aumento ? m : null); } catch { /* il controllo resta comunque in Fatture → Da contestare */ }
     const fatte = fraseRegistrate(reg);
     setMsg(`${fatte}${daSostituire.length ? ` ${daSostituire.length === 1 ? "Una è stata sostituita" : `${daSostituire.length} sono state sostituite`}: in fatt_2026 cancella prima le righe vecchie di ${daSostituire.join(", ")}.` : ""}`);
     router.refresh();
@@ -185,6 +185,11 @@ export function ImportaClient({ ultimo, note, macro }: {
                   <p className="font-semibold">Tariffe cambiate in queste fatture:</p>
                   <ul className="mt-1 list-disc pl-5">{meno.tariffe.map((e) => <li key={e}>{e}</li>)}</ul>
                   <Link href="/fatture-amazon/tariffe" className="mt-1 inline-block font-semibold underline">Tariffe delle rotte →</Link>
+                </div>
+              )}
+              {meno?.aumento && (
+                <div role="status" className={`mt-2 rounded-control border px-3 py-2 text-sm ${/^(No|Quasi)/.test(meno.aumento) ? "border-danger/30 bg-danger/5" : "border-line bg-surface"}`}>
+                  <p><b>Amazon paga l&apos;aumento di gennaio 2027?</b> {meno.aumento} <Link className="text-brand underline" href="/fatture-amazon/tariffe#aumento">Vedi station per station</Link></p>
                 </div>
               )}
               {meno && meno.casi > 0 && (

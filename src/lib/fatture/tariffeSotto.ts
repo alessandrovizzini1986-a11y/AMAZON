@@ -1,5 +1,7 @@
 import "server-only";
 import { db } from "@/lib/db";
+import { getConfigStringArray } from "@/lib/config";
+import { dellAumento, leggiAnnunciate } from "@/domain/fatture/aumento";
 import { rottePagateMeno, tariffeInVigore, type RigaTariffa, type RottaPagataMeno, type TariffaRotta } from "@/domain/fatture/tariffeSotto";
 
 /**
@@ -8,7 +10,7 @@ import { rottePagateMeno, tariffeInVigore, type RigaTariffa, type RottaPagataMen
  * tengono un minuto, così il database non manda le stesse migliaia di righe più volte di fila.
  */
 const memoria = new Map<number, { t: number; p: Promise<RigaTariffa[]> }>();
-function righeRotte(daAnno: number): Promise<RigaTariffa[]> {
+export function righeRotte(daAnno: number): Promise<RigaTariffa[]> {
   const m = memoria.get(daAnno);
   if (m && Date.now() - m.t < 60_000) return m.p;
   const p = leggiRigheRotte(daAnno);
@@ -26,7 +28,8 @@ async function leggiRigheRotte(daAnno: number): Promise<RigaTariffa[]> {
 
 /** Le rotte pagate meno della tariffa. Regola in `src/domain/fatture/tariffeSotto.ts`. */
 export async function rottePagateMenoCaricate(daAnno = new Date().getUTCFullYear() - 1): Promise<RottaPagataMeno[]> {
-  return rottePagateMeno(await righeRotte(daAnno));
+  const [righe, annunciate] = await Promise.all([righeRotte(daAnno), getConfigStringArray("fatture.aumento.2027")]);
+  return rottePagateMeno(righe, dellAumento(righe, leggiAnnunciate(annunciate)));
 }
 
 /** Le tariffe delle rotte in vigore, ricavate dalle fatture (stessa base del controllo). */
