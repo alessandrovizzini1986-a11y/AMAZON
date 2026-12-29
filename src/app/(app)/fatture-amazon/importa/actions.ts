@@ -13,6 +13,8 @@ import { registraFatture } from "@/lib/fatture/registra";
 import type { FatturaDaRegistrare } from "@/domain/fatture/daRegistrare";
 import type { InfoRegistro } from "@/domain/fatture/importa";
 import { rottePagateMenoCaricate, tariffeCaricate } from "@/lib/fatture/tariffeSotto";
+import { aumentoCaricato } from "@/lib/fatture/aumento";
+import { AUMENTO, fraseAumento } from "@/domain/fatture/aumento";
 import { tariffeCambiate, testoCambioTariffa } from "@/domain/fatture/tariffeSotto";
 
 const numero = z.string().regex(/^INV-[A-Z0-9]+-\d+$/);
@@ -44,13 +46,14 @@ export async function registraEsportazione(input: { fatture: FatturaDaRegistrare
  * Dopo il caricamento, sulle fatture appena registrate: le rotte pagate meno della tariffa (da contestare) e le tariffe
  * cambiate (un prezzo nuovo che comincia nel periodo di queste fatture: gli aumenti attesi dall'anno nuovo).
  */
-export async function rottePagateMenoIn(numeri: string[]): Promise<{ casi: number; euro: number; esempi: string[]; tariffe: string[] }> {
+export async function rottePagateMenoIn(numeri: string[]): Promise<{ casi: number; euro: number; esempi: string[]; tariffe: string[]; aumento: string | null }> {
   const user = await requireUser();
   assertCan(user, "fatture.import");
   const n = new Set(z.array(numero).max(2000).parse(numeri));
-  const [meno, tariffe, periodo] = await Promise.all([
+  const [meno, tariffe, periodo, aumento] = await Promise.all([
     rottePagateMenoCaricate(), tariffeCaricate(),
-    db.amazonInvoice.aggregate({ where: { numero: { in: [...n] } }, _min: { periodoDa: true } }),
+    db.amazonInvoice.aggregate({ where: { numero: { in: [...n] } }, _min: { periodoDa: true }, _max: { periodoA: true } }),
+    aumentoCaricato().catch(() => null),
   ]);
   const c = meno.filter((x) => n.has(x.numero) && x.daRecuperare > 0);
   const da = periodo._min.periodoDa?.toISOString().slice(0, 10);
@@ -58,6 +61,8 @@ export async function rottePagateMenoIn(numeri: string[]): Promise<{ casi: numbe
   return {
     casi: c.length, euro: c.reduce((s, x) => s + x.daRecuperare, 0), esempi: c.slice(0, 3).map((x) => `${x.ds}, ${x.numero}: ${x.rotte} × «${x.descrizione}» a ${eur(x.pagato)} € invece di ${eur(x.giusto)} €`),
     tariffe: da ? tariffeCambiate(tariffe).filter((x) => x.dal >= da).map(testoCambioTariffa) : [],
+    // solo se queste fatture arrivano al 2027
+    aumento: aumento && (periodo._max.periodoA?.toISOString().slice(0, 10) ?? "") >= AUMENTO.dal ? fraseAumento(aumento) : null,
   };
 }
 

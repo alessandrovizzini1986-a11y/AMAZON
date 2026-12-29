@@ -28,6 +28,8 @@ import { ultimaQueryStd } from "@/lib/personale/std";
 import { inScadenzaNelMese } from "@/domain/personale/std";
 import { copertura, driverDnrInSalita, ultimoImport } from "@/lib/costoPacco/dati";
 import { giorniDalGiro, giroFermo, GIORNI_GIRO_FERMO, quantoFa } from "@/domain/costoPacco/giroFermo";
+import { aumentoCaricato } from "@/lib/fatture/aumento";
+import { casiAumento, fraseAumento } from "@/domain/fatture/aumento";
 import { rottePagateMenoCaricate } from "@/lib/fatture/tariffeSotto";
 import { contestazioniPerSemaforo } from "@/lib/fatture/contestazioni";
 import { datiContestazioni } from "@/lib/gls/contestaPenali";
@@ -48,7 +50,7 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4)), { soloAnno
   // soloAnno: per l'anno prima servono solo i controlli che dipendono dall'anno (PER_ANNO); tracking, notti, Area C e ROL
   // non cambiano con l'anno e li fa già il giro dell'anno in corso. Saltati qui restano "senza dato" e vengono scartati.
   const nonAnno = <T,>(f: () => Promise<T>): Promise<T | null> => (soloAnno ? Promise.resolve(null) : prova(f));
-  const [salvati, forfait, assenze, anomalie, carenza, confronto, notti, compliance, areaC, rolExf, incroci, queryStd, oreAdecco, scadMezzi, portale, dnr, tariffe, registro, totali, dop, archivio, daControllare, peak, segnate, penGls] = await Promise.all([
+  const [salvati, forfait, assenze, anomalie, carenza, confronto, notti, compliance, areaC, rolExf, incroci, queryStd, oreAdecco, scadMezzi, portale, dnr, tariffe, registro, totali, dop, archivio, daControllare, peak, segnate, penGls, aumento] = await Promise.all([
     statiCasi(),
     prova(() => datiForfait(anno)), prova(() => datiAssenze(anno)), prova(() => datiAnomalie(anno)), prova(() => datiCarenza(anno)), nonAnno(() => datiConfronto()),
     nonAnno(() => db.notteFuoriBase.groupBy({ by: ["stato"], _count: { _all: true } })),
@@ -70,6 +72,8 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4)), { soloAnno
     // contestazioni segnate a mano (un blocco più corto di quello fatto: il controllo delle tariffe non lo vede dal prezzo)
     nonAnno(() => contestazioniPerSemaforo()),
     nonAnno(() => datiContestazioni()),
+    // l'aumento annunciato da Amazon dal 1° gennaio 2027: pagato davvero, arretrato compreso?
+    nonAnno(() => aumentoCaricato()),
   ]);
   // presenze del mese scorso salvate con Presenze Amazon → Fine mese, per station e popolazione (review 15/12/2026: un dato che
   // manca deve comparire nei Controlli, non restare invisibile dietro un confronto fatto su un mese più vecchio)
@@ -235,7 +239,12 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4)), { soloAnno
   metti({ id: "tariffe", gruppo: "Amazon", titolo: "Rotte pagate meno della tariffa", casi: tarA ? tarA.length : null, grave: true,
     dettaglio: tarA?.length ? `${euro(tarA.reduce((a, x) => a + x.daRecuperare, 0))} da contestare · ` + tarA.slice(0, 2).map((x) => `${x.ds} ${x.numero}`).join(" · ") + gestiti(tarT!.length, tarA.length) : `nessuna${gestiti(tarT?.length ?? 0, 0)}`, href: "/fatture-amazon/contestare",
     impattoEuro: tarA ? tarA.reduce((a, x) => a + x.daRecuperare, 0) : undefined,
-    guida: { cosa: "Righe delle fatture Amazon in cui una rotta è pagata meno di quanto la stessa rotta è pagata alle altre station negli stessi giorni.", da: "le fatture Amazon caricate (Importa PDF e storico)", come: "Prezzo della riga = imponibile ÷ rotte; prezzo giusto = il prezzo più pagato per la stessa voce nelle altre station entro 3 giorni (se manca, 15 o 45). Da contestare se è più basso di oltre l'1%. Le correzioni già arrivate («Modifiche») si tolgono.", perche: "È un errore di Amazon che costa soldi: va contestato con il numero della fattura, i giorni e la differenza." } });
+    guida: { cosa: "Righe delle fatture Amazon in cui una rotta è pagata meno di quanto la stessa rotta è pagata alle altre station negli stessi giorni.", da: "le fatture Amazon caricate (Importa PDF e storico)", come: "Prezzo della riga = imponibile ÷ rotte; prezzo giusto = il prezzo più pagato per la stessa voce nelle altre station lo stesso giorno (se sono meno di due, entro 3, 15 o 45 giorni). Da contestare se è più basso di oltre l'1%. Le correzioni già arrivate («Modifiche») si tolgono.", perche: "È un errore di Amazon che costa soldi: va contestato con il numero della fattura, i giorni e la differenza." } });
+  const aumT = aumento ? casiAumento(aumento) : null, aumA = aumT?.filter((x) => aperto("AUMENTO")(x.chiave)) ?? null, aumEuro = aumA?.reduce((a, x) => a + x.euro, 0) ?? 0;
+  metti({ id: "aumento-amazon", gruppo: "Amazon", titolo: "Aumento di Amazon da gennaio 2027: pagato meno del promesso", casi: aumA ? aumA.length : null, grave: true,
+    dettaglio: aumA?.length ? `${euro(aumEuro)} da chiedere · ${aumA.slice(0, 3).map((x) => `${x.ds}: ${x.cosa}`).join(" · ")}${gestiti(aumT!.length, aumA.length)}` : `${aumento ? fraseAumento(aumento) : "le fatture non si leggono"}${gestiti(aumT?.length ?? 0, 0)}`,
+    href: "/fatture-amazon/tariffe#aumento", impattoEuro: aumEuro || undefined,
+    guida: { cosa: "Se dal 1° gennaio 2027 Amazon paga la rotta standard al prezzo nuovo, e se con la fattura della settimana 6 arriva tutto l'arretrato.", da: "le fatture Amazon e i prezzi scritti in Configurazione", come: "Per ogni rotta dal 1° gennaio: prezzo nuovo meno prezzo pagato. Si toglie l'arretrato ricevuto. Se manca più di 5 € in una station è un caso.", perche: "Se Amazon sbaglia in tutte le station insieme, il confronto tra una station e l'altra non se ne accorge." } });
   const manoA = segnate?.filter((x) => aperto("CONTESTA")(x.id)) ?? null;
   metti({ id: "contestazioni", gruppo: "Amazon", titolo: "Contestazioni segnate a mano ancora aperte", casi: manoA ? manoA.length : null, grave: true,
     dettaglio: manoA?.length ? [manoA.some((x) => x.importo !== null) ? `${euro(manoA.reduce((a, x) => a + (x.importo ?? 0), 0))} da contestare` : "", manoA.slice(0, 3).map((x) => `${x.ds} ${x.giorno.slice(8)}/${x.giorno.slice(5, 7)}`).join(" · ")].filter(Boolean).join(" · ") + gestiti(segnate!.length, manoA.length) : `nessuna${gestiti(segnate?.length ?? 0, 0)}`,

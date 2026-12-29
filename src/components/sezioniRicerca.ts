@@ -18,6 +18,7 @@ export const SEZIONI_RICERCA: SezioneRicerca[] = [
   { href: "/portale-amazon#giro", label: "Fare il giro del portale", parole: "giro delle 14 scaricare dati amazon preferito logistics aggiornare rotte pacchi" },
   { href: "/portale-amazon#harmony", label: "Rotte e km pagati (Harmony)", parole: "harmony zip esportazione settimanale worksheet km pagati" },
   { href: "/incentivi-peak#per-ds", label: "Premi di Natale, station per station", parole: "incentivo per station pagato ancora da incassare" },
+  { href: "/fatture-amazon/tariffe#aumento", label: "Amazon paga l'aumento di gennaio 2027?", parole: "aumento tariffa gennaio 2027 284,47 arretrato retroattivo settimana 6 adeguamento" },
   { href: "/fatture-amazon/fatturato#fatture", label: "Le fatture di un importo", parole: "elenco fatture mese importo" },
   { href: "/gls/file#manca", label: "File GLS che mancano", parole: "gls quali file mancano giorni consegne ritiri pannello" },
   { href: "/costi/gls/mandati#furgoni", label: "Log giornaliero GLS e rotte elettriche", parole: "log furgoni elettrici elettriche palmare" },

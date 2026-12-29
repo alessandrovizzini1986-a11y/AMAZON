@@ -7,7 +7,8 @@ import { dsAmazon } from "./fatturato";
  * Amazon paga la stessa voce (es. "Standard Parcel - Block of 9 Hours") allo stesso prezzo in tutte le station nella
  * stessa settimana. Una riga pagata meno è quasi sempre una tariffa sbagliata da contestare. Regola:
  *  - prezzo della riga = imponibile ÷ quantità;
- *  - prezzo giusto = il prezzo più pagato (pesato sulle rotte) per la stessa voce nelle ALTRE station, entro 3 giorni;
+ *  - prezzo giusto = il prezzo più pagato (pesato sulle rotte) per la stessa voce nelle ALTRE station, lo stesso giorno se sono
+ *    almeno due (così a cavallo di un aumento il giorno prima non sembra pagato meno), altrimenti entro 3 giorni;
  *    se nessun'altra station la fa in quei giorni si allarga a 15 e poi a 45 giorni; senza confronto la riga non si giudica;
  *  - da contestare se il prezzo è sotto il giusto di oltre l'1% (i cambi di tariffa sono sotto l'1%: 277 → 279,28);
  *  - si giudicano solo le righe con un numero di fattura vero (INV-…) e prezzo positivo: lo storico senza numero non si
@@ -44,7 +45,8 @@ function moda(righe: { prezzo: number; quantita: number }[]): number | null {
   return best;
 }
 
-export function rottePagateMeno(righe: RigaTariffa[]): RottaPagataMeno[] {
+/** `salta`: righe che guarda già un altro controllo (l'aumento annunciato): restano come confronto, non si giudicano. */
+export function rottePagateMeno(righe: RigaTariffa[], salta: (r: { voce: string; data: string; prezzo: number }) => boolean = () => false): RottaPagataMeno[] {
   type R = RigaTariffa & { ds: string; voce: string; prezzo: number; ms: number };
   const rotte: R[] = [], correzioni: { ds: string; voce: string; ms: number; avere: number }[] = [];
   for (const r of righe) {
@@ -60,8 +62,11 @@ export function rottePagateMeno(righe: RigaTariffa[]): RottaPagataMeno[] {
   for (const lista of perVoce.values()) {
     for (const r of lista) {
       if (!/^INV-/i.test(r.numero)) continue; // storico senza numero: solo confronto
-      let giusto: number | null = null;
-      for (const f of FINESTRE) {
+      if (salta({ voce: r.voce, data: r.data.slice(0, 10), prezzo: r.prezzo })) continue;
+      // nello stesso giorno, se almeno due altre station fanno la rotta: quando la tariffa cambia, il giorno prima vale quella vecchia
+      const oggi = lista.filter((x) => x.ds !== r.ds && x.ms === r.ms);
+      let giusto: number | null = new Set(oggi.map((x) => x.ds)).size >= 2 ? moda(oggi) : null;
+      if (giusto === null) for (const f of FINESTRE) {
         const altre = lista.filter((x) => x.ds !== r.ds && Math.abs(x.ms - r.ms) <= f * GIORNO);
         if (altre.length) { giusto = moda(altre); break; }
       }
