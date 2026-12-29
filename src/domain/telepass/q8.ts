@@ -14,7 +14,9 @@ export function rigaIntestazioneQ8(g: SheetGrid): number {
   }
   return -1;
 }
-export const isQ8 = (sheets: SheetGrid[]) => sheets.length > 0 && rigaIntestazioneQ8(sheets[0]) >= 0;
+/** Il foglio dell'export: di solito è l'unico, ma chi ci lavora sopra può lasciare davanti un foglio vuoto o una pivot (file del 29/12/2026). */
+const foglioQ8 = (sheets: SheetGrid[]): SheetGrid | undefined => sheets.find((g) => rigaIntestazioneQ8(g) >= 0);
+export const isQ8 = (sheets: SheetGrid[]) => !!foglioQ8(sheets);
 
 /** Formati numerici delle colonne (dall'atteso, "#,###0.000" dell'export → "##,##0.000"). */
 export const FORMATI_Q8: Record<string, string> = {
@@ -57,9 +59,9 @@ const r2 = (x: number) => Math.round(x * 100) / 100;
 const num = (v: Cell) => (typeof v === "number" ? v : 0);
 
 export function elaboraQ8(sheets: SheetGrid[], censimento: Carta[]): EsitoQ8 {
-  const src = sheets[0];
+  const src = foglioQ8(sheets);
+  if (!src) throw new Error('non è un export Q8 (intestazione con "PAN Carta" e "N. ticket" non trovata)');
   const hr = rigaIntestazioneQ8(src);
-  if (hr < 0) throw new Error('non è un export Q8 (intestazione con "PAN Carta" e "N. ticket" non trovata)');
   const hdr = rigaTesto(src, hr);
   const ncol = hdr.length;
   const body = src.rows.slice(hr + 1).filter((r) => r && r.some((x) => x !== null && x !== ""));
