@@ -29,7 +29,7 @@ export function tettoAccordo(data: string): number {
 
 export type Contratto = { tipo: "FT" | "PT" | "MOG" | "DISPATCHER" | "ND"; ore: number | null };
 
-/** "CTI FT" → 39 · "CTI PT 32H" → 32 · "PT OR 32,5H" → 32,5 · "STD PT 60%" → 23,4 · "MOG 35%" → MOG · "CTI PT" → ore non note. */
+/** "CTI FT" → 39 · "CTI PT 32H" → 32 · "PT OR 32,5H" → 32,5 · "STD PT 60%" → 23,4 · "STD PT 20" → 20 · "MOG 35%" → MOG · "CTI PT" → ore non note. */
 export function leggiContratto(s: string): Contratto {
   const u = s.toUpperCase().replace(/\s+/g, " ").trim();
   if (u.includes("DISPATCH") || u === "DSP") return { tipo: "DISPATCHER", ore: null };
@@ -39,7 +39,9 @@ export function leggiContratto(s: string): Contratto {
   const pt = /\bPT\b|PART/.test(u);
   if (h && n(h[1]) < ORE_FT) return { tipo: "PT", ore: n(h[1]) };
   if (pt) {
-    const p = /(\d{1,3}(?:[.,]\d+)?)\s*%?\s*$/.exec(u);
+    const p = /(\d{1,3}(?:[.,]\d+)?)\s*(%?)\s*$/.exec(u);
+    // senza «%» né «H» un numero sotto le 39 sono le ore della settimana («PT 20» = 20 ore: titolare 29/12/2026), sopra è la percentuale («PT 60»)
+    if (p && !p[2] && n(p[1]) > 0 && n(p[1]) < ORE_FT) return { tipo: "PT", ore: n(p[1]) };
     return { tipo: "PT", ore: p && n(p[1]) > 0 && n(p[1]) < 100 ? Math.round(ORE_FT * n(p[1])) / 100 : null };
   }
   if (/\bFT\b|FULL/.test(u)) return { tipo: "FT", ore: ORE_FT };

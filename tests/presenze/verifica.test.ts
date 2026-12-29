@@ -20,6 +20,8 @@ describe("regole delle ore: contratto, tetto, riparto", () => {
     expect(leggiContratto("CTI PT OR 32,5H")).toEqual({ tipo: "PT", ore: 32.5 });
     expect(leggiContratto("STD PT 60%")).toEqual({ tipo: "PT", ore: 23.4 });
     expect(leggiContratto("CTD PT 60")).toEqual({ tipo: "PT", ore: 23.4 });
+    expect(leggiContratto("STD PT 20")).toEqual({ tipo: "PT", ore: 20 });
+    expect(leggiContratto("STD PT 20%")).toEqual({ tipo: "PT", ore: 7.8 });
     expect(leggiContratto("CTI PT")).toEqual({ tipo: "PT", ore: null });
     expect(leggiContratto("MOG 35%").tipo).toBe("MOG");
     expect(leggiContratto("DISPATCHER- PT 30h").tipo).toBe("DISPATCHER");
