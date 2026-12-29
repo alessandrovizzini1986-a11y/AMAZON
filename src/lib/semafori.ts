@@ -35,7 +35,7 @@ import { contestazioniPerSemaforo } from "@/lib/fatture/contestazioni";
 import { datiContestazioni } from "@/lib/gls/contestaPenali";
 import { inTempo } from "@/domain/gls/contestaPenali";
 import { chiaveTariffa } from "@/domain/fatture/tariffeSotto";
-import { eForte, panInParole } from "@/domain/carburante/tessere";
+import { daAvviso, eForte, panInParole } from "@/domain/carburante/tessere";
 import { datiTessere } from "@/lib/carburante/tessere";
 import { nomeVoce, percorsoMenu } from "@/components/navModel";
 
@@ -260,11 +260,11 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4)), { soloAnno
     href: "/costi/gls/mandati/contesta", impattoEuro: penEuro || undefined, scadenza: penEntro,
     guida: { cosa: "Penali scritte nel mandato di GLS che le sue stesse stampe smentiscono, ancora nei 30 giorni per contestarle.", da: `${percorsoMenu("/costi/gls/mandati", "Contesta")}: mandati, stampe di consegne e ritiri`, come: "Il numero scritto accanto alla penale si cerca nelle stampe di ogni giorno. I 30 giorni si contano dalla fine del mese del mandato.", perche: "Passati i 30 giorni, per contratto l'importo si dà per accettato." } });
   // grave se la station era ferma o con due segnali diversi sulla stessa tessera; con uno solo spesso c'è una spiegazione
-  const tesA = tessere?.recenti.filter((c) => aperto("TESSERA")(c.chiave)) ?? null;
+  const tesA = tessere?.recenti.filter((c) => daAvviso(c) && aperto("TESSERA")(c.chiave)) ?? null;
   metti({ id: "tessere-gasolio", gruppo: "Mezzi", titolo: "Tessere del gasolio usate in modo strano", casi: tesA ? tesA.length : null, grave: !!tesA?.some(eForte),
     dettaglio: tessere ? [tesA!.length ? tesA!.slice(0, 3).map((c) => `${c.carta} (${[panInParole(c), c.station].filter(Boolean).join(", ")})`).join(" · ") : "nessuna", `file di Q8 fino al ${tessere.finoAl.split("-").reverse().join("/")}`].join(" · ") + gestiti(tessere.recenti.length, tesA!.length) : "manca il file di Q8",
     href: "/carburante-telepass/tessere", impattoEuro: tesA?.reduce((a, c) => a + c.importo, 0) || undefined,
-    guida: { cosa: "Tessere Q8 usate in un giorno in cui la station era ferma, di notte, con chilometri tondi scritti più volte, o di sera a un distributore dove non erano mai andate.", da: `il file del mese in ${percorsoMenu("/carburante-telepass/q8")}`, come: "Una tessera in un mese è un caso. Contano gli ultimi due mesi del file.", perche: "Una tessera persa o prestata si vede solo da come viene usata. È un segnale da verificare, non una prova." } });
+    guida: { cosa: "Tessere Q8 usate in un giorno in cui la station era ferma, di notte, o di sera a un distributore dove non erano mai andate.", da: `il file del mese in ${percorsoMenu("/carburante-telepass/q8")}`, come: "Una tessera in un mese è un caso. Contano gli ultimi due mesi del file.", perche: "Una tessera persa o prestata si vede solo da come viene usata. È un segnale da verificare, non una prova." } });
   const pk = peak?.kpi ?? null;
   const piuPagato = peak ? peak.righe.filter((r) => r.esito === "Pagato in più: controlla rotte" && (!r.stato || r.stato === "aperta")).length : 0;
   metti({ id: "incentivi-peak", gruppo: "Amazon", titolo: "Premi di Natale da contestare o da guardare", casi: pk ? pk.righeDaContestare + pk.fattureMancanti + piuPagato : null, grave: !!pk && pk.righeDaContestare > 0,

@@ -10,22 +10,42 @@ export const REGOLE_TESSERE = {
   /** di notte: dalle 22 alle 5 */ notteDa: "22", notteA: "05",
   /** distributore mai usato prima da quella tessera: solo dalle 21 alle 5, e solo se la tessera ha una storia */ seraDa: "21", storiaMin: 20,
 } as const;
+/**
+ * Le regole che usano anche i fogli dei giri delle station (titolare 29/12/2026: «un sistema collaudato… occhio a non darmi
+ * il rumore»). Provate sui mesi da settembre a dicembre 2026 prima di accenderle: `docs/carburante/PROMPT_antifrode_gasolio.md`.
+ * Si cambiano solo rifacendo quella prova.
+ */
+export const REGOLE_GIRI = {
+  /** fuori giro: quel giorno né la tessera né il suo ultimo furgone sono nel foglio, e la tessera non usciva da almeno tanti giorni */ fermoGiorni: 3,
+  /** in quanti giorni del mese deve succedere per essere un caso, e per essere un segnale debole */ giorniForte: 5, giorniDebole: 2,
+  /** più litri di quanti ne entrano nel serbatoio di un furgone (solo Amazon: GLS ha anche i camion) */ litriSerbatoio: 75,
+  /** furgone che beve troppo: km dei giri ÷ litri sotto questa soglia, con almeno tanti giorni di uscita e tanti litri nel mese */ kmLitro: 4, giorniFurgone: 8, litriFurgone: 100,
+  /** un giro con più km di così è un errore di battitura: non si conta */ kmGiroMax: 600,
+} as const;
 
 export type RifornimentoSegnato = {
   carta: string; /** il PAN come lo tiene il sito nei rifornimenti: «…0014» */ pan?: string | null; station: string | null; giorno: string; /** HH:MM:SS */ ora: string;
   litri: number; importo: number; citta: string | null; indirizzo: string | null; km: number | null;
   notte: boolean; nuovo: boolean; /** quel giorno la station non ha lavorato (se non si sa: false) */ ferma: boolean;
   /** la città dove quella tessera faceva gasolio più spesso prima di allora */ solito: string | null;
+  /** dopo il giorno in cui la carta è stata bloccata */ bloccata?: boolean; /** più litri di un serbatoio */ serbatoio?: boolean;
+  /** quel giorno né la tessera né il suo ultimo furgone sono nel foglio dei giri */ fuori?: boolean; /** l'ultimo giorno in cui la tessera era nel foglio */ ultimaUscita?: string | null;
 };
-export const SEGNALI = ["FERMA", "NOTTE", "NUOVO"] as const;
+export const SEGNALI = ["FERMA", "BLOCCATA", "FUORI", "CONSUMO", "SERBATOIO", "NOTTE", "NUOVO"] as const;
+/** I segnali di prima, quelli che mandano già l'avviso. Gli altri si vedono in pagina e basta, finché il titolare non lo dice. */
+const DI_PRIMA: readonly Segnale[] = ["FERMA", "NOTTE", "NUOVO"];
 export type Segnale = (typeof SEGNALI)[number];
-export type CasoTessera = { chiave: string; carta: string; /** i PAN usati con quella punzonatura nel mese: interi se l'anagrafica delle carte li ha, altrimenti le ultime quattro cifre */ pan: string[]; station: string; mese: string; segnali: Segnale[]; righe: RifornimentoSegnato[]; litri: number; importo: number; solito: string | null };
+export type CasoTessera = { /** solo segnali nuovi, visti poche volte: sta nella sezione chiusa */ debole?: boolean; /** km con un litro del suo furgone nel mese, se beve troppo */ consumo?: number; chiave: string; carta: string; /** i PAN usati con quella punzonatura nel mese: interi se l'anagrafica delle carte li ha, altrimenti le ultime quattro cifre */ pan: string[]; station: string; mese: string; segnali: Segnale[]; righe: RifornimentoSegnato[]; litri: number; importo: number; solito: string | null };
 
 const somma = (xs: RifornimentoSegnato[], k: "litri" | "importo") => Math.round(xs.reduce((a, x) => a + x[k], 0) * 100) / 100;
-export const segnaliDi = (x: RifornimentoSegnato): Segnale[] => [...(x.ferma ? ["FERMA" as const] : []), ...(x.notte ? ["NOTTE" as const] : []), ...(x.nuovo ? ["NUOVO" as const] : [])];
+/** I segnali di un rifornimento. «CONSUMO» non è di un rifornimento: è del furgone in un mese (`conConsumo`). */
+export const segnaliDi = (x: RifornimentoSegnato): Segnale[] => SEGNALI.filter((s) => (s === "FERMA" ? x.ferma : s === "BLOCCATA" ? x.bloccata : s === "FUORI" ? x.fuori : s === "SERBATOIO" ? x.serbatoio : s === "NOTTE" ? x.notte : s === "NUOVO" ? x.nuovo : false));
+const giorniFuori = (xs: RifornimentoSegnato[]) => new Set(xs.filter((x) => x.fuori).map((x) => x.giorno)).size;
 
-/** Da guardare per prima: la station era ferma, o ci sono due segnali diversi sulla stessa tessera. */
-export const eForte = (c: { segnali: Segnale[] }): boolean => c.segnali.includes("FERMA") || c.segnali.length > 1;
+/** Da guardare per prima: la station era ferma, la carta era bloccata, o ci sono due segnali diversi sulla stessa tessera. */
+export const eForte = (c: { segnali: Segnale[] }): boolean => c.segnali.includes("FERMA") || c.segnali.includes("BLOCCATA") || c.segnali.length > 1;
+/** Un caso che manda l'avviso e conta nel semaforo: ha almeno uno dei segnali di prima. */
+export const daAvviso = (c: { segnali: Segnale[] }): boolean => c.segnali.some((s) => DI_PRIMA.includes(s));
 
 /**
  * Un caso = una tessera in un mese. La chiave porta l'ultimo rifornimento segnato: se dopo «gestito» ne arriva uno nuovo, il
@@ -35,19 +55,28 @@ export function casiTessere(righe: RifornimentoSegnato[]): CasoTessera[] {
   const gruppi = new Map<string, RifornimentoSegnato[]>();
   for (const r of righe) { const k = `${r.carta}|${r.giorno.slice(0, 7)}`; gruppi.set(k, [...(gruppi.get(k) ?? []), r]); }
   return [...gruppi].flatMap(([k, tutte]): CasoTessera[] => {
-    const sue = tutte.filter((x) => segnaliDi(x).length).sort((a, b) => (a.giorno + a.ora).localeCompare(b.giorno + b.ora));
+    // «fuori giro» in un giorno solo del mese è rumore (il foglio dei giri è scritto a mano): non è un segnale
+    const gf = giorniFuori(tutte), viste = gf >= REGOLE_GIRI.giorniDebole ? tutte : tutte.map((x) => (x.fuori ? { ...x, fuori: false } : x));
+    const sue = viste.filter((x) => segnaliDi(x).length).sort((a, b) => (a.giorno + a.ora).localeCompare(b.giorno + b.ora));
     if (!sue.length) return [];
     const segnali = SEGNALI.filter((s) => sue.some((x) => segnaliDi(x).includes(s)));
-    const u = sue.at(-1)!, [carta, mese] = [u.carta, u.giorno.slice(0, 7)];
-    return [{ chiave: `${k}|${u.giorno} ${u.ora}`, carta, pan: [...new Set(sue.map((x) => x.pan ?? "").filter(Boolean))], station: u.station ?? "senza station", mese, segnali, righe: sue, litri: somma(sue, "litri"), importo: somma(sue, "importo"), solito: sue.find((x) => x.solito)?.solito ?? null }];
-  }).sort((a, b) => b.mese.localeCompare(a.mese) || Number(eForte(b)) - Number(eForte(a)) || b.segnali.length - a.segnali.length || b.righe.length - a.righe.length || a.carta.localeCompare(b.carta));
+    // la chiave resta sull'ultimo rifornimento con un segnale di prima: un segnale nuovo non riapre un caso già guardato
+    const u = sue.findLast((x) => segnaliDi(x).some((s) => DI_PRIMA.includes(s))) ?? sue.at(-1)!, [carta, mese] = [u.carta, u.giorno.slice(0, 7)];
+    const debole = !segnali.some((s) => DI_PRIMA.includes(s) || s === "BLOCCATA") && gf < REGOLE_GIRI.giorniForte && sue.filter((x) => x.serbatoio).length < 2;
+    return [{ debole, chiave: `${k}|${u.giorno} ${u.ora}`, carta, pan: [...new Set(sue.map((x) => x.pan ?? "").filter(Boolean))], station: u.station ?? "senza station", mese, segnali, righe: sue, litri: somma(sue, "litri"), importo: somma(sue, "importo"), solito: sue.find((x) => x.solito)?.solito ?? null }];
+  }).sort(ordine);
 }
+const ordine = (a: CasoTessera, b: CasoTessera) => b.mese.localeCompare(a.mese) || Number(eForte(b)) - Number(eForte(a)) || b.segnali.length - a.segnali.length || b.righe.length - a.righe.length || a.carta.localeCompare(b.carta);
 
 /** «3 volte di notte, una volta di sera a un distributore mai usato prima» */
 export function segnaliInParole(c: CasoTessera): string {
   const n = (f: (x: RifornimentoSegnato) => boolean) => c.righe.filter(f).length;
   const volte = (x: number) => (x === 1 ? "una volta" : `${x} volte`), nuovi = n((x) => x.nuovo);
-  return c.segnali.map((s) => (s === "FERMA" ? `${volte(n((x) => x.ferma))} con la station ferma` : s === "NOTTE" ? `${volte(n((x) => x.notte))} di notte` : `${volte(nuovi)} di sera a un distributore mai usato prima`)).join(", ");
+  const gf = giorniFuori(c.righe);
+  return c.segnali.map((s) => (s === "FERMA" ? `${volte(n((x) => x.ferma))} con la station ferma` : s === "NOTTE" ? `${volte(n((x) => x.notte))} di notte`
+    : s === "BLOCCATA" ? `${volte(n((x) => !!x.bloccata))} dopo il blocco della carta` : s === "FUORI" ? `${gf === 1 ? "un giorno" : `${gf} giorni`} in cui né la tessera né il suo furgone erano in giro`
+    : s === "CONSUMO" ? `il suo furgone ha fatto ${String(c.consumo ?? "pochi").replace(".", ",")} km con un litro`
+    : s === "SERBATOIO" ? `${volte(n((x) => !!x.serbatoio))} più litri di un serbatoio` : `${volte(nuovi)} di sera a un distributore mai usato prima`)).join(", ");
 }
 /** «PAN 7028…0014»: una punzonatura può passare da una carta all'altra, il PAN no. Vuoto se il file non lo aveva. */
 export const panInParole = (c: Pick<CasoTessera, "pan">): string => (c.pan.length ? `PAN ${c.pan.join(" e ")}` : "");
@@ -63,3 +92,17 @@ export const tipoScelto = (v?: string | null): Segnale | "" => SEGNALI.find((s) 
 export const stationDeiCasi = (casi: CasoTessera[]): string[] => [...new Set(casi.map((c) => c.station))].sort();
 export const filtraCasi = (casi: CasoTessera[], f: { station?: string; tipo?: Segnale | "" }): CasoTessera[] =>
   casi.filter((c) => (!f.station || c.station === f.station) && (!f.tipo || c.segnali.includes(f.tipo)));
+
+/** Un furgone che in un mese ha fatto pochi km per i litri messi dalle sue tessere (`REGOLE_GIRI.kmLitro`). */
+export type FurgoneAssetato = { station: string; targa: string; mese: string; litri: number; km: number; giorni: number; tessere: { carta: string; pan: string | null }[] };
+export const kmPerLitro = (f: Pick<FurgoneAssetato, "km" | "litri">): number | null => (f.litri > 0 ? Math.round((f.km / f.litri) * 10) / 10 : null);
+/**
+ * Una tessera che ha già un segnale, e il cui furgone quel mese beve troppo, ha un segnale in più: due conti diversi che
+ * dicono la stessa cosa. Non è più debole. Una tessera senza altri segnali resta solo nell'elenco dei furgoni.
+ */
+export function conConsumo(casi: CasoTessera[], furgoni: FurgoneAssetato[]): CasoTessera[] {
+  return casi.map((c) => {
+    const f = furgoni.filter((x) => x.mese === c.mese && x.tessere.some((t) => t.carta === c.carta)).sort((a, b) => (kmPerLitro(a) ?? 0) - (kmPerLitro(b) ?? 0))[0];
+    return f ? { ...c, debole: false, consumo: kmPerLitro(f) ?? undefined, segnali: SEGNALI.filter((s) => s === "CONSUMO" || c.segnali.includes(s)) } : c;
+  }).sort(ordine);
+}

@@ -119,6 +119,8 @@ export async function leggiFoglio(
     colonne?: string[]; onRiga?: (riga: Record<string, CellaX>, n: number) => void; onProgress?: (fase: string, byte: number) => void;
     /** riga di intestazione: la prima per cui restituisce true (default: la prima riga) */
     intestazione?: (celle: CellaX[]) => boolean;
+    /** un intero di 16 cifre o più resta testo, con tutte le sue cifre (il PAN di una tessera): come numero perderebbe le ultime */
+    interiLunghi?: boolean;
     /** tutte le righe come elenco di celle per posizione (per i lettori a matrice); con questo onRiga non serve */
     onCelle?: (celle: CellaX[]) => void;
   } = {},
@@ -142,6 +144,7 @@ export async function leggiFoglio(
     if (t === "s") return shared[Number(v)] ?? null;
     if (t === "str" || t === "e") return decodeXml(v);
     if (t === "b") return v === "1";
+    if (opz.interiLunghi && /^\d{16,}$/.test(v)) return v;
     const x = Number(v);
     return Number.isFinite(x) ? x : decodeXml(v);
   };

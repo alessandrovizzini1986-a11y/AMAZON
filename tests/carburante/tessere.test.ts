@@ -28,7 +28,7 @@ describe("tessere del gasolio usate in modo strano", () => {
   it("i km tondi non sono un segnale (titolare 29/12/2026): da soli non fanno un caso", () => {
     const t = { km: 12000 };
     expect(casiTessere([r("2026-11-01", "10:00:00", t), r("2026-11-02", "10:00:00", t), r("2026-11-03", "10:00:00", t), r("2026-11-04", "10:00:00", t)])).toEqual([]);
-    expect(SEGNALI).toEqual(["FERMA", "NOTTE", "NUOVO"]);
+    expect(SEGNALI).not.toContain("KM");
   });
   it("il filtro per station e per tipo di problema; un valore che non esiste non filtra", () => {
     const casi = casiTessere([r("2026-11-03", "23:00:00", { notte: true }), r("2026-11-04", "10:00:00", { ferma: true, carta: "GLS009", station: "GLS" }), r("2026-11-05", "23:30:00", { notte: true, ferma: true, carta: "AMZ003", station: "DER1" })]);
