@@ -87,6 +87,12 @@ describe("Q8", () => {
     { pan: "P2", numeroCarta: null, identificativo: "AMZ002", targa: null, bloccata: "NO", dataBlocco: null, centroCosto: null, appalto: "AMZ", ds: "Da verificare", ordine: 2 },
   ];
   const g = grid("Transazioni Q8 Flotte", [[], hdr, r("P1", "AMZ001", 10), r("PX", "amz001", 5), r("P2", "AMZ002", 7), r("P9", "GLS100", 3), r("P8", "LOR001", 4)]);
+  it("un foglio vuoto o una pivot davanti non ferma la lettura", () => {
+    const davanti = [grid("Foglio1", []), grid("Pivot", [["Totale", 3]]), g];
+    expect(isQ8(davanti)).toBe(true);
+    expect(elaboraQ8(davanti, cens)).toEqual(elaboraQ8([g], cens));
+    expect(isQ8([grid("Foglio1", [])])).toBe(false);
+  });
   it("intestazione in riga 2, tiene solo AMZ/GLS, PAN → DS, poi Identificativo, poi NON CENSITA", () => {
     expect(isQ8([g])).toBe(true);
     const e = elaboraQ8([g], cens);
