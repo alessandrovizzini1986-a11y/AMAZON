@@ -211,4 +211,43 @@ describe("addendum 3/11: R1–R4", () => {
     expect(rd.find((x) => x.driver === "Lungo Luca")).toMatchObject({ ore: 1, acc: 0, daVerificare: "2(ORE)" });
     expect(rd.find((x) => x.driver === "Domenica Dario")).toMatchObject({ acc: 1, daVerificare: "1(ACC)" });
   });
+
+describe("riunione sul controllo dei tracking (titolare 29/12/2026): ore senza consegne, ore e permesso nello stesso giorno", () => {
+  const hdr: Cell[] = [null, "Tipo Contratto", "Lavoratore", "Driver ID", "Codice fiscale", "Codice Matricola", "Tipo", D("2026-12-23"), D("2026-12-24")];
+  const voci = ["Standard", "Totali", "RIPOSO", "ROL", "MALATTIA", "Indennità Trasferta"];
+  const blocco = (nome: string, id: string, righe: Record<string, (number | string | null)[]>): Cell[][] => voci.map((v, i) => [null, i === 0 ? "STD" : null, i === 0 ? nome : null, i === 0 ? id : null, "", "", v, ...(righe[v] ?? [null, null])]);
+  const righeStd: Cell[][] = [hdr,
+    ...blocco("Zero Zeno", "Z1", { Standard: [null, 4] }),
+    ...blocco("Pochi Piero", "P1", { Standard: [null, 3] }),
+    ...blocco("Assente Ada", "A1", { Standard: [null, 4] }),
+    ...blocco("Mezzi Marta", "M1", { Standard: [null, 4], RIPOSO: [null, "MEZZI"] }),
+    ...blocco("Rol Rita", "R1", { Standard: [3, 3], ROL: [5, null] }),
+    ...blocco("Rolino Rocco", "R2", { Standard: [null, 2], ROL: [null, 1] }),
+    ...blocco("Malata Mina", "M2", { Standard: [null, 3], MALATTIA: [null, 5] }),
+  ];
+  // la trasferta nei tracking veri è una formula: senza, uno zero varrebbe come «tolta a mano»
+  const std = grid("12.26", righeStd, righeStd.flatMap((riga, n) => (riga[6] === "Indennità Trasferta" ? [`${n}:7`, `${n}:8`] : [])));
+  const fx = (data: string, nome: string, id: string, pacchi: number) => ({ station: "DVN1" as const, data, nome, driverId: id, pacchi, spediti: pacchi });
+  const flex = [fx("2026-12-24", "Zero Zeno", "Z1", 0), fx("2026-12-24", "Pochi Piero", "P1", 6), fx("2026-12-24", "Mezzi Marta", "M1", 0), fx("2026-12-23", "Rol Rita", "R1", 40), fx("2026-12-24", "Rol Rita", "R1", 40), fx("2026-12-24", "Rolino Rocco", "R2", 40), fx("2026-12-24", "Malata Mina", "M2", 40)];
+  const sic = grid("12.26", [hdr, ...blocco("Sic Sara", "S9", { Standard: [8, 8], "Indennità Trasferta": [1, 1] })]);
+  const e = controlloSettimanale([{ station: "DVN1", tipo: "STD", fileName: "std.xlsx", sheets: [std] }, { station: "DVN1", tipo: "SIC", fileName: "sic.xlsx", sheets: [sic] }], flex, { station: "DVN1", da: "2026-12-23", a: "2026-12-24", giustificativi: ["MEZZI"], dispatcher: [] });
+  const r = (nome: string, d = "2026-12-24") => e.dettaglio.find((x) => x.driver === nome && x.data === d)!;
+  it("ore pagate, trasferta zero e su Amazon zero o pochi pacchi: si chiede cosa ha fatto, come per chi su Amazon non c'è", () => {
+    expect([r("Zero Zeno").categoria, r("Zero Zeno").nota]).toEqual(["H", "4 h nel tracking, su Amazon zero pacchi, trasferta 0"]);
+    expect([r("Pochi Piero").categoria, r("Pochi Piero").nota]).toEqual(["H", "3 h nel tracking, su Amazon solo 6 pacchi, trasferta 0"]);
+    expect([r("Assente Ada").categoria, r("Assente Ada").nota]).toEqual(["H", "4 h nel tracking, nessuna riga Amazon, trasferta 0"]);
+  });
+  it("con il giustificativo (spostamento mezzi) non si chiede niente", () => {
+    expect([r("Mezzi Marta").categoria, r("Mezzi Marta").nota]).toEqual(["", "Giustificativo MEZZI"]);
+  });
+  it("3 ore di lavoro e 5 di ROL con la rotta su Amazon: giornata completa, nessuna anomalia", () => {
+    expect([r("Rol Rita", "2026-12-23").categoria, r("Rol Rita", "2026-12-23").esitoBase]).toEqual(["", "OK"]);
+    expect(r("Rol Rita", "2026-12-23").nota).toMatch(/giornata completa/);
+  });
+  it("senza permesso, con un permesso che non arriva a 4 ore o con la malattia le poche ore si chiedono ancora", () => {
+    expect(r("Rol Rita").categoria).toBe("-1");
+    expect(r("Rolino Rocco").categoria).toBe("-1");
+    expect(r("Malata Mina").categoria).toBe("-1");
+  });
+});
 });

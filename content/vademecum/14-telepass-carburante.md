@@ -44,7 +44,7 @@ Le carte con **DS vuoto o "Da verificare"** sono evidenziate in giallo: vanno si
 
 5. Salvato il file, il sito guarda da solo le **tessere usate in modo strano** e avvisa il titolare. Le trovi in [/carburante-telepass/tessere](/carburante-telepass/tessere).
 
-**Tessere da controllare**: il sito segnala una tessera quando è usata in un giorno in cui la station non ha lavorato (Amazon o GLS), quando è usata tra le 22 e le 5, quando per tre volte in un mese i km scritti sono migliaia esatte (12.000, 13.000…), o quando di sera, dalle 21, va a un distributore dove non era mai andata. È un segnale, non una prova: prima si chiede alla station chi aveva la tessera. L'avviso parte quando si carica il file: se lo carichi ogni settimana, arriva prima.
+**Tessere da controllare**: il sito segnala una tessera quando è usata in un giorno in cui la station non ha lavorato (Amazon o GLS), quando è usata tra le 22 e le 5, o quando di sera, dalle 21, va a un distributore dove non era mai andata. Nella pagina si sceglie la station e il tipo di problema. È un segnale, non una prova: prima si chiede alla station chi aveva la tessera. L'avviso parte quando si carica il file: se lo carichi ogni settimana, arriva prima.
 
 ### Passo 4 — Consegna
 

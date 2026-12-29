@@ -152,6 +152,24 @@ export function oreFeste(x: Persona, c: Contratto, dd: string[]): number {
   }
   return ore;
 }
+/**
+ * Il «sesto giorno» di un part time (riunione sul controllo dei tracking, titolare 29/12/2026: «con un contratto di 3 giorni e
+ * 6 lavorati, il 4° e il 5° vanno in supplementare e il 6° in straordinario»). Cambia, solo per i part time, la decisione
+ * del 25/11/2026 («senza le 39 ore non è Straordinario»), che per i tempi pieni resta.
+ * I giorni si contano come li conta chi compila: prima i giorni di contratto «coperti» (lavorati, in assenza con le ore o con
+ * la sigla, o di festa), poi i giorni lavorati fuori contratto, in fila. Dal sesto in poi sono Straordinario.
+ * Se i giorni di contratto non sono scritti si contano i giorni in fila, dal lunedì.
+ * Restituisce i giorni (ISO) della settimana le cui ore possono stare tutte in Straordinario.
+ */
+export function sestoGiorno(x: Persona, c: Contratto, dd: string[]): string[] {
+  if (c.tipo !== "PT") return [];
+  const suoi = leggiGiorniContratto(x.giorniContratto);
+  const lavorato = (d: string) => lav(x.giorni.get(d)) > 0;
+  const coperto = (d: string) => { const o = x.giorni.get(d); return (!!o && (lav(o) > 0 || o.ass > 0 || (o.nr ?? 0) > 0)) || contaVerso39(x, c, d) || SIGLE_NON_RETRIB.has(x.sigle?.get(d) ?? ""); };
+  if (!suoi) return dd.filter(coperto).slice(5).filter(lavorato);
+  const diContratto = dd.filter((d) => suoi.has(weekday(d)) && (coperto(d) || festa(d, x.station))).length;
+  return dd.filter((d) => !suoi.has(weekday(d)) && lavorato(d)).slice(Math.max(0, 5 - diContratto));
+}
 const r1 = (x: number) => Math.round(x * 100) / 100;
 const it = (x: number) => String(r1(x)).replace(".", ",");
 const ddmm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
@@ -373,6 +391,7 @@ export function verificaOre(persone: Persona[], coperti: Map<string, Set<string>
           const maxAcc = tetto - ORE_FT, maxStd = pt && c.ore !== null && !senzaSup ? c.ore : ORE_FT;
           // La riga Accordo può anche non essere compilata (deciso da Alessandro il 24/11/2026): dopo le 39 ore ordinarie
           // Il "sesto giorno" non fa eccezione (chiesto dagli OS, respinto da Alessandro con HR il 25/11/2026): senza le 39 ore non è Straordinario.
+          // Dal 29/12/2026 per i soli part time fa eccezione: vedi `sestoGiorno`.
           // le ore possono andare a Straordinario. È un errore solo lo Straordinario segnato PRIMA di arrivare a 39 ore.
           // Le 39 ore si contano su Standard (e Supplementare per i part time): l'Accordo già scritto resta dov'è e non conta
           // (deciso da Alessandro il 24/11/2026: "standard fino a 39 e il resto in straordinario"). Le assenze retribuite, se servono, contano.
@@ -380,14 +399,18 @@ export function verificaOre(persone: Persona[], coperti: Map<string, Set<string>
           // Straordinario "di giornata": le ore oltre l'ottava lavorate nello stesso giorno possono stare in Straordinario anche se la
           // settimana non arriva a 39 (caso tipico dei part time; deciso da Alessandro il 24/11/2026). Vale per tutti i contratti.
           const strGiorno = g.reduce((a, o) => a + (o ? Math.min(o.str, Math.max(0, lav(o) - ORE_GIORNO_STR)) : 0), 0);
-          const strLecito = Math.min(s.str, strMax + strGiorno);
+          // part time: lo Straordinario scritto nel sesto giorno è lecito anche se la settimana non arriva a 39 ore
+          const sesti = new Set(sestoGiorno(x, c, dd));
+          const strSesto = dd.reduce((a, d, k) => a + (sesti.has(d) ? g[k]?.str ?? 0 : 0), 0);
+          const strGiornoAltri = dd.reduce((a, d, k) => { const o = g[k]; return a + (o && !sesti.has(d) ? Math.min(o.str, Math.max(0, lav(o) - ORE_GIORNO_STR)) : 0); }, 0);
+          const strLecito = Math.min(s.str, Math.max(strMax + strGiorno, strSesto + strGiornoAltri));
           const strTroppo = s.str > strLecito + TOLLERANZA, strPoco = s.str < atteso.str - TOLLERANZA;
           const supNonPt = !pt && !senzaSup && s.sup > TOLLERANZA, stdOltre = s.std > maxStd + TOLLERANZA, accOltre = s.acc > maxAcc + TOLLERANZA;
           // proposta coerente: le ore che mancano per arrivare a 39 ordinarie (Standard, Supplementare e Accordo già scritto) passano dallo Straordinario allo Standard
           if (strTroppo) { const sposta = s.str - strLecito; diff.push(`${it(sposta)} h da Straordinario a ${pt ? "Supplementare" : "Standard"}: Straordinario ${it(s.str)} → ${it(strLecito)}, ${pt ? "Standard e Supplementare" : "Standard"} ${it(s.std + s.sup)} → ${it(s.std + s.sup + sposta)}`);
             // lo Straordinario "di troppo" è quello dei primi giorni in cui compare (tolte le ore oltre l'ottava di quel giorno)
             let resta = sposta; const pezzi: string[] = [];
-            dd.forEach((d, k) => { const o = g[k]; if (!o || resta <= TOLLERANZA) return; const cand = o.str - Math.min(o.str, Math.max(0, lav(o) - ORE_GIORNO_STR)); const w = Math.min(cand, resta); if (w <= TOLLERANZA) return; resta -= w;
+            dd.forEach((d, k) => { const o = g[k]; if (!o || resta <= TOLLERANZA || (sesti.has(d) && strSesto + strGiornoAltri >= strMax + strGiorno)) return; const cand = o.str - Math.min(o.str, Math.max(0, lav(o) - ORE_GIORNO_STR)); const w = Math.min(cand, resta); if (w <= TOLLERANZA) return; resta -= w;
               brevi.push(w >= o.str - TOLLERANZA ? `${ddmm(d)}: Straordinario ${hh(o.str)} → ${ordinarie}?` : `${ddmm(d)}: Straordinario ${hh(o.str)}, di cui ${hh(w)} → ${ordinarie}?`);
               pezzi.push(w >= o.str - TOLLERANZA ? `il ${ddmm(d)} ci sono ${hh(o.str)} in Straordinario, ma secondo me sono ${ordinarie}` : `il ${ddmm(d)} ci sono ${hh(o.str)} in Straordinario, ma secondo me ${hh(w)} ${Math.abs(w - 1) < TOLLERANZA ? "è" : "sono"} ${ordinarie}`); });
             frasi.push(pezzi.join("; "));
@@ -433,12 +456,13 @@ const IN_BREVE = {
   "+1": () => "Trasferta senza rotta Amazon: cosa ha fatto?",
   // se nel tracking qualche ora c'è (turno corto), non si può scrivere "0 ore": si chiede se sono complete
   "-1": (ore: number, pacchi: number | null) => `In rotta su Amazon${pacchi ? ` (${pacchi} pacchi)` : ""}, ${ore > 0 ? `solo ${it(ore)} h a tracking: le ore sono complete?` : "0 ore a tracking: manca la giornata?"}`,
-  H: (ore: number) => `${it(ore)} h a tracking, non è su Amazon: cosa ha fatto?`,
+  H: (ore: number, pacchi: number | null) => `${it(ore)} h a tracking, ${pacchi === null ? "non è su Amazon" : pacchi === 0 ? "su Amazon zero pacchi" : pacchi === 1 ? "su Amazon un pacco solo" : `su Amazon solo ${pacchi} pacchi`}: cosa ha fatto?`,
   A: (ore: number, pacchi: number | null) => `In rotta su Amazon${pacchi ? ` (${pacchi} pacchi)` : ""}, non è nei tracking: prestito, nuovo assunto o errore?`,
 };
 
 /** Amazon lo vede in rotta e nel tracking ci sono meno di 4 ore: non manca la giornata, si chiede se le ore sono tutte */
 const POCHE_ORE = "Amazon lo vede in rotta ma nel tracking ha poche ore: sono complete?";
+const ORE_POCHI_PACCHI = (pacchi: number) => `ha ore nel tracking ma su Amazon quel giorno ${pacchi === 0 ? "non ha consegnato nessun pacco" : pacchi === 1 ? "ha consegnato un pacco solo" : `ha consegnato solo ${pacchi} pacchi`}, senza trasferta né giustificativo: cosa ha fatto?`;
 const CHIEDI: Record<"+1" | "-1" | "H" | "A", string> = {
   "+1": "ha la trasferta ma Amazon non lo vede in rotta: cosa ha fatto?",
   "-1": "Amazon lo vede in rotta ma nel tracking ha 0 ore: manca la giornata",
@@ -462,7 +486,7 @@ export function richiesteDaAmazon(e: EsitoSettimanale, mese: string): Richiesta[
     for (const r of rs) inGruppo.add(r);
     const r0 = rs[0], pop = [...new Set(rs.map((r) => r.tipo))].sort().join("+"), nomi = rs.map((r) => r.driver).sort((a, b) => a.localeCompare(b)).join(", ");
     out.push({ chiave: `${mese}|${e.station}|GRUPPO|${r0.ore}|H|${r0.data}`, mese, station: e.station, pop, driver: `${rs.length} persone`, tipo: "H", rif: r0.data, periodo: ddmm(r0.data),
-      testo: `il ${ddmm(r0.data)} ${rs.length} persone hanno ${it(r0.ore)} h nel tracking senza essere su Amazon: riunione o formazione? Sono ${nomi}.`,
+      testo: `il ${ddmm(r0.data)} ${rs.length} persone hanno ${it(r0.ore)} h nel tracking ${rs.every((r) => r.pacchi === null) ? "senza essere su Amazon" : "senza una rotta su Amazon"}: riunione o formazione? Sono ${nomi}.`,
       breve: `${it(r0.ore)} h a tracking senza rotta per ${rs.length} persone: riunione o formazione? (${nomi})` });
   }
   for (const r of e.dettaglio) {
@@ -473,7 +497,8 @@ export function richiesteDaAmazon(e: EsitoSettimanale, mese: string): Richiesta[
       // L'Accordo di domenica dei somministrati non diventa una richiesta per gli OS: lo guarda Alessandro (deciso il 24/11/2026).
       if (tipo === "ACC") continue;
       const nota = tipo === "ORE" ? r.extra.find((x) => x.cat === tipo)?.nota ?? "" : r.nota;
-      const base = tipo === "-1" && r.ore > 0 ? POCHE_ORE : tipo === "+1" || tipo === "-1" || tipo === "H" ? CHIEDI[tipo] : "";
+      // ore pagate con una riga Amazon a zero o pochi pacchi: la domanda è la stessa, ma non si può scrivere «non è su Amazon»
+      const base = tipo === "-1" && r.ore > 0 ? POCHE_ORE : tipo === "H" && r.pacchi !== null && r.pacchi !== undefined ? ORE_POCHI_PACCHI(r.pacchi) : tipo === "+1" || tipo === "-1" || tipo === "H" ? CHIEDI[tipo] : "";
       out.push({ chiave: `${mese}|${e.station}|${r.tipo}|${chi}|${tipo}|${r.data}`, mese, station: e.station, pop: r.tipo, driver: r.driver, tipo, rif: r.data, periodo: ddmm(r.data),
         // +1, −1, H: frase diretta con i numeri tra parentesi; ORE: la nota del controllo (ore del giorno o valore anomalo)
         testo: base ? `il ${ddmm(r.data)} ${base} (tracking ${it(r.ore)} h${r.pacchi !== null && r.pacchi !== undefined ? `, Amazon ${r.pacchi} pacchi` : ""}).` : `il ${ddmm(r.data)}: ${nota}`,

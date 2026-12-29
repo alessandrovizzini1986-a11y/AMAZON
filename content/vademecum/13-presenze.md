@@ -48,11 +48,13 @@ Nel conto delle 39 ore entrano anche le **assenze non retribuite** (sciopero, pe
 - **MOG**: no, non ha giorni fissi.
 - **24 e 31 dicembre**: un'assenza scritta solo per la mattina vale la giornata intera.
 
-**Il sesto giorno non basta.** Se la station risponde «è un sesto giorno», la regola non cambia: lo Straordinario va solo dopo le 39 ore della settimana, anche quando il giorno in più è il sesto lavorato. Sotto le 39 ore quelle ore sono Standard (Supplementare per i part time). Confermato con HR il 25/11/2026.
+**Il sesto giorno, tempo pieno.** Se la station risponde «è un sesto giorno», per un tempo pieno la regola non cambia: lo Straordinario va solo dopo le 39 ore della settimana, anche quando il giorno in più è il sesto lavorato. Confermato con HR il 25/11/2026.
+
+**Il sesto giorno, part time** (dal 29/12/2026). Per un part time il quarto e il quinto giorno della settimana sono Supplementare e **il sesto è Straordinario**, anche se la settimana non arriva a 39 ore. I giorni si contano così: prima i suoi giorni di contratto (lavorati, in ferie o permesso, o di festa), poi i giorni lavorati in più, in fila. Esempio: contratto venerdì, sabato e domenica; lavora anche martedì, mercoledì e giovedì. Martedì e mercoledì sono Supplementare, giovedì è Straordinario. Vale anche nelle settimane con le feste: se il 25 e il 26 dicembre sono suoi giorni di contratto, contano come giorni. Se nel tracking i giorni di contratto non sono scritti, il sito conta i giorni in fila da lunedì.
 
 **6° giorno di domenica**: chi ha lavorato 5 giorni più la domenica, quindi 6 in tutto nella settimana (non 7). È dentro la regola ma al limite: l'elenco è sempre in fondo alla pagina e nel foglio dell'Excel, già pronto per la chiusura del mese.
 
-Per i part time un giorno in più è Supplementare anche se la settimana resta sotto le ore di contratto. La mezz'ora o l'ora in più del giorno scritta nella riga Accordo va bene anche sotto le 39 ore, per tutti (part time e MOG compresi), fino a 3 ore a settimana. Le assenze retribuite possono contare o no verso le 39 ore: il sito segnala solo se le ore non tornano in nessuno dei due modi. I dispatcher sono esclusi dal controllo delle ore.
+Per i part time un giorno in più è Supplementare anche se la settimana resta sotto le ore di contratto (il sesto è Straordinario: vedi sopra). **Poche ore e un permesso nello stesso giorno**: se chi è in rotta su Amazon ha meno di 4 ore di lavoro ma il resto della giornata è ROL, ex festività o ferie a ore (in tutto almeno 4 ore), il sito non chiede più «le ore sono complete?». La mezz'ora o l'ora in più del giorno scritta nella riga Accordo va bene anche sotto le 39 ore, per tutti (part time e MOG compresi), fino a 3 ore a settimana. Le assenze retribuite possono contare o no verso le 39 ore: il sito segnala solo se le ore non tornano in nessuno dei due modi. I dispatcher sono esclusi dal controllo delle ore.
 
 ### Controllo settimanale con Amazon, facoltativo ([/presenze/settimanale](/presenze/settimanale))
 
@@ -88,7 +90,7 @@ I controlli settimanali salvati prima si aprono ancora, in fondo alla pagina, ma
 | ok | trasferta nel tracking e rotta Amazon coincidono | nulla |
 | +1 | trasferta pagata ma Amazon non lo vede in rotta quel giorno (o ha lavorato 4 ore o meno) | chiedere alla station cosa ha fatto; se mezzi, altra station o corso devono scriverlo nella riga RIPOSO |
 | −1 | Amazon lo vede in rotta ma nel tracking ha 0 ore | giornata che manca nel tracking: la scrive la station |
-| H | ore nel tracking ma assente su Amazon, senza trasferta e senza giustificativo | chiedere cosa ha fatto (spesso mezzi o errore di compilazione) |
+| H | ore nel tracking ma su Amazon non c'è, oppure c'è con zero o pochi pacchi (fino a 10), senza trasferta e senza giustificativo | chiedere cosa ha fatto (spesso mezzi o errore di compilazione); se è spostamento mezzi o same day basta scriverlo nella riga RIPOSO o nel commento della cella |
 | −1 "ha lavorato in altra DS" | il driver è nel tracking di questa station con 0 ore, ma quel giorno ha una rotta Amazon su un'altra DS (capita tra DER1 e DER2, DLO2 e DLO4, da DVN1 a DVN5/DVN6, da DLZ2 a DLZ3) | il problema è sempre della **station di appartenenza**: è lei che deve scrivere ore e trasferta. Nella station dove ha lavorato non compare tra gli A. I pacchi di DVN5, DVN6 e DLZ3 li porta già il giro del portale |
 | A | su Amazon con rotta ma assente da tutti i tracking della station | la Nota dice se è "presente in Amazon anche su" un'altra station (prestito: cercarlo in quel tracking) oppure se è un nuovo assunto/dimesso non ancora inserito |
 | ORE | più di 10 ore lavorate nel giorno, oppure una cella con un valore oltre 24 (es. 78: errore di digitazione) | chiedere alla station di guardare e correggere le ore del giorno; il valore oltre 24 non viene usato per trasferta e rotta |
