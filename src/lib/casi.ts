@@ -11,16 +11,21 @@ import { rottePagateMenoCaricate, tariffeCaricate } from "@/lib/fatture/tariffeS
 import { aumentoCaricato } from "@/lib/fatture/aumento";
 import { casiAumento } from "@/domain/fatture/aumento";
 import { datiContestazioni } from "@/lib/gls/contestaPenali";
+import { datiTessere } from "@/lib/carburante/tessere";
+import { titoloCaso } from "@/domain/carburante/tessere";
 import { inTempo } from "@/domain/gls/contestaPenali";
 import { chiaveCambioTariffa, chiaveTariffa, tariffeCambiate, testoCambioTariffa } from "@/domain/fatture/tariffeSotto";
 
 
 const prova = async <T,>(f: () => Promise<T>, vuoto: T): Promise<T> => { try { return await f(); } catch { return vuoto; } };
 
+/** Le tessere del gasolio con un segnale negli ultimi due mesi del file di Q8. */
+const casiDelleTessere = async (): Promise<Caso[]> => ((await datiTessere())?.recenti ?? []).map((c): Caso => ({ controllo: "TESSERA", chiave: c.chiave, titolo: titoloCaso(c), href: "/carburante-telepass/tessere" }));
+
 /** I casi che i controlli trovano oggi, con una chiave stabile. I conti li fanno le sezioni di ogni controllo. */
 export async function casiAttuali(anno = Number(oggiRoma().slice(0, 4)), { soloAnno = false } = {}): Promise<Caso[]> {
   const oggi = oggiRoma(), b = `/personale-buste/controlli?station=tutte&anno=${anno}&vista=`;
-  const [carenza, forfait, assenze, anomalie, compliance, dnr, tariffe, cambi, penali, aumento] = await Promise.all([
+  const [carenza, forfait, assenze, anomalie, compliance, dnr, tariffe, cambi, penali, aumento, tessere] = await Promise.all([
     prova(() => datiCarenza(anno), []),
     prova(() => datiForfait(anno).then((f) => f.conErrore), []), prova(() => datiAssenze(anno), []),
     prova(() => datiAnomalie(anno), { netto: [], cessati: [], trasferte: [] }), prova(() => righeCompliance({ anno }), []),
@@ -29,6 +34,7 @@ export async function casiAttuali(anno = Number(oggiRoma().slice(0, 4)), { soloA
     soloAnno ? [] : prova(() => tariffeCaricate(anno - 1).then(tariffeCambiate), []),
     soloAnno ? [] : prova(() => datiContestazioni().then((d) => inTempo(d.xs, oggi).si), []),
     soloAnno ? [] : prova(() => aumentoCaricato().then(casiAumento), []),
+    soloAnno ? [] : prova(casiDelleTessere, []),
   ]);
   return [
     ...forfait.map((x): Caso => ({ controllo: "FORFAIT", chiave: chiaveCaso.forfait(x), titolo: `${x.nome} (${x.station}), busta di ${meseScritto(x.mese)}`, href: b + "forfait" })),
@@ -45,6 +51,7 @@ export async function casiAttuali(anno = Number(oggiRoma().slice(0, 4)), { soloA
     ...cambi.map((x): Caso => ({ controllo: "TARIFFA_NUOVA", chiave: chiaveCambioTariffa(x), titolo: testoCambioTariffa(x), href: "/fatture-amazon/tariffe" })),
     // la chiave non ha la cifra: con le fatture dopo può cambiare, il caso resta quello
     ...aumento.map((x): Caso => ({ controllo: "AUMENTO", chiave: x.chiave, titolo: `${x.ds}: mancano ${x.euro.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: "always" })} € sull'aumento (${x.cosa})`, href: "/fatture-amazon/tariffe#aumento" })),
+    ...tessere,
     ...penali.map((x): Caso => ({ controllo: "PENALE_GLS", chiave: x.id, titolo: `${x.numero}: ${x.titolo}`, href: "/costi/gls/mandati/contesta" })),
   ];
 }
@@ -63,6 +70,16 @@ export async function registraCasi(): Promise<{ nuovi: number; avvisi: number }>
   const [ora, prima, salvati] = await Promise.all([casiAttuali(anno), casiAttuali(anno - 1, { soloAnno: true }), db.controlloCaso.findMany()]);
   const visti = new Set<string>();
   const attuali = [...ora, ...prima].filter((c) => { const k = `${c.controllo}|${c.chiave}`; return visti.has(k) ? false : (visti.add(k), true); });
+  return registra(attuali, salvati);
+}
+
+/** Subito dopo il file di Q8, senza aspettare la notte (titolare 29/12/2026): solo le tessere del gasolio. */
+export async function registraTessere(): Promise<{ nuovi: number; avvisi: number }> {
+  const [attuali, salvati] = await Promise.all([casiDelleTessere(), db.controlloCaso.findMany({ where: { controllo: "TESSERA" } })]);
+  return registra(attuali, salvati);
+}
+
+async function registra(attuali: Caso[], salvati: StatoCaso[]): Promise<{ nuovi: number; avvisi: number }> {
   const nuovi = casiNuovi(attuali, salvati);
   if (!nuovi.length) return { nuovi: 0, avvisi: 0 };
   const daAvvisare = avvisiDaMandare(nuovi, salvati);

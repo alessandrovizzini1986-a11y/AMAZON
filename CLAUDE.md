@@ -192,6 +192,14 @@ Richieste n. 11 e n. 12 del sito, del titolare (23/12/2026), più due frasi sue 
 - Corretto insieme: un canone è «stimato» anche quando la scritta «canone stimato…» nella nota viene dopo un'altra nota (prima si contava solo se era in testa).
 - Vademecum: capitolo dei mezzi, «Costo dei furgoni per noleggiatore», con come scrivere le note. Vista `costo_flotta` dell'assistente aggiornata (`di_cui_in_parte`).
 
+## Tessere del gasolio usate in modo strano
+
+Titolare 29/12/2026, dalla AMZ744 di DLO2 che faceva gasolio di notte senza che il sito lo dicesse («sì, aggiungi il controllo con l'avviso sul telefono»). Soldi → Gasolio → **Tessere da controllare** (`/carburante-telepass/tessere`, `telepass.run`; «Segna gestito» solo il titolare). Regole pure in `src/domain/carburante/tessere.ts`, lettura in `src/lib/carburante/tessere.ts` (sceglie il database: arrivano poche decine di righe).
+- **Tre segnali**, tutti dal file Q8, quindi per ogni station anche senza telematica: di notte (22–5); km multipli di mille almeno 3 volte in un mese; dalle 21 alle 5 a un distributore mai usato da quella tessera (con almeno 20 rifornimenti prima). Provati su 41.906 rifornimenti del 2026: da 0 a 7 tessere al mese. Con soglie più larghe (dalle 20, o 2 volte i km) i casi raddoppiano.
+- Un caso = una tessera in un mese. La chiave porta l'ultimo rifornimento segnato: se ne arriva uno nuovo, un caso gestito si riapre e avvisa di nuovo. Contano gli ultimi due mesi del file.
+- **Avviso** (`registraTessere` in `src/lib/casi.ts`): campanella e telefono al titolare appena si salva il file Q8; se non riesce ci pensa il giro della notte. Semaforo `tessere-gasolio`, grave se una tessera ha due segnali diversi. Il file arriva una volta al mese: prima di allora il sito non può saperlo.
+- La pagina non dice nomi: chi aveva la tessera il sito non lo sa. Chi abita vicino a un distributore non è una prova.
+
 ## Mezzi di proprietà e scadenze
 
 I mezzi di proprietà, oggi solo GD076DP in DLO2, hanno `proprieta = true` nella scheda (`Vehicle`). L'aggiornamento dalla Lista Targhe non li tocca (`src/lib/flotta/aggiorna.ts`) e non ricevono un canone stimato. Bollo, revisione e assicurazione si scrivono nella scheda del mezzo. Il lavoro notturno (`avvisaScadenzeMezzi` in `src/lib/flotta/scadenze.ts`, regola in `src/domain/flotta/scadenze.ts`) manda un avviso ai super admin 30, 14, 7 e 1 giorno prima e alla scadenza, una volta sola per soglia (`AvvisoScadenzaMezzo`). Nei Controlli c'è il semaforo "Bollo, revisione e assicurazione in scadenza".
