@@ -175,6 +175,13 @@ describe("file Excel", () => {
     const sbagliato = structuredClone(m); sbagliato[1][4] = "MALATI";
     expect(() => leggiReportGiornaliero(sbagliato)).toThrow(/MALATTIE/);
   });
+  it("forecast: il file nuovo, senza titolo e con «SEDE PUNTO DEST»", () => {
+    const m: Cella[][] = [[], ["TOTALE GRUPPO", null, null, "SPEDIZIONI", 900, 950], ["TOTALE GRUPPO", null, null, "TOTALE WEEK", 1850], [], ["", "", "", "", "lunedì", "martedì"],
+      ["SEDE PUNTO DEST", "NOME SEDE PUNTO", "FRANCHISEE/ REGION", "DATA PREVISTA CONSEGNA", g("2027-01-04"), g("2027-01-05")],
+      ["E301", "PUNTO", "X", "SPEDIZIONI", 90, 91], ["E3", "BOLOGNA", "X", "SPEDIZIONI", 100.4, 0]];
+    expect(classificaXlsx(["51_10"], m)).toBe("FORECAST_GLS");
+    expect(leggiForecastGls(m).righe).toEqual([{ data: "2027-01-04", fcast: 100 }, { data: "2027-01-05", fcast: 0 }]);
+  });
   it("forecast: la riga della sede E3, una colonna per giorno", () => {
     const m: Cella[][] = [[null, null, null, null, "Previsione Volumi per data prevista consegna"], ["TOTALE GRUPPO", null, null, "x", 400000.2, 500000.7],
       ["SEDE PUNTO", "NOME SEDE PUNTO", "REGION", null, g("2031-03-04"), g("2031-03-05")], ["AB", "ALTRA", "x", "TOTALE SPEDIZIONI", 2000.4, 2100.6], ["E3", "BOLOGNA", "x", "TOTALE SPEDIZIONI", 4188.4, 5115.6]];

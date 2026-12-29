@@ -48,7 +48,8 @@ export function classificaXlsx(fogli: readonly string[], primeRighe: readonly Ce
   if (fogli.includes("Stato parco")) return "STATO_PARCO";
   const piatto = primeRighe.slice(0, 8).map((r) => r.slice(0, 24).map(norm).join(" | ")).join(" | ");
   if (piatto.includes("AUTISTI INDETERMINATI") && piatto.includes("MEZZI USCITI")) return "REPORT_GIORNALIERO";
-  if (piatto.includes("PREVISIONE VOLUMI")) return "FORECAST_GLS";
+  // da dicembre 2026 GLS manda il file anche senza il titolo: si riconosce dalle righe «TOTALE GRUPPO» e «SEDE PUNTO DEST»
+  if (piatto.includes("PREVISIONE VOLUMI") || (piatto.includes("TOTALE GRUPPO") && piatto.includes("SEDE PUNTO") && piatto.includes("SPEDIZIONI"))) return "FORECAST_GLS";
   return null;
 }
 /** Il foglio da leggere per ogni tipo (null = il primo del file). */
@@ -156,7 +157,7 @@ export function controlliLog(o: LogGiornaliero): EsitoLettore {
 // che in colonna A ha «SEDE PUNTO».
 export type ForecastGls = { tipo: "FORECAST_GLS"; sede: string; righe: { data: string; fcast: number }[] };
 export function leggiForecastGls(m: readonly Cella[][], sede = "E3"): ForecastGls {
-  const ih = m.slice(0, 30).findIndex((r) => norm(r[0]) === "SEDE PUNTO");
+  const ih = m.slice(0, 30).findIndex((r) => /^SEDE PUNTO( DEST\.?)?$/.test(norm(r[0])));
   if (ih < 0) throw new Error("FORECAST: non trovo la riga «SEDE PUNTO»");
   const riga = m.slice(ih + 1).find((r) => norm(r[0]) === sede.toUpperCase());
   if (!riga) throw new Error(`FORECAST: nel file non c'è la sede ${sede}`);

@@ -25,7 +25,7 @@ export const COSA_E: Record<TipoFile, string> = {
   RITIRI_PANNELLO: "è la stampa «Stampa Pannello di Gestione»",
   LOG_GIORNALIERO: "è il file Excel del deposito con il foglio LOG_GIORNALIERO, con la riga di quel giorno compilata",
   REPORT_GIORNALIERO: "è il file Excel «REPORT GIORNALIERO», con la riga di quel giorno compilata",
-  FORECAST_GLS: "è il file Excel «Previsione Volumi per data prevista consegna» che manda GLS",
+  FORECAST_GLS: "è il file Excel «Previsione Volumi SEDI Week…» che manda GLS",
 };
 
 /** Ogni quanto arriva il mandato: la stessa frase in File GLS, in Mandati GLS e in Caricamenti. */
