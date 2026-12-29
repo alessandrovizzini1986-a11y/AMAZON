@@ -46,6 +46,8 @@ Le carte con **DS vuoto o "Da verificare"** sono evidenziate in giallo: vanno si
 
 **Tessere da controllare**: il sito segnala una tessera quando è usata in un giorno in cui la station non ha lavorato (Amazon o GLS), quando è usata tra le 22 e le 5, o quando di sera, dalle 21, va a un distributore dove non era mai andata. Nella pagina si sceglie la station e il tipo di problema. È un segnale, non una prova: prima si chiede alla station chi aveva la tessera. L'avviso parte quando si carica il file: se lo carichi ogni settimana, arriva prima.
 
+**Ogni giorno, senza scaricare il file.** In testa alla pagina c'è il preferito «FleetDSP – Gasolio Q8»: si trascina una volta nella barra dei preferiti. Poi ogni giorno si entra nel portale delle carte Q8 e lo si preme lì. Si apre una finestra del sito che prende i rifornimenti del mese fino a oggi e li salva, e aggiorna l'elenco delle carte: quelle nuove, quelle bloccate e quelle tornate attive. Se Q8 dà un file diverso da quello chiesto il sito non salva niente e lo dice. Il preferito legge e basta: password e codici restano nel browser. Una carta nuova senza station va completata in Fuel card e Telepass.
+
 ### Passo 4 — Consegna
 
 1. Manda al titolare i due Excel del mese.

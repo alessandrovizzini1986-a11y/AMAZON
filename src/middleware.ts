@@ -47,6 +47,7 @@ function avanti(req: NextRequest) {
  * tornare al giro, non alla pagina iniziale: altrimenti il preferito va premuto di nuovo. Solo valori fissi, mai un indirizzo libero.
  */
 function accesso(req: NextRequest): string {
+  if (req.nextUrl.pathname === "/giro-q8") return "/login?dopo=giro-q8";
   if (req.nextUrl.pathname !== "/giro-portale") return "/login";
   return req.nextUrl.searchParams.get("app") === "1" ? "/login?dopo=giro-app" : "/login?dopo=giro";
 }
