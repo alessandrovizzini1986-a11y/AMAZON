@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { casiTessere, segnaliInParole, titoloCaso, type RifornimentoSegnato } from "@/domain/carburante/tessere";
+import { casiTessere, eForte, segnaliInParole, titoloCaso, type RifornimentoSegnato } from "@/domain/carburante/tessere";
 import { fraseTessere } from "@/app/(app)/carburante-telepass/tessere/sintesi";
 import { avvisiDaMandare, titoloAvviso } from "@/domain/casi";
 
-const r = (giorno: string, ora: string, x: Partial<RifornimentoSegnato> = {}): RifornimentoSegnato => ({ carta: "AMZ001", station: "DLO2", giorno, ora, litri: 34, importo: 74, citta: "PAESE", indirizzo: null, km: 54321, notte: false, tondo: false, nuovo: false, solito: "ALTROVE", ...x });
+const r = (giorno: string, ora: string, x: Partial<RifornimentoSegnato> = {}): RifornimentoSegnato => ({ carta: "AMZ001", station: "DLO2", giorno, ora, litri: 34, importo: 74, citta: "PAESE", indirizzo: null, km: 54321, ferma: false, notte: false, tondo: false, nuovo: false, solito: "ALTROVE", ...x });
 
 describe("tessere del gasolio usate in modo strano", () => {
   it("un caso per tessera e mese, con i segnali e la somma dei soli rifornimenti segnati", () => {
@@ -23,6 +23,11 @@ describe("tessere del gasolio usate in modo strano", () => {
     // con un altro segnale il caso c'è, ma i km non si contano
     const [c] = casiTessere([r("2026-11-01", "23:00:00", { ...t, notte: true }), r("2026-11-02", "10:00:00", t)]);
     expect([c.segnali, c.righe.length, segnaliInParole(c)]).toEqual([["NOTTE"], 1, "una volta di notte"]);
+  });
+  it("con la station ferma il caso è forte anche da solo, e viene prima", () => {
+    const casi = casiTessere([r("2026-11-03", "23:00:00", { notte: true }), r("2026-11-04", "10:00:00", { ferma: true, carta: "GLS009", station: "GLS" })]);
+    expect(casi.map((c) => [c.carta, eForte(c)])).toEqual([["GLS009", true], ["AMZ001", false]]);
+    expect(segnaliInParole(casi[0])).toBe("una volta con la station ferma");
   });
   it("un rifornimento nuovo cambia la chiave: il caso già gestito si riapre", () => {
     const a = casiTessere([r("2026-11-03", "23:00:00", { notte: true })])[0], b = casiTessere([r("2026-11-03", "23:00:00", { notte: true }), r("2026-11-09", "23:00:00", { notte: true })])[0];

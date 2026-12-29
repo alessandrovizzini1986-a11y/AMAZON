@@ -8,7 +8,7 @@ import { Guida } from "@/components/Guida";
 import { SegnaCaso } from "@/components/SegnaCaso";
 import { ThSpiegato } from "@/components/ThSpiegato";
 import { casiAperti, statoPerChiave, type StatoCaso } from "@/domain/casi";
-import { REGOLE_TESSERE as R, segnaliDi, segnaliInParole, titoloCaso, type CasoTessera } from "@/domain/carburante/tessere";
+import { REGOLE_TESSERE as R, eForte, segnaliDi, segnaliInParole, titoloCaso, type CasoTessera } from "@/domain/carburante/tessere";
 import { datiTessere } from "@/lib/carburante/tessere";
 import { statiCasi } from "@/lib/casi";
 import { meseScritto } from "@/lib/mesi";
@@ -19,7 +19,7 @@ export const metadata = { title: "Tessere del gasolio da controllare — FleetDS
 
 const DA = "il file di Q8 del mese";
 const num = (x: number, d = 2) => x.toLocaleString("it-IT", { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: "always" });
-const NOME = { NOTTE: "di notte", KM: "km tondi", NUOVO: "distributore nuovo" } as const;
+const NOME = { FERMA: "station ferma", NOTTE: "di notte", KM: "km tondi", NUOVO: "distributore nuovo" } as const;
 
 function Tessera({ c, stato, decide }: { c: CasoTessera; stato?: StatoCaso; decide: boolean }) {
   const kmContano = c.segnali.includes("KM");
@@ -36,7 +36,7 @@ function Tessera({ c, stato, decide }: { c: CasoTessera; stato?: StatoCaso; deci
         <thead><tr>
           <ThSpiegato cosa="Quando è stata usata la tessera." da={DA}>Giorno e ora</ThSpiegato>
           <ThSpiegato cosa="Dove sta il distributore." da={DA}>Distributore</ThSpiegato>
-          <ThSpiegato cosa="Perché questo rifornimento è qui." da={DA} come="Le tre regole sono in fondo, in «Come le trovo».">Segnale</ThSpiegato>
+          <ThSpiegato cosa="Perché questo rifornimento è qui." da={DA} come="Le regole sono in fondo, in «Come le trovo».">Segnale</ThSpiegato>
           <ThSpiegato className="text-right" cosa="I chilometri scritti alla pompa da chi ha fatto gasolio." da={DA}>Km scritti</ThSpiegato>
           <ThSpiegato className="text-right" cosa="Litri messi." da={DA}>Litri</ThSpiegato>
           <ThSpiegato className="text-right" cosa="Quanto è stato pagato, IVA compresa." da={DA}>Euro</ThSpiegato>
@@ -64,23 +64,24 @@ export default async function TesserePage() {
   const stati = statoPerChiave(salvati, "TESSERA"), decide = !!user.superAdmin;
   const eAperto = (c: CasoTessera) => casiAperti([{ controllo: "TESSERA", chiave: c.chiave, titolo: "", href: "" }], salvati).length > 0;
   const aperti = d?.recenti.filter(eAperto) ?? [], gestiti = d?.recenti.filter((c) => !eAperto(c)) ?? [];
-  // in vista chi ha più di un segnale (se non c'è nessuno, tutti); gli altri si aprono
-  const forti = aperti.some((c) => c.segnali.length > 1) ? aperti.filter((c) => c.segnali.length > 1) : aperti, deboli = aperti.filter((c) => !forti.includes(c));
+  // in vista i casi forti (se non c'è nessuno, tutti); gli altri si aprono
+  const forti = aperti.some(eForte) ? aperti.filter(eForte) : aperti, deboli = aperti.filter((c) => !forti.includes(c));
   const elenco = (xs: CasoTessera[]) => <div className="flex flex-col gap-3">{xs.map((c) => <Tessera key={c.chiave} c={c} stato={stati[c.chiave]} decide={decide} />)}</div>;
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader pagina="/carburante-telepass/tessere" title="Tessere del gasolio da controllare" subtitle="Le tessere Q8 usate di notte, con i km inventati o in posti mai visti." />
+      <PageHeader pagina="/carburante-telepass/tessere" title="Tessere del gasolio da controllare" subtitle="Le tessere Q8 usate di notte, a station ferma, con i km inventati o in posti mai visti." />
       <div className="flex flex-col gap-1.5">
         <p className="text-[19px] font-bold leading-snug md:text-[22px]">{fraseTessere(d, aperti)}</p>
-        {d && <div className="text-sm">Il file di Q8 nel sito arriva al {d.finoAl.split("-").reverse().join("/")}: dopo quel giorno non so niente.<Guida cosa="Le tessere con almeno un segnale strano negli ultimi due mesi del file di Q8." da={`${DA}, caricato in ${percorsoMenu("/carburante-telepass/q8")}`} come="Le tre regole sono in fondo, in «Come le trovo». Un caso è una tessera in un mese." perche="Una tessera persa o prestata si vede solo da come viene usata: nessun altro controllo guarda l'ora." /> <Link className="font-semibold text-brand underline" href="/carburante-telepass/q8">Carica un file più nuovo →</Link></div>}
+        {d && <div className="text-sm">Il file di Q8 nel sito arriva al {d.finoAl.split("-").reverse().join("/")}: dopo quel giorno non so niente.<Guida cosa="Le tessere con almeno un segnale strano negli ultimi due mesi del file di Q8." da={`${DA}, caricato in ${percorsoMenu("/carburante-telepass/q8")}`} come="Le regole sono in fondo, in «Come le trovo». Un caso è una tessera in un mese." perche="Una tessera persa o prestata si vede solo da come viene usata: nessun altro controllo guarda l'ora." /> <Link className="font-semibold text-brand underline" href="/carburante-telepass/q8">Carica un file più nuovo →</Link></div>}
         <p className="text-sm text-ink-muted">È un segnale, non una prova: prima di parlarne chiedi alla station chi aveva la tessera.</p>
       </div>
       {forti.length > 0 && elenco(forti)}
       {deboli.length > 0 && <Esplodi id="altre" titolo="Le altre, con un segnale solo" riassunto={`${deboli.length === 1 ? "una tessera" : `${deboli.length} tessere`}: spesso c'è una spiegazione semplice`}>{elenco(deboli)}</Esplodi>}
       {gestiti.length > 0 && <Esplodi id="gestite" titolo="Già guardate" riassunto={`${gestiti.length === 1 ? "una tessera" : `${gestiti.length} tessere`} da ${meseScritto(d!.daQuando)}`}>{elenco(gestiti)}</Esplodi>}
       {d && d.prima.length > 0 && <Esplodi id="prima" titolo="I mesi prima" riassunto={`${d.prima.length === 1 ? "un caso" : `${d.prima.length} casi`} negli altri dieci mesi: non contano nei controlli`}>{elenco(d.prima)}</Esplodi>}
-      <Esplodi id="come" titolo="Come le trovo" riassunto="tre regole, tutte dal file di Q8">
+      <Esplodi id="come" titolo="Come le trovo" riassunto="quattro regole, uguali per Amazon e per GLS">
         <ul className="list-disc space-y-1.5 pl-5 text-sm">
+          <li><strong>Station ferma</strong>: un rifornimento in un giorno in cui la station non ha lavorato. Per Amazon: nessun pacco consegnato sul portale. Per GLS: nessuna rotta nel mandato e nessun giro nel log. Se quei dati mancano non lo so dire, e non lo segnalo.</li>
           <li><strong>Di notte</strong>: un rifornimento tra le {Number(R.notteDa)} e le {Number(R.notteA)}.</li>
           <li><strong>Km tondi</strong>: almeno {R.kmVolte} volte in un mese i km scritti alla pompa sono migliaia esatte (12.000, 13.000…). Chi li legge dal furgone non scrive mai cifre così.</li>
           <li><strong>Distributore nuovo</strong>: dalle {Number(R.seraDa)} alle {Number(R.notteA)}, in un posto dove quella tessera non era mai andata. Vale solo per tessere con almeno {R.storiaMin} rifornimenti prima.</li>
