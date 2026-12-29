@@ -6,7 +6,7 @@ import { bloccato, puoAprire } from "@/components/navModel";
 import { PageHeader } from "@/components/ui";
 import { coefficientiMese, mediaMobile, riconciliaSic, riconciliaStd, type Colore } from "@/domain/costi/riconciliazione";
 import { parametriAlla, PARAMETRI, SIC_MOLT_ONERI_RISERVA } from "@/domain/costi/parametri";
-import { aditConfronto, anagraficaRighe, mesePrec, meseSucc, mesiAdit, mesiPayroll, parametri, payrollEuro, payrollPerStation, stimaSalvata, stimaSicPagataNel, utenteCosti, versioniCDL } from "../dati";
+import { aditConfronto, anagraficaRighe, mesePrec, meseSucc, mesiAdit, mesiAditGls, mesiPayroll, parametri, payrollEuro, payrollPerStation, stimaSalvata, stimaSicPagataNel, utenteCosti, versioniCDL } from "../dati";
 import { meseScritto } from "@/lib/mesi";
 import { troppoLontani } from "../sintesi";
 import { AggiornaParametri, ConsuntivoClient, SalvaRiconciliazione } from "./ConsuntivoClient";
@@ -44,7 +44,7 @@ function Numero({ href, etichetta, valore, children, className = "" }: { href: s
 
 export default async function ConsuntivoPage({ searchParams }: { searchParams: Promise<{ mese?: string; cerca?: string; f?: string; cdc?: string; fornitori?: string }> }) {
   const user = await utenteCosti("costi.view");
-  const [adit, pay, versioni, par] = await Promise.all([mesiAdit(), mesiPayroll(), versioniCDL(), parametri()]);
+  const [adit, pay, versioni, par, aditGls] = await Promise.all([mesiAdit(), mesiPayroll(), versioniCDL(), parametri(), mesiAditGls()]);
   const sp = await searchParams;
   const q = sp.mese;
   const mesi = [...new Set([...adit.map((a) => a.mese), ...pay.map((p) => mesePrec(p.mese))])].sort().reverse();
@@ -213,12 +213,19 @@ export default async function ConsuntivoPage({ searchParams }: { searchParams: P
       )}
 
       <Esplodi id="caricati" titolo="Costo vero, mese per mese" riassunto={adit.length || pay.length ? <>Fatture dell&apos;agenzia: {pl(adit.length, "mese", "mesi")}{adit[0] ? <>, fino a {nomeMese(adit[0].mese)}</> : null} · paghe: {pl(pay.length, "mese", "mesi")}{pay[0] ? <>, fino a {nomeMese(pay[0].mese)}</> : null}</> : "Non c'è ancora nessun file."}>
-        <h3 className="mb-3 font-semibold">I file caricati<Guida cosa={"L'elenco dei mesi per cui sono stati caricati la fattura dell'agenzia e il report delle paghe, con righe e totale."} da={"la fattura dell'agenzia (ADIT) e le paghe (Costi del personale PS), solo la parte Amazon"} come={"Somma degli importi per mese. Sotto, in piccolo, il peso sul fatturato Amazon di tutte le station nel mese di lavoro (per le paghe, il mese prima); se il mese non è tutto in fattura non compare. La riga Totale somma i mesi caricati."} perche={"Per sapere quali mesi hanno già il costo vero e quali aspettano il file."} /></h3>
+        <h3 className="mb-3 font-semibold">I file caricati<Guida cosa={"L'elenco dei mesi per cui sono stati caricati la fattura dell'agenzia e il report delle paghe, con righe e totale."} da={"la fattura dell'agenzia (ADIT) e le paghe (Costi del personale PS), la parte Amazon; della fattura c'è a parte anche GLS Bologna"} come={"Somma degli importi per mese. Amazon e GLS non si sommano mai. Sotto, in piccolo, il peso sul fatturato Amazon di tutte le station nel mese di lavoro (per le paghe, il mese prima); se il mese non è tutto in fattura non compare. La riga Totale somma i mesi caricati."} perche={"Per sapere quali mesi hanno già il costo vero e quali aspettano il file."} /></h3>
         <div className="grid gap-4 md:grid-cols-2">
           <div className="overflow-x-auto"><table className="table-base text-sm"><thead><tr><th>Fattura dell&apos;agenzia di</th><th className="text-right">Righe</th><th className="text-right">Amazon €</th></tr></thead>
             <tbody>{adit.map((a) => <tr key={a.mese}><td><Link className="underline" href={`?mese=${a.mese}`}>{nomeMese(a.mese)}</Link></td><td className="text-right font-mono">{a.righe.toLocaleString("it-IT", { useGrouping: "always" })}</td><td className="text-right font-mono">{eur(a.costo)}<Quota valore={a.costo} base={fattDi(a.mese)} su="del fatturato" className="block" /></td></tr>)}
               {adit.length > 0 && <tr className="font-semibold"><td>Totale</td><td className="text-right font-mono">{adit.reduce((t, a) => t + a.righe, 0).toLocaleString("it-IT", { useGrouping: "always" })}</td><td className="text-right font-mono">{eur(adit.reduce((t, a) => t + a.costo, 0))}</td></tr>}
-            </tbody></table></div>
+            </tbody></table>
+            <h4 className="mb-2 mt-4 text-sm font-semibold">GLS Bologna, dalla stessa fattura</h4>
+            {!aditGls ? <p className="text-sm text-ink-muted">Non riesco a leggerla adesso. Ricarica la pagina.</p> : !aditGls.length ? <p className="text-sm text-ink-muted">Non c&apos;è ancora nessun mese: arriva con la prossima fattura ADIT che carichi.</p> : (
+              <table className="table-base text-sm"><thead><tr><th>Fattura dell&apos;agenzia di</th><th className="text-right">Righe</th><th className="text-right">GLS €</th></tr></thead>
+                <tbody>{aditGls.map((a) => <tr key={a.mese}><td>{nomeMese(a.mese)}</td><td className="text-right font-mono">{a.righe.toLocaleString("it-IT", { useGrouping: "always" })}</td><td className="text-right font-mono">{eur(a.costo)}</td></tr>)}
+                  <tr className="font-semibold"><td>Totale</td><td className="text-right font-mono">{aditGls.reduce((t, a) => t + a.righe, 0).toLocaleString("it-IT", { useGrouping: "always" })}</td><td className="text-right font-mono">{eur(aditGls.reduce((t, a) => t + a.costo, 0))}</td></tr>
+                </tbody></table>)}
+          </div>
           <div className="overflow-x-auto"><table className="table-base text-sm"><thead><tr><th>Paga di</th><th className="text-right">Righe</th><th className="text-right">Amazon €</th></tr></thead>
             <tbody>{pay.map((a) => <tr key={a.mese}><td><Link className="underline" href={`?mese=${mesePrec(a.mese)}`}>{nomeMese(a.mese)}</Link></td><td className="text-right font-mono">{a.righe.toLocaleString("it-IT", { useGrouping: "always" })}</td><td className="text-right font-mono">{eur(a.importo)}<Quota valore={a.importo} base={fattDi(mesePrec(a.mese))} su="del fatturato" className="block" /></td></tr>)}
               {pay.length > 0 && <tr className="font-semibold"><td>Totale</td><td className="text-right font-mono">{pay.reduce((t, a) => t + a.righe, 0).toLocaleString("it-IT", { useGrouping: "always" })}</td><td className="text-right font-mono">{eur(pay.reduce((t, a) => t + a.importo, 0))}</td></tr>}

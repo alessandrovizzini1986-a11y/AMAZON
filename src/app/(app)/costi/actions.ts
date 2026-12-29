@@ -109,6 +109,16 @@ export async function importaAdit(input: { meseFattura: string; righe: z.infer<t
   return r.count;
 }
 
+/** La parte GLS Bologna della stessa fattura, in una tabella sua: il primo lotto sostituisce quel mese. */
+export async function importaAditGls(input: { meseFattura: string; righe: Omit<z.infer<typeof rigaAdit>, "station">[]; primo: boolean }) {
+  const user = await requireUser();
+  assertCan(user, "costi.run");
+  const m = mese.parse(input.meseFattura);
+  const righe = z.array(rigaAdit.omit({ station: true })).max(3000).parse(input.righe);
+  if (input.primo) { await db.aditGlsRiga.deleteMany({ where: { meseFattura: m } }); await audit({ userId: user.id, action: "costi.aditGls", entity: "AditGlsRiga", meta: { mese: m } }); }
+  return (await db.aditGlsRiga.createMany({ data: righe.map((x) => ({ ...x, meseFattura: m })) })).count;
+}
+
 export async function concludiImportAdit(c: { meseFattura: string; file: string; righe: number; costo: number }) {
   const user = await requireUser();
   assertCan(user, "costi.run");
@@ -350,7 +360,7 @@ export async function concludiImportOreAdecco(c: { mese: string; file: string; r
  * Il caricamento con cui confrontare un file prima di salvarlo (prompt «sito intelligente», fase 5): lo stesso mese se è
  * già salvato (il file nuovo lo sostituisce), altrimenti l'ultimo mese prima. Solo somme per station fatte dal database.
  */
-export async function riferimentoPrima(input: { tipo: "ADIT" | "ORE" | "PAYROLL" | "PAYROLL_GLS"; mese: string }): Promise<{ mese: string; stesso: boolean; perStation: Record<string, number> } | null> {
+export async function riferimentoPrima(input: { tipo: "ADIT" | "ADIT_GLS" | "ORE" | "PAYROLL" | "PAYROLL_GLS"; mese: string }): Promise<{ mese: string; stesso: boolean; perStation: Record<string, number> } | null> {
   const user = await requireUser();
   assertCan(user, "costi.run");
   const m = mese.parse(input.mese);
@@ -360,6 +370,12 @@ export async function riferimentoPrima(input: { tipo: "ADIT" | "ORE" | "PAYROLL"
     if (!rif) return null;
     const g = await db.aditRiga.groupBy({ by: ["station"], where: { meseFattura: rif }, _sum: { costo: true } });
     return { mese: rif, stesso: rif === m, perStation: somma(g.map((x) => ({ station: x.station, v: Number(x._sum.costo ?? 0) }))) };
+  }
+  if (input.tipo === "ADIT_GLS") {
+    const rif = (await db.aditGlsRiga.findFirst({ where: { meseFattura: { lte: m } }, orderBy: { meseFattura: "desc" }, select: { meseFattura: true } }))?.meseFattura;
+    if (!rif) return null;
+    const t = await db.aditGlsRiga.aggregate({ where: { meseFattura: rif }, _sum: { costo: true } });
+    return { mese: rif, stesso: rif === m, perStation: somma([{ station: "GLS", v: Number(t._sum.costo ?? 0) }]) };
   }
   if (input.tipo === "ORE") {
     const rif = (await db.adeccoOreGiorno.findFirst({ where: { mese: { lte: m } }, orderBy: { mese: "desc" }, select: { mese: true } }))?.mese;

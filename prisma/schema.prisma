@@ -1117,6 +1117,23 @@ model AditRiga {
   @@index([meseFattura, station])
 }
 
+// La parte GLS Bologna (CDC 5565) della stessa fattura ADIT, sempre a parte da Amazon (titolare 29/12/2026).
+model AditGlsRiga {
+  id             String  @id @default(cuid())
+  meseFattura    String // AAAA-MM
+  meseCompetenza String
+  cf             String
+  cognome        String
+  nome           String
+  voceAdit       String
+  voce           String // le stesse voci di AditRiga
+  quantita       Decimal @db.Decimal(12, 2)
+  costo          Decimal @db.Decimal(14, 2)
+  residuo        Boolean @default(false)
+
+  @@index([meseFattura])
+}
+
 // Righe payroll "Costi del personale PS" (CDC 5569, conti 6*)
 model PayrollRiga {
   id          String  @id @default(cuid())

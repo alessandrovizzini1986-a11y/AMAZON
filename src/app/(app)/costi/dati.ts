@@ -72,6 +72,12 @@ export async function mesiAdit() {
   return r.map((x) => ({ mese: x.meseFattura, costo: Number(x._sum.costo ?? 0), righe: x._count._all })).sort((a, b) => b.mese.localeCompare(a.mese));
 }
 
+/** La parte GLS Bologna delle fatture, mese per mese. null = non si è riuscita a leggere (non è «non c'è»). */
+export async function mesiAditGls() {
+  const r = await db.aditGlsRiga.groupBy({ by: ["meseFattura"], _sum: { costo: true }, _count: { _all: true } }).catch(() => null);
+  return r && r.map((x) => ({ mese: x.meseFattura, costo: Number(x._sum.costo ?? 0), righe: x._count._all })).sort((a, b) => b.mese.localeCompare(a.mese));
+}
+
 /** Controllo di fine mese presenze (tracking vs Zucchetti) eseguito per il mese? */
 export async function zucchettiControllato(mese: string) {
   const [a, m] = mese.split("-").map(Number);

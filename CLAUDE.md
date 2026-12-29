@@ -18,7 +18,7 @@ Il titolare carica da solo in Buste paga → "Somministrati STD" il file dell'ag
 
 ## Ogni mese: file di Adecco (ADIT e Report ore lavorate)
 
-Con la mail di Adecco arrivano tre file. "Doc. emessi ADIT STD-SL" va in `AditRiga` e "Report ore lavorate MM AAAA" va in `AdeccoOreGiorno`, con le ore pagate per persona e giorno, solo CDC 5569 e GLS "Servizi di distribuzione Bologna". Tutti e due si trascinano in Costi → Consuntivo (`/costi/consuntivo`). "Ripartizioni Temps" non ha righe nostre: non serve. Il Report ore si confronta con il tracking STD (`src/domain/personale/oreAdecco.ts`):
+Con la mail di Adecco arrivano tre file. "Doc. emessi ADIT STD-SL" va in `AditRiga` (solo Amazon) e, dal 29/12/2026, in `AditGlsRiga` (CDC 5565 con il progetto GLS di Bologna: due totali mai sommati, nessun conto del sito la usa ancora; prima quelle righe si scartavano) e "Report ore lavorate MM AAAA" va in `AdeccoOreGiorno`, con le ore pagate per persona e giorno, solo CDC 5569 e GLS "Servizi di distribuzione Bologna". Tutti e due si trascinano in Costi → Consuntivo (`/costi/consuntivo`). "Ripartizioni Temps" non ha righe nostre: non serve. Il Report ore si confronta con il tracking STD (`src/domain/personale/oreAdecco.ts`):
 - Giorno per giorno, in Presenze → Fine mese (blocco sotto il MOG).
 - Per mese, in Buste paga → Tracking (`#adecco`), con il semaforo "Ore pagate da Adecco diverse dal tracking".
 
