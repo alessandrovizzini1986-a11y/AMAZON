@@ -199,7 +199,7 @@ describe("panoramiche: menu", () => {
     const soldi = GRUPPI.find((g) => g.id === "soldi")!.voci;
     // il costo del personale di GLS dal 23/12/2026 sta nel gruppo GLS (resta tra le schede della pagina, che sono un elenco a parte)
     expect(soldi.filter((v) => v.sez === "costi").map((v) => v.href)).toEqual(["/costi", "/personale-rotta", "/personale-malattia"]);
-    expect(soldi.filter((v) => v.sez === "carburante").map((v) => v.href)).toEqual(["/fatture-amazon/carburante", "/carburante-telepass/q8", "/telematica/carburante"]);
+    expect(soldi.filter((v) => v.sez === "carburante").map((v) => v.href)).toEqual(["/fatture-amazon/carburante", "/carburante-telepass/q8", "/carburante-telepass/tessere", "/telematica/carburante"]);
     expect(GRUPPI.find((g) => g.id === "personale")!.voci.some((v) => v.href === "/personale-malattia")).toBe(false);
     expect(GRUPPI.find((g) => g.id === "flotta")!.voci.some((v) => v.href === "/telematica/carburante")).toBe(false);
     expect(SEZIONI.carburante).toBeTruthy();

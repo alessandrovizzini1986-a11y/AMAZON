@@ -37,6 +37,7 @@ export const PAROLE_RICERCA: Record<string, string> = {
   "/costi/parametri": "diaria trasferta cambiare modificare importo tariffe orarie parcheggi",
   "/costi/ferie": "ferie permessi rol festività residuo da smaltire",
   "/carburante-telepass/q8": "gasolio benzina rifornimenti spesa q8",
+  "/carburante-telepass/tessere": "carta carte tessera rubata persa sospetta furto pieno di notte fuori orario anomalia q8",
   "/telematica/carburante": "controllo carte tessere tessera rubato pieno sospetto gasolio furto rifornimenti sospetti",
   "/carburante-telepass/telepass": "pedaggio autostrada telepass",
   "/carburante-telepass/anagrafiche": "carta carburante tessera pin area c",

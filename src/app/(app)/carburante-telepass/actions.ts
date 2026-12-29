@@ -1,5 +1,6 @@
 "use server";
 
+import { after } from "next/server";
 import { revalidatePath } from "next/cache";
 import { svuotaIncrocioCarburante } from "@/lib/carburante/riconciliazione";
 import { z } from "zod";
@@ -270,6 +271,9 @@ export async function salvaTransazioniQ8(input: unknown): Promise<EsitoParteQ8> 
   }, { timeout: 60_000 });
   svuotaIncrocioCarburante();
   revalidatePath(PAGINA_Q8);
+  revalidatePath("/carburante-telepass/tessere");
   revalidatePath("/telematica/carburante");
+  // l'avviso delle tessere usate in modo strano parte adesso; se non riesce ci pensa il giro della notte
+  after(async () => { const { registraTessere } = await import("@/lib/casi"); await registraTessere().catch((e) => console.error("tessere del gasolio", e)); });
   return esito;
 }

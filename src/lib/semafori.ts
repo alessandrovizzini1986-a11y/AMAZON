@@ -35,6 +35,7 @@ import { contestazioniPerSemaforo } from "@/lib/fatture/contestazioni";
 import { datiContestazioni } from "@/lib/gls/contestaPenali";
 import { inTempo } from "@/domain/gls/contestaPenali";
 import { chiaveTariffa } from "@/domain/fatture/tariffeSotto";
+import { datiTessere } from "@/lib/carburante/tessere";
 import { nomeVoce, percorsoMenu } from "@/components/navModel";
 
 const ARCHIVIO = `${percorsoMenu("/personale-buste/archivio")}: i cedolini letti dai PDF dei LUL`;
@@ -50,7 +51,7 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4)), { soloAnno
   // soloAnno: per l'anno prima servono solo i controlli che dipendono dall'anno (PER_ANNO); tracking, notti, Area C e ROL
   // non cambiano con l'anno e li fa già il giro dell'anno in corso. Saltati qui restano "senza dato" e vengono scartati.
   const nonAnno = <T,>(f: () => Promise<T>): Promise<T | null> => (soloAnno ? Promise.resolve(null) : prova(f));
-  const [salvati, forfait, assenze, anomalie, carenza, confronto, notti, compliance, areaC, rolExf, incroci, queryStd, oreAdecco, scadMezzi, portale, dnr, tariffe, registro, totali, dop, archivio, daControllare, peak, segnate, penGls, aumento] = await Promise.all([
+  const [salvati, forfait, assenze, anomalie, carenza, confronto, notti, compliance, areaC, rolExf, incroci, queryStd, oreAdecco, scadMezzi, portale, dnr, tariffe, registro, totali, dop, archivio, daControllare, peak, segnate, penGls, aumento, tessere] = await Promise.all([
     statiCasi(),
     prova(() => datiForfait(anno)), prova(() => datiAssenze(anno)), prova(() => datiAnomalie(anno)), prova(() => datiCarenza(anno)), nonAnno(() => datiConfronto()),
     nonAnno(() => db.notteFuoriBase.groupBy({ by: ["stato"], _count: { _all: true } })),
@@ -74,6 +75,7 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4)), { soloAnno
     nonAnno(() => datiContestazioni()),
     // l'aumento annunciato da Amazon dal 1° gennaio 2027: pagato davvero, arretrato compreso?
     nonAnno(() => aumentoCaricato()),
+    nonAnno(() => datiTessere()),
   ]);
   // presenze del mese scorso salvate con Presenze Amazon → Fine mese, per station e popolazione (review 15/12/2026: un dato che
   // manca deve comparire nei Controlli, non restare invisibile dietro un confronto fatto su un mese più vecchio)
@@ -256,6 +258,12 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4)), { soloAnno
     dettaglio: !penA?.length && penSenza ? `${penSenza === 1 ? "una penale nuova non è ancora stata cercata" : `${penSenza} penali nuove non sono ancora state cercate`} in tutte le stampe` : penA?.length ? `${euro(penEuro)} entro il ${penEntro!.split("-").reverse().join("/")}, il testo e le prove sono pronti${gestiti(penT!.si.length, penA.length)}` : `nessuna nei 30 giorni${gestiti(penT?.si.length ?? 0, 0)}`,
     href: "/costi/gls/mandati/contesta", impattoEuro: penEuro || undefined, scadenza: penEntro,
     guida: { cosa: "Penali scritte nel mandato di GLS che le sue stesse stampe smentiscono, ancora nei 30 giorni per contestarle.", da: `${percorsoMenu("/costi/gls/mandati", "Contesta")}: mandati, stampe di consegne e ritiri`, come: "Il numero scritto accanto alla penale si cerca nelle stampe di ogni giorno. I 30 giorni si contano dalla fine del mese del mandato.", perche: "Passati i 30 giorni, per contratto l'importo si dà per accettato." } });
+  // con due segnali diversi sulla stessa tessera è grave; con uno solo spesso c'è una spiegazione
+  const tesA = tessere?.recenti.filter((c) => aperto("TESSERA")(c.chiave)) ?? null;
+  metti({ id: "tessere-gasolio", gruppo: "Mezzi", titolo: "Tessere del gasolio usate in modo strano", casi: tesA ? tesA.length : null, grave: !!tesA?.some((c) => c.segnali.length > 1),
+    dettaglio: tessere ? [tesA!.length ? tesA!.slice(0, 3).map((c) => `${c.carta} (${c.station})`).join(" · ") : "nessuna", `file di Q8 fino al ${tessere.finoAl.split("-").reverse().join("/")}`].join(" · ") + gestiti(tessere.recenti.length, tesA!.length) : "manca il file di Q8",
+    href: "/carburante-telepass/tessere", impattoEuro: tesA?.reduce((a, c) => a + c.importo, 0) || undefined,
+    guida: { cosa: "Tessere Q8 usate di notte, con chilometri tondi scritti più volte, o di sera a un distributore dove non erano mai andate.", da: `il file del mese in ${percorsoMenu("/carburante-telepass/q8")}`, come: "Una tessera in un mese è un caso. Contano gli ultimi due mesi del file.", perche: "Una tessera persa o prestata si vede solo da come viene usata. È un segnale da verificare, non una prova." } });
   const pk = peak?.kpi ?? null;
   const piuPagato = peak ? peak.righe.filter((r) => r.esito === "Pagato in più: controlla rotte" && (!r.stato || r.stato === "aperta")).length : 0;
   metti({ id: "incentivi-peak", gruppo: "Amazon", titolo: "Premi di Natale da contestare o da guardare", casi: pk ? pk.righeDaContestare + pk.fattureMancanti + piuPagato : null, grave: !!pk && pk.righeDaContestare > 0,

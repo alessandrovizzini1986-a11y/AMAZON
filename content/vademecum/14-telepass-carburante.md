@@ -2,7 +2,7 @@
 title: "Telepass e gasolio"
 order: 14
 category: "Soldi"
-updated: "2026-12-26"
+updated: "2026-12-29"
 ---
 
 Ogni mese i pedaggi, l'Area C e i parcheggi dei furgoni (**Telepass**) e i rifornimenti con le carte carburante (**Q8**) vanno messi nella station giusta (DER1, DER2, DLO2, DLO4, DLO5, DLZ2, DVN1), in GLS o nella SEDE. Si fa tutto dal sito, nel gruppo **Soldi** del menu: il Telepass in **Telepass e Area C**, il Q8 in **Gasolio**. Trascini il file, guardi l'anteprima, lo salvi e scarichi l'Excel del mese, già nel formato che usa il titolare.
@@ -41,6 +41,10 @@ Le carte con **DS vuoto o "Da verificare"** sono evidenziate in giallo: vanno si
    - **carte non censite** (NON CENSITA): la carta non è nel censimento o non ha DS → aggiorna il censimento e rifai il mese;
    - **abbinate per Identificativo**: il PAN non è censito ma esiste un'altra carta con lo stesso Identificativo (carta riemessa: cambia il PAN, resta AMZxxx) → la DS è presa da quella carta; aggiungi il nuovo PAN al censimento.
 4. Scegli per quale station vuoi il giornaliero nel foglio Recap (di base GLS), premi **Salva il gasolio di …** e poi **Scarica in Excel** (`MM_Transazioni_<Mese>_<AA>_Q8.xlsx`).
+
+5. Salvato il file, il sito guarda da solo le **tessere usate in modo strano** e avvisa il titolare. Le trovi in [/carburante-telepass/tessere](/carburante-telepass/tessere).
+
+**Tessere da controllare**: il sito segnala una tessera quando è usata tra le 22 e le 5, quando per tre volte in un mese i km scritti sono migliaia esatte (12.000, 13.000…), o quando di sera, dalle 21, va a un distributore dove non era mai andata. È un segnale, non una prova: prima si chiede alla station chi aveva la tessera. L'avviso parte quando si carica il file: se lo carichi ogni settimana, arriva prima.
 
 ### Passo 4 — Consegna
 
