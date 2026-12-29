@@ -63,7 +63,7 @@ describe("un gruppo per appalto (titolare 23/12/2026)", () => {
   const menu = (id: string, nascosti: string[] = []) => comeVoceMenu(menuPer("ADMIN", nascosti).find((g) => g.id === id) ?? { id, label: "", icon: "home", items: [] }).items;
   it("Amazon e GLS stanno subito dopo Oggi, con dentro le loro pagine; gli indirizzi sono quelli di sempre", () => {
     expect(menu("amazon").map((v) => [v.label, v.href])).toEqual([["Rotte previste", "/fatture-amazon/forecast"], ["Rotte fatte", "/portale-amazon"], ["Fatturato, fatture e rimborsi", "/fatture-amazon"], ["Premi di Natale da Amazon", "/incentivi-peak"], ["Come ci giudica Amazon", "/qualita-amazon"], ["Costo di un pacco Amazon", "/costo-pacco"], ["Documenti da mandare", "/compliance"]]);
-    expect(menu("gls").map((v) => [v.label, v.href])).toEqual([["Cruscotto GLS", "/gls/cruscotto"], ["Carica i file GLS", "/gls/file"], ["Penali e mandati GLS", "/costi/gls/mandati"], ["Costo di un pacco GLS", "/gls/pacco"], ["Costo del personale GLS", "/costi/gls"], ["Presenze GLS", "/presenze/gls"]]);
+    expect(menu("gls").map((v) => [v.label, v.href])).toEqual([["Cruscotto GLS", "/gls/cruscotto"], ["Carica i file GLS", "/gls/file"], ["Penali e mandati GLS", "/costi/gls/mandati"], ["Costo di un pacco GLS", "/gls/pacco"], ["Costo del personale GLS", "/costi/gls"], ["Tariffa GLS", "/gls/tariffa"], ["Presenze GLS", "/presenze/gls"]]);
     // in Soldi resta quello che vale per tutti e due gli appalti
     expect(menu("soldi").map((v) => v.label)).toEqual(["Quanto ci resta", "Quanto costa una rotta", "Costo del personale Amazon", "Gasolio", "Telepass e Area C"]);
     // nessuna pagina di GLS o di Amazon è rimasta fuori dal menu o in un altro gruppo
