@@ -11,7 +11,7 @@ export const NOME_DATO: Record<string, string> = {
   TrackingPersonaMese: "Tracking del mese", Sim: "SIM", StimaCosti: "Stima dei costi", ControlloCaso: "Caso di un controllo", PortaleCredenziale: "Credenziale di un portale",
   RichiestaSviluppo: "Richiesta di modifica", ComplianceRiga: "Documento Compliance", CartaCarburante: "Carta carburante", PortaleImport: "Giro del portale Amazon",
   FleetOrder: "Ordine", Export: "Esportazione", Riconciliazione: "Riconciliazione", GlsBollettino: "Bollettino GLS", TelepassRun: "Elaborazione Telepass",
-  TelepassDispositivo: "Dispositivo Telepass", Assignment: "Assegnazione", SimCensimento: "Censimento delle SIM", AditRiga: "Riga ADIT", ForecastClasseMap: "Classi del forecast",
+  TelepassDispositivo: "Dispositivo Telepass", Assignment: "Assegnazione", SimCensimento: "Censimento delle SIM", AditRiga: "Riga ADIT", AditGlsRiga: "Riga ADIT di GLS", ForecastClasseMap: "Classi del forecast",
   Parametro: "Parametro dei costi", PresenzeRun: "Elaborazione delle presenze", Q8Run: "Elaborazione Q8", AzioneAssistente: "Azione dell'assistente",
   AnagraficaCDL: "Anagrafica CDL", Pagina: "Pagina", ReplacementCase: "Sostituzione di un mezzo", NotteFuoriBase: "Notte fuori base", SostaGiro: "Sosta del giro", FlottaCostoMese: "Costo della flotta del mese",
   CorsoBlocco: "Blocco di un corso", MogEsito: "Esito MOG", Damage: "Danno", MogVariazione: "Variazione MOG", TelematicaLuogo: "Luogo della telematica", MogContratto: "Contratto MOG",

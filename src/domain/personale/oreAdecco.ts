@@ -9,7 +9,7 @@ import { text, type Cell, type SheetGrid } from "@/domain/presenze/grid";
 import type { Lavoratore } from "@/domain/presenze/lavoratori";
 import { chiaveNome } from "./organico";
 import { stessoNome } from "@/domain/mog/mog";
-import { ESCLUSI } from "@/domain/costi/adit";
+import { ESCLUSI, PROGETTO_GLS } from "@/domain/costi/adit";
 
 /** Ore pagate da Adecco in un giorno, per gruppo di voci. Le maggiorazioni non sono ore in più: stanno a parte. */
 export const CAMPI_ORE = ["lavoro", "straord", "suppl", "ferie", "permessi", "malattia", "infortunio", "nonRetribuite"] as const;
@@ -53,8 +53,7 @@ const data = (v: Cell): string | null => {
 const intestazione = (s: SheetGrid) => s.rows.slice(0, 5).findIndex((r) => r.some((v) => text(v).trim() === "InvoiceDescription") && r.some((v) => text(v).trim() === "Codice Fiscale"));
 export const isReportOreAdecco = (sheets: SheetGrid[]) => sheets.some((s) => intestazione(s) >= 0 && s.rows[intestazione(s)].some((v) => text(v).trim() === "Quantità"));
 
-/** Il progetto GLS che è nostro (come in StdContratto). */
-export const PROGETTO_GLS = "GLS - Servizi di distribuzione Bologna";
+export { PROGETTO_GLS };
 
 /** Righe del report → una riga per persona e giorno. `mese` = il mese più presente nelle date. */
 export function leggiReportOre(sheets: SheetGrid[]): { mese: string; giorni: GiornoAdecco[]; altriClienti: number; senzaStation: number } {

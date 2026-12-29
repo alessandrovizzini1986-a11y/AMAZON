@@ -10,13 +10,13 @@ import { useRouter } from "next/navigation";
 import { Dropzone } from "@/components/Dropzone";
 import { CDC_GLS } from "@/domain/gls/costo";
 import { workbookToGrids } from "@/lib/presenze/excelGrid";
-import { aggregaAdit, isAdit, leggiAdit, VOCI_ORE, type RigaAdit } from "@/domain/costi/adit";
+import { aggregaAdit, costoAdit, isAdit, leggiAdit, VOCI_ORE, type RigaAdit, type RigaAditGls } from "@/domain/costi/adit";
 import { componentiPerStation, isPayroll, leggiPayroll, meseDaNomePayroll, nomeKey, stationPerDipendente, totalePayroll, type RigaPayroll } from "@/domain/costi/payroll";
 import { bucket } from "@/domain/costi/sic";
 import { CAMPI_ORE, NOME_CAMPO, isReportOreAdecco, leggiReportOre, type GiornoAdecco } from "@/domain/personale/oreAdecco";
 import type { RigaCDL } from "@/domain/costi/anagrafica";
-import { riferimentoPrima, aggiornaParametri, concludiImportOreAdecco, importaOreAdecco, concludiImportAdit, concludiImportPayroll, importaAdit, importaPayroll, salvaPayrollGls, salvaRiconciliazione } from "../actions";
-import { bottonePayroll, esitoPayroll, parteGlsNonSalvata, righePayroll, type PartiPayroll } from "./sintesi";
+import { riferimentoPrima, aggiornaParametri, concludiImportOreAdecco, importaOreAdecco, concludiImportAdit, concludiImportPayroll, importaAdit, importaAditGls, importaPayroll, salvaPayrollGls, salvaRiconciliazione } from "../actions";
+import { aditGlsNonSalvata, bottoneAdit, bottonePayroll, esitoAdit, esitoPayroll, parteGlsNonSalvata, righeParteAdit, righePayroll, type PartiAdit, type PartiPayroll } from "./sintesi";
 import { Aiuto } from "@/components/Aiuto";
 import { NonAncoraSalvato, useDaConfermare } from "@/components/InVista";
 import { erroreLeggendo, erroreSalvando } from "@/lib/erroreClient";
@@ -26,7 +26,7 @@ const eur = (v: number) => v.toLocaleString("it-IT", { minimumFractionDigits: 2,
 const it = (d: string) => d.split("-").reverse().join("/"), num = (n: number) => n.toLocaleString("it-IT", { useGrouping: "always" } as Intl.NumberFormatOptions);
 
 type Letto =
-  | { tipo: "ADIT"; nome: string; meseFattura: string; righe: RigaAdit[]; altriCdc: number; esclusi: number }
+  | { tipo: "ADIT"; nome: string; meseFattura: string; righe: RigaAdit[]; /** GLS Bologna (CDC 5565), in una tabella sua; null = nel file non si riconosce */ gls: RigaAditGls[] | null; altriCdc: number; esclusi: number }
   | { tipo: "PAYROLL"; nome: string; mesePaga: string; righe: (RigaPayroll & { station: string | null })[]; dipendenti: number; altriCdc: number; /** la parte GLS (CDC 5565) dello stesso file: si salva insieme, in una tabella sua */ gls: { righe: RigaPayroll[]; dipendenti: number } }
   | { tipo: "ORE"; nome: string; mese: string; giorni: GiornoAdecco[]; altriClienti: number };
 
@@ -36,8 +36,14 @@ const parti = (l: Extract<Letto, { tipo: "PAYROLL" }>): PartiPayroll => ({
   gls: { righe: l.gls.righe.length, dipendenti: l.gls.dipendenti, totale: totalePayroll(l.gls.righe) },
 });
 
+const teste = (xs: readonly { cf: string }[]) => new Set(xs.map((x) => x.cf)).size;
+const partiAdit = (l: Extract<Letto, { tipo: "ADIT" }>): PartiAdit => ({
+  amazon: { righe: l.righe.length, persone: teste(l.righe), costo: costoAdit(l.righe) },
+  gls: l.gls && { righe: l.gls.length, persone: teste(l.gls), costo: costoAdit(l.gls) },
+});
+
 /** Il pulsante che salva dice sempre quale file e quale mese; la riga in testa all'anteprima lo chiama con lo stesso nome. */
-const bottone = (l: Letto) => (l.tipo === "ADIT" ? `Salva la fattura dell'agenzia di ${meseScritto(l.meseFattura)}` : l.tipo === "ORE" ? `Salva le ore di Adecco di ${meseScritto(l.mese)}` : bottonePayroll(parti(l), l.mesePaga));
+const bottone = (l: Letto) => (l.tipo === "ADIT" ? bottoneAdit(partiAdit(l), l.meseFattura) : l.tipo === "ORE" ? `Salva le ore di Adecco di ${meseScritto(l.mese)}` : bottonePayroll(parti(l), l.mesePaga));
 
 /** Import dal contenuto: estrazione ADIT, Report ore lavorate di Adecco o "Costi del personale PS". */
 export function ConsuntivoClient({ righeCdl, vedeBuste, puoGls }: { righeCdl: Pick<RigaCDL, "cognome" | "nome" | "station" | "contratto">[]; /** Buste paga la apre solo il titolare */ vedeBuste: boolean; /** può aprire Costo del personale GLS, che usa la parte GLS del payroll */ puoGls: boolean }) {
@@ -82,10 +88,15 @@ export function ConsuntivoClient({ righeCdl, vedeBuste, puoGls }: { righeCdl: Pi
     setLavoro(true); setErrore(null);
     try {
       if (letto.tipo === "ADIT") {
+        const x = partiAdit(letto), m = letto.meseFattura, gls = letto.gls ?? [];
+        if (!x.amazon.righe && !gls.length) throw new Error("Nel file non c'è nessuna riga di Amazon né di GLS Bologna: non ho niente da salvare.");
+        // una parte che nel file non c'è non si tocca: il mese già salvato resta
         for (let i = 0; i < letto.righe.length; i += 2000) { setStato(`Salvo le righe: ${num(Math.min(i + 2000, letto.righe.length))} di ${num(letto.righe.length)}…`); await importaAdit({ meseFattura: letto.meseFattura, righe: letto.righe.slice(i, i + 2000), primo: i === 0 }); }
-        const costo = Math.round(letto.righe.reduce((a, r) => a + r.costo, 0) * 100) / 100;
-        await concludiImportAdit({ meseFattura: letto.meseFattura, file: letto.nome, righe: letto.righe.length, costo });
-        setFatto(`Fattura dell'agenzia di ${meseScritto(letto.meseFattura)} salvata ✓ ${num(letto.righe.length)} righe, ${eur(costo)} €.`);
+        if (x.amazon.righe) await concludiImportAdit({ meseFattura: m, file: letto.nome, righe: letto.righe.length, costo: x.amazon.costo });
+        try {
+          for (let i = 0; i < gls.length; i += 2000) { setStato(`GLS, salvo le righe: ${num(Math.min(i + 2000, gls.length))} di ${num(gls.length)}…`); await importaAditGls({ meseFattura: m, righe: gls.slice(i, i + 2000), primo: i === 0 }); }
+        } catch (e) { throw new Error(aditGlsNonSalvata(m, x.amazon.righe > 0, erroreSalvando(e))); }
+        setFatto(esitoAdit(x, m));
       } else if (letto.tipo === "ORE") {
         for (let i = 0; i < letto.giorni.length; i += 4000) { setStato(`Salvo le righe: ${num(Math.min(i + 4000, letto.giorni.length))} di ${num(letto.giorni.length)}…`); await importaOreAdecco({ mese: letto.mese, righe: letto.giorni.slice(i, i + 4000), primo: i === 0 }); }
         const persone = new Set(letto.giorni.map((g) => g.cf)).size;
@@ -158,8 +169,9 @@ function AnteprimaAdit({ l }: { l: Extract<Letto, { tipo: "ADIT" }> }) {
   const residui = l.righe.filter((r) => r.residuo);
   return (
     <div className="rounded-control border border-[#d5dbe3] p-4">
-      <h3 className="mb-2 font-semibold">Fattura dell&apos;agenzia di {meseScritto(l.meseFattura)} — {l.nome}<Guida cosa={"Cosa c'è nella fattura dell'agenzia appena letta: per station le persone, le ore per voce e il costo."} da={"la fattura dell'agenzia (ADIT) appena trascinata (non ancora salvata)"} come={"Somma delle righe di Amazon per station. Le righe di altri mesi sono contate a parte come residui. Sotto il costo, in piccolo, la quota della station sul costo totale della fattura (il file non è ancora salvato: il peso sul fatturato lo vedi dopo, nella tabella dei somministrati)."} perche={"Per controllare il file prima di salvarlo."} /></h3>
-      <p className="mb-2 text-sm text-ink-muted">{num(l.righe.length)} righe di Amazon. Tolte {num(l.altriCdc)} righe di altri appalti{l.esclusi > 0 && <> e {num(l.esclusi)} che per regola non contano</>}. Di altri mesi: {eur(residui.reduce((a, r) => a + r.costo, 0))} € ({num(residui.length)} righe).</p>
+      <h3 className="mb-2 font-semibold">Fattura dell&apos;agenzia di {meseScritto(l.meseFattura)} — {l.nome}<Guida cosa={"Cosa c'è nella fattura dell'agenzia appena letta: il totale di Amazon e quello di GLS Bologna, che si salvano insieme ma non si sommano, e per Amazon le persone, le ore per voce e il costo di ogni station."} da={"la fattura dell'agenzia (ADIT) appena trascinata (non ancora salvata)"} come={"Somma delle righe di Amazon per station. Le righe di altri mesi sono contate a parte come residui. Sotto il costo, in piccolo, la quota della station sul costo totale della fattura (il file non è ancora salvato: il peso sul fatturato lo vedi dopo, nella tabella dei somministrati)."} perche={"Per controllare il file prima di salvarlo."} /></h3>
+      <ul className="mb-2 flex flex-col gap-0.5 text-sm">{righeParteAdit(partiAdit(l)).map((x) => <li key={x.appalto} className="font-semibold">{x.frase}</li>)}</ul>
+      <p className="mb-2 text-sm text-ink-muted">Nella tabella c&apos;è solo Amazon. {num(l.righe.length)} righe di Amazon{l.gls && l.gls.length > 0 && <>, {num(l.gls.length)} di GLS Bologna</>}. Tolte {num(l.altriCdc)} righe di altri clienti dell&apos;agenzia{l.esclusi > 0 && <> e {num(l.esclusi)} che per regola non contano</>}. Di altri mesi: {eur(residui.reduce((a, r) => a + r.costo, 0))} € ({num(residui.length)} righe).</p>
       <div className="overflow-x-auto"><table className="table-base text-sm">
         <thead><tr><th>Station</th><th className="text-right">Persone</th>{VOCI_ORE.map((v) => <th key={v} className="text-right">{v} h</th>)}<th className="text-right">Costo €</th></tr></thead>
         <tbody>
@@ -237,7 +249,12 @@ function ConfrontoConsuntivo({ l }: { l: Letto }) {
   if (l.tipo === "ADIT") l.righe.forEach((r) => metti(r.station, r.costo));
   else if (l.tipo === "ORE") l.giorni.forEach((g) => metti(g.station, g.lavoro));
   else l.righe.forEach((r) => metti(r.station, r.importo));
-  if (l.tipo === "ADIT") return <Confronto tipo="ADIT" mese={l.meseFattura} titolo="Fattura dell'agenzia" adesso={adesso} />;
+  if (l.tipo === "ADIT") return (
+    <>
+      {l.righe.length > 0 && <Confronto tipo="ADIT" mese={l.meseFattura} titolo="Fattura dell'agenzia, Amazon" adesso={adesso} />}
+      {l.gls && l.gls.length > 0 && <Confronto tipo="ADIT_GLS" mese={l.meseFattura} titolo="Fattura dell'agenzia, GLS" adesso={{ GLS: costoAdit(l.gls) }} />}
+    </>
+  );
   if (l.tipo === "ORE") return <Confronto tipo="ORE" mese={l.mese} titolo="Ore pagate da Adecco" adesso={adesso} />;
   return (
     <>
