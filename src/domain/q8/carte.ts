@@ -39,6 +39,46 @@ export function carteDaExport(sheets: SheetGrid[]): { carte: CartaQ8[]; altre: n
   return null;
 }
 
+/** Una riga di CSV con il separatore dato; le virgolette doppie proteggono il separatore. */
+function rigaCsv(riga: string, sep: string): string[] {
+  const out: string[] = []; let cella = "", dentro = false;
+  for (let i = 0; i < riga.length; i++) {
+    const ch = riga[i];
+    if (ch === '"') { if (dentro && riga[i + 1] === '"') { cella += '"'; i++; } else dentro = !dentro; }
+    else if (ch === sep && !dentro) { out.push(cella); cella = ""; }
+    else cella += ch;
+  }
+  out.push(cella);
+  return out;
+}
+
+/**
+ * Lo stesso elenco quando il portale lo dà come testo: il CSV con il punto e virgola, o una tabella HTML salvata con
+ * il nome di un Excel (il 29/12/2026 «export/xls» non ha dato un file Excel vero). Null se non è l'elenco delle carte.
+ */
+export function carteDaTesto(testo: string): { carte: CartaQ8[]; altre: number } | null {
+  const t = testo.replace(/^\uFEFF/, "");
+  let rows: string[][];
+  if (/<table[\s>]/i.test(t)) {
+    const pulisci = (x: string) => x.replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").trim();
+    rows = [...t.matchAll(/<tr[\s>][\s\S]*?<\/tr>/gi)].map((r) => [...r[0].matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/gi)].map((c) => pulisci(c[1])));
+  } else {
+    const righe = t.split(/\r?\n/).filter((r) => r.trim() !== "");
+    if (!righe.length) return null;
+    const sep = [";", "\t", ","].find((s) => /(^|[;\t,])"?PAN"?([;\t,]|$)/i.test(righe[0]) && righe[0].includes(s)) ?? ";";
+    rows = righe.map((r) => rigaCsv(r, sep));
+  }
+  return carteDaExport([{ name: "Carte", rows, formulas: new Set(), notes: new Map() }]);
+}
+
+/** Come si presenta un file che non si è capito, senza numeri: da incollare a chi deve capire cosa ha mandato il portale. */
+export function ritrattoFile(buf: ArrayBuffer, contenuto: string | undefined): string {
+  const b = new Uint8Array(buf.slice(0, 60));
+  const firma = [...b.slice(0, 4)].map((x) => x.toString(16).padStart(2, "0")).join(" ");
+  const inizio = [...b].map((x) => (x >= 32 && x < 127 ? String.fromCharCode(x) : "·")).join("").replace(/\d/g, "#");
+  return `tipo «${contenuto || "non detto"}», ${buf.byteLength} byte, firma ${firma}, comincia con «${inizio}»`;
+}
+
 export type PianoCarte = {
   nuove: (CartaQ8 & { ds: string | null; appalto: string })[];
   /** attive nel sito, non più tra le attive di Q8 */

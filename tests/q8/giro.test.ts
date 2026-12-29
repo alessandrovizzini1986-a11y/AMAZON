@@ -205,3 +205,27 @@ describe("carte dal portale Q8", () => {
     expect(fraseCarte({ nuove: 2, senzaStation: 1, bloccate: 24, sbloccate: 0, cambiate: 0 })).toBe("Carte: 2 carte nuove (una senza station: va detta in Fuel card e Telepass), 24 segnate bloccate.");
   });
 });
+
+describe("carte da Q8: l'elenco arrivato come testo", () => {
+  const testa = "Cod. Main;Cod. fatt.;Rag. Soc.;PAN;N. Carta/Emissione;Data emissione;Data Scadenza;Nominativo driver (dato personale);Targa;Bloccata;Data blocco;Prodotti;Rich. km;Centro di costo";
+  const riga = (pan: string, id: string, targa = "", bl = "No") => `1;2;"Azienda; di prova";${pan};${pan.slice(-5)}/1;01/01/2026;01/01/2030;${id};${targa};${bl};;GASOLIO;Si;5569`;
+  it("CSV con il punto e virgola: tiene le nostre, conta le altre, e le virgolette proteggono il separatore", async () => {
+    const { carteDaTesto } = await import("@/domain/q8/carte");
+    const r = carteDaTesto("\uFEFF" + [testa, riga("7000000000000000011", "AMZ001", "aa111bb"), riga("7000000000000000029", "GLS002"), riga("7000000000000000037", "ALTRO")].join("\r\n"));
+    expect(r?.carte.map((c) => [c.pan, c.identificativo, c.targa, c.centroCosto])).toEqual([["7000000000000000011", "AMZ001", "AA111BB", "5569"], ["7000000000000000029", "GLS002", null, "5569"]]);
+    expect(r?.altre).toBe(1);
+  });
+  it("tabella HTML con il nome di un Excel: si legge lo stesso", async () => {
+    const { carteDaTesto } = await import("@/domain/q8/carte");
+    const tr = (celle: string[], t = "td") => `<tr>${celle.map((c) => `<${t} class="x">${c}</${t}>`).join("")}</tr>`;
+    const r = carteDaTesto(`<html><table>${tr(testa.split(";"), "th")}${tr(riga("7000000000000000011", "AMZ001").replace('"Azienda; di prova"', "Azienda").split(";"))}</table></html>`);
+    expect(r?.carte).toHaveLength(1);
+  });
+  it("un testo qualsiasi non è l'elenco delle carte", async () => {
+    const { carteDaTesto, ritrattoFile } = await import("@/domain/q8/carte");
+    expect(carteDaTesto("ciao;mondo\n1;2")).toBeNull();
+    expect(carteDaTesto("")).toBeNull();
+    // il ritratto di un file non capito non porta mai cifre
+    expect(ritrattoFile(new TextEncoder().encode("PAN 7000000000000000011").buffer as ArrayBuffer, "text/plain")).not.toMatch(/\d{3}/);
+  });
+});

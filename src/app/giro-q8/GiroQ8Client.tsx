@@ -8,7 +8,7 @@ import { leggiFile } from "@/lib/telepass/riconosci";
 import { erroreSalvando } from "@/lib/erroreClient";
 import { meseScritto } from "@/lib/mesi";
 import { salvaQ8Run, salvaTransazioniQ8, type EsitoParteQ8 } from "@/app/(app)/carburante-telepass/actions";
-import { carteDaExport, fraseCarte } from "@/domain/q8/carte";
+import { carteDaExport, carteDaTesto, fraseCarte, ritrattoFile } from "@/domain/q8/carte";
 import { Q8 } from "@/domain/q8/giro";
 import { workbookToGrids } from "@/lib/presenze/excelGrid";
 import { aggiornaCarteDaQ8 } from "./actions";
@@ -90,11 +90,20 @@ export function GiroQ8Client({ periodi, censimento: censimentoIniziale, prima, p
       // prima le carte: una carta nuova deve avere la sua station quando arrivano i suoi rifornimenti
       if (puoCarte) {
         log("Leggo l'elenco delle carte…");
-        const r = await leggi({ percorso: Q8.carte, formato: "file" });
-        if (r.blocco) { portale.postMessage({ tipo: "fine" }, PORTALE_Q8); setFine({ ok: false, testo: PERCHE_FERMO[r.blocco] }); return; }
+        // l'Excel; se il portale non lo dà come Excel si prova a leggerlo come testo, e poi il CSV
+        let letto: ReturnType<typeof carteDaExport> = null, perche = "";
         try {
-          const letto = r.file ? carteDaExport(await workbookToGrids(r.file)) : null;
-          if (!letto) log(`Carte: non lette (${r.errore ?? "il file non è l'elenco delle carte"}). Vado avanti con i rifornimenti.`, "errore");
+          for (const percorso of [Q8.carte, Q8.carteCsv]) {
+            const r = await leggi({ percorso, formato: "file" });
+            if (r.blocco) { portale.postMessage({ tipo: "fine" }, PORTALE_Q8); setFine({ ok: false, testo: PERCHE_FERMO[r.blocco] }); return; }
+            try { if (r.file) letto = carteDaExport(await workbookToGrids(r.file)); } catch { /* non è un Excel che so aprire */ }
+            const bytes = r.altro ?? (letto ? undefined : r.file);
+            if (!letto && bytes) letto = carteDaTesto(new TextDecoder("utf-8").decode(bytes));
+            if (letto) break;
+            perche += `${perche ? "; " : ""}${percorso.endsWith("csv") ? "CSV" : "Excel"}: ${bytes ? ritrattoFile(bytes, r.contenuto) : r.errore ?? (r.status ? "nessun file" : "nessuna risposta")}`;
+            if (versione < 2) break;
+          }
+          if (!letto) log(`Carte: non lette (${perche}). Vado avanti con i rifornimenti.`, "errore");
           else {
             const c = await aggiornaCarteDaQ8({ righe: letto.carte });
             if ("errore" in c) log(`Carte: ${c.errore}. Vado avanti con i rifornimenti.`, "errore");

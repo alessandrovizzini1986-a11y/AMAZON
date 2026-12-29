@@ -9,7 +9,7 @@
 export const PORTALE_Q8 = "https://clienti-cartissimaq8.q8.it";
 export const PAGINA_GIRO_Q8 = "/giro-q8";
 export const NOME_PREFERITO_Q8 = "FleetDSP – Gasolio Q8";
-export const VERSIONE_PREFERITO_Q8 = 1;
+export const VERSIONE_PREFERITO_Q8 = 2;
 
 export const Q8 = {
   ricerca: "/private/transazioni/datatables",
@@ -18,12 +18,14 @@ export const Q8 = {
   file: "/private/transazioni/export/download/",
   /** elenco delle carte attive, in Excel */
   carte: "/private/carte/export/xls",
+  /** lo stesso elenco in CSV (punto e virgola): riserva, se l'Excel non arriva */
+  carteCsv: "/private/carte/export/csv",
 } as const;
 /** I soli indirizzi che il preferito legge (tutti GET). */
-export const PERCORSI_Q8 = [Q8.ricerca, Q8.avvio, Q8.carte] as const;
+export const PERCORSI_Q8 = [Q8.ricerca, Q8.avvio, Q8.carte, Q8.carteCsv] as const;
 
 export type RichiestaQ8 = { percorso: string; parametri?: Record<string, string>; formato?: "json" | "file" };
-export type RispostaQ8 = { tipo: "risposta"; id: number; status: number; body?: unknown; file?: ArrayBuffer; blocco?: "login" | "captcha"; errore?: string };
+export type RispostaQ8 = { tipo: "risposta"; id: number; status: number; body?: unknown; file?: ArrayBuffer; /** un file che non è un Excel (dal preferito 2): i suoi byte e il tipo dichiarato dal portale */ altro?: ArrayBuffer; contenuto?: string; blocco?: "login" | "captcha"; errore?: string };
 export type MessaggioQ8 = { tipo: "ciao"; versione: number } | RispostaQ8;
 
 export type Periodo = { anno: number; mese: number; dal: string; al: string; /** il mese è finito: il file è di tutto il mese */ intero: boolean };
@@ -100,14 +102,15 @@ async function leggi(p,par,fmt){
  if(!OK.some(x=>p.startsWith(x)))return{status:0,errore:"lettura non permessa: "+p};
  const u=new URL(p,location.origin);for(const[k,v]of Object.entries(par||{}))u.searchParams.set(k,v);
  for(let t=1;t<=3;t++){
-  let r;try{r=await fetch(u,{credentials:"include",headers:{accept:fmt==="file"?"*/*":"application/json, text/javascript, */*","x-requested-with":"XMLHttpRequest"}});}catch(e){await pausa(3000*t);continue;}
+  let r;try{r=await fetch(u,{credentials:"include",headers:fmt==="file"?{accept:"*/*"}:{accept:"application/json, text/javascript, */*","x-requested-with":"XMLHttpRequest"}});}catch(e){await pausa(3000*t);continue;}
   const ct=r.headers.get("content-type")||"";
   if(r.status===401||r.status===403||r.redirected&&new URL(r.url).origin!==location.origin)return{status:r.status,blocco:"login"};
   if(r.status===429||r.status>=500){await pausa(4000*t*t);continue;}
   if(fmt==="file"&&r.ok){const b=await r.arrayBuffer(),h=new Uint8Array(b.slice(0,2));
    if(h[0]===0x50&&h[1]===0x4b)return b.byteLength>3e7?{status:200,errore:"file troppo grande"}:{status:200,file:b};
    const y=new TextDecoder().decode(b.slice(0,5000));if(CAP.test(y))return{status:200,blocco:"captcha"};
-   return ct.includes("html")||FUORI.test(y)?{status:200,blocco:"login"}:{status:200,errore:"il portale non ha dato un file Excel"};}
+   if(FUORI.test(y))return{status:200,blocco:"login"};
+   return b.byteLength>3e7?{status:200,errore:"file troppo grande"}:{status:200,altro:b,contenuto:ct,errore:"il portale non ha dato un file Excel"};}
   const x=await r.text();
   if(CAP.test(x.slice(0,5000))&&!ct.includes("json"))return{status:r.status,blocco:"captcha"};
   if(!r.ok)return{status:r.status,errore:"il portale ha risposto "+r.status};
@@ -122,7 +125,7 @@ window.addEventListener("message",async ev=>{
  if(m.tipo!=="chiama"||fermo)return;
  await pausa(1200);
  const r=await leggi(String(m.percorso),m.parametri,m.formato);if(r.blocco)fermo=true;
- w.postMessage(Object.assign({tipo:"risposta",id:m.id},r),SITO,r.file?[r.file]:[]);
+ w.postMessage(Object.assign({tipo:"risposta",id:m.id},r),SITO,r.file?[r.file]:r.altro?[r.altro]:[]);
 });
 })()`;
   return "javascript:" + encodeURIComponent(sorgente.replace(/\n/g, ""));
