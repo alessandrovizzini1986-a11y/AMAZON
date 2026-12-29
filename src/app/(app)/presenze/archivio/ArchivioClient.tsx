@@ -19,7 +19,7 @@ import { BarrePezzi, VediNumeri } from "@/components/panoramica/Grafici";
 import { COLORI } from "@/components/panoramica/colori";
 import { fmt } from "@/components/panoramica/formati";
 import { ZONA_PRESENZE } from "@/domain/riconosciFile";
-import { FILE_RIFIUTATO } from "@/domain/presenze/condivisi";
+import { FILE_TOLTO } from "@/domain/presenze/condivisi";
 import { PASSO } from "@/domain/percorsi/percorso";
 import { periodoMese } from "@/domain/statoDato";
 import type { CoperturaMese } from "@/domain/presenze/csvAddetti";
@@ -34,7 +34,7 @@ const riconosci = async (...a: Parameters<typeof import("@/lib/presenze/riconosc
 
 export type Registrato = { tipo: string; station: string; giorno: number; nomeFile: string; caricatoDa: string; caricatoIl: string };
 type Meta = Omit<FileLocale, "buffer" | "flexRows">;
-type Stato = { nome: string; esito: "attesa" | "ok" | "errore"; msg: string };
+type Stato = { nome: string; esito: "attesa" | "ok" | "errore" | "tolto"; msg: string; /** tolto dal sito a mano: serve per «Caricalo lo stesso» */ file?: File };
 
 const KIND_LABEL: Record<string, string> = { TRACKING: "Tracking", FLEX: "CSV Amazon", ZUCCHETTI: "Zucchetti" };
 
@@ -99,14 +99,14 @@ export function ArchivioClient({ mese, registrati, canRun, portale }: { mese: st
   const primaLettura = useRef(true);
 
   // prima i file che questo PC ha già (subito), poi prende dal sito quelli caricati dagli altri PC (e manda quelli che ha solo questo)
-  const ricarica = useCallback(async (forza = false, appena: string[] = []) => {
+  const ricarica = useCallback(async (forza = false, appena: string[] = [], rimetti = false) => {
     setSincro("Controllo i file sul sito…");
     if (primaLettura.current) {
       primaLettura.current = false;
       try { setLocali(await elencoFile()); } catch { /* si riprova dopo il controllo sul sito */ }
       setPronto(true);
     }
-    const r = await sincronizzaCondivisi({ forza, progress: setSincro, appena });
+    const r = await sincronizzaCondivisi({ forza, progress: setSincro, appena, rimetti });
     try { setLocali(await elencoFile()); } catch { setLocali([]); }
     setSync(r); setSincro(""); setPronto(true);
     return r;
@@ -125,7 +125,7 @@ export function ArchivioClient({ mese, registrati, canRun, portale }: { mese: st
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const carica = async (files: File[]) => {
+  const carica = async (files: File[], rimetti = false) => {
     if (!files.length || lavoro) return;
     setLavoro(true);
     setStati(files.map((f) => ({ nome: f.name, esito: "attesa", msg: "lo sto leggendo…" })));
@@ -150,9 +150,9 @@ export function ArchivioClient({ mese, registrati, canRun, portale }: { mese: st
       try { await registraFile(metas); } catch { /* il registro sul server è facoltativo: i file restano locali */ }
     }
     // un file appena trascinato si manda anche se il sito lo aveva segnato «sostituito»: torna in vigore lui
-    const esito = await ricarica(true, letti.map((x) => x.hash));
-    // tolto a mano dal sito in passato: non torna, e va detto (prima spariva in silenzio)
-    for (const x of letti) if (esito.rifiutati?.includes(x.nome)) setStati((s) => s.map((y, j) => (j === x.i ? { ...y, esito: "errore", msg: FILE_RIFIUTATO } : y)));
+    const esito = await ricarica(true, letti.map((x) => x.hash), rimetti);
+    // tolto a mano dal sito in passato: si avvisa, e con «Caricalo lo stesso» torna
+    for (const x of letti) if (esito.rifiutati?.includes(x.nome)) setStati((s) => s.map((y, j) => (j === x.i ? { ...y, esito: "tolto", msg: "", file: files[x.i] } : y)));
     setLavoro(false);
     router.refresh();
   };
@@ -191,7 +191,7 @@ export function ArchivioClient({ mese, registrati, canRun, portale }: { mese: st
   const cosaServe = sg.finito ? "Tracking e Zucchetti" : "Tracking";
   const risposta = rispostaArchivio({ sito: !sync || sincro ? "leggo" : sync.errore ? "errore" : "ok", leggibili, registro: sg, nomeMese });
   const persi = controllato && !sync.errore && !sincro ? nonPiuQui(leggibili, sg) : 0;
-  const errori = stati.filter((s) => s.esito === "errore"), letti = stati.filter((s) => s.esito !== "errore");
+  const errori = stati.filter((s) => s.esito === "errore"), tolti = stati.filter((s) => s.esito === "tolto"), letti = stati.filter((s) => s.esito !== "errore" && s.esito !== "tolto");
 
   return (
     <div className="flex flex-col gap-4">
@@ -261,6 +261,12 @@ export function ArchivioClient({ mese, registrati, canRun, portale }: { mese: st
       {stati.length > 0 && (
         <section className="card p-4" aria-live="polite">
           <h2 className="mb-2 text-[17px] font-semibold">I file che hai appena trascinato<Guida cosa="Cosa ho trovato in ogni file." da="I file che hai trascinato adesso." come="Un file riconosciuto è già in archivio: non c'è niente da confermare. Uno non riconosciuto non è stato salvato." perche="Per accorgerti subito se un file non va bene." /></h2>
+          {tolti.length > 0 && (
+            <div role="alert" className="mb-2 rounded-control border border-warn bg-warn-soft px-3 py-2 text-sm">
+              <ul className="flex flex-col gap-0.5">{tolti.map((s, i) => <li key={i} className="break-words"><b>{s.nome}</b>: {FILE_TOLTO}</li>)}</ul>
+              <button type="button" className="btn-secondary mt-2" disabled={lavoro} onClick={() => void carica(tolti.flatMap((s) => (s.file ? [s.file] : [])), true)}>{tolti.length === 1 ? "Caricalo lo stesso" : "Caricali lo stesso"}</button>
+            </div>
+          )}
           {errori.length > 0 && (
             <div role="alert" className="mb-2 rounded-control bg-danger-soft px-3 py-2 text-sm text-danger">
               <p className="font-semibold">{errori.length === 1 ? "Un file non è in archivio." : `${errori.length} file non sono in archivio.`}</p>

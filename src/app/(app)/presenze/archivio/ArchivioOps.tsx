@@ -15,6 +15,7 @@ import { erroreLeggendo } from "@/lib/erroreClient";
 import { registraFile, type FileMeta } from "../actions";
 import { AttivaNotifiche } from "@/components/AttivaNotifiche";
 import { PAGINA_ZUCCHETTI } from "@/domain/presenze/operations";
+import { FILE_TOLTO } from "@/domain/presenze/condivisi";
 import { rispostaOps } from "./sintesi";
 import { cosaServe, giornoScritto, mancaPerScadenza, NOME_FILE, prossimeScadenze, type FileAtteso } from "@/domain/presenze/scadenzeOperations";
 
@@ -23,7 +24,7 @@ const sincronizzaCondivisi = async (...a: Parameters<typeof import("@/lib/presen
 const riconosci = async (...a: Parameters<typeof import("@/lib/presenze/riconosci").riconosci>) => (await import("@/lib/presenze/riconosci")).riconosci(...a);
 
 type Meta = Omit<FileLocale, "buffer" | "flexRows">;
-type Esito = { nome: string; esito: "attesa" | "ok" | "errore"; msg: string; zucchetti?: boolean };
+type Esito = { nome: string; esito: "attesa" | "ok" | "errore" | "tolto"; msg: string; zucchetti?: boolean; /** tolto dal sito a mano: serve per «Caricalo lo stesso» */ file?: File };
 
 const FMT = new Intl.DateTimeFormat("it-IT", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" });
 const quando = (iso: string) => FMT.format(new Date(iso));
@@ -49,16 +50,16 @@ export function ArchivioOps({ mese, stations, portale, oggi }: { mese: string; s
   const [sincro, setSincro] = useState("");
   const input = useRef<HTMLInputElement>(null);
 
-  const ricarica = useCallback(async (forza = false, appena: string[] = []) => {
+  const ricarica = useCallback(async (forza = false, appena: string[] = [], rimetti = false) => {
     setSincro("Controllo i file sul sito…");
-    const r = await sincronizzaCondivisi({ forza, progress: setSincro, appena });
+    const r = await sincronizzaCondivisi({ forza, progress: setSincro, appena, rimetti });
     try { setLocali(await elencoFile()); } catch { setLocali([]); }
     setSync(r); setSincro(""); setPronto(true);
     return r;
   }, []);
   useEffect(() => { void ricarica(); }, [ricarica]);
 
-  const carica = async (files: File[]) => {
+  const carica = async (files: File[], rimetti = false) => {
     if (!files.length || lavoro) return;
     setLavoro(true);
     setEsiti(files.map((f) => ({ nome: f.name, esito: "attesa", msg: "lo sto leggendo…" })));
@@ -83,11 +84,11 @@ export function ArchivioOps({ mese, stations, portale, oggi }: { mese: string; s
     }
     if (metas.length) { try { await registraFile(metas); } catch { /* il registro è in più: i file sono comunque in archivio */ } }
     // «Caricato» si dice solo quando il file è davvero sul sito: letto e basta non vuol dire arrivato
-    const r = await ricarica(true, letti.map((x) => x.hash));
+    const r = await ricarica(true, letti.map((x) => x.hash), rimetti);
     const arrivati = new Set(r.sito.map((f) => f.hash));
     for (const x of letti) {
       if (arrivati.has(x.hash)) segna(x.i, { esito: "ok" });
-      else if (r.rifiutati?.includes(x.nome)) segna(x.i, { esito: "errore", msg: "l'ufficio aveva tolto proprio questo file dal sito: non l'ho rimesso. Se è quello giusto, scrivilo in «Richieste modifica»." });
+      else if (r.rifiutati?.includes(x.nome)) segna(x.i, { esito: "tolto", msg: "", file: files[x.i] });
       else segna(x.i, { esito: "errore", msg: `l'ho letto ma non so se è arrivato sul sito: non lo vedo. Controlla la connessione e trascinalo di nuovo.` });
     }
     setLavoro(false);
@@ -108,7 +109,7 @@ export function ArchivioOps({ mese, stations, portale, oggi }: { mese: string; s
     return cosa && f.station && f.mesi.includes(m) ? [{ station: f.station, cosa }] : [];
   });
   const nomeMese = etichettaMese(mese).toLowerCase();
-  const errori = esiti.filter((e) => e.esito === "errore"), buoni = esiti.filter((e) => e.esito === "ok");
+  const errori = esiti.filter((e) => e.esito === "errore"), tolti = esiti.filter((e) => e.esito === "tolto"), buoni = esiti.filter((e) => e.esito === "ok");
   const testa = rispostaOps(stations, presentiNel(mese), meseFinito);
   const mancano = pronto ? testa.mancano.map((f) => `${f.station} ${TIPI.find(([t]) => t === f.cosa)![1]}`) : [];
 
@@ -168,6 +169,12 @@ export function ArchivioOps({ mese, stations, portale, oggi }: { mese: string; s
       {esiti.length > 0 && (
         <section className="card p-4" aria-live="polite">
           <h2 className="mb-2 text-sm font-semibold uppercase tracking-[0.06em] text-ink-muted">I file che hai appena trascinato</h2>
+          {tolti.length > 0 && (
+            <div role="alert" className="mb-2 rounded-control border border-warn bg-warn-soft px-3 py-2 text-sm">
+              <ul className="flex flex-col gap-0.5">{tolti.map((s, i) => <li key={i} className="break-words"><b>{s.nome}</b>: {FILE_TOLTO}</li>)}</ul>
+              <button type="button" className="btn-secondary mt-2" disabled={lavoro} onClick={() => void carica(tolti.flatMap((s) => (s.file ? [s.file] : [])), true)}>{tolti.length === 1 ? "Caricalo lo stesso" : "Caricali lo stesso"}</button>
+            </div>
+          )}
           {errori.length > 0 && (
             <div role="alert" className="mb-2 rounded-control bg-danger-soft px-3 py-2 text-sm text-danger">
               <p className="font-semibold">{errori.length === 1 ? "Un file non è stato caricato." : `${errori.length} file non sono stati caricati.`}</p>
@@ -175,7 +182,7 @@ export function ArchivioOps({ mese, stations, portale, oggi }: { mese: string; s
             </div>
           )}
           <ul className="flex flex-col gap-1.5 text-sm">
-            {esiti.filter((e) => e.esito !== "errore").map((s, i) => (
+            {esiti.filter((e) => e.esito !== "errore" && e.esito !== "tolto").map((s, i) => (
               <li key={i} className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                 <span className={s.esito === "ok" ? "badge-ok" : "badge-neutral"}>{s.esito === "ok" ? "Caricato" : "…"}</span>
                 <span className="min-w-0 break-words font-medium">{s.nome}</span>
