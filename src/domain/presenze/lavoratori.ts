@@ -42,6 +42,8 @@ export type Lavoratore = {
   nome: string;
   cf: string;
   contratto: string;
+  /** la colonna «Giorni da contratto» com'è scritta («LUN-MAR-MER»), se il tracking ce l'ha */
+  giorniContratto?: string;
   driverId: string;
   matricola: string;
   /** giorno ISO → voce → ore (solo giorni del mese) */
@@ -70,6 +72,7 @@ export function leggiLavoratori(sheets: SheetGrid[], anno: number, mese: number,
   const cCf = headerCol(ts, ["codice f"]);
   const cMatr = headerCol(ts, ["codice m"]);
   const cContr = headerCol(ts, ["tipo c"]);
+  const cGiorni = headerCol(ts, ["giorni da c", "giorni contr", "giorni di c"]);
   const cId = headerCol(ts, ["driver id", "id driver", "driver_id"]) ?? (esatta("driver") !== cNome ? headerCol(ts, ["driver"]) : null);
   const g = ts.grid;
   const str = (r: number, c: number | null) => (c === null ? "" : text(at(g, r, c)).trim());
@@ -81,6 +84,7 @@ export function leggiLavoratori(sheets: SheetGrid[], anno: number, mese: number,
     const voce = normVoce(t);
     if (voce === "Standard") {
       cur = { nome: str(r, cNome), cf: str(r, cCf), contratto: str(r, cContr), driverId: str(r, cId), matricola: "", giorni: {} };
+      const gc = str(r, cGiorni); if (gc) cur.giorniContratto = gc;
       out.push(cur);
     }
     if (!cur) continue;

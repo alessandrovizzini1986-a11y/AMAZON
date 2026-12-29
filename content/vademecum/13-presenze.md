@@ -42,6 +42,12 @@ I file stanno nell'archivio del browser e vanno **anche sul sito per qualche set
 
 Nel conto delle 39 ore entrano anche le **assenze non retribuite** (sciopero, permesso non retribuito, assenza ingiustificata): non si pagano, ma il giorno conta. Per questo, in una settimana con ferie o sciopero, il sabato lavorato può stare in Straordinario.
 
+**Contano anche le feste non lavorate.** Una festa senza ore vale la giornata che la persona avrebbe fatto. Esempio: chi è a tempo pieno e il 25 dicembre resta a casa ha già 7,8 ore verso le 39.
+- **Tempo pieno**: 7,8 ore, finché la settimana non arriva a cinque giorni.
+- **Part time**: solo se la festa cade in uno dei suoi giorni. Il sito li legge dalla colonna «Giorni da contratto»: se è vuota, la festa non conta.
+- **MOG**: no, non ha giorni fissi.
+- **24 e 31 dicembre**: un'assenza scritta solo per la mattina vale la giornata intera.
+
 **Il sesto giorno non basta.** Se la station risponde «è un sesto giorno», la regola non cambia: lo Straordinario va solo dopo le 39 ore della settimana, anche quando il giorno in più è il sesto lavorato. Sotto le 39 ore quelle ore sono Standard (Supplementare per i part time). Confermato con HR il 25/11/2026.
 
 **6° giorno di domenica**: chi ha lavorato 5 giorni più la domenica, quindi 6 in tutto nella settimana (non 7). È dentro la regola ma al limite: l'elenco è sempre in fondo alla pagina e nel foglio dell'Excel, già pronto per la chiusura del mese.

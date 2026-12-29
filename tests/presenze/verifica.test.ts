@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { fondiRichieste, leggiContratto, ripartoAtteso, tettoAccordo, verificaOre, type OreGiorno, type Persona, type Richiesta } from "@/domain/presenze/verifica";
+import { fondiRichieste, leggiContratto, leggiGiorniContratto, ripartoAtteso, tettoAccordo, verificaOre, type OreGiorno, type Persona, type Richiesta } from "@/domain/presenze/verifica";
 import { addDays } from "@/domain/presenze/grid";
 
 const g = (std = 0, x: Partial<OreGiorno> = {}): OreGiorno => ({ std, sup: 0, acc: 0, str: 0, ass: 0, ...x });
@@ -372,5 +372,45 @@ describe("richieste salvate prima del testo breve", () => {
     expect(breveDaTesto("il 08/11 è in rotta su Amazon ma non lo trovo nei tracking della station: è un prestito, un nuovo assunto o un errore? (Amazon 26 pacchi).")).toBe("08/11: In rotta su Amazon (26 pacchi), non è nei tracking: prestito, nuovo assunto o errore?");
     const p = puntiVerifica([{ driver: "X", pop: "SIC", periodo: "16/11–22/11", testo: "Settimana 16/11–22/11, lavorate 41 h (CTI FT): il 20/11 ci sono 8 h in Standard, ma secondo me 1 h va in Straordinario.", breve: null }, { driver: "Y", pop: "STD", periodo: "16/11–22/11", testo: "Settimana 16/11–22/11: ci sono 14 h di Straordinario, mi sembrano tante. È giusto?", breve: null }]);
     expect(p.map((x) => `${x.quando}|${x.cosa}`)).toEqual(["20/11|Standard 8 h, di cui 1 h → Straordinario?", "16/11‑22/11|Ci sono 14 h di Straordinario, mi sembrano tante. È giusto?"]);
+  });
+});
+
+describe("le feste non lavorate contano verso le 39 ore (titolare 29/12/2026)", () => {
+  // settimana 21–27/12/2026: venerdì 25 e sabato 26 sono festa, giovedì 24 semifestivo
+  const NAT = "2026-12-21";
+  const natale = (contratto: string, giorni: (OreGiorno | null)[], giorniContratto?: string, sigle: [number, string][] = []) =>
+    verificaOre([{ ...persona(contratto, giorni, NAT), giorniContratto, sigle: new Map(sigle.map(([i, x]) => [addDays(NAT, i), x])) }],
+      new Map([["DER1|SIC", new Set(Array.from({ length: 31 }, (_, i) => addDays("2026-12-01", i)))]]), { mese: "2026-12", finoA: "2026-12-27" }).richieste.map((r) => r.tipo);
+  const str = g(0, { str: 7.8 });
+  it("i giorni di contratto si leggono solo se sono chiari", () => {
+    expect([...leggiGiorniContratto("LUN-MERC.VEN")!]).toEqual([0, 2, 4]);
+    expect([...leggiGiorniContratto("SAB-DOM")!]).toEqual([5, 6]);
+    for (const x of ["LUN-DOM", "LUN-VEN", "35", "", undefined]) expect(leggiGiorniContratto(x), String(x)).toBeNull();
+  });
+  it("tempo pieno: tre giorni, permesso la mattina del 24, Natale a casa, domenica in Straordinario → niente da chiedere", () => {
+    expect(natale("CTI FT", [g(7.8), g(7.8), g(7.8), g(0, { ass: 4 }), null, null, str], "LUN-DOM")).toEqual([]);
+  });
+  it("tempo pieno: la festa non fa il sesto giorno, e senza le 39 ore lo Straordinario resta un errore", () => {
+    expect(natale("CTI FT", [g(7.8), g(7.8), g(7.8), g(7.8), null, null, str])).toEqual([]);
+    expect(natale("CTI FT", [g(7.8), g(7.8), null, null, null, null, str])).toEqual(["STR_PRIMA"]);
+    // cinque giorni corti già pieni: le due feste non aggiungono altre giornate
+    expect(natale("CTI FT", [g(6), g(6), g(6), g(6), null, null, g(6, { str: 2 })])).toEqual(["STR_PRIMA"]);
+  });
+  it("tempo pieno con i giorni scritti: conta solo la festa che cade in uno di quelli", () => {
+    const sett = [g(7.8), g(7.8), g(7.8), g(7.8), null, null, str];
+    expect(natale("CTI FT", sett, "LUN-MAR-MER-GIO-VEN")).toEqual([]);
+    expect(natale("CTI FT", sett, "DOM-LUN-MAR-MER-GIO")).toEqual(["STR_PRIMA"]);
+  });
+  it("part time: solo se la festa è un suo giorno; MOG mai; una festa lavorata non si conta due volte", () => {
+    const sett = [g(7.8), g(7.8), g(7.8), g(7.8), null, null, str];
+    expect(natale("CTI PT 24H", sett, "GIO-VEN-SAB").includes("STR_PRIMA")).toBe(false);
+    expect(natale("CTI PT 24H", sett, "LUN-MAR-MER").includes("STR_PRIMA")).toBe(true);
+    expect(natale("CTI PT 24H", sett).includes("STR_PRIMA")).toBe(true);
+    expect(natale("MOG 35", sett, "GIO-VEN-SAB")).toEqual(["STR_PRIMA"]);
+    expect(natale("CTI FT", [g(7.8), g(7.8), g(7.8), null, g(7.8), null, str], "LUN-MAR-MER-GIO-VEN")).toEqual(["STR_PRIMA"]);
+  });
+  it("lo sciopero segnato in un giorno di festa vale una giornata sola", () => {
+    expect(natale("CTI FT", [g(7.8), g(7.8), g(7.8), null, null, null, str], undefined, [[4, "S"]])).toEqual([]);
+    expect(natale("CTI FT", [g(7.8), g(7.8), null, null, null, null, str], undefined, [[4, "S"]])).toEqual(["STR_PRIMA"]);
   });
 });
