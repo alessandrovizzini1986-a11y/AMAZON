@@ -50,5 +50,9 @@ export function unisci(parti: Uint8Array[]): Uint8Array {
   return out;
 }
 
-/** Un file appena trascinato che il sito non riprende, perché l'ufficio l'aveva tolto a mano: chi l'ha trascinato lo deve sapere. */
-export const FILE_RIFIUTATO = "Questo file era stato tolto dal sito a mano: non l'ho rimesso.";
+/**
+ * Un file appena trascinato che qualcuno aveva tolto dal sito a mano. Non è un divieto, è un avviso (titolare 29/12/2026): nell'archivio
+ * dei tracking c'è «Caricalo lo stesso», nelle altre pagine si dice dove premerlo.
+ */
+export const FILE_TOLTO = "qualcuno l'aveva tolto dal sito a mano, quindi non l'ho ancora rimesso. Se è quello giusto, caricalo lo stesso.";
+export const FILE_RIFIUTATO = "Qualcuno aveva tolto questo file dal sito a mano. Se è quello giusto, trascinalo nell'archivio dei tracking e premi «Caricalo lo stesso».";

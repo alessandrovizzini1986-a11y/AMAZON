@@ -27,7 +27,7 @@ const NON_LETTO = "Non riesco a leggere i file del sito: vedi solo quelli di que
 /** Cosa scaricare: solo un tipo di file e solo quelli che hanno almeno uno di questi mesi (es. i tracking del fine mese). */
 export type SoloCondivisi = { kind?: string; mesi?: string[] };
 
-export async function sincronizzaCondivisi(opts: { forza?: boolean; progress?: (msg: string) => void; solo?: SoloCondivisi; /** impronte dei file appena trascinati dall'utente: vanno mandati anche se il sito li aveva segnati sostituiti */ appena?: string[] } = {}): Promise<EsitoSync> {
+export async function sincronizzaCondivisi(opts: { forza?: boolean; progress?: (msg: string) => void; solo?: SoloCondivisi; /** impronte dei file appena trascinati dall'utente: vanno mandati anche se il sito li aveva segnati sostituiti */ appena?: string[]; /** l'utente ha premuto «Caricalo lo stesso»: i file in `appena` tornano anche se erano stati tolti a mano */ rimetti?: boolean } = {}): Promise<EsitoSync> {
   // una sincronizzazione già partita (la fa l'apertura della pagina) non sa dei file appena trascinati: si aspetta che
   // finisca e se ne fa una nuova, altrimenti quei file resterebbero fuori senza che nessuno lo dica
   if (opts.appena?.length) while (inCorso) await inCorso;
@@ -35,18 +35,18 @@ export async function sincronizzaCondivisi(opts: { forza?: boolean; progress?: (
   // un risultato in memoria vale solo per una sincronizzazione completa
   if (!opts.forza && !opts.solo && ultimoEsito && Date.now() - ultima < 60_000) return ultimoEsito;
   if (opts.solo) {
-    inCorso = esegui(opts.progress, opts.solo, opts.appena)
+    inCorso = esegui(opts.progress, opts.solo, opts.appena, opts.rimetti)
       .catch((): EsitoSync => vuoto(NON_LETTO))
       .then((r) => { inCorso = null; return r; });
     return inCorso;
   }
-  inCorso = esegui(opts.progress, undefined, opts.appena)
+  inCorso = esegui(opts.progress, undefined, opts.appena, opts.rimetti)
     .catch((): EsitoSync => vuoto(NON_LETTO))
     .then((r) => { ultima = Date.now(); ultimoEsito = r; inCorso = null; return r; });
   return inCorso;
 }
 
-async function esegui(progress?: (msg: string) => void, solo?: SoloCondivisi, appena: string[] = []): Promise<EsitoSync> {
+async function esegui(progress?: (msg: string) => void, solo?: SoloCondivisi, appena: string[] = [], rimetti = false): Promise<EsitoSync> {
   if (typeof indexedDB === "undefined" || !comprimibile()) return vuoto("Questo browser non può tenere i file del sito: usa Chrome o Edge aggiornati.");
   const inizio = new Date().toISOString();
   const sito = await elencoCondivisi();
@@ -100,7 +100,7 @@ async function esegui(progress?: (msg: string) => void, solo?: SoloCondivisi, ap
     for (const [i, f] of daMandare.entries()) {
       progress?.(`Metto sul sito ${i + 1}/${daMandare.length}: ${f.nome}`);
       try {
-        if (await manda(f)) esito.caricati++;
+        if (await manda(f, rimetti && freschi.has(f.hash))) esito.caricati++;
         // il sito non lo vuole (tolto a mano dall'ufficio): via da questo PC, e chi l'ha trascinato lo deve sapere
         else { await eliminaFile(f.hash); esito.tolti++; (esito.rifiutati ??= []).push(f.nome); }
       } catch {
@@ -119,7 +119,7 @@ async function esegui(progress?: (msg: string) => void, solo?: SoloCondivisi, ap
 }
 
 /** Comprime, divide e manda un file. True se ora è sul sito. */
-async function manda(f: FileLocale): Promise<boolean> {
+async function manda(f: FileLocale, rimetti = false): Promise<boolean> {
   const { buffer, flexRows, ...meta } = f;
   const grezzo = buffer ? new Uint8Array(buffer) : new TextEncoder().encode(JSON.stringify(flexRows ?? []));
   const compresso = await comprimi(grezzo);
@@ -132,6 +132,7 @@ async function manda(f: FileLocale): Promise<boolean> {
     const fd = new FormData();
     fd.set("testata", testata);
     fd.set("n", String(n));
+    if (rimetti) fd.set("rimetti", "1");
     fd.set("dati", new Blob([p as BlobPart]));
     const r = await caricaParteCondivisa(fd);
     if (r.stato === "tolto") return false;

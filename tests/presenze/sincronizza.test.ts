@@ -23,7 +23,7 @@ vi.mock("@/lib/presenze/condivisiServer", () => ({
   caricaParteCondivisa: async (fd: FormData) => {
     const t = JSON.parse(String(fd.get("testata"))) as SulSito;
     const c = mondo.sito.get(t.hash);
-    if (c?.tolto === "a mano") return { stato: "tolto" };
+    if (c?.tolto === "a mano" && fd.get("rimetti") !== "1") return { stato: "tolto" };
     for (const v of mondo.sito.values()) if (v.hash !== t.hash && v.station === t.station && v.tipo === t.tipo) v.tolto = "sostituito";
     mondo.sito.set(t.hash, { hash: t.hash, nome: t.nome, kind: t.kind, station: t.station, tipo: t.tipo, mesi: t.mesi });
     return { stato: "completo" };
@@ -65,6 +65,15 @@ describe("tracking ritrascinato dalle pagine dei Costi (solo i tracking del mese
     const r = await sincronizza({ forza: true, solo: SOLO, appena: ["x"] });
     expect(r.rifiutati).toEqual(["x.xlsx"]);
     expect(mondo.qui.size).toBe(0);
+  });
+  it("con «Caricalo lo stesso» un file tolto a mano torna sul sito e resta su questo PC", async () => {
+    mondo.sito.set("x", sulSito("x", "a mano")); mondo.qui.set("x", file("x")); mondo.sito.set("z", { ...sulSito("z", "a mano"), tipo: "STD" }); mondo.qui.set("z", file("z", ieri()));
+    const r = await sincronizza({ forza: true, appena: ["x"], rimetti: true });
+    expect(r).toMatchObject({ caricati: 1 });
+    expect(r.rifiutati).toBeUndefined();
+    expect(mondo.sito.get("x")!.tolto).toBeUndefined();
+    expect(mondo.sito.get("z")!.tolto).toBe("a mano"); // un altro file tolto, che nessuno ha chiesto di rimettere, resta tolto
+    expect([...mondo.qui.keys()]).toEqual(["x"]);
   });
   it("senza averlo appena trascinato, un file sostituito si toglie da questo PC come sempre", async () => {
     mondo.sito.set("x", sulSito("x", "sostituito")); mondo.qui.set("x", file("x", ieri()));

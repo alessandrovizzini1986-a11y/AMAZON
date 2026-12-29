@@ -86,9 +86,9 @@ export async function caricaParteCondivisa(fd: FormData): Promise<{ stato: "part
     // pulizia: i file scaduti spariscono (con le parti) a ogni nuovo caricamento, così il database non cresce
     await db.presenzeFileCondiviso.deleteMany({ where: { scadeIl: { lt: ora } } });
     const c = await db.presenzeFileCondiviso.findUnique({ where: { hash: t.hash }, select: { completo: true, eliminatoIl: true, eliminatoDa: true } });
-    // tolto a mano dall'ufficio: non torna. Sostituito da una versione nuova: chi lo ricarica lo rimette in vigore
+    // tolto a mano: torna solo se chi lo carica ha premuto «Caricalo lo stesso» (titolare 29/12/2026). Sostituito da una versione nuova: chi lo ricarica lo rimette in vigore
     // (caricato X, poi Y per sbaglio, poi di nuovo X: deve valere X)
-    if (c?.eliminatoIl && c.eliminatoDa !== SOSTITUITO) return { stato: "tolto" };
+    if (c?.eliminatoIl && c.eliminatoDa !== SOSTITUITO && fd.get("rimetti") !== "1") return { stato: "tolto" };
     if (c?.completo && !c.eliminatoIl) return { stato: "gia" };
     const dati0 = { nome: t.nome, kind: t.kind, station: t.station, tipo: t.tipo, mesi: t.mesi, meta: meta as object, formato: t.formato, size: t.size, parti: t.parti, caricatoDaId: user.id, caricatoDa: user.name, caricatoIl: ora, scadeIl: scadenzaCondiviso(t.mesi, ora) };
     await db.$transaction([
@@ -127,7 +127,7 @@ export async function caricaParteCondivisa(fd: FormData): Promise<{ stato: "part
       sostituiti = hs.length;
     }
   }
-  await audit({ userId: user.id, action: "presenze.condividi", entity: "PresenzeFileCondiviso", entityId: t.hash, meta: { nome: t.nome, kind: t.kind, station: t.station, mesi: t.mesi, size: t.size, sostituiti } });
+  await audit({ userId: user.id, action: "presenze.condividi", entity: "PresenzeFileCondiviso", entityId: t.hash, meta: { nome: t.nome, kind: t.kind, station: t.station, mesi: t.mesi, size: t.size, sostituiti, ...(fd.get("rimetti") === "1" ? { rimesso: true } : {}) } });
   return { stato: "completo" };
 }
 
