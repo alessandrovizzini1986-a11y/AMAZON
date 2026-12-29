@@ -33,7 +33,7 @@ export default function LoginPage() {
       if (r.ok && j?.ok) {
         // chi è arrivato qui dalla finestra del giro torna al giro (valori fissi, vedi il middleware)
         const dopo = new URLSearchParams(window.location.search).get("dopo");
-        window.location.assign(dopo === "giro-app" ? "/giro-portale?app=1" : dopo === "giro" ? "/giro-portale" : "/");
+        window.location.assign(dopo === "giro-app" ? "/giro-portale?app=1" : dopo === "giro" ? "/giro-portale" : dopo === "giro-q8" ? "/giro-q8" : "/");
         return;
       }
       setErrore(j?.errore ?? "L'accesso non è riuscito: ricarica la pagina e riprova.");
