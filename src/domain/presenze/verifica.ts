@@ -152,24 +152,6 @@ export function oreFeste(x: Persona, c: Contratto, dd: string[]): number {
   }
   return ore;
 }
-/**
- * Il «sesto giorno» di un part time (riunione sul controllo dei tracking, titolare 29/12/2026: «con un contratto di 3 giorni e
- * 6 lavorati, il 4° e il 5° vanno in supplementare e il 6° in straordinario»). Cambia, solo per i part time, la decisione
- * del 25/11/2026 («senza le 39 ore non è Straordinario»), che per i tempi pieni resta.
- * I giorni si contano come li conta chi compila: prima i giorni di contratto «coperti» (lavorati, in assenza con le ore o con
- * la sigla, o di festa), poi i giorni lavorati fuori contratto, in fila. Dal sesto in poi sono Straordinario.
- * Se i giorni di contratto non sono scritti si contano i giorni in fila, dal lunedì.
- * Restituisce i giorni (ISO) della settimana le cui ore possono stare tutte in Straordinario.
- */
-export function sestoGiorno(x: Persona, c: Contratto, dd: string[]): string[] {
-  if (c.tipo !== "PT") return [];
-  const suoi = leggiGiorniContratto(x.giorniContratto);
-  const lavorato = (d: string) => lav(x.giorni.get(d)) > 0;
-  const coperto = (d: string) => { const o = x.giorni.get(d); return (!!o && (lav(o) > 0 || o.ass > 0 || (o.nr ?? 0) > 0)) || contaVerso39(x, c, d) || SIGLE_NON_RETRIB.has(x.sigle?.get(d) ?? ""); };
-  if (!suoi) return dd.filter(coperto).slice(5).filter(lavorato);
-  const diContratto = dd.filter((d) => suoi.has(weekday(d)) && (coperto(d) || festa(d, x.station))).length;
-  return dd.filter((d) => !suoi.has(weekday(d)) && lavorato(d)).slice(Math.max(0, 5 - diContratto));
-}
 const r1 = (x: number) => Math.round(x * 100) / 100;
 const it = (x: number) => String(r1(x)).replace(".", ",");
 const ddmm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
@@ -391,7 +373,8 @@ export function verificaOre(persone: Persona[], coperti: Map<string, Set<string>
           const maxAcc = tetto - ORE_FT, maxStd = pt && c.ore !== null && !senzaSup ? c.ore : ORE_FT;
           // La riga Accordo può anche non essere compilata (deciso da Alessandro il 24/11/2026): dopo le 39 ore ordinarie
           // Il "sesto giorno" non fa eccezione (chiesto dagli OS, respinto da Alessandro con HR il 25/11/2026): senza le 39 ore non è Straordinario.
-          // Dal 29/12/2026 per i soli part time fa eccezione: vedi `sestoGiorno`.
+          // Confermato dal titolare il 29/12/2026, dopo una riunione che chiedeva il sesto giorno dei part time in Straordinario:
+          // «se non supera le 39 ore è ancora supplementare, se le supera è straordinario». Non riproporlo.
           // le ore possono andare a Straordinario. È un errore solo lo Straordinario segnato PRIMA di arrivare a 39 ore.
           // Le 39 ore si contano su Standard (e Supplementare per i part time): l'Accordo già scritto resta dov'è e non conta
           // (deciso da Alessandro il 24/11/2026: "standard fino a 39 e il resto in straordinario"). Le assenze retribuite, se servono, contano.
@@ -399,18 +382,14 @@ export function verificaOre(persone: Persona[], coperti: Map<string, Set<string>
           // Straordinario "di giornata": le ore oltre l'ottava lavorate nello stesso giorno possono stare in Straordinario anche se la
           // settimana non arriva a 39 (caso tipico dei part time; deciso da Alessandro il 24/11/2026). Vale per tutti i contratti.
           const strGiorno = g.reduce((a, o) => a + (o ? Math.min(o.str, Math.max(0, lav(o) - ORE_GIORNO_STR)) : 0), 0);
-          // part time: lo Straordinario scritto nel sesto giorno è lecito anche se la settimana non arriva a 39 ore
-          const sesti = new Set(sestoGiorno(x, c, dd));
-          const strSesto = dd.reduce((a, d, k) => a + (sesti.has(d) ? g[k]?.str ?? 0 : 0), 0);
-          const strGiornoAltri = dd.reduce((a, d, k) => { const o = g[k]; return a + (o && !sesti.has(d) ? Math.min(o.str, Math.max(0, lav(o) - ORE_GIORNO_STR)) : 0); }, 0);
-          const strLecito = Math.min(s.str, Math.max(strMax + strGiorno, strSesto + strGiornoAltri));
+          const strLecito = Math.min(s.str, strMax + strGiorno);
           const strTroppo = s.str > strLecito + TOLLERANZA, strPoco = s.str < atteso.str - TOLLERANZA;
           const supNonPt = !pt && !senzaSup && s.sup > TOLLERANZA, stdOltre = s.std > maxStd + TOLLERANZA, accOltre = s.acc > maxAcc + TOLLERANZA;
           // proposta coerente: le ore che mancano per arrivare a 39 ordinarie (Standard, Supplementare e Accordo già scritto) passano dallo Straordinario allo Standard
           if (strTroppo) { const sposta = s.str - strLecito; diff.push(`${it(sposta)} h da Straordinario a ${pt ? "Supplementare" : "Standard"}: Straordinario ${it(s.str)} → ${it(strLecito)}, ${pt ? "Standard e Supplementare" : "Standard"} ${it(s.std + s.sup)} → ${it(s.std + s.sup + sposta)}`);
             // lo Straordinario "di troppo" è quello dei primi giorni in cui compare (tolte le ore oltre l'ottava di quel giorno)
             let resta = sposta; const pezzi: string[] = [];
-            dd.forEach((d, k) => { const o = g[k]; if (!o || resta <= TOLLERANZA || (sesti.has(d) && strSesto + strGiornoAltri >= strMax + strGiorno)) return; const cand = o.str - Math.min(o.str, Math.max(0, lav(o) - ORE_GIORNO_STR)); const w = Math.min(cand, resta); if (w <= TOLLERANZA) return; resta -= w;
+            dd.forEach((d, k) => { const o = g[k]; if (!o || resta <= TOLLERANZA) return; const cand = o.str - Math.min(o.str, Math.max(0, lav(o) - ORE_GIORNO_STR)); const w = Math.min(cand, resta); if (w <= TOLLERANZA) return; resta -= w;
               brevi.push(w >= o.str - TOLLERANZA ? `${ddmm(d)}: Straordinario ${hh(o.str)} → ${ordinarie}?` : `${ddmm(d)}: Straordinario ${hh(o.str)}, di cui ${hh(w)} → ${ordinarie}?`);
               pezzi.push(w >= o.str - TOLLERANZA ? `il ${ddmm(d)} ci sono ${hh(o.str)} in Straordinario, ma secondo me sono ${ordinarie}` : `il ${ddmm(d)} ci sono ${hh(o.str)} in Straordinario, ma secondo me ${hh(w)} ${Math.abs(w - 1) < TOLLERANZA ? "è" : "sono"} ${ordinarie}`); });
             frasi.push(pezzi.join("; "));
