@@ -55,3 +55,4 @@ android/giro/build/
 
 # file veri di GLS (nomi di autisti e destinatari): servono solo alle prove in locale
 docs/gls/esempi
+android/giro/.gradle/

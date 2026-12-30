@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { ancoraApp, appDaAggiornare, statoDaRegistro, versioneAppDaSaluto } from "@/domain/appAndroid";
+import { codiceSegnalibroQ8 } from "@/domain/q8/giro";
 import { codiceSegnalibro } from "@/lib/portale-sync/giro";
 
 /**
@@ -13,7 +14,9 @@ const genera = readFileSync("scripts/android-genera.mts", "utf8");
 
 describe("app Android del giro", () => {
   it("chiede solo il permesso Internet, non si fa copiare nei backup e non parla in chiaro", () => {
-    expect(manifest.match(/uses-permission/g)).toHaveLength(1);
+    // le altre due righe tolgono un permesso che aggiungerebbe una libreria
+    expect(manifest.match(/<uses-permission [^>]*>/g)!.filter((r) => !r.includes('tools:node="remove"'))).toEqual(['<uses-permission android:name="android.permission.INTERNET" />']);
+    expect(manifest).not.toMatch(/SMS/);
     expect(manifest).toContain("android.permission.INTERNET");
     expect(manifest).toContain('android:allowBackup="false"');
     expect(manifest).toContain('android:usesCleartextTraffic="false"');
@@ -26,9 +29,11 @@ describe("app Android del giro", () => {
     expect(java).not.toMatch(/onReceivedSslError|setWebContentsDebuggingEnabled|getCookie\(/);
   });
   it("esegue solo il codice che porta dentro di sé, mai codice scaricato", () => {
-    // l'unico evaluateJavascript è quello del file assets/giro.js, letto all'avvio
-    expect(java.match(/evaluateJavascript\(/g)).toHaveLength(1);
-    expect(java).toContain("amazon.evaluateJavascript(codice, null)");
+    // i due giri vengono dai file dell'app, letti all'avvio; il terzo scrive il codice dell'SMS nella sua casella
+    expect(java.match(/evaluateJavascript\(/g)).toHaveLength(3);
+    expect(java).toContain("if (faseQ8) q8.evaluateJavascript(codiceQ8, null); else amazon.evaluateJavascript(codice, null);");
+    expect(java).toContain('codiceQ8 = leggi("giroQ8.js")');
+    expect(genera).toContain('codiceSegnalibroQ8(sito.origin, "app")');
     expect(java).toContain('codice = leggi("giro.js")');
     expect(java).not.toMatch(/HttpURLConnection|openConnection|loadUrl\("javascript:/);
     expect(genera).toContain('codiceSegnalibro(sito.origin, "app", versioneApp)');
@@ -56,8 +61,25 @@ describe("app Android del giro", () => {
   it("la finestra del sito resta sul sito, e il giro parte solo sulla pagina del portale", () => {
     expect(java).toContain("Costanti.HOST_SITO.equals(u.getHost())");
     expect(java).toContain("Costanti.HOST_PORTALE.equals(u.getHost())");
-    expect(java).toContain("if (sito != null || !dentroAmazon()) { aggiornaGuida(); return; }");
+    expect(java).toContain("if (sito != null || !dentro()) { aggiornaGuida(); return; }");
     expect(java).toContain("vai.setEnabled(puo)");
+  });
+});
+
+describe("app Android e Q8", () => {
+  it("il codice dell'SMS: solo con il consenso, solo su www.q8.it, solo sei cifre, e non finisce da nessun'altra parte", () => {
+    expect(java).toContain("startSmsUserConsent(null)");
+    expect(java).toContain("if (!suHost(q8.getUrl(), Uri.parse(Costanti.ACCESSO_Q8).getHost()))");
+    expect(java).toContain('cifre.matches("[0-9]{6}")');
+    expect(java).toContain("getElementById('otp-code');if(!e||!e.offsetParent)return 'no'");
+    expect(java).not.toMatch(/\.submit\(|\.click\(|Log\.|SharedPreferences/);
+    expect(java).toContain('"com.google.android.gms".equals(chi.getPackageName())');
+  });
+  it("il giro di Q8 parte solo dentro il portale, e la finestra sa di essere nell'app", () => {
+    expect(java).toContain("if (stato != 401 && stato != 403) return;");
+    expect(decodeURIComponent(codiceSegnalibroQ8("https://fleet.example.it", "app"))).toContain('"/giro-q8?app=1"');
+    expect(decodeURIComponent(codiceSegnalibroQ8("https://fleet.example.it"))).not.toContain("app=1");
+    expect(readFileSync("src/middleware.ts", "utf8")).toContain('"/login?dopo=giro-q8-app"');
   });
 });
 

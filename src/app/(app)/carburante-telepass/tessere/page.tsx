@@ -125,6 +125,7 @@ export default async function TesserePage({ searchParams }: { searchParams: Prom
         <Link href={`${BASE}?tour=gasolio`} className="btn-secondary h-10">Rivedi il giro</Link>
         {can(user, "segnala.invia") && <Link data-tour="gas-segnala" href={`/segnala?da=${encodeURIComponent(BASE)}`} className="btn-secondary h-10">Segnala un errore o un&apos;idea</Link>}
       </div>
+      <p className="rounded-control border border-warn bg-surface px-3 py-2 text-sm"><b>Versione beta, da verificare.</b> Può segnalare tessere usate bene, o non vederne di usate male. Se trovi un errore, scrivilo.</p>
       <div data-tour="gas-risposta" className="flex flex-col gap-1.5">
         <p className="text-[19px] font-bold leading-snug md:text-[22px]">{fraseTessere(d, aperti)}</p>
         {d && <div className="text-sm">Il file di Q8 nel sito arriva al {d.finoAl.split("-").reverse().join("/")}: dopo quel giorno non so niente.<Guida cosa="Le tessere con almeno un segnale strano negli ultimi due mesi del file di Q8." da={`${DA}, caricato in ${percorsoMenu("/carburante-telepass/q8")}`} come="Le regole sono in fondo, in «Come le trovo». Un caso è una tessera in un mese." perche="Una tessera persa o prestata si vede solo da come viene usata: nessun altro controllo guarda l'ora." />{can(user, "telepass.run") && <> <Link className="font-semibold text-brand underline" href="/carburante-telepass/q8">Carica un file più nuovo →</Link></>}</div>}
