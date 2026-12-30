@@ -114,6 +114,23 @@ describe("app Android: memoria (chiusa da sola il 30/12/2026)", () => {
   });
 });
 
+describe("app Android: il diario da mandare quando qualcosa si pianta (titolare 30/12/2026)", () => {
+  const diario = readFileSync("android/giro/src/it/fleetdsp/giro/Diario.java", "utf8");
+  it("non legge pagine, cookie o codici, e degli indirizzi scrive solo sito e percorso", () => {
+    expect(diario).not.toMatch(/getCookie|evaluateJavascript|getQuery|EXTRA_SMS_MESSAGE|HttpURLConnection|openConnection/);
+    expect(java.match(/Diario\.scrivi\([^;]*getUrl\(\)/g)).toBeNull();
+    for (const r of java.match(/Diario\.scrivi\([^;]*indirizzo[^;]*;/g)!) expect(r).toContain("Diario.dove(indirizzo)");
+    expect(java).not.toMatch(/Diario\.scrivi\([^;]*(cifre|dati\.get|consenso)/);
+  });
+  it("il testo degli errori si scrive solo per la finestra del sito, mai per i portali", () => {
+    expect(java).toContain('if (delSito && (errore || s.startsWith("[giro]")))');
+    expect(java).toContain('console(m, nomePortale(portale()), false)');
+  });
+  it("il pulsante c'è anche a giro in corso, e il file parte solo se lo manda la persona", () => {
+    expect(java).toContain('bottone("Problema?")'); expect(java).toContain("Intent.createChooser(i,"); expect(java).not.toContain("problema.setEnabled");
+  });
+});
+
 describe("app Android e sito: versioni", () => {
   it("la versione 1 non dice la versione; dalla 2 sta nel saluto", () => {
     expect(versioneAppDaSaluto(undefined)).toBe(1);

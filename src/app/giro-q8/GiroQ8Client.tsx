@@ -52,7 +52,8 @@ export function GiroQ8Client({ periodi, censimento: censimentoIniziale, prima, p
   const [righe, setRighe] = useState<Riga[]>([]);
   const [fine, setFine] = useState<{ testo: string; ok: boolean } | null>(null);
   const partito = useRef(false);
-  const log = (testo: string, tipo: Riga["tipo"] = "info") => setRighe((x) => [...x.slice(-30), { testo, tipo }]);
+  // l'app Android scrive queste righe nel suo diario
+  const log = (testo: string, tipo: Riga["tipo"] = "info") => { console.info(`[giro] ${testo}`); setRighe((x) => [...x.slice(-30), { testo, tipo }]); };
 
   // l'app Android non legge la pagina: sa com'è andata dall'ancora dell'indirizzo, come per il giro di Amazon
   useEffect(() => {

@@ -50,7 +50,8 @@ export function GiroClient({ telefono = false, azioni = AZIONI_SITO, ultimaApp =
   /** Fatture arrivate con questo giro: dal computer, a fine giro, il collegamento porta a prenderle. */
   const [fattureArrivate, setFattureArrivate] = useState(0);
   const partito = useRef(false);
-  const log = (testo: string, tipo: Riga["tipo"] = "info") => setRighe((x) => [...x.slice(-40), { testo, tipo }]);
+  // l'app Android scrive queste righe nel suo diario
+  const log = (testo: string, tipo: Riga["tipo"] = "info") => { console.info(`[giro] ${testo}`); setRighe((x) => [...x.slice(-40), { testo, tipo }]); };
 
   useEffect(() => {
     if (partito.current) return;
