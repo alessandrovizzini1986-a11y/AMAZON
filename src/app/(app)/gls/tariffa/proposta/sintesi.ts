@@ -16,7 +16,7 @@ export function fraseResta(valori: readonly number[], periodi: readonly string[]
   if (!perde.length) return `Sì, ${come}: in ogni periodo ci resta qualcosa.`;
   return perde.length === valori.length ? `No, ${come}: mancano ${perde.join(", ")}.` : `Solo in parte, ${come}: mancano ${perde.join(" e ")}.`;
 }
-export const COPERTURA: Record<string, string> = { Contratto: "con l'aumento del contratto nazionale chiesto a GLS", Tutto: "con contratto e premio chiesti a GLS", Fissa: "con una percentuale fissa chiesta a GLS" };
+export const COPERTURA: Record<string, string> = { Giugno: "con lo scatto di giugno chiesto a GLS", Contratto: "con i due scatti del contratto chiesti a GLS", Tutto: "con contratto e premio chiesti a GLS", Fissa: "con una percentuale fissa chiesta a GLS" };
 /** Un numero scritto a mano, con la virgola o con il punto delle migliaia: «84.131», «23,5». null = non è un numero. */
 export function leggiNumero(t: string): number | null {
   const x = t.replace(/[\s%€]/g, "");

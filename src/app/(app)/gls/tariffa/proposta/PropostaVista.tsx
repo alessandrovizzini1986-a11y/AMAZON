@@ -57,7 +57,7 @@ export function PropostaVista({ x }: { x: PropostaInUso }) {
         {tornaConIlFile(p) ? <EseCambio p={p} corti={punti.map((q) => q.stretta)} /> : <p className="rounded-control bg-warn-soft px-3 py-2 text-sm">Qui il conto non torna con l&apos;Excel, quindi non lo mostro. Usa le caselle gialle del foglio I CONTI.</p>}
       </section>
 
-      <Esplodi id="aumenti" titolo="Gli aumenti del 2027: chi li copre?" riassunto={`Contratto e premio costano da ${euro(Math.min(...conti.aumenti.daCoprire))} a ${euro(Math.max(...conti.aumenti.daCoprire))} al mese. Nella proposta chiediamo: ${ad.cosa.toLowerCase()}.`}>
+      <Esplodi id="aumenti" titolo="Gli aumenti del 2027: chi li copre?" riassunto={`Contratto e premio costano da ${euro(Math.min(...conti.aumenti.daCoprire))} a ${euro(Math.max(...conti.aumenti.daCoprire))} al mese. Nella proposta chiediamo ${ad.cosa === "Giugno" ? "solo lo scatto di giugno: gennaio e premio sono già nel prezzo" : (COPERTURA[ad.cosa] ?? ad.cosa).replace(/^con /, "")}.`}>
         <p className="mb-2 text-sm">Quanto resta al mese, a seconda di cosa copre GLS:</p>
         <Tabella file="Aumenti 2027" colonne={per} righe={[...conti.scelte.map((s) => ({ nome: s.nome, valori: s.valori, forte: s.valori.every((v, i) => v === conti.restaAdeguato[i]) })), { nome: "Costo del contratto nazionale", valori: conti.aumenti.contratto }, { nome: "Costo del premio di risultato", valori: conti.aumenti.premio }, { nome: "Da coprire, con la struttura", valori: conti.aumenti.daCoprire }, { nome: "Adeguamento, in %", valori: ad.pct.map((v) => v * 100), f: "pct" }]} />
       </Esplodi>

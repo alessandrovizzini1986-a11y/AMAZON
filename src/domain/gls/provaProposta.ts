@@ -5,7 +5,8 @@
  */
 import type { Proposta } from "./proposta";
 
-export type Copre = "Niente" | "Contratto" | "Tutto" | "Fissa";
+/** Giugno = solo lo scatto di giugno: gennaio e il premio sono già nel prezzo di partenza */
+export type Copre = "Niente" | "Giugno" | "Contratto" | "Tutto" | "Fissa";
 export type Parametri = {
   /** uno per periodo */
   perRotta: number[]; prezzo: number[]; responsabili: number[]; giorni: number[]; assenze: number[];
@@ -15,7 +16,7 @@ export function parametriDelFile(p: Proposta): Parametri {
   const c = p.conti, copre = p.adeguamento.cosa;
   return {
     perRotta: c.spedizioni.map((s, i) => s / c.rotte[i]), prezzo: [...p.prezzo.rotta], responsabili: [...c.responsabili], giorni: [...c.giorniResponsabili], assenze: [...c.assenze],
-    spedizioni: c.spedizioni[0], cassonati: p.base.cassonati, esodo: /^s/i.test(c.esodo), quotaPremio: c.quotaPremio, copre: copre === "Tutto" || copre === "Fissa" ? copre : "Contratto", fissa: p.base.fissa,
+    spedizioni: c.spedizioni[0], cassonati: p.base.cassonati, esodo: /^s/i.test(c.esodo), quotaPremio: c.quotaPremio, copre: copre === "Tutto" || copre === "Fissa" || copre === "Contratto" ? copre : "Giugno", fissa: p.base.fissa,
   };
 }
 export type EsitoProva = { rotte: number; autisti: number; mezzi: number; costoRotta: number; pareggio: number; minimo: number; aSpedizione: number; adeguamento: number; tariffaSpedizione: number; resta26: number; resta: number; daUscire: number };
@@ -35,7 +36,7 @@ export function provaProposta(p: Proposta, x: Parametri): EsitoProva[] {
     const pareggio = ((costo + (x.esodo ? b.esodo : 0) + b.penali) * str) / R, incasso = x.prezzo[i] * R;
     const [s1, s2] = b.scatti, scatto = i === 0 ? s1 : i === 1 ? (1 + s1) * (1 + s2 * 0.75) - 1 : (1 + s1) * (1 + s2) - 1;
     const contratto = lavoro * scatto * str, tutto = contratto + p.conti.premio * x.quotaPremio * str;
-    const adeguamento = x.copre === "Niente" ? 0 : x.copre === "Fissa" ? x.fissa : (x.copre === "Tutto" ? tutto : contratto) / incasso;
+    const adeguamento = x.copre === "Niente" ? 0 : x.copre === "Fissa" ? x.fissa : (x.copre === "Tutto" ? tutto : x.copre === "Contratto" ? contratto : lavoro * (scatto - s1) * str) / incasso;
     const resta26 = incasso - pareggio * R;
     if (i === 0) autistiPrima = autisti;
     return { rotte: R, autisti, mezzi, costoRotta: costo / R, pareggio, minimo: pareggio + tutto / R, aSpedizione: x.prezzo[i] / q, adeguamento, tariffaSpedizione: (x.prezzo[i] / q) * (1 + adeguamento), resta26, resta: resta26 - tutto + incasso * adeguamento, daUscire: Math.max(0, autistiPrima - autisti - 4 * i) };

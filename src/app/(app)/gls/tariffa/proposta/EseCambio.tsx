@@ -20,7 +20,7 @@ const SOLI: { k: Solo; nome: string; dec: number; per?: number; min: number; max
   { k: "cassonati", nome: "Cassonati che posso restituire", dec: 0, min: 0, max: 20 },
   { k: "quotaPremio", nome: "Premio di risultato pagato, %", dec: 0, per: 100, min: 0, max: 100 },
 ];
-const COPRE: { v: Copre; nome: string }[] = [{ v: "Contratto", nome: "Gli scatti del contratto" }, { v: "Tutto", nome: "Contratto e premio" }, { v: "Fissa", nome: "Una percentuale fissa" }, { v: "Niente", nome: "Niente" }];
+const COPRE: { v: Copre; nome: string }[] = [{ v: "Giugno", nome: "Solo lo scatto di giugno" }, { v: "Contratto", nome: "Tutti e due gli scatti" }, { v: "Tutto", nome: "Scatti e premio" }, { v: "Fissa", nome: "Una percentuale fissa" }, { v: "Niente", nome: "Niente" }];
 const scritto = (v: number, dec: number, per = 1) => String(Math.round(v * per * 10 ** dec) / 10 ** dec).replace(".", ",");
 
 /** I parametri gialli dell'Excel, da muovere qui: stesse formule del foglio I CONTI. Non salva niente e non cambia la proposta. */

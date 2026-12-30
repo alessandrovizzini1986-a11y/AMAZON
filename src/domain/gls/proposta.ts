@@ -98,7 +98,7 @@ export function leggiProposta(f: Fogli): { proposta: Proposta } | { manca: strin
       costo: voci(C, COSTI, 3), totale: valori(C, "COSTO DI UNA ROTTA", 3), esodoPenali: valori(C, "Esodo e penali", 3), struttura: valori(C, "Struttura, 7%", 3), pareggio: valori(C, "SOTTO QUESTO PREZZO SI PERDE", 3), pieno: valori(C, "Prezzo con il margine pieno*", 3),
       resta26: valori(C, "CI RESTA AL MESE, con i costi del 2026", 4), resta27: valori(C, "CI RESTA AL MESE, con gli aumenti del 2027", 4), restaAdeguato: valori(C, "CI RESTA AL MESE, con l’adeguamento scelto", 5), fermi: valori(C, "Se il prezzo scende ma*", 4), minimo: valori(C, "PREZZO MINIMO A ROTTA*", 4),
       aumenti: { contratto: valori(C, "Contratto, € al mese", 5), premio: valori(C, "Premio di risultato, € al mese", 5), daCoprire: valori(C, "DA COPRIRE AL MESE*", 5) },
-      scelte: voci(C, ["Nessun adeguamento", "Percentuale fissa", "Solo il contratto", "Contratto e premio"], 5), frasi: frasi(C),
+      scelte: voci(C, ["Nessun adeguamento", "Solo lo scatto di giugno", "Percentuale fissa", "Tutti e due gli scatti", "Scatti e premio"], 5), frasi: frasi(C),
     },
     base: {
       ufficio: uno(D, "Coordinatori e ufficio, al mese", 1), motricisti: uno(D, "Motricisti, al mese", 1), autisti: uno(D, "Autisti a libro paga*", 1), assenze: uno(D, "Assenze del*", 1), malattia: uno(D, "Un giorno di malattia*", 1), flotta: uno(D, "Mezzi in flotta", 1),
