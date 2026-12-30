@@ -54,6 +54,11 @@ Nel sito: Amazon → Rotte fatte → «Il giro dal telefono» (`/portale-amazon/
 
 Da una sessione non c'è un telefono vero. Si può provare in un emulatore senza accelerazione (`ANDROID_I_WANT_MY_TCG=yes`, immagine `android-28;default;x86`, lenta ma parte), con un finto portale e il sito locale dietro i nomi veri (file `hosts` e un certificato di prova nel sistema dell'emulatore, avviato con `-writable-system`). Con Android 9 (motore delle pagine del 2018) il sito vero non gira: per i passi dell'app basta un finto sito con le stesse pagine e gli stessi indirizzi. Con Android 14 l'emulatore senza accelerazione non riesce a disegnare le pagine (il motore cade): serve solo a vedere che l'app parte e regge. Quello che un emulatore non dice: se Amazon accetta l'accesso dentro l'app e come si comporta il portale vero.
 
+Dal 30/12/2026 non servono più il file `hosts` e il certificato: basta scrivere in `/data/local/tmp/webview-command-line` dell'emulatore
+`_ --ignore-certificate-errors --host-resolver-rules="MAP * 10.0.2.2:8443"` e tenere un finto server https su quella porta. Provati così i
+due giri in fila, il 403 di Q8, l'accesso con un modulo in una finestra nuova e l'app senza i servizi di Google. **Il «Consenti» sull'SMS
+no**: l'immagine con i servizi di Google (Android 11) senza accelerazione si riavvia di continuo. Si prova sul telefono.
+
 ## Versioni
 
 - **3** (30/12/2026, in prova): i giri diventano due, Amazon e poi Q8, con il codice dell'SMS scritto dall'app.
