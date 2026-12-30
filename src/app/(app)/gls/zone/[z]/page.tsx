@@ -11,13 +11,13 @@ import { Fascia, LegendaFascia, OreFascia, estremi } from "@/components/gls/Fasc
 import { requirePenaliGls } from "@/lib/auth";
 import { fmtDate } from "@/lib/format";
 import { settimanaScritta } from "@/lib/mesi";
-import { datiZona } from "@/lib/gls/zone";
+import { datiZona, datiZonaPersona } from "@/lib/gls/zone";
 import { durataScritta, hhmm } from "@/domain/gls/giornataTipo";
 import { SETTIMANE_GRAFICO, indirizzoAutista, motiviInVista, quota } from "@/domain/gls/autistiKpi";
 import { MIN_GIORNATE_RUOLO, zonaDaIndirizzo, zonaScritta } from "@/domain/gls/zone";
 import { corta, giornate, num, pct } from "../../cruscotto/sintesi";
 import { CorreggiZona } from "../Correggi";
-import { NOTA_USO, SETTIMANE_ZONE, TIPO_SCRITTO, rispostaZona } from "../sintesi";
+import { NOTA_USO, SETTIMANE_ZONE, TIPO_SCRITTO, fraseZonaDifficile, rispostaZona } from "../sintesi";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -26,7 +26,7 @@ export const metadata = { title: "Zona di GLS — FleetDSP" };
 /** Una zona di GLS: chi ci va, con che mezzo, a che ora, come va (titolare 30/12/2026). */
 export default async function ZonaGls({ params, searchParams }: { params: Promise<{ z: string }>; searchParams: Promise<{ sett?: string }> }) {
   await requirePenaliGls();
-  const codice = zonaDaIndirizzo(decodeURIComponent((await params).z)), sp = await searchParams, sett = SETTIMANE_ZONE.find((x) => String(x) === sp.sett) ?? 8, s = codice ? await datiZona(codice, sett) : null;
+  const codice = zonaDaIndirizzo(decodeURIComponent((await params).z)), sp = await searchParams, sett = SETTIMANE_ZONE.find((x) => String(x) === sp.sett) ?? 8, [s, zp] = codice ? await Promise.all([datiZona(codice, sett), datiZonaPersona().catch(() => undefined)]) : [null, null];
   if (!codice || !s) notFound();
   const { d, zona: z } = s, v = z.volumi, nome = (k: string) => d.nomi[k] ?? "Nome non trovato", motivi = motiviInVista(s.motivi, 6), mancate = motivi.reduce((t, m) => t + m.quanti, 0), t = s.tipo, { da, a } = estremi([t]), giorniMezzi = s.mezzi.reduce((x, m) => x + m.giorni, 0);
   const pill = (on: boolean) => `inline-flex min-h-[40px] items-center rounded-full border px-4 text-[14px] font-semibold ${on ? "border-brand bg-brand-light text-brand" : "border-line bg-surface-raised"}`, q = (x?: { consegnate: number; affidate: number }) => { const y = x ? quota(x.consegnate, x.affidate) : null; return y === null ? null : y * 100; };
@@ -49,6 +49,7 @@ export default async function ZonaGls({ params, searchParams }: { params: Promis
       <section id="risposta" className="rounded-card border-l-4 border-line bg-surface-raised px-4 py-3">
         <h2 className="text-[14px] font-semibold text-ink-muted">Chi è il titolare?</h2>
         <p className="mt-0.5 text-[19px] font-semibold leading-snug">{rispostaZona(z, nome)}<Guida cosa="La persona che va in questa zona quasi sempre." da="Log giornaliero di GLS." come={`Almeno il ${num(d.soglie.titolare)}% dei giorni in cui la zona è uscita, e almeno ${MIN_GIORNATE_RUOLO}. Quello scritto a mano vince.`} perche="Nessun file di GLS lo dice." /></p>
+        <p className="mt-1.5 text-[15px]">{zp === undefined ? "Se la zona è difficile non riesco a leggerlo adesso." : fraseZonaDifficile(zp?.zone.find((x) => x.chiave === z.codice))} <Link href="/gls/zone#zona-o-persona" className="font-semibold text-brand underline">Come lo so</Link></p>
         <p className="mt-1 text-[14px] text-ink-muted">{z.scelta?.titolare ? `Deciso da ${z.scelta.da} il ${fmtDate(z.scelta.il)}.` : "Calcolato dal sito: "}{!z.scelta?.titolare && <a href="#correggi" className="font-semibold text-brand underline">se non è giusto correggilo</a>}{!z.scelta?.titolare && "."} {NOTA_USO}</p>
       </section>
 

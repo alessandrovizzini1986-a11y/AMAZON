@@ -6,13 +6,14 @@ import { ThSpiegato } from "@/components/ThSpiegato";
 import { NumeroGrande } from "@/components/panoramica/Pezzi";
 import { ScaricaExcel } from "@/components/panoramica/Grafici";
 import { requirePenaliGls } from "@/lib/auth";
-import { datiZone, type RigaZona } from "@/lib/gls/zone";
+import { datiZonaPersona, datiZone, type RigaZona } from "@/lib/gls/zone";
 import { NOME_GRUPPO } from "@/domain/gls/controllo";
 import { hhmm } from "@/domain/gls/giornataTipo";
 import { SETTIMANE_GRAFICO, indirizzoAutista, quota } from "@/domain/gls/autistiKpi";
 import { MIN_GIORNATE_RUOLO, MIN_ZONE_JOLLY, indirizzoZona, zonaScritta } from "@/domain/gls/zone";
 import { corta, num, pct } from "../cruscotto/sintesi";
 import { CorreggiJolly } from "./Correggi";
+import { ZonaPersona } from "./ZonaPersona";
 import { NOTA_USO, SETTIMANE_ZONE, quantiRuoli, rispostaZone, ruoloScritto, zoneVere } from "./sintesi";
 
 export const dynamic = "force-dynamic";
@@ -24,7 +25,7 @@ const TONO = { ok: "border-ok bg-ok-soft", guarda: "border-warn bg-warn-soft", n
 /** Chi va in ogni zona di GLS, chi ne è il titolare e chi fa il jolly (titolare 30/12/2026). Regole in src/domain/gls/zone.ts. */
 export default async function ZoneGls({ searchParams }: { searchParams: Promise<{ sett?: string; v?: string }> }) {
   await requirePenaliGls();
-  const sp = await searchParams, sett = SETTIMANE_ZONE.find((x) => String(x) === sp.sett) ?? 8, senzaT = sp.v === "senza", d = await datiZone(sett);
+  const sp = await searchParams, sett = SETTIMANE_ZONE.find((x) => String(x) === sp.sett) ?? 8, senzaT = sp.v === "senza", [d, zp] = await Promise.all([datiZone(sett), datiZonaPersona().catch((e) => { console.error("[zona o persona]", e); return undefined; })]);
   const testa = <PageHeader pagina="/gls/zone" title="Zone di GLS" subtitle="Chi va in ogni zona, chi ne è il titolare e come va." />;
   if (!d) return <div className="flex flex-col gap-4">{testa}<p className="card p-5">Ancora nessun log giornaliero: si carica in <Link href="/gls/file" className="font-semibold text-brand underline">Carica i file GLS</Link>.</p></div>;
   const r = rispostaZone(d), vere = zoneVere(d.zone), senza = vere.filter((z) => !z.titolare), righe = senzaT ? senza : d.zone, ruoli = quantiRuoli(d.persone), nome = (k: string) => d.nomi[k] ?? "Nome non trovato";
@@ -50,6 +51,8 @@ export default async function ZoneGls({ searchParams }: { searchParams: Promise<
         <NumeroGrande etichetta="Autisti titolari" valore={num(ruoli.titolare)} sotto={`su ${num(d.persone.length)} usciti`} href="#persone" vai="Vedi gli autisti" />
         <NumeroGrande etichetta="Jolly" valore={num(ruoli.jolly)} sotto={`girano in ${MIN_ZONE_JOLLY} zone o più`} href="#persone" vai="Vedi gli autisti" />
       </div>
+
+      <ZonaPersona d={zp} nomeZona={(k) => d.zone.find((z) => z.codice === k)?.nome ?? null} />
 
       <section id="zone" className="card scroll-mt-28 p-4 md:p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">

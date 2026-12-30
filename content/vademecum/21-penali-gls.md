@@ -24,7 +24,7 @@ Si parte da qui: [Cruscotto GLS](/gls/cruscotto). La aprono il titolare e chi se
 - **Autista per autista.** Chi migliora, chi peggiora, chi è stabile. Tocca un nome per la sua scheda, con la giornata tipo.
 - **Quando il sito dice «migliora».** La resa deve cambiare di almeno un punto, e più di quanto balla da sola da un giorno all'altro. Servono sei giornate in tutti e due i periodi.
 
-Una zona difficile può pesare più della persona. Prima di parlarne con un autista guarda i motivi nella sua scheda.
+Una zona difficile può pesare più della persona. Prima di parlarne con un autista guarda i motivi nella sua scheda, dove c'è scritto anche come va tolta la zona.
 
 **Per rifare i conti** c'è «Scarica l'Excel con le formule», in alto. Apri il foglio «Prova del nove»: deve dire «torna» in ogni riga. In «Giorni» trovi il totale di ogni mandato, da confrontare con il file di GLS.
 

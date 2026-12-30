@@ -60,7 +60,7 @@ describe("zone di GLS", () => {
     const l = (f: string) => readFileSync(`src/app/(app)/gls/zone/${f}`, "utf8");
     for (const f of ["page.tsx", "[z]/page.tsx"]) { expect(l(f)).toMatch(/await requirePenaliGls\(\)/); expect(l(f).match(/\{NOTA_USO\}/g)!.length).toBeGreaterThanOrEqual(2); }
     expect(l("actions.ts").split("export async function ").slice(1).every((a) => a.includes("await requirePenaliGls()"))).toBe(true);
-    for (const f of ["page.tsx", "[z]/page.tsx", "sintesi.ts", "Correggi.tsx"]) expect(l(f), f).not.toMatch(/telematica|satellit|gps/i);
+    for (const f of ["page.tsx", "[z]/page.tsx", "sintesi.ts", "Correggi.tsx", "ZonaPersona.tsx"]) expect(l(f), f).not.toMatch(/telematica|satellit|gps/i);
     expect(NOTA_USO).toMatch(/non a fare contestazioni/);
   });
 });

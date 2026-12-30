@@ -9,6 +9,7 @@ import type { Conteggi } from "@/domain/gls/motivi";
 import { chiaveWeek, type GruppoMezzo } from "@/domain/gls/controllo";
 import { nomeDaRitiri } from "@/domain/gls/localita";
 import { SOGLIE, chiNelleZone, codiciZona, ruoliPersone, type PersonaZone, type Soglie, type UscitaZona, type ZonaChi } from "@/domain/gls/zone";
+import { DAL_LOG_ZONE, zonaPersona, type ZonaPersona } from "@/domain/gls/zonaPersona";
 import { giornateDi, nomiAutisti, penaliConPalmare, rotteAutisti } from "./autistiKpi";
 
 /**
@@ -85,4 +86,17 @@ export async function datiZona(codice: string, settimane: number): Promise<Sched
     d, zona, chi: zona.presenze.map((p) => ({ ...p, volumi: volumi(rotte.filter((r) => r.chi === p.chi)) })), mezzi: [...mezzi].map(([targa, g]) => ({ targa, tipo: d.base.tipi[targa] ?? null, giorni: g.size })).sort((a, b) => b.giorni - a.giorni || a.targa.localeCompare(b.targa)),
     settimane: sett(rotte), tutte: new Map(sett(d.base.rotte).map((s) => [s.settimana, s])), motivi: motiviDi(rotte), rotteConStampa: rotte.filter((r) => r.motivi).length, tipo: giornataTipo(mie).find((x) => x.gruppo === "TOTALE") ?? null, tutteOrari: { parte: diMezzo(zonate, (u) => u.u1), rientra: diMezzo(zonate, (u) => u.e2) },
   };
+}
+
+export type DatiZonaPersona = ZonaPersona & { dal: string; al: string; nomi: Record<string, string> };
+/** «Zona o persona» sulle ultime 26 settimane, mai prima che il log avesse le zone. Null = nessun log. Stessi pacchi e stessi autisti del resto della pagina. */
+export async function datiZonaPersona(): Promise<DatiZonaPersona | null> {
+  const [v, ultimo] = await Promise.all([versioneDati(), db.glsLogGiro.aggregate({ _max: { data: true } })]), al = ultimo._max.data;
+  if (!al || al < DAL_LOG_ZONE) return null;
+  const da26 = lunediGrafico(al), dal = da26 > DAL_LOG_ZONE ? da26 : DAL_LOG_ZONE;
+  return tieniSeCompleto(["zona-persona-gls", "1", al, v], async () => {
+    const [uscite, rotte, nomi] = await Promise.all([usciteLog(dal, al), rotteAutisti(dal, al), nomiAutisti()]);
+    const r = zonaPersona(conZona(rotte, uscite).flatMap((x) => (x.chi ? [{ data: x.data, zona: x.zona, chi: x.chi, gruppo: x.gruppo, affidate: x.affidate, non: x.affidate - x.consegnate }] : [])));
+    return { ...r, dal, al, nomi: Object.fromEntries(r.persone.map((p) => [p.chiave, nomi.get(p.chiave) ?? "Nome non trovato"])) };
+  }, () => true, ["gls"]);
 }
