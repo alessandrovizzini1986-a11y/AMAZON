@@ -5,6 +5,7 @@ Scrive un JSON per PDF (fuori dal repo) e stampa, file per file, quanti cedolini
 Serve pymupdf. Poi: NEON_URL=… node scripts/carica-cedolini-neon.mjs <cartella di uscita>
 """
 import sys, re, json, os, warnings
+from itertools import combinations
 warnings.filterwarnings("ignore")
 import fitz
 
@@ -205,6 +206,14 @@ def leggi_cedolino_pagina(page, sezione_iniziale="VOCI"):
             n = [(x1, w) for x0, x1, w in v["w"] if NUM.match(w) and "," in w] if v else []
             if n and n[-1][0] > 500: t["totali"]["impostaTfr"] = num(n[-1][1])
             if n and n[0][0] < 110: t["totali"]["tfrLordo"] = num(n[0][1])
+        if tx.startswith("EQUIP. IND.") and "impostaTfr" not in t["totali"]:
+            # anticipo o saldo del TFR: lordo, riduzione, netto, aliquota, imposta (la riga sotto l'intestazione può essere un'altra)
+            n = [(x0, x1, w) for x0, x1, w in r["w"] if NUM.match(w) and "," in w]
+            if len(n) > 2 and n[-1][0] > 500: t["totali"]["impostaTfr"] = num(n[-1][2]); t["totali"].setdefault("tfrLordo", num(n[0][2]))
+        if re.match(r"(?i)^imp\. ?sost\. ?dell.?irpef", tx):
+            # imposta sostitutiva sui premi detassati: sta tra le note, ma entra nel totale delle trattenute
+            n = [w for _, _, w in r["w"] if NUM.match(w) and "," in w]
+            if len(n) > 1: t["totali"]["impostaSostitutiva"] = t["totali"].get("impostaSostitutiva", 0) + num(n[-1])
         if tx.startswith("PROGR"): t["totali"].update(valori(r["y"], [(126, "progrImponibileFiscale"), (203, "progrImpostaLorda"), (278, "detrProgressive"), (346, "impostaDovuta"), (427, "impostaPagata"), (503, "conguaglioCredito"), (580, "conguaglioDebito")]))
         if tx.startswith("TOT") and "COMPETENZE" in tx: t["totali"].update(valori(r["y"], [(126, "trattPrevFisc"), (228, "trattenute"), (328, "trattSulNetto"), (377, "arrotPrec"), (427, "arrotAtt"), (503, "totCompetenze"), (580, "totTrattenute")]))
         if tx.strip() == "NETTO" or (tx.strip().endswith(" NETTO") and r["w"][-1][0] > 500 and "IMPONIBILE" not in tx):
@@ -258,9 +267,17 @@ def leggi_pdf(path, gruppo, station, mese_busta):
         vv = [v for v in c["voci"] if not v.get("totale") and not v.get("azienda") and not v.get("compensata")]
         sc = sum(v.get("competenza", 0) for v in vv); st = sum(v.get("trattenuta", 0) for v in vv); T = c["totali"]
         if "totCompetenze" in T and "netto" in T and "totTrattenute" not in T and abs(T["totCompetenze"] - T["netto"]) < 0.005: T["totTrattenute"] = 0.0
-        c["vuoto"] = not T and not any(v.get("competenza") or v.get("trattenuta") for v in c["voci"])
-        bt = st + T.get("impostaNetta", 0) + T.get("impostaTfr", 0) + T.get("arrotPrec", 0) - T.get("totTrattenute", 0)
-        varianti = [bt, bt - T.get("conguaglioCredito", 0), bt + T.get("conguaglioDebito", 0), bt - T.get("impostaTfr", 0)]
+        c["vuoto"] = not any(T.get(k) for k in ("totCompetenze", "totTrattenute", "netto")) and not any(v.get("competenza") or v.get("trattenuta") for v in c["voci"])
+        # conguagli di fine anno (addizionali e INPS aggiuntivo a credito): sono scritti tra le competenze, ma il cedolino li toglie dalle trattenute
+        if "totCompetenze" in T and sc + T.get("arrotAtt", 0) - T["totCompetenze"] > 0.05:
+            cred = [v for v in vv if v.get("competenza") and not v.get("trattenuta") and (v["codice"] == "006CNG" or v["sezione"] == "ADDIZIONALI" or (v["codice"] in ("001", "002") and "ddizionale" in v["descrizione"]))]
+            for n in range(1, min(len(cred), 6) + 1):
+                g = next((g for g in combinations(cred, n) if abs(sum(v["competenza"] for v in g) + T["totCompetenze"] - T.get("arrotAtt", 0) - sc) < 0.02), None)
+                if g:
+                    for v in g: v["trattenuta"] = -v.pop("competenza")
+                    sc = sum(v.get("competenza", 0) for v in vv); st = sum(v.get("trattenuta", 0) for v in vv); break
+        bt = st + T.get("impostaSostitutiva", 0) + T.get("impostaNetta", 0) + T.get("impostaTfr", 0) + T.get("arrotPrec", 0) - T.get("totTrattenute", 0)
+        varianti = [bt, bt - T.get("conguaglioCredito", 0), bt + T.get("conguaglioDebito", 0), bt - T.get("impostaTfr", 0), bt - T.get("impostaSostitutiva", 0)]
         c["controllo"] = {"competenze": round(sc + T.get("arrotAtt", 0) - T.get("totCompetenze", 0), 2) if "totCompetenze" in T else None,
                           "trattenute": round(min(varianti, key=abs), 2) if "totTrattenute" in T else None,
                           "netto": round(T.get("totCompetenze", 0) - T.get("totTrattenute", 0) - T.get("netto", 0), 2) if "netto" in T else None}
