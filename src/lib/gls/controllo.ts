@@ -1,12 +1,12 @@
 import "server-only";
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
-import { SOCIETA_NOSTRA, SOCIETA_NOSTRE } from "@/domain/gls/rotte";
+import { SOCIETA_NOSTRA, SOCIETA_NOSTRE, conVolumiInPiu } from "@/domain/gls/rotte";
 import { volumiPerMese, type VolumiMese } from "@/domain/gls/volumi";
-import { pdaFuori } from "@/lib/gls/mandati";
+import { pdaFuori, soloRotte } from "@/lib/gls/mandati";
 import { getConfigStringArray } from "@/lib/config";
 import { giornateAutista } from "@/domain/gls/giornataTipo";
-import { controlloGiornaliero, errorePrevisione, sogliePerformance, type ReportDelGiorno, type RigaGiorno, type GruppoMezzo, type SogliePerformance, type TotaleGruppo, type TotaleMandato } from "@/domain/gls/controllo";
+import { controlloGiornaliero, errorePrevisione, gruppiConVolumiInPiu, sogliePerformance, type ReportDelGiorno, type RigaGiorno, type GruppoMezzo, type SogliePerformance, type TotaleGruppo, type TotaleMandato } from "@/domain/gls/controllo";
 
 /**
  * Controllo giornaliero di GLS: le letture. I conti li fa il database (una riga per giorno): dal mandato che vale per ogni
@@ -16,14 +16,13 @@ import { controlloGiornaliero, errorePrevisione, sogliePerformance, type ReportD
 
 /** I volumi di ogni giorno dal mandato: tutte le righe con il palmare (anche dei terzi); le rotte con la regola unica. */
 export async function totaliMandato(): Promise<TotaleMandato[]> {
-  const fuori = await pdaFuori();
-  const fuoriSql = fuori.length ? Prisma.sql`and pda not in (${Prisma.join(fuori)})` : Prisma.empty;
-  return db.$queryRaw<TotaleMandato[]>`
+  const fuoriSql = await soloRotte();
+  return conVolumiInPiu(await db.$queryRaw<TotaleMandato[]>`
     select data,
       (count(*) filter (where gg > 0 and societa_cod in (${Prisma.join(SOCIETA_NOSTRE)}) ${fuoriSql}))::int as rotte,
       sum(cons_affid)::int as affidate, sum(cons_fatte + cons_shop)::int as consegnate, sum(cons_non_fatte)::int as "nonConsegnate",
       sum(rit_fatti)::int as "ritiriFatti", sum(rit_non_fatti)::int as "ritiriNonFatti", sum(cons_stop_tot)::int as "stopConsegne", sum(rit_stop_tot)::int as "stopRitiri"
-    from "MandatoRiga" where pda <> 0 group by data order by data`;
+    from "MandatoRiga" where pda <> 0 group by data order by data`);
 }
 
 /** I volumi mese per mese della pagina Mandati: gli stessi totali giornalieri di qui sopra; le sanzioni della nostra società. */
@@ -73,17 +72,18 @@ const anagraficaSql = (furgoni: string[]) => Prisma.sql`
  * sei righe per giorno. `tipi` = le targhe con il loro tipo al posto della scheda dei mezzi (serve alle prove).
  */
 export async function totaliPerMezzo(dal: string, al: string, tipi?: { targa: string; tipo: string }[]): Promise<TotaleGruppo[]> {
-  const fuori = await pdaFuori();
+  const [fuori, solo] = await Promise.all([pdaFuori(), soloRotte()]);
   const nostra = fuori.length ? Prisma.sql`(r.societa_cod in (${Prisma.join(SOCIETA_NOSTRE)}) and r.pda not in (${Prisma.join(fuori)}))` : Prisma.sql`(r.societa_cod in (${Prisma.join(SOCIETA_NOSTRE)}))`;
   const anagrafica = tipi
     ? Prisma.sql`select * from unnest(${tipi.map((t) => t.targa)}::text[], ${tipi.map((t) => t.tipo)}::text[]) as x(targa, tipo)`
     : anagraficaSql(await furgoniDetti());
-  return db.$queryRaw<TotaleGruppo[]>`
+  const righe = await db.$queryRaw<TotaleGruppo[]>`
     with ${cteGruppi(dal, al, nostra, anagrafica)}
-    select data, gruppo, (count(*) filter (where gg > 0 and nostra))::int as rotte,
+    select data, gruppo, (count(*) filter (where gg > 0 and nostra ${solo}))::int as rotte,
       sum(cons_affid)::int as affidate, sum(cons_fatte + cons_shop)::int as consegnate, sum(cons_non_fatte)::int as "nonConsegnate",
       sum(rit_fatti)::int as "ritiriFatti", sum(rit_non_fatti)::int as "ritiriNonFatti", sum(cons_stop_tot)::int as "stopConsegne", sum(rit_stop_tot)::int as "stopRitiri"
     from g group by data, gruppo order by data`;
+  return gruppiConVolumiInPiu(righe);
 }
 
 /** Il gruppo di mezzo di ogni palmare in ogni giorno (stessa regola di `totaliPerMezzo`): serve alla giornata tipo. */

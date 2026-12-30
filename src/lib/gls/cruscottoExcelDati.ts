@@ -7,7 +7,7 @@ import { MOTIVI_CONSEGNE } from "@/domain/gls/motivi";
 import type { GruppoMezzo } from "@/domain/gls/controllo";
 import { lunediGrafico, senzaMotivo, type RottaAutista } from "@/domain/gls/autistiKpi";
 import { datiCruscottoGls, nomiAutisti, penaliConPalmare, rotteAutisti } from "./autistiKpi";
-import { pdaFuori } from "./mandati";
+import { soloRotte } from "./mandati";
 import type { DatiExcelCruscotto, GiornataXls } from "./cruscottoExcel";
 
 /**
@@ -31,7 +31,7 @@ export function giornateXls(rotte: readonly RottaAutista[], dal: string): Giorna
 
 export async function datiExcelCruscotto(oggi: string, settimane: number): Promise<DatiExcelCruscotto | null> {
   const c = await datiCruscottoGls(oggi, settimane); if (!c) return null;
-  const p = c.periodo, da26 = lunediGrafico(p.al), dal = p.primaDal < da26 ? p.primaDal : da26, fuori = await pdaFuori(), senza = fuori.length ? Prisma.sql`and pda not in (${Prisma.join(fuori)})` : Prisma.empty, nostra = Prisma.sql`(gg > 0 and societa_cod in (${Prisma.join(SOCIETA_NOSTRE)}) ${senza})`;
+  const p = c.periodo, da26 = lunediGrafico(p.al), dal = p.primaDal < da26 ? p.primaDal : da26, senza = await soloRotte(), nostra = Prisma.sql`(gg > 0 and societa_cod in (${Prisma.join(SOCIETA_NOSTRE)}) ${senza})`;
   const [tutte, chiSono, pen, mandato] = await Promise.all([
     rotteAutisti(dal, p.al), nomiAutisti(), penaliConPalmare(da26).catch((e) => { console.error("[cruscotto GLS] excel, penali", e); return null; }),
     db.$queryRaw<{ data: string; affidate: number; consegnate: number; altreAffidate: number; altreConsegnate: number }[]>`

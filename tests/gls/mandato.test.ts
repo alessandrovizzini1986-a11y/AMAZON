@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { effettoInsieme, effettoMandati, giorniMandato, sintesiMandato } from "@/domain/gls/anteprimaMandati";
 import { controlliMandato, decodificaMandato, giorniDaScrivere, leggiMandato, numIt, valoriControllo } from "@/domain/gls/mandato";
-import { COPERTURA_MINIMA, PDA_FUORI, divisioneNota, eRotta, leggiLogMezzi, meseIntero, rotteMese, targaPulita, tipoRotta } from "@/domain/gls/rotte";
+import { COPERTURA_MINIMA, PDA_FUORI, PDA_STESSO_CAMION, divisioneNota, eRotta, leggiLogMezzi, meseIntero, rotteMese, targaPulita, tipoRotta } from "@/domain/gls/rotte";
 import { mandatoFinto, type OpzioniFinto } from "./mandatoFinto";
 import { riconosciLettura } from "@/domain/riconosciFile";
 
@@ -142,7 +142,11 @@ describe("rotte GLS dai mandati", () => {
     expect(eRotta({ data: "2031-03-03", societa_cod: 91, pda: 775, gg: 1 })).toBe(false); // …e fuori anche se fosse scritta sotto la nostra
     expect(eRotta({ data: "2031-03-03", societa_cod: 94, pda: 975, gg: 0.5 })).toBe(true); // la taskforce del 2026 è nostra
     expect(eRotta({ data: "2031-03-03", societa_cod: 91, pda: 280, gg: 1 }, [280])).toBe(false); // l'elenco si cambia dalla Configurazione
-    for (const pda of [900, 950, 8500]) expect(eRotta({ data: "2031-03-03", societa_cod: 91, pda, gg: 1 })).toBe(true); // dedicati e city depot
+    expect(eRotta({ data: "2031-03-03", societa_cod: 91, pda: 8500, gg: 1 })).toBe(true); // city depot
+    // i dedicati ai clienti li fa un camion già uscito: dal 2027 non sono un'altra rotta, il 2026 non cambia (titolare 30/12/2026)
+    expect(PDA_STESSO_CAMION).toEqual([900, 950]);
+    for (const pda of PDA_STESSO_CAMION) expect(["2026-09-30", "2026-12-31", "2027-01-01"].map((data) => eRotta({ data, societa_cod: 91, pda, gg: 1 }))).toEqual([true, true, false]);
+    expect(eRotta({ data: "2027-01-04", societa_cod: 91, pda: 200, gg: 0.5 })).toBe(true);
     expect(eRotta({ data: "2031-03-03", societa_cod: 91, pda: 0, gg: 1 })).toBe(false);
   });
   it("elettrica solo se quel giorno il PDA ha usato un furgone elettrico; senza targa non si indovina", () => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { confrontoGiorno, confrontoPeriodo, giornoAnnoPrima, meseAnnoPrima, settimanaAnnoPrima, chiaveWeek, colorePerformance, controlloGiornaliero, errorePrevisione, frecciaDi, giorniCheNonTornano, gruppiSommati, gruppoDellaRiga, gruppoDiTipo, mesiConRotte, perMezzo, riepilogo, settimanaIso, sogliePerformance, type GruppoMezzo, type ReportDelGiorno, type TotaleGruppo, type TotaleMandato } from "@/domain/gls/controllo";
+import { confrontoGiorno, confrontoPeriodo, giornoAnnoPrima, meseAnnoPrima, settimanaAnnoPrima, chiaveWeek, colorePerformance, controlloGiornaliero, errorePrevisione, frecciaDi, giorniCheNonTornano, gruppiConVolumiInPiu, gruppiSommati, gruppoDellaRiga, gruppoDiTipo, mesiConRotte, perMezzo, riepilogo, settimanaIso, sogliePerformance, type GruppoMezzo, type ReportDelGiorno, type TotaleGruppo, type TotaleMandato } from "@/domain/gls/controllo";
+import { conVolumiInPiu } from "@/domain/gls/rotte";
 
 const csv = (f: string) => { const r = readFileSync(f, "utf8").trim().split(/\r?\n/).map((x) => x.split(";")); return r.slice(1).map((x) => Object.fromEntries(r[0].map((h, i) => [h, x[i] ?? ""])) as Record<string, string>); };
 const num = (s: string) => (s === "" ? null : Number(s));
@@ -185,5 +186,19 @@ describe("controllo giornaliero GLS: confronto con l'anno prima", () => {
     const c = confrontoPeriodo(riepilogo(righe.filter((g) => g.data.startsWith("2027"))), righe.filter((g) => g.data.startsWith("2026")));
     expect(c!.rotte).toEqual({ diff: 20, pct: 0.125 }); expect(c!.performance).toBeCloseTo(0.05); expect(c!.perRotta!.diff).toBeCloseTo(0);
     expect(confrontoPeriodo(riepilogo(righe), [])).toBeNull();
+  });
+});
+
+describe("1° agosto 2026: 14 rotte come Engineer, il mandato ne ha 10", () => {
+  const v = { affidate: 356, consegnate: 276, nonConsegnate: 80, ritiriFatti: 0, ritiriNonFatti: 0, stopConsegne: 326, stopRitiri: 0 };
+  it("cambiano rotte, affidate e consegnate, solo quel giorno; stop e ritiri no", () => {
+    expect(conVolumiInPiu([{ data: "2026-08-01", rotte: 10, ...v }, { data: "2026-08-03", rotte: 53, ...v }])).toEqual([{ data: "2026-08-01", ...v, rotte: 14, affidate: 713, consegnate: 552, nonConsegnate: 161 }, { data: "2026-08-03", rotte: 53, ...v }]);
+  });
+  it("divise per mezzo, i gruppi fanno ancora il totale del giorno", () => {
+    const g = gruppiConVolumiInPiu([{ data: "2026-08-01", gruppo: "VAN", rotte: 10, ...v }]);
+    expect(g.map((x) => [x.gruppo, x.rotte, x.affidate])).toEqual([["VAN", 10, 356], ["NON ABBINATO", 4, 357]]);
+    const giorni = controlloGiornaliero(conVolumiInPiu([{ data: "2026-08-01", rotte: 10, ...v }]), [], [], []);
+    expect(giorniCheNonTornano(giorni, perMezzo(g))).toEqual([]);
+    expect(gruppiConVolumiInPiu([{ data: "2026-08-03", gruppo: "VAN", rotte: 10, ...v }])).toHaveLength(1); // senza quel giorno non aggiunge niente
   });
 });

@@ -5,9 +5,10 @@
  *  - **Rotta** = una riga del mandato con GG > 0: un PDA che in quel giorno ha fatto la giornata. GG = 0,5 è solo una regola
  *    di fatturazione di GLS: vale una rotta intera.
  *  - **Perimetro** (docs/gls/SPECIFICA.md, punto 5.1, titolare 23/12/2026): la nostra società, codici 91 e 94 (la taskforce
- *    del 2026); mai il PDA 0 (la riga della società); fuori le motrici di terzi (770, 775, 780). Dentro le taskforce, i
- *    dedicati ai clienti (900, 950) e il city depot (8500). Con questa regola le rotte per mese sono uguali alla tabella
- *    del titolare, 9 mesi su 9. È la regola di tutto il sito: costo per rotta e controllo giornaliero danno lo stesso numero.
+ *    del 2026); mai il PDA 0 (la riga della società); fuori le motrici di terzi (770, 775, 780). Dentro le taskforce
+ *    e il city depot (8500). I dedicati ai clienti (900, 950) contano fino a tutto il 2026 e non più
+ *    dal 1° gennaio 2027: li fa un camion già uscito. Le rotte del 2026 per mese sono uguali
+ *    alla tabella del titolare e di Engineer, 9 mesi su 9. È la regola di tutto il sito: costo per rotta e controllo giornaliero danno lo stesso numero.
  *  - **Elettrica o no**: dal furgone con cui il PDA è uscito quel giorno («GLS Log Giornaliero») e dall'alimentazione scritta
  *    nella scheda del mezzo. Una rotta è elettrica se quel giorno il PDA ha usato almeno un furgone elettrico; se del giorno
  *    non c'è la targa, la rotta è «senza targa»: non si indovina.
@@ -28,11 +29,36 @@ export const SOCIETA_NOSTRE: readonly number[] = [91, 94];
  */
 export const PDA_FUORI = [770, 775, 780];
 
+/**
+ * I palmari dedicati a un cliente (900 Spandex, 950 Top Paraf): nel mandato hanno la giornata ma zero spedizioni, solo ritiri.
+ * Li fa un camion già uscito con il suo palmare (titolare 30/12/2026: «è un camion già uscito, togli quelle rotte dal conto»):
+ * contarli voleva dire due rotte per un camion solo. I loro ritiri sono nostri e restano nei totali: cambia solo il numero di
+ * rotte. **Solo dal 1° gennaio 2027** (titolare, stesso giorno: «non possiamo cambiare numeri ora»; «tra gennaio e settembre il
+ * numero di rotte deve essere 12807»): il 2026 resta com'è sempre stato. L'elenco si cambia da Configurazione (`gls.rotte.pdaStessoCamion`).
+ */
+export const PDA_STESSO_CAMION = [900, 950];
+export const DAL_STESSO_CAMION = "2027-01-01";
+
+/**
+ * Volumi in più rispetto al mandato, per giorno. Sabato 1° agosto 2026 Engineer conta 14 rotte, 713 spedizioni e 552 consegnate;
+ * il mandato 10, 356 e 276. Vale Engineer (titolare 30/12/2026: «il problema è l'1 agosto, allinea con Engineering», poi «anche
+ * spedizioni, stop, tutto quanto»): agosto fa 931 rotte, 54.095 affidate e 44.616 consegnate come nel suo foglio
+ * PRODUTTIVITA_2026, e gennaio–settembre 12.807 rotte. Stop e ritiri di agosto erano già uguali ai suoi e non si toccano.
+ * Nella divisione per mezzo stanno in «Non abbinato»: di che mezzo fossero non si sa. Le righe del mandato restano com'erano.
+ */
+export type VolumiInPiu = { rotte: number; affidate: number; consegnate: number; nonConsegnate: number };
+export const VOLUMI_IN_PIU: Readonly<Record<string, VolumiInPiu>> = { "2026-08-01": { rotte: 4, affidate: 357, consegnate: 276, nonConsegnate: 81 } };
+/** I totali di ogni giorno (una riga per giorno), con i volumi in più dove ci sono. */
+export const conVolumiInPiu = <T extends VolumiInPiu & { data: string }>(righe: readonly T[]): T[] => righe.map((r) => {
+  const v = VOLUMI_IN_PIU[r.data];
+  return v ? { ...r, rotte: r.rotte + v.rotte, affidate: r.affidate + v.affidate, consegnate: r.consegnate + v.consegnate, nonConsegnate: r.nonConsegnate + v.nonConsegnate } : r;
+});
+
 export type RigaRotta = { data: string; societa_cod: number; pda: number; gg: number };
 
 /** Una riga del mandato è una rotta di GLS? */
-export function eRotta(r: RigaRotta, fuori: readonly number[] = PDA_FUORI): boolean {
-  return SOCIETA_NOSTRE.includes(r.societa_cod) && r.pda !== 0 && r.gg > 0 && !fuori.includes(r.pda);
+export function eRotta(r: RigaRotta, fuori: readonly number[] = PDA_FUORI, stesso: readonly number[] = PDA_STESSO_CAMION): boolean {
+  return SOCIETA_NOSTRE.includes(r.societa_cod) && r.pda !== 0 && r.gg > 0 && !fuori.includes(r.pda) && !(r.data >= DAL_STESSO_CAMION && stesso.includes(r.pda));
 }
 
 export type TipoRotta = "elettrica" | "normale" | "senzaTarga";
