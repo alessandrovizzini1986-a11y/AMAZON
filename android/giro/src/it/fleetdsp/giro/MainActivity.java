@@ -1,7 +1,9 @@
 package it.fleetdsp.giro;
 
 import android.app.Activity;
+import android.app.ActivityManager;
 import android.app.AlertDialog;
+import android.app.ApplicationExitInfo;
 import android.content.BroadcastReceiver;
 import android.content.ComponentName;
 import android.content.Context;
@@ -136,6 +138,8 @@ public class MainActivity extends Activity {
     private boolean faseBm;
     private boolean bmDentro;
     private boolean bmPartitoDaSolo;
+    /** Oggi l'accesso a Bettermile c'è già stato: la pagina può essere stata chiusa, l'accesso resta. */
+    private boolean bmAccesso;
     private String codiceBm = "";
     /** Bettermile si può rifare più volte al giorno (i numeri di oggi cambiano): l'esito non resta scritto sul telefono. */
     private int esitoBm = Q8_DA_FARE;
@@ -252,9 +256,10 @@ public class MainActivity extends Activity {
         if (oggi().equals(getPreferences(MODE_PRIVATE).getString("q8", ""))) esitoQ8 = Q8_FATTO;
         aggiornaGuida();
         amazon.loadUrl(Costanti.PORTALE);
+        diPercheSiEraChiusa();
     }
 
-    /** La pagina di Amazon: sta sotto a tutto, sempre accesa. */
+    /** La pagina di Amazon. */
     private void creaAmazon() {
         amazon = new WebView(this);
         imposta(amazon);
@@ -273,7 +278,7 @@ public class MainActivity extends Activity {
         q8.getSettings().setJavaScriptCanOpenWindowsAutomatically(true);
         q8.setWebViewClient(new ClienteQ8());
         q8.setWebChromeClient(new FinestreAmazon());
-        corpo.addView(q8, 1, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        corpo.addView(q8, 0, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         q8Dentro = false;
         q8.loadUrl(Costanti.Q8);
     }
@@ -286,7 +291,7 @@ public class MainActivity extends Activity {
         bm.getSettings().setJavaScriptCanOpenWindowsAutomatically(true);
         bm.setWebViewClient(new ClienteBm());
         bm.setWebChromeClient(new FinestreAmazon());
-        corpo.addView(bm, 1, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        corpo.addView(bm, 0, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         bmDentro = false;
         bm.loadUrl(Costanti.BM);
     }
@@ -295,6 +300,44 @@ public class MainActivity extends Activity {
     private void riapriBm() {
         bmDentro = false;
         if (bm.getUrl() == null) bm.loadUrl(Costanti.BM); else bm.reload();
+    }
+
+    /**
+     * Un portale per volta: quello da cui si esce si chiude davvero, il suo accesso resta nel telefono. Prima restavano aperti tutti
+     * e tre, più la finestra del sito, e il 30/12/2026 l'app si è chiusa da sola appena partito il terzo giro.
+     */
+    private void tieniSolo(int portale) {
+        if (portale != AMAZON && amazon != null) { corpo.removeView(amazon); amazon.destroy(); amazon = null; caricamenti++; }
+        if (portale != PORTALE_Q8 && q8 != null) { corpo.removeView(q8); q8.destroy(); q8 = null; q8Dentro = false; caricamentiQ8++; }
+        if (portale != BETTERMILE && bm != null) { corpo.removeView(bm); bm.destroy(); bm = null; bmDentro = false; caricamentiBm++; }
+    }
+
+    /** Se l'ultima volta l'app si è chiusa da sola, Android sa perché (dalla versione 11). Si dice una volta, e resta sul telefono. */
+    private void diPercheSiEraChiusa() {
+        if (Build.VERSION.SDK_INT < 30) return;
+        try {
+            long gia = getPreferences(MODE_PRIVATE).getLong("chiusura", 0);
+            for (ApplicationExitInfo x : ((ActivityManager) getSystemService(ACTIVITY_SERVICE)).getHistoricalProcessExitReasons(null, 0, 10)) {
+                if (x.getTimestamp() <= gia) return;
+                int r = x.getReason();
+                // spenta da Android mentre era in secondo piano: succede a tutte le app
+                boolean davanti = x.getImportance() <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE;
+                String perche = r == ApplicationExitInfo.REASON_CRASH ? "errore dell'app"
+                    : r == ApplicationExitInfo.REASON_CRASH_NATIVE ? "errore del motore delle pagine"
+                    : r == ApplicationExitInfo.REASON_ANR ? "app bloccata"
+                    : r == ApplicationExitInfo.REASON_LOW_MEMORY && davanti ? "memoria finita"
+                    : r == ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE && davanti ? "troppe risorse usate"
+                    : r == ApplicationExitInfo.REASON_SIGNALED && davanti ? "spenta dal telefono (segnale " + x.getStatus() + ")" : null;
+                if (perche == null) continue;
+                getPreferences(MODE_PRIVATE).edit().putLong("chiusura", x.getTimestamp()).apply();
+                String nota = x.getDescription() == null ? "" : x.getDescription();
+                new AlertDialog.Builder(this).setTitle("L'app si era chiusa da sola")
+                    .setMessage(new SimpleDateFormat("d/M 'alle' HH:mm", Locale.ITALY).format(new Date(x.getTimestamp())) + ": " + perche + "."
+                        + (nota.length() > 0 ? "\n" + nota.substring(0, Math.min(160, nota.length())) : "") + "\n\nFai una foto a questo messaggio e mandala in chat: serve a correggerla.")
+                    .setPositiveButton("Va bene", null).show();
+                return;
+            }
+        } catch (RuntimeException e) { /* il telefono non lo dice: si va avanti */ }
     }
 
     private boolean serveBm() { return esitoBm == Q8_DA_FARE; }
@@ -368,10 +411,9 @@ public class MainActivity extends Activity {
             return;
         }
         // la pagina di Amazon si riapre: se nel frattempo l'accesso è scaduto lo si vede subito, e si entra di nuovo
-        boolean eraQ8 = faseQ8;
         passaA(AMAZON);
         tieniAcceso();
-        if (eraQ8) amazon.loadUrl(Costanti.PORTALE); else avantiDaAmazon();
+        avantiDaAmazon();
     }
 
     /** Dentro Amazon: prima si entra anche in Bettermile e in Q8, se serve; altrimenti parte il giro. Un attimo di attesa, perché il portale appena aperto a volte cambia pagina da solo. */
@@ -381,7 +423,7 @@ public class MainActivity extends Activity {
         mano.postDelayed(new Runnable() {
             @Override public void run() {
                 if (n != caricamenti || partitoDaSolo || isFinishing() || sito != null || faseQ8 || faseBm || !dentroAmazon()) return;
-                if (serveBm() && !bmDentro) { passaA(BETTERMILE); return; }
+                if (serveBm() && !bmAccesso) { passaA(BETTERMILE); return; }
                 if (serveQ8()) { passaA(PORTALE_Q8); return; }
                 partitoDaSolo = true;
                 faiIlGiro();
@@ -391,7 +433,7 @@ public class MainActivity extends Activity {
 
     private WebView attiva() { return faseBm ? bm : faseQ8 ? q8 : amazon; }
 
-    /** Da un portale all'altro. Quello che non serve resta nascosto, con il suo accesso. */
+    /** Da un portale all'altro: resta aperto solo quello che serve. */
     private void passaA(int portale) {
         boolean aQ8 = portale == PORTALE_Q8, aBm = portale == BETTERMILE;
         chiudiSito();
@@ -399,11 +441,10 @@ public class MainActivity extends Activity {
         aspettoGiro = false;
         faseQ8 = aQ8;
         faseBm = aBm;
+        tieniSolo(portale);
         if (aBm && bm == null) creaBm();
-        if (bm != null) bm.setVisibility(aBm ? View.VISIBLE : View.GONE);
         if (aQ8 && q8 == null) creaQ8();
-        if (q8 != null) q8.setVisibility(aQ8 ? View.VISIBLE : View.GONE);
-        if (amazon != null) amazon.setVisibility(portale == AMAZON ? View.VISIBLE : View.GONE);
+        if (portale == AMAZON && amazon == null) { creaAmazon(); amazon.loadUrl(Costanti.PORTALE); }
         if (aQ8 && !q8Dentro) ascoltaSms();
         aggiornaGuida();
     }
@@ -475,7 +516,7 @@ public class MainActivity extends Activity {
             guida.setText("\u2713 Amazon fatto. " + com("Q8", esitoQ8) + com("Bettermile", esitoBm) + (esitoQ8 == Q8_FATTO && esitoBm == Q8_FATTO ? "Puoi chiudere l'app." : "Per rifare un giro tocca \u00abCambia\u00bb."));
         } else if (!partitoDaSolo) {
             guida.setBackgroundColor(AZZURRO);
-            guida.setText(serveQ8() || (serveBm() && !bmDentro) ? "\u2713 Sei dentro Amazon. Adesso passo all'altro accesso\u2026" : daQ8() + "Il giro di Amazon parte tra un attimo\u2026");
+            guida.setText(serveQ8() || (serveBm() && !bmAccesso) ? "\u2713 Sei dentro Amazon. Adesso passo all'altro accesso\u2026" : daQ8() + "Il giro di Amazon parte tra un attimo\u2026");
         } else {
             guida.setBackgroundColor(AZZURRO);
             guida.setText("Sei dentro Amazon. Tocca \u00ab\u25b6 Fai il giro\u00bb per partire.");
@@ -797,6 +838,7 @@ public class MainActivity extends Activity {
                     // appena entrati il portale può aprire un'altra pagina: si va ai giri, una volta sola
                     if (!dove.contains("#/subcontractor/")) { if (!riportato) { riportato = true; bm.loadUrl(Costanti.BM); } return; }
                     bmDentro = true;
+                    bmAccesso = true;
                     CookieManager.getInstance().flush();
                     aggiornaGuida();
                     avantiDaBm();
@@ -959,7 +1001,7 @@ public class MainActivity extends Activity {
         nuova.setWebViewClient(new ClienteQ8());
         nuova.setWebChromeClient(new FinestreAmazon());
         corpo.removeView(vecchia);
-        corpo.addView(nuova, 1, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        corpo.addView(nuova, 0, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         mano.post(new Runnable() {
             @Override public void run() { vecchia.destroy(); }
         });
@@ -1069,16 +1111,16 @@ public class MainActivity extends Activity {
         super.onResume();
         // un giorno nuovo: la pagina di Amazon si ricarica e il giro riparte da solo
         String adesso = oggi();
-        if (sito == null && amazon != null && giornoAperto.length() > 0 && !adesso.equals(giornoAperto)) {
+        if (sito == null && corpo != null && giornoAperto.length() > 0 && !adesso.equals(giornoAperto)) {
             giornoAperto = adesso;
             partitoDaSolo = false;
             q8PartitoDaSolo = false;
             esitoQ8 = Q8_DA_FARE;
-            if (q8 != null) { corpo.removeView(q8); q8.destroy(); q8 = null; q8Dentro = false; }
-            if (bm != null) { corpo.removeView(bm); bm.destroy(); bm = null; bmDentro = false; }
             esitoBm = Q8_DA_FARE;
+            bmAccesso = false;
+            boolean gia = amazon != null;
             passaA(AMAZON);
-            amazon.reload();
+            if (gia) amazon.reload();
         }
         if (guida != null) aggiornaGuida();
     }

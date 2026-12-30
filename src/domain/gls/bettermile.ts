@@ -1,26 +1,27 @@
+import { LETTORE_BM } from "./bettermileLettore";
+
 /**
  * Il giro di Bettermile, il portale dove GLS segue i giri in corso (titolare 30/12/2026, prompt in docs/gls/PROMPT_zone_e_bettermile.md).
  * Come quelli di Amazon e Q8: un preferito premuto sulla pagina del portale, dove si è già entrati, fa da ponte verso la finestra
  * del sito (`/giro-bettermile`). **I numeri ufficiali restano i mandati**: da qui vengono solo il provvisorio di oggi, per il
  * widget, e dove e quando si sono fermati i giri dei giorni passati, per la mappa delle zone.
  *
- * Il portale usa un token, che non si legge: il preferito cambia pagina (solo l'indirizzo dopo il cancelletto) e ascolta le
- * risposte che la pagina riceve. Delle risposte passano solo i campi di `CAMPI`: nomi, telefoni, indirizzi, note, IMEI e
- * account si perdono già lì, prima di arrivare alla finestra del sito.
+ * Il preferito chiede i dati alle API del portale con il lettore di `bettermileLettore.ts` (versione 2; la 1 cambiava pagina a ogni
+ * giro). Il token si usa solo lì dentro: non arriva alla finestra del sito, non si salva e non si mostra. Nomi, telefoni,
+ * indirizzi, note, IMEI e account si perdono già nel lettore.
  */
 export const PORTALE_BM = "https://backoffice.bettermile.com";
 export const DATI_BM = "https://bobby.gls-ecl.com";
 export const PAGINA_GIRO_BM = "/giro-bettermile";
 export const NOME_PREFERITO_BM = "FleetDSP – Giri GLS";
-export const VERSIONE_PREFERITO_BM = 1;
-/** Le sole pagine del portale che il preferito apre. */
+export const VERSIONE_PREFERITO_BM = 2;
+/** Da questa versione il preferito legge dalle API: due giri insieme, senza cambiare pagina. */
+export const VERSIONE_API_BM = 2;
+/** La pagina del portale su cui stare. Il preferito la cambia solo se l'accesso è scaduto, perché il portale lo rinnovi da sé. */
 export const PAGINE_BM = "#/subcontractor/gls-it/E3/statistics/";
 
-/** I soli valori che escono dalla pagina del portale. Un campo nuovo si aggiunge qui, mai un nome, un telefono o un indirizzo. */
-export const CAMPI = ["tourNumber", "tourName", "tourId", "id", "date", "type", "done", "successful", "total", "internalId", "businessType", "externalId", "lat", "lon", "postalCode", "outcome", "status", "latestStatusChangeTimestamp", "stopTimeInSeconds", "closedAtTimestamp", "jobIds"] as const;
-
 export type RichiestaBm = { cosa: "oggi" | "giorno"; giorno: string } | { cosa: "giro"; tourId: string };
-export type RispostaBm = { tipo: "risposta"; id: number; status: number; body?: unknown; /** i nomi dei campi visti (mai i valori), per capire una risposta che non si legge */ campi?: string[]; /** il portale ha cambiato giorno da solo: quello chiesto non c'è più */ altroGiorno?: string; blocco?: "login"; errore?: string };
+export type RispostaBm = { tipo: "risposta"; id: number; status: number; body?: unknown; /** i nomi dei campi visti (mai i valori), per capire una risposta che non si legge */ campi?: string[]; /** il portale ha cambiato giorno da solo: quello chiesto non c'è più */ altroGiorno?: string; blocco?: "login"; /** il portale non accetta altre letture per ora */ rifiuto?: boolean; errore?: string };
 export type MessaggioBm = { tipo: "ciao"; versione: number } | RispostaBm;
 
 const eGiorno = (x: unknown): x is string => typeof x === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x);
@@ -61,7 +62,7 @@ export function elencoGiri(body: unknown): GiroInElenco[] | null {
     if (giu > 6) return;
     if (Array.isArray(x)) { liste++; x.forEach((y) => cerca(y, giu + 1)); return; }
     if (!ogg(x)) return;
-    const pda = pdaDaGiro(x.tourNumber ?? x.tourName), tourId = x.tourId ?? x.id;
+    const pda = pdaDaGiro(x.tourNumber ?? x.tourName ?? (ogg(x.tourStatisticEventApi) ? x.tourStatisticEventApi.tourNumber : null)), tourId = x.tourId ?? x.id;
     if (pda !== null && typeof tourId === "string" && ID.test(tourId)) {
       const st = x.jobStatistics ?? Object.values(x).find((v) => contiDi(v) !== null);
       if (!trovati.has(pda)) trovati.set(pda, { pda, tourId, conti: contiDi(st) });
@@ -156,57 +157,38 @@ export const eGiornoBm = eGiorno;
 export const eTourId = (x: unknown): x is string => typeof x === "string" && ID.test(x);
 
 /**
- * Il preferito: un `javascript:` da premere sulla pagina di Bettermile. Apre la finestra del sito e risponde solo a lei. Non
- * manda richieste sue: cambia pagina tra quelle di `PAGINE_BM` e passa la risposta che la pagina riceve, ridotta ai `CAMPI`.
- * Le pagine tengono in memoria le risposte per qualche minuto: quelle già sentite si ridanno da qui.
+ * Il preferito: un `javascript:` da premere sulla pagina di Bettermile. Apre la finestra del sito, risponde solo a lei e legge con
+ * `LETTORE_BM`. Se l'accesso è scaduto perché la pagina è rimasta ferma, apre un'altra pagina dei giri e aspetta che il portale lo rinnovi.
  */
 export function codiceSegnalibroBm(sito: string, /** app = dentro l'app Android */ modo: "giro" | "app" = "giro"): string {
-  const sorgente = `(()=>{"use strict";
-const SITO=${JSON.stringify(new URL(sito).origin)},BM=${JSON.stringify(PORTALE_BM)},DATI=${JSON.stringify(DATI_BM)},P=${JSON.stringify(PAGINE_BM)},TIENI=new Set(${JSON.stringify(CAMPI)}),V=${VERSIONE_PREFERITO_BM};
-if(location.origin!==BM){alert(location.origin===SITO?"Il preferito funziona. Ora entra in Bettermile e premilo l\\u00ec.":"Apri prima Bettermile, entra come sempre e poi premi di nuovo il preferito.");return;}
+  const sorgente = `(function(){"use strict";
+const SITO=${JSON.stringify(new URL(sito).origin)},P=${JSON.stringify(PAGINE_BM)},V=${VERSIONE_PREFERITO_BM};
+if(location.origin!==${JSON.stringify(PORTALE_BM)}){alert(location.origin===SITO?"Il preferito funziona. Ora entra in Bettermile e premilo l\\u00ec.":"Apri prima Bettermile, entra come sempre e poi premi di nuovo il preferito.");return;}
+${LETTORE_BM}
 const w=window.open(SITO+${JSON.stringify(PAGINA_GIRO_BM + (modo === "app" ? "?app=1" : ""))},"fleetdsp_bm","width=600,height=760");
 if(!w){alert("Il browser ha bloccato la finestra di FleetDSP: consenti i popup per questo sito e premi di nuovo il preferito.");return;}
-const pausa=ms=>new Promise(r=>setTimeout(r,ms));let fermo=false;
-const S=window.__fleetBm||(window.__fleetBm={viste:new Map(),stato:0});
-if(!S.ascolta){S.ascolta=true;const apri=XMLHttpRequest.prototype.open;
- XMLHttpRequest.prototype.open=function(m,u){try{const x=new URL(u,location.href);
-  if(x.origin===DATI&&String(m).toUpperCase()==="GET"&&x.pathname.startsWith("/api/"))this.addEventListener("load",()=>{try{
-   if(this.status===401||this.status===403){S.stato=this.status;return;}
-   if(this.status!==200)return;
-   const t=this.responseType===""||this.responseType==="text"?JSON.parse(this.responseText):this.responseType==="json"?this.response:null;
-   if(t!==null)S.viste.set(x.pathname+(x.searchParams.get("date")?"?"+x.searchParams.get("date"):""),{t,q:Date.now()});}catch(e){}});}catch(e){}
-  return apri.apply(this,arguments);};}
-S.stato=0;
-const pulito=(v,k,c)=>{if(Array.isArray(v))return v.map(x=>pulito(x,k,c)).filter(x=>x!==undefined);
- if(v&&typeof v==="object"){const o={};for(const[a,b]of Object.entries(v)){if(c.size<150)c.add(a);const z=pulito(b,a,c);if(z!==undefined)o[a]=z;}return o;}
- return TIENI.has(k)?v:undefined;};
+const L=creaLettoreBettermile();let sveglia=null;
+async function rinnova(){
+ if(leggiAccesso())return;
+ location.hash=P+(location.hash===P+"live-status/tours"?"activities/"+new Date().toISOString().slice(0,10).replace(/-/g,""):"live-status/tours");
+ for(let i=0;i<40&&!leggiAccesso();i++)await aspetta(250);
+}
 async function leggi(m){
- let pag,chiave;
- if(m.cosa==="giro"){if(!/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(m.tourId))return{status:0,errore:"giro non valido"};pag="live-status/tours/"+m.tourId;chiave="/api/tours/"+m.tourId;}
- else if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(m.giorno))return{status:0,errore:"giorno non valido"};
- else if(m.cosa==="oggi"){pag="live-status/tours";chiave="/api/tours?"+m.giorno;}
- else if(m.cosa==="giorno"){pag="activities/"+m.giorno.replace(/-/g,"");chiave="/api/activities?"+m.giorno;}
- else return{status:0,errore:"lettura non permessa"};
- const da=Date.now(),buona=()=>{const x=S.viste.get(chiave);return x&&x.q>da-(m.cosa==="oggi"?6e4:36e5)?x:null;};
- let r=buona();
- if(!r){if(location.hash===P+pag){location.hash=P+(m.cosa==="oggi"?"activities/"+m.giorno.replace(/-/g,""):"live-status/tours");await pausa(1500);}
-  location.hash=P+pag;
-  for(let i=0;i<100&&!r;i++){await pausa(250);r=buona();
-   if(S.stato||/login|sign-?in/i.test(location.hash))return{status:S.stato||401,blocco:"login"};
-   if(m.cosa==="giorno"&&!r&&i>8)for(const[k,x]of S.viste)if(k.startsWith("/api/activities?")&&x.q>da)return{status:200,altroGiorno:k.slice(16)};}}
- if(!r)return{status:0};
- const c=new Set(),body=pulito(r.t,"",c);if(m.cosa==="giro")S.viste.delete(chiave);
- return{status:200,body,campi:[...c]};
+ sveglia=sveglia||rinnova().then(()=>{sveglia=null;});await sveglia;
+ const r=m.cosa==="oggi"?await L.oggi(m.giorno):m.cosa==="giorno"?await L.giorno(m.giorno):m.cosa==="giro"?await L.giro(m.tourId):{status:0,errore:"lettura non permessa"};
+ if(r.blocco)return{status:r.status,blocco:"login"};
+ if(r.fermo)return{status:r.status,rifiuto:true};
+ if(r.body!==undefined)return{status:200,body:r.body};
+ return r.status===0&&/non ha risposto/.test(r.errore)?{status:0}:{status:r.status,errore:r.errore};
 }
 window.addEventListener("message",async ev=>{
  if(ev.origin!==SITO||ev.source!==w)return;const m=ev.data||{};
  if(m.tipo==="ciao"){w.postMessage({tipo:"ciao",versione:V},SITO);return;}
- if(m.tipo==="fine"){fermo=true;return;}
- if(m.tipo!=="chiama"||fermo)return;
- await pausa(1500);let r;try{r=await leggi(m);}catch(e){r={status:0,errore:"la pagina ha dato un errore"};}
- if(r.blocco)fermo=true;
+ if(m.tipo==="fine"){L.ferma();return;}
+ if(m.tipo!=="chiama")return;
+ let r;try{r=await leggi(m);}catch(e){r={status:0,errore:"la pagina ha dato un errore"};}
  w.postMessage(Object.assign({tipo:"risposta",id:m.id},r),SITO);
 });
 })()`;
-  return "javascript:" + encodeURIComponent(sorgente.replace(/\n/g, ""));
+  return "javascript:" + encodeURIComponent(sorgente.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\n\s*/g, " "));
 }

@@ -43,7 +43,7 @@ I giri di GLS (titolare 30/12/2026: «sempre saltabile»). L'accesso si chiede d
 non si vede niente. **Il giro è l'ultimo**: l'ordine è Q8, Amazon, Bettermile. «Salta Bettermile oggi» c'è finché il giro non è fatto.
 
 - Bettermile è una pagina sola: l'app capisce di essere dentro quando la pagina chiede i dati dei giri a `bobby.gls-ecl.com` e nessuno risponde 401 o 403. Guarda solo a chi va la richiesta.
-- Dentro parte `assets/giroBm.js`, lo stesso codice del preferito, che apre `/giro-bettermile?app=1`: i numeri di oggi e un giorno passato. I giorni arretrati si recuperano dal computer.
+- Dentro parte `assets/giroBm.js`, lo stesso codice del preferito, che apre `/giro-bettermile?app=1`: i numeri di oggi e tre giorni passati. I giorni arretrati si recuperano dal computer.
 - L'esito non resta sul telefono: durante il giorno si può rifare per aggiornare i numeri di oggi («Cambia» → Bettermile).
 - «Cambia» in alto porta a uno dei tre portali.
 
@@ -80,7 +80,8 @@ no**: l'immagine con i servizi di Google (Android 11) senza accelerazione si ria
 
 ## Versioni
 
-- **5** (30/12/2026, in prova): terzo giro, Bettermile. Quella da scaricare dal sito, quando il titolare dice sì, sarà la 6.
+- **6** (30/12/2026, in prova): Bettermile letto dalle API (tre giorni passati per volta) e **un portale aperto per volta**: quello da cui si esce si chiude davvero, l'accesso resta. La 5 si era chiusa da sola all'inizio di Bettermile, con quattro pagine aperte. Riaprendosi, l'app dice quando e perché si era chiusa (lo sa Android, dalla versione 11): il messaggio resta sul telefono. Quella per il sito, quando il titolare dice sì, sarà la 7.
+- **5** (30/12/2026, in prova): terzo giro, Bettermile. Si è chiusa da sola una volta.
 - **4** (30/12/2026, in prova): prima i due accessi, poi Q8 e poi Amazon; «Salta Q8».
 - **3** (30/12/2026, solo di prova): i giri diventano due, Amazon e poi Q8, con il codice dell'SMS scritto dall'app. Provata dal titolare sul telefono: tutti e due finiti senza errori, e l'elenco delle carte letto per la prima volta.
 

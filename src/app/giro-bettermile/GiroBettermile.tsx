@@ -1,14 +1,14 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { PORTALE_BM, type MessaggioBm, type RichiestaBm, type RispostaBm } from "@/domain/gls/bettermile";
+import { PORTALE_BM, VERSIONE_API_BM, type MessaggioBm, type RichiestaBm, type RispostaBm } from "@/domain/gls/bettermile";
 import { erroreSalvando } from "@/lib/erroreClient";
 import { chiudiGiornoBm, salvaGiriBm, salvaOggiBm } from "./actions";
-import { leggiGiornoBm, leggiOggiBm } from "./giro";
+import { leggiGiornoBm, leggiOggiBm, type MotivoFermo } from "./giro";
 import { fraseFine, fraseGiorno, fraseLive, fraseOggi } from "./sintesi";
 
 type Riga = { testo: string; ok: boolean };
-/** Il preferito aspetta la pagina per 25 secondi: oltre, è la pagina che non c'è più. */
-const ATTESA_MS = 60_000;
+/** Il lettore aspetta 30 secondi, riprova una volta e può avere altre letture davanti: oltre, è la pagina che non c'è più. */
+const ATTESA_MS = 120_000;
 
 /** Un salvataggio che non riesce si riprova: rimandare gli stessi giri non li raddoppia. */
 async function riprova<T extends object>(f: () => Promise<T>): Promise<T | { errore: string }> {
@@ -42,11 +42,14 @@ export function GiroBettermile({ oggi, giorni, fatti, alMassimo }: { oggi: strin
       attesa.set(n, (m) => { clearTimeout(t); ok(m); });
       portale.postMessage({ tipo: "chiama", id: n, ...r }, PORTALE_BM);
     });
-    const d = { leggi, dice: setOra, basta: () => basta.current };
+    const d = { leggi, dice: setOra, basta: () => basta.current, insieme: 1 };
     void (async () => {
       for (let i = 0; i < 20 && !versione; i++) { portale.postMessage({ tipo: "ciao" }, PORTALE_BM); await new Promise((r) => setTimeout(r, 300)); }
       if (!versione) { setFine({ ok: false, testo: "La pagina di Bettermile non risponde. Torna lì e premi di nuovo il preferito." }); return; }
-      let okOggi = false, fermo: "login" | "muta" | null = null, chiusi = 0;
+      const app = new URLSearchParams(window.location.search).get("app") === "1", veloce = versione >= VERSIONE_API_BM;
+      if (veloce) d.insieme = 2;
+      else log(app ? "Questa app legge ancora un giro per volta, piano. Ce n'è una più nuova." : "Questo preferito è quello lento. Prendi quello nuovo in GLS → Carica i file GLS.", false);
+      let okOggi = false, fermo: MotivoFermo | null = null, chiusi = 0;
       const e = await leggiOggiBm(oggi, d);
       if ("fermo" in e) fermo = e.fermo;
       else if (e.ok) {
@@ -54,7 +57,7 @@ export function GiroBettermile({ oggi, giorni, fatti, alMassimo }: { oggi: strin
         if ("errore" in s) log(`Oggi: non salvato, ${s.errore}.`, false); else { okOggi = true; log(fraseLive(s.live), true); }
       }
       log(fraseOggi(e), false);
-      for (const giorno of giorni.slice(0, alMassimo)) {
+      for (const giorno of giorni.slice(0, veloce || !app ? alMassimo : 1)) {
         if (fermo || basta.current) break;
         const x = await leggiGiornoBm(giorno, new Set(fatti[giorno] ?? []), { ...d, salva: (giri) => riprova(() => salvaGiriBm({ giorno, giri })) });
         if ("fermo" in x) { fermo = x.fermo; log(fraseGiorno(x), false); break; }
@@ -76,7 +79,7 @@ export function GiroBettermile({ oggi, giorni, fatti, alMassimo }: { oggi: strin
 
   return (
     <div className="flex flex-col gap-3">
-      {!!giorni.length && <p className="text-sm text-ink-muted">Prima i numeri di oggi. Poi i giorni passati che mancano: {giorni.length}. {alMassimo < giorni.length ? "Dal telefono ne leggo uno per volta." : "Ogni giorno richiede qualche minuto: puoi fermarti quando vuoi, riprendo da lì."}</p>}
+      {!!giorni.length && <p className="text-sm text-ink-muted">Prima i numeri di oggi. Poi i giorni passati che mancano: {giorni.length}. {alMassimo < giorni.length ? `Dal telefono ne leggo ${alMassimo} per volta.` : "Ogni giorno richiede circa mezzo minuto: puoi fermarti quando vuoi, riprendo da lì."}</p>}
       <ul className="flex flex-col gap-1 text-sm" aria-live="polite">
         {righe.map((r, i) => <li key={i} className={r.ok ? "text-ok" : "text-warn"}>{r.ok ? "✓ " : ""}{r.testo}</li>)}
       </ul>
