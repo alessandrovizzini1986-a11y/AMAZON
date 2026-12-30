@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 import { getConfigNumberArray } from "@/lib/config";
 import { NUM_DIST, NUM_MAG, controlliMandato, decodificaMandato, giorniDaScrivere, leggiMandato, valoriControllo, type Mandato } from "@/domain/gls/mandato";
 import { giorniMandato } from "@/domain/gls/anteprimaMandati";
-import { PDA_FUORI, SOCIETA_NOSTRE, rotteMese, type MezzoGiorno, type RotteMese, type TipoRotta } from "@/domain/gls/rotte";
+import { DAL_STESSO_CAMION, PDA_FUORI, PDA_STESSO_CAMION, VOLUMI_IN_PIU, SOCIETA_NOSTRE, rotteMese, type MezzoGiorno, type RotteMese, type TipoRotta } from "@/domain/gls/rotte";
 
 /**
  * Mandati GLS E3 nel database (docs/gls/MANDATI_E3_formato.md, sezione 10): un file che non passa i controlli non scrive
@@ -93,8 +93,16 @@ export async function importaMandato(bytes: Uint8Array, nomeFile: string, utente
   return { esito: "OK", periodoDal: o.periodo_dal!, periodoAl, righe: o.righe.filter((r) => scrivo.has(r.data)).length, nuovi, sostituiti, saltati, valori };
 }
 
-/** I PDA fuori dalle rotte: dalla Configurazione, altrimenti quelli della specifica. */
+/** Le motrici di terzi: i loro volumi non sono nostri. Dalla Configurazione, altrimenti quelli della specifica. */
 export const pdaFuori = () => getConfigNumberArray("gls.rotte.pdaFuori").catch(() => PDA_FUORI);
+
+/** I palmari di un camion già uscito con il suo (i dedicati ai clienti): volumi nostri, ma dal 2027 non un'altra rotta. */
+export const pdaStessoCamion = () => getConfigNumberArray("gls.rotte.pdaStessoCamion").catch(() => PDA_STESSO_CAMION);
+/** «and …» da aggiungere a una lettura di "MandatoRiga" per contare le rotte come `eRotta`: per contarle si usa questo, mai solo `pdaFuori`. */
+export async function soloRotte(tabella: "r" | null = null): Promise<Prisma.Sql> {
+  const [fuori, stesso] = await Promise.all([pdaFuori(), pdaStessoCamion()]), t = tabella ? Prisma.raw(`${tabella}.`) : Prisma.empty;
+  return Prisma.sql`and ${t}pda <> all(${fuori}::int[]) and not (${t}data >= ${DAL_STESSO_CAMION} and ${t}pda = any(${stesso}::int[]))`;
+}
 
 /** Le targhe con alimentazione elettrica nella scheda del mezzo (anche i mezzi già usciti: le rotte sono del passato). */
 export async function targheElettriche(): Promise<string[]> {
@@ -106,9 +114,8 @@ export async function targheElettriche(): Promise<string[]> {
  * il database: al sito arrivano poche righe per mese.
  */
 export async function rotteGls(da?: string, a?: string): Promise<RotteMese[]> {
-  const [fuori, elettriche] = await Promise.all([pdaFuori(), targheElettriche()]);
+  const [fuoriSql, elettriche] = await Promise.all([soloRotte("r"), targheElettriche()]);
   const dal = `${da ?? "0000-00"}-00`, al = `${a ?? "9999-99"}-99`;
-  const fuoriSql = fuori.length ? Prisma.sql`and r.pda not in (${Prisma.join(fuori)})` : Prisma.empty;
   const elSql = elettriche.length ? Prisma.sql`m.targa in (${Prisma.join(elettriche)})` : Prisma.sql`false`;
   const righe = await db.$queryRaw<{ mese: string; tipo: TipoRotta; rotte: number }[]>`
     with r as (select r.data, r.pda from "MandatoRiga" r where r.societa_cod in (${Prisma.join(SOCIETA_NOSTRE)}) and r.pda <> 0 and r.gg > 0 and r.data >= ${dal} and r.data <= ${al} ${fuoriSql}),
@@ -117,6 +124,10 @@ export async function rotteGls(da?: string, a?: string): Promise<RotteMese[]> {
   const giorni = await db.$queryRaw<{ mese: string; giorni: number; primo: string; ultimo: string }[]>`
     select left(r.data, 7) as mese, count(distinct r.data)::int as giorni, min(r.data) as primo, max(r.data) as ultimo
     from "MandatoRiga" r where r.societa_cod in (${Prisma.join(SOCIETA_NOSTRE)}) and r.pda <> 0 and r.gg > 0 and r.data >= ${dal} and r.data <= ${al} ${fuoriSql} group by 1`;
+  for (const [data, { rotte }] of Object.entries(VOLUMI_IN_PIU)) {
+    const mese = data.slice(0, 7);
+    if (data >= dal && data <= al && giorni.some((g) => g.mese === mese && g.primo <= data && g.ultimo >= data)) righe.push({ mese, tipo: "senzaTarga", rotte });
+  }
   return rotteMese(righe, new Map(giorni.map((g) => [g.mese, g])));
 }
 

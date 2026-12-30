@@ -169,6 +169,12 @@ export const CONFIG_DEFAULTS: Record<
     type: "number[]",
     description: "I codici dei palmari (PDA) che nei mandati non contano come rotte: di solito le motrici di terzi. Il PDA 0 è fuori comunque. Cambia le rotte di «Com'è andata GLS» e i costi per rotta di GLS",
   },
+  "gls.rotte.pdaStessoCamion": {
+    nome: "Palmari di un camion già uscito", gruppo: "GLS e gli altri appalti",
+    value: "[900,950]",
+    type: "number[]",
+    description: "I codici dei palmari (PDA) dedicati a un cliente, usati da un camion già uscito con il suo palmare: dal 1° gennaio 2027 non contano come un'altra rotta, ma i loro ritiri restano nei totali. Oggi 900 (Spandex) e 950 (Top Paraf)",
+  },
   "gls.mezzi.furgoni": {
     nome: "Targhe da contare come furgoni", gruppo: "GLS e gli altri appalti",
     value: "[]",

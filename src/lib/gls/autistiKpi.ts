@@ -12,7 +12,7 @@ import type { Tappa } from "@/domain/telematica";
 import { giornoGps, type GiornoGps } from "@/domain/gls/gpsGiornata";
 import { personeGlsNote } from "./autisti";
 import { datiGiornataTipo, gruppiPerPalmare } from "./controllo";
-import { pdaFuori } from "./mandati";
+import { soloRotte } from "./mandati";
 import { datiPenaliGls } from "./penali";
 import { festiviGls } from "./file";
 
@@ -24,7 +24,7 @@ type Riga = Omit<RottaAutista, "gruppo" | "motivi"> & { motivi: Conteggi | null 
 
 /** Le rotte nostre tra due giorni, con chi guidava. Un palmare con due autisti, o con un nome che non si conosce, resta senza autista. */
 export async function rotteAutisti(dal: string, al: string, chi: string | null = null): Promise<RottaAutista[]> {
-  const fuori = await pdaFuori(), senza = fuori.length ? Prisma.sql`and r.pda not in (${Prisma.join(fuori)})` : Prisma.empty;
+  const senza = await soloRotte("r");
   const [righe, gruppi] = await Promise.all([
     db.$queryRaw<Riga[]>`
       with l as (select data, pda, case when count(distinct persona) = 1 and not bool_or("autistaIgnoto") then min(persona) end as chi,

@@ -6,7 +6,7 @@ import { Guida } from "@/components/Guida";
 import { Esplodi } from "@/components/Esplodi";
 import { ThSpiegato } from "@/components/ThSpiegato";
 import { etichettaMese, meseScritto } from "@/lib/mesi";
-import { fileMandati, pdaFuori, rotteGls, statoLogMezzi } from "@/lib/gls/mandati";
+import { fileMandati, pdaFuori, pdaStessoCamion, rotteGls, statoLogMezzi } from "@/lib/gls/mandati";
 import { volumiGls } from "@/lib/gls/controllo";
 import { puoAprire } from "@/components/navModel";
 import { divisioneNota, meseIntero } from "@/domain/gls/rotte";
@@ -28,7 +28,7 @@ const quando = (d: Date) => d.toLocaleString("it-IT", { timeZone: "Europe/Rome",
 
 export default async function MandatiGlsPage() {
   const segue = can(await requireUser(), "gls.penali"), user = segue ? await requirePenaliGls() : await utenteCosti("costi.view"), dettaglio = segue || !!user.superAdmin, costi = can(user, "costi.view") || can(user, "gls.costi");
-  const [rotte, volumi, file, log, fuori, puoFile, pen, chiudere] = await Promise.all([rotteGls(), volumiGls(), fileMandati(), statoLogMezzi(), pdaFuori(), apreFileGls(user), datiPenaliGls().catch(() => null), dettaglio ? ritiriDaChiudere().catch(() => null) : null]);
+  const [rotte, volumi, file, log, fuori, stesso, puoFile, pen, chiudere] = await Promise.all([rotteGls(), volumiGls(), fileMandati(), statoLogMezzi(), pdaFuori(), pdaStessoCamion(), apreFileGls(user), datiPenaliGls().catch(() => null), dettaglio ? ritiriDaChiudere().catch(() => null) : null]);
   // mandato e log si caricano in «Carica i file GLS» (titolare 24/12/2026); chi segue i costi ma quella pagina non la può aprire tiene qui le sue zone
   const zonaQui = !puoFile && can(user, "costi.run");
   const puoControllo = puoAprire(user, "/gls/controllo");
@@ -78,7 +78,7 @@ export default async function MandatiGlsPage() {
 
       {rotte.length > 0 && (
         <section id="mesi" className="card scroll-mt-28 overflow-x-auto p-4 md:p-5">
-          <h2 className="mb-1 text-[19px] font-semibold">Mese per mese<Guida cosa="Per ogni mese caricato: giorni lavorati, rotte, quante con un furgone elettrico, pacchi, ritiri e penali." da="I mandati caricati; il furgone di ogni rotta dal «GLS Log Giornaliero»." come={`Rotta = un palmare che in un giorno ha fatto la giornata (colonna GG maggiore di zero; mezza giornata vale una rotta), della nostra società. Fuori le motrici di terzi (${fuori.join(", ")}). Le rotte elettriche si contano solo nei mesi in cui il log dei furgoni copre almeno il 90% delle rotte. Pacchi e ritiri contano tutte le righe del mandato, anche quelle dei terzi: sono gli stessi totali delle altre pagine di GLS. Consegnati = a mano più lasciati ai GLS Point. Le penali sono della nostra società, e GLS le scrive una volta al mese.`} perche={costi ? "Sono le rotte che dividono i costi di GLS in Quanto costa una rotta." : "Per vedere, mese per mese, quanto lavoro abbiamo fatto e quante penali ci sono costate."} /></h2>
+          <h2 className="mb-1 text-[19px] font-semibold">Mese per mese<Guida cosa="Per ogni mese caricato: giorni lavorati, rotte, quante con un furgone elettrico, pacchi, ritiri e penali." da="I mandati caricati; il furgone di ogni rotta dal «GLS Log Giornaliero»." come={`Rotta = un palmare che in un giorno ha fatto la giornata (colonna GG maggiore di zero; mezza giornata vale una rotta), della nostra società. Fuori le motrici di terzi (${fuori.join(", ")}) e, dal 1° gennaio 2027, i palmari dedicati a un cliente (${stesso.join(", ")}), perché li fa un camion già uscito. Le rotte elettriche si contano solo nei mesi in cui il log dei furgoni copre almeno il 90% delle rotte. Pacchi e ritiri contano tutte le righe del mandato, anche quelle dei terzi: sono gli stessi totali delle altre pagine di GLS. Consegnati = a mano più lasciati ai GLS Point. Le penali sono della nostra società, e GLS le scrive una volta al mese.`} perche={costi ? "Sono le rotte che dividono i costi di GLS in Quanto costa una rotta." : "Per vedere, mese per mese, quanto lavoro abbiamo fatto e quante penali ci sono costate."} /></h2>
           <p className="mb-3 text-xs text-ink-muted">«—» = manca il dato, non è zero.{puoControllo && " Tocca un mese per vederlo giorno per giorno."}</p>
           <table className="table-base text-sm" data-tabella-intera>
             <thead><tr>

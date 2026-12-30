@@ -81,7 +81,8 @@ Il file Stato parco contiene anche i PIN delle carte carburante: se si usa, si l
 | Dato | Regola |
 |---|---|
 | Rotta (giro uscito) | riga con `gg > 0`, PDA diverso da 0, società Professional Solutions (codici 91 e 94). `gg = 0,5` vale una rotta |
-| Dentro le rotte | taskforce (`TKS n`, PDA 970–997), dedicati clienti 900 e 950, city depot 8500 |
+| Dentro le rotte | taskforce (`TKS n`, PDA 970–997), dedicati clienti 900 e 950 (solo fino al 31/12/2026), city depot 8500 |
+| Fuori dal 1/1/2027 (deciso da Alessandro il 30/12/2026) | dedicati clienti 900 e 950: li fa un camion già uscito. I loro ritiri restano nei volumi |
 | Fuori dalle rotte | motrici di terzi 770, 775, 780 (società 92 e 93); riga della società (PDA 0) |
 | Giorno operativo | giorno con almeno una rotta. I sabati lavorati contano |
 | Affidate | `cons_affid`, somma di tutte le righe del giorno (anche dei terzi: sono 157 spedizioni in tutto il 2026) |

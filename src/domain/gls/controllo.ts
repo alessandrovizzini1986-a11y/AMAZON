@@ -1,4 +1,5 @@
 import { quantile, QUOTA_GIALLO, QUOTA_ROSSO, type Colore } from "@/domain/forecast/soglieRotte";
+import { VOLUMI_IN_PIU, conVolumiInPiu } from "@/domain/gls/rotte";
 
 /**
  * Controllo giornaliero di GLS (deposito E3, Castel Maggiore): una riga per giorno. Regole della specifica del titolare
@@ -255,6 +256,15 @@ export function gruppoDellaRiga(x: { nostra: boolean; tipo: string | null; descr
 
 export type TotaleGruppo = TotaleMandato & { gruppo: GruppoMezzo };
 export type RigaGruppo = Volumi & Rapporti & { gruppo: GruppoMezzo };
+
+/** I volumi di `VOLUMI_IN_PIU` nella divisione per mezzo: in «Non abbinato», perché di che mezzo fossero non si sa. */
+export function gruppiConVolumiInPiu(righe: readonly TotaleGruppo[]): TotaleGruppo[] {
+  const zero = { rotte: 0, affidate: 0, consegnate: 0, nonConsegnate: 0, ritiriFatti: 0, ritiriNonFatti: 0, stopConsegne: 0, stopRitiri: 0 };
+  const eLei = (r: TotaleGruppo) => r.gruppo === "NON ABBINATO" && !!VOLUMI_IN_PIU[r.data];
+  const mancano = Object.keys(VOLUMI_IN_PIU).filter((data) => righe.some((r) => r.data === data) && !righe.some((r) => r.data === data && eLei(r)));
+  const tutte: TotaleGruppo[] = [...righe, ...mancano.map((data) => ({ data, gruppo: "NON ABBINATO" as const, ...zero }))];
+  return tutte.map((r) => (eLei(r) ? conVolumiInPiu([r])[0] : r));
+}
 
 /** Per ogni giorno le righe dei gruppi, nell'ordine della pagina (solo i gruppi che quel giorno hanno qualcosa). */
 export function perMezzo(totali: readonly TotaleGruppo[]): Map<string, RigaGruppo[]> {
