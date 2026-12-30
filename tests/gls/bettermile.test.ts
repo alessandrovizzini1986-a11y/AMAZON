@@ -44,13 +44,14 @@ describe("Bettermile: quali giorni", () => {
 
 describe("Bettermile: la sequenza", () => {
   const portale = (f: (r: RichiestaBm) => Partial<RispostaBm>) => { const chieste: RichiestaBm[] = []; return { chieste, leggi: async (r: RichiestaBm) => { chieste.push(r); return { tipo: "risposta" as const, id: 1, status: 200, ...f(r) }; } }; };
+  const tid = (r: RichiestaBm) => ("tourId" in r ? r.tourId : "");
   const elenco = [201, 202, 203].map((p, i) => ({ tourNumber: `E30${p}`, tourId: uid(i) }));
   it("oggi: una lettura sola se l'elenco ha i conti", async () => {
     const p = portale(() => ({ body: elenco.map((x) => ({ ...x, jobStatistics: stat(50, 10, 9) })) }));
     expect(await leggiOggiBm("2026-12-30", p)).toEqual({ ok: true, righe: [201, 202, 203].map((x) => [x, 50, 9, 1, 0, 0]) }); expect(p.chieste).toHaveLength(1);
   });
   it("oggi: elenco già in memoria, si passa dalle attività e si aprono i giri", async () => {
-    const p = portale((r) => (r.cosa === "oggi" ? { status: 0 } : r.cosa === "giorno" ? { body: elenco } : { body: giro(201 + Number(r.tourId.slice(-1))) }));
+    const p = portale((r) => (r.cosa === "oggi" ? { status: 0 } : r.cosa === "giorno" ? { body: elenco } : { body: giro(201 + Number(tid(r).slice(-1))) }));
     expect(await leggiOggiBm("2026-12-15", p)).toMatchObject({ ok: true, righe: [[201, 3, 1, 1, 1, 1], [202, 3, 1, 1, 1, 1], [203, 3, 1, 1, 1, 1]] });
   });
   it("oggi: un giro che non si legge e il totale non si salva", async () => { const p = portale((r) => (r.cosa === "giro" ? { body: {} } : { body: elenco })); expect(await leggiOggiBm("2026-12-15", p)).toMatchObject({ ok: false }); });
@@ -59,13 +60,13 @@ describe("Bettermile: la sequenza", () => {
     expect(await leggiOggiBm("2026-12-15", portale(() => ({ status: 0 })))).toEqual({ fermo: "muta" });
   });
   it("un giorno passato: salta i giri già nel sito e salva gli altri", async () => {
-    const salvati: number[] = [], p = portale((r) => (r.cosa === "giro" ? { body: giro(201 + Number(r.tourId.slice(-1))) } : { body: elenco }));
+    const salvati: number[] = [], p = portale((r) => (r.cosa === "giro" ? { body: giro(201 + Number(tid(r).slice(-1))) } : { body: elenco }));
     expect(await leggiGiornoBm("2026-12-15", new Set([202]), { ...p, salva: async (g) => { salvati.push(...g.map((x) => x.pda)); return { ok: true }; } })).toEqual({ giorno: "2026-12-15", stato: "letto", attesi: 3, letti: 3 });
     expect(salvati).toEqual([201, 203]);
   });
   it("portale che si ferma a metà: i giri letti si salvano; giorno cambiato dal portale: sparito", async () => {
     const salvati: number[] = [], salva = async (g: { pda: number }[]) => { salvati.push(...g.map((x) => x.pda)); return { ok: true as const }; };
-    const p = portale((r) => (r.cosa !== "giro" ? { body: elenco } : r.tourId === uid(0) ? { body: giro(201) } : { status: 0 }));
+    const p = portale((r) => (r.cosa !== "giro" ? { body: elenco } : tid(r) === uid(0) ? { body: giro(201) } : { status: 0 }));
     expect(await leggiGiornoBm("2026-12-15", new Set(), { ...p, salva })).toEqual({ giorno: "2026-12-15", fermo: "muta" }); expect(salvati).toEqual([201]);
     expect(await leggiGiornoBm("2026-11-30", new Set(), { ...portale(() => ({ altroGiorno: "2026-12-01" })), salva })).toEqual({ giorno: "2026-11-30", stato: "sparito" });
   });
