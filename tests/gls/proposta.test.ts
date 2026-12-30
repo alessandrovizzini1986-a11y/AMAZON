@@ -5,7 +5,8 @@ import { eProposta, leggiProposta, periodoDelMese, propostaSalvata, type Propost
 import { offertaSalvata } from "@/domain/gls/offerta";
 import { PAGINA_PROPOSTA, soloPenaliGls, soloProposta } from "@/domain/gls/accessoPenali";
 import { GRUPPO_PROPOSTA, SOLO_SUPER, bloccato, menuPer } from "@/components/navModel";
-import { frasePrezzo, fraseResta } from "@/app/(app)/gls/tariffa/proposta/sintesi";
+import { parametriDelFile, provaProposta, tornaConIlFile } from "@/domain/gls/provaProposta";
+import { frasePrezzo, fraseResta, leggiNumero } from "@/app/(app)/gls/tariffa/proposta/sintesi";
 
 // numeri inventati: quelli veri stanno solo nel database
 const q = (x: number) => [x, x + 1, x + 2, x + 3], PER = ["Gen–apr 2027", "Mag–ago 2027", "Set–dic 2027", "Da gennaio 2028"];
@@ -17,13 +18,14 @@ const fogli = (): Fogli => ({
     ["4 — In alternativa", ...PER], ["Due tariffe, stesso totale: furgoni e cassonati, € a spedizione", ...q(3)], ["     sponde e motrici, € a rotta", ...q(60)], ["Sabato a chiamata, € a rotta", ...q(40)], ["5 — Le condizioni"], ["• Una condizione inventata."]],
   "COSA È SUCCESSO NEL 2026": [["", "Gennaio", "Febbraio", "Due mesi"], ...["Spedizioni affidate", "Rotte fatte", "Affidate per rotta", "Autisti e motricisti", "Interinali", "Coordinatori e ufficio", "Mezzi", "Telefoni, DPI, formazione, materiale", "TUTTI I COSTI", "Struttura, 7%", "Margine che è rimasto", "FATTURATO", "Costo di una rotta", "Fatturato di una rotta", "Costo di una spedizione"].map((x, i) => tre(x, i + 1)),
     ...["Tutte", "Senza scioperi, agosto e sabati", "Senza le giornate sotto le 9 spedizioni", "GIORNATE BUONE: senza affiancamenti"].map((x) => [x, 1, 2, 3, 4, 5, 6]), ["1. Una frase inventata."]],
-  "I CONTI": [["ESODO NEL PREZZO?  SI / NO", "SI"], ["PREMIO DI RISULTATO 2027, € al mese (pieno)", 12, "quanto", null, 0.5], ["1 — Le leve"], ["Responsabili che escono a consegnare: quanti", 0, 1, 1, 1], ["     giorni al mese, ciascuno", 0, 2, 2, 2], ["Assenze su 100 giornate", ...q(0.1)],
+  "I CONTI": [["ESODO NEL PREZZO?  SI / NO", "SI"], ["PREMIO DI RISULTATO 2027, € al mese (pieno)", 12, "quanto", null, 0.5], ["1 — Le leve"], ["Responsabili che escono a consegnare: quanti", 0, 1, 1, 1], ["     giorni al mese, ciascuno", 0, 2, 2, 2], ["Assenze su 100 giornate", ...q(0.1)], ["Cassonati che posso restituire, al massimo", 1],
     ["2 — Chi serve"], ["Spedizioni al mese", ...q(900)], ["Rotte al mese", ...q(90)], ["Autisti + motricisti", "8+1", "7+1", "6+1", "5+1"], ["Autisti ancora da far uscire a inizio periodo, se ne esce uno al mese", 0, 1, 2, 3], ["Interinali, in media", ...q(1)], ["Coordinatori + ufficio", "1+1", "1+1", "1+1", "1+1"], ["Mezzi", ...q(8)],
     ["3 — Quanto costa una rotta (€)"], ...["Autisti e motricisti", "Interinali", "Coordinatori e ufficio", "Mezzi", "Telefoni, DPI, formazione, materiale", "COSTO DI UNA ROTTA", "Esodo e penali", "Struttura, 7%", "SOTTO QUESTO PREZZO SI PERDE", "Prezzo con il margine pieno (6,5%)"].map((x, i) => [x, ...q(100 + i * 10)]),
     ["4 — Quanto ci resta"], ["CI RESTA AL MESE, con i costi del 2026", ...q(5)], ["CI RESTA AL MESE, con gli aumenti del 2027", -4, -3, -2, -1], ["Se il prezzo scende ma restiamo a 10", ...q(1)], ["PREZZO MINIMO A ROTTA PER NON PERDERE, con gli aumenti", ...q(39)],
-    ["5 — Gli aumenti del 2027"], ["Contratto, € al mese", ...q(1)], ["Premio di risultato, € al mese", ...q(2)], ["DA COPRIRE AL MESE, con la struttura", ...q(3)], ["COSA CHIEDIAMO A GLS DI COPRIRE?", "Contratto"], ["CI RESTA AL MESE, con l’adeguamento scelto", 700, 0, -300, -1200], ...["Nessun adeguamento", "Percentuale fissa", "Solo il contratto", "Contratto e premio"].map((x) => [x, ...q(1)]), ["1. Un conto inventato."]],
+    ["5 — Gli aumenti del 2027"], ["Contratto, € al mese", ...q(1)], ["Premio di risultato, € al mese", ...q(2)], ["DA COPRIRE AL MESE, con la struttura", ...q(3)], ["Contratto nazionale: scatto del 1° gennaio", 0.1, 0.2], ["COSA CHIEDIAMO A GLS DI COPRIRE?", "Contratto", "", "", 0.03], ["CI RESTA AL MESE, con l’adeguamento scelto", 700, 0, -300, -1200], ...["Nessun adeguamento", "Percentuale fissa", "Solo il contratto", "Contratto e premio"].map((x) => [x, ...q(1)]), ["1. Un conto inventato."]],
   "LE 3 IPOTESI": [["1 — I prezzi", ...PER], ["2 — A confronto", "A · Una", "B · Due", "C · Tre"], ["Come funziona", "uno", "due", "tre"], ["3 — I numeri"], ["1. La A."]],
-  "DATI E PROVE": [["4 — Le prove"], ["Prova", "Numero del file", "Controllo", "Esito", "Cosa"], ["Rotte", 3, 3, "Torna", "Inventata."], ["5 — Cosa manca"], ["• Manca una cosa."]],
+  "DATI E PROVE": [["1 — I numeri fissi"], ["Coordinatori e ufficio, al mese", 30], ["Motricisti, al mese", 10], ["Autisti a libro paga, media", 8], ["Assenze del 2026", 0.2], ["Un giorno di malattia, rispetto a uno lavorato", 0.5], ["Mezzi in flotta", 10], ["Struttura, sui costi", 0.1], ["Margine pieno, sui costi", 0.05], ["Esodo, al mese", 20],
+    ["2 — Mese per mese"], ["Penali", 4, 6], ["3 — Furgoni e cassonati"], ["Cassonato", 9], ["Cassonato", 8], ["Furgone", 5], ["4 — Le prove"], ["Prova", "Numero del file", "Controllo", "Esito", "Cosa"], ["Rotte", 3, 3, "Torna", "Inventata."], ["5 — Cosa manca"], ["• Manca una cosa."]],
 });
 const letta = (): Proposta => { const r = leggiProposta(fogli()); if (!("proposta" in r)) throw new Error(r.manca.join()); return r.proposta; };
 const leggi = (p: string) => readFileSync(p, "utf8");
@@ -45,7 +47,7 @@ describe("proposta di tariffa letta dall'Excel", () => {
   it("una riga che manca, una prova che non torna o un prezzo a zero: niente numeri in pagina", () => {
     const senza = fogli(); senza["I CONTI"] = senza["I CONTI"].filter((r) => r[0] !== "Mezzi" || typeof r[1] !== "number" || r[1] < 100);
     expect(leggiProposta(senza)).toEqual({ manca: ["«Mezzi» nel foglio I CONTI"] });
-    const storta = fogli(); storta["DATI E PROVE"][2][3] = "NON TORNA"; expect(leggiProposta(storta)).toEqual({ manca: ["la prova «Rotte» non torna"] });
+    const storta = fogli(); storta["DATI E PROVE"].find((r) => r[0] === "Rotte")![3] = "NON TORNA"; expect(leggiProposta(storta)).toEqual({ manca: ["la prova «Rotte» non torna"] });
     const zero = fogli(); zero["PROPOSTA PER GLS"].find((r) => String(r[0]).startsWith("TARIFFA, €"))![1] = 0; expect("manca" in leggiProposta(zero)).toBe(true);
   });
   it("il periodo di un mese", () => { expect(["2026-12", "2027-01", "2027-04", "2027-05", "2027-12", "2028-01"].map(periodoDelMese)).toEqual([0, 0, 0, 1, 2, 3]); });
@@ -55,6 +57,35 @@ describe("proposta di tariffa letta dall'Excel", () => {
     expect(fraseResta([700, 0, -300, -1200], PER, "così")).toBe("Solo in parte, così: mancano circa 300 € al mese in set–dic 2027 e circa 1.200 € al mese da gennaio 2028.");
     expect(fraseResta([-100, -100, -100, -100], PER, "così")).toMatch(/^No, così/);
   });
+});
+
+describe("e se cambio qualcosa?", () => {
+  // una proposta inventata che torna: costi di due mesi, 100 rotte al mese da 10 spedizioni
+  const p = (): Proposta => {
+    const x = letta(), due = (v: number) => [v, v, v * 2];
+    x.anno = { ...x.anno, rotte: due(100), costi: [["Autisti e motricisti", 810], ["Interinali", 40], ["Coordinatori e ufficio", 30], ["Mezzi", 100], ["Telefoni", 20]].map(([nome, v]) => ({ nome: nome as string, valori: due(v as number) })) };
+    x.conti = { ...x.conti, spedizioni: [1000, 1000, 1000, 1000], rotte: [100, 100, 80, 80], assenze: [0.2, 0.2, 0.2, 0.2], responsabili: [0, 0, 0, 0], giorniResponsabili: [0, 0, 0, 0], premio: 10, quotaPremio: 1 };
+    x.prezzo = { ...x.prezzo, rotta: [12, 12, 14, 14] };
+    return x;
+  };
+  const prova = (cambia: Partial<ReturnType<typeof parametriDelFile>> = {}) => provaProposta(p(), { ...parametriDelFile(p()), ...cambia });
+  it("il conto a mano: costo, pareggio, scatti e cosa copre GLS", () => {
+    const [a, b, c] = prova();
+    // 810 + 40 + 30 + 100 + 20 = 1.000 al mese; più esodo 20 e penali 5, per 1,1
+    expect(a.costoRotta).toBeCloseTo(10); expect(a.pareggio).toBeCloseTo(11.275); expect(a.resta26).toBeCloseTo(72.5);
+    // scatto del 10% su 880 di lavoro, più il premio 10, per 1,1; GLS copre lo scatto
+    expect(a.minimo).toBeCloseTo(11.275 + (88 + 10) * 1.1 / 100); expect(a.resta).toBeCloseTo(72.5 - 11);
+    expect(b.resta).toBeCloseTo(a.resta); expect(prova({ copre: "Niente" })[1].resta).toBeCloseTo(72.5 - 11 - 880 * (1.1 * 1.15 - 1) * 1.1);
+    // 80 rotte: otto mezzi, si restituiscono un cassonato e il furgone (il secondo cassonato no)
+    expect(c.mezzi).toBe(8); expect(c.costoRotta * 80).toBeCloseTo(800 * 0.8 + 10 + 40 * 0.8 + 30 + (100 - 9 - 5) + 20); expect(c.autisti).toBeCloseTo(6.4);
+  });
+  it("ogni parametro si muove nel verso giusto", () => {
+    const base = prova()[2].resta, r = (x: Parameters<typeof prova>[0]) => prova(x)[2].resta;
+    expect(r({ responsabili: [0, 0, 1, 1], giorni: [0, 0, 5, 5] })).toBeGreaterThan(base); expect(r({ assenze: [0.2, 0.2, 0.1, 0.1] })).toBeGreaterThan(base);
+    expect(r({ prezzo: [12, 12, 13, 13] })).toBeLessThan(base); expect(r({ esodo: false })).toBeCloseTo(base + 22); expect(r({ quotaPremio: 0 })).toBeCloseTo(base + 11); expect(r({ copre: "Tutto" })).toBeCloseTo(base + 11); expect(r({ cassonati: 0 })).toBeCloseTo(base - 9 * 1.1);
+  });
+  it("se i conti non ridanno i numeri del file la prova non si mostra", () => { expect(tornaConIlFile(letta())).toBe(false); });
+  it("i numeri scritti a mano", () => { expect(["84.131", "84131", "23,5", "23.5", "2 %", "1.234,5"].map(leggiNumero)).toEqual([84131, 84131, 23.5, 23.5, 2, 1234.5]); expect(["", "due", "-3", "1,2,3"].map(leggiNumero)).toEqual([null, null, null, null]); });
 });
 
 describe("chi vede la proposta", () => {

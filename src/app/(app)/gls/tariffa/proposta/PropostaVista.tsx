@@ -6,6 +6,8 @@ import { fmt } from "@/components/panoramica/formati";
 import type { PropostaInUso } from "@/lib/gls/tariffa";
 import { Tabella } from "../OffertaVista";
 import { euro, n, pc } from "../sintesi";
+import { tornaConIlFile } from "@/domain/gls/provaProposta";
+import { EseCambio } from "./EseCambio";
 import { COPERTURA, frasePrezzo, fraseResta } from "./sintesi";
 
 const Frasi = ({ frasi }: { frasi: string[] }) => (frasi.length ? <ol className="mt-4 list-decimal space-y-1 rounded-control bg-surface-sunken p-3 pl-8 text-sm">{frasi.map((x) => <li key={x}>{x}</li>)}</ol> : null);
@@ -47,6 +49,12 @@ export function PropostaVista({ x }: { x: PropostaInUso }) {
           { nome: "Prezzo minimo a rotta, con gli aumenti", valori: conti.minimo, f: "euro" }, { nome: `Se il prezzo scende ma restiamo a ${n(prezzo.partenza[0])} per rotta`, valori: conti.fermi },
         ]} /></div>
         <p className="mt-2 text-sm text-ink-muted">Cifre al mese. L&apos;ultima riga è il rischio più grande: succede se GLS ottiene lo scatto a data fissa (costi del 2026). Esodo nel prezzo: {conti.esodo.toLowerCase().replace("si", "sì")}. Premio di risultato contato: {pc(conti.quotaPremio, 0)}.</p>
+      </section>
+
+      <section className="card scroll-mt-28 p-4 md:p-5" id="prova">
+        <h2 className="text-[19px] font-semibold">E se cambio qualcosa?<Guida cosa="I parametri della proposta, da muovere: responsabili, assenze, produttività, prezzo, volumi, esodo, premio e aumenti." da={`${da}I CONTI: sono le sue caselle gialle.`} come="Gli stessi conti dell'Excel, rifatti qui a ogni numero che cambi." perche="Al tavolo si chiede sempre: e se escono solo due responsabili?" /></h2>
+        <p className="mb-3 text-sm text-ink-muted">Scrivi i tuoi numeri: il conto cambia subito. Non salva niente e non tocca la proposta.</p>
+        {tornaConIlFile(p) ? <EseCambio p={p} corti={punti.map((q) => q.stretta)} /> : <p className="rounded-control bg-warn-soft px-3 py-2 text-sm">Qui il conto non torna con l&apos;Excel, quindi non lo mostro. Usa le caselle gialle del foglio I CONTI.</p>}
       </section>
 
       <Esplodi id="aumenti" titolo="Gli aumenti del 2027: chi li copre?" riassunto={`Contratto e premio costano da ${euro(Math.min(...conti.aumenti.daCoprire))} a ${euro(Math.max(...conti.aumenti.daCoprire))} al mese. Nella proposta chiediamo: ${ad.cosa.toLowerCase()}.`}>

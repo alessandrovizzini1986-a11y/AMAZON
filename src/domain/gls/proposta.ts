@@ -12,7 +12,7 @@ export const eProposta = (nomi: readonly string[]) => nomi.includes("PROPOSTA PE
 export type Quattro = number[];
 export type Voce = { nome: string; valori: number[] };
 export type Proposta = {
-  tipo: "proposta"; versione: 1; periodi: string[];
+  tipo: "proposta"; versione: 2; periodi: string[];
   prezzo: { spedizione: Quattro; rotta: Quattro; abort: Quattro; partenza: Quattro; impegno: Quattro; consegnate: string[]; /** null = da concordare */ capacita: (number | null)[] };
   adeguamento: { cosa: string; pct: Quattro; spedizione: Quattro; rotta: Quattro; tariffaSpedizione: Quattro; tariffaRotta: Quattro };
   alternative: { furgoni: Quattro; pesanti: Quattro; sabato: Quattro };
@@ -24,10 +24,14 @@ export type Proposta = {
     resta26: Quattro; resta27: Quattro; restaAdeguato: Quattro; fermi: Quattro; minimo: Quattro;
     aumenti: { contratto: Quattro; premio: Quattro; daCoprire: Quattro }; scelte: Voce[]; frasi: string[];
   };
+  /** i numeri fissi e i canoni: servono a rifare i conti muovendo i parametri (domain/gls/provaProposta.ts) */
+  base: BaseProposta;
   anno: { mesi: string[]; affidate: number[]; rotte: number[]; perRotta: number[]; costi: Voce[]; totale: number[]; struttura: number[]; margine: number[]; fatturato: number[]; costoRotta: number[]; fatturatoRotta: number[]; costoSpedizione: number[]; giornate: Voce[]; frasi: string[] };
   ipotesi: { nomi: string[]; righe: { nome: string; testi: string[] }[]; frasi: string[] };
   prove: { nome: string; esito: string; cosa: string }[]; mancano: string[];
 };
+
+export type BaseProposta = { ufficio: number; motricisti: number; autisti: number; assenze: number; malattia: number; flotta: number; struttura: number; margine: number; esodo: number; penali: number; scatti: [number, number]; fissa: number; cassonati: number; /** dal più caro, nell'ordine del file */ canoni: { cassonato: boolean; canone: number }[] };
 
 const piano = (x: unknown) => String(x ?? "").replace(/\s+/g, " ").trim();
 const numero = (x: Cella | undefined): x is number => typeof x === "number" && Number.isFinite(x);
@@ -77,8 +81,12 @@ export function leggiProposta(f: Fogli): { proposta: Proposta } | { manca: strin
   if (!prove.length) no(D, "le prove");
   const premio = riga(C, "PREMIO DI RISULTATO*");
 
+  const uno = (foglio: string, nome: string, n?: number, colonna = 1): number => { const x = riga(foglio, nome, n)?.[colonna]; if (numero(x)) return x; no(foglio, nome); return 0; };
+  const canoni = parte(D, 3).filter((r) => /^(furgone|cassonato)$/i.test(piano(r[0])) && numero(r[1])).map((r) => ({ cassonato: /^cassonato$/i.test(piano(r[0])), canone: r[1] as number }));
+  if (!canoni.length) no(D, "i canoni dei mezzi");
+
   const proposta: Proposta = {
-    tipo: "proposta", versione: 1, periodi,
+    tipo: "proposta", versione: 2, periodi,
     prezzo: { spedizione: valori(P, "TARIFFA, € a spedizione affidata", 2), rotta: valori(P, "La stessa tariffa, € a rotta", 2), abort: valori(P, "Rotta annullata*", 2), partenza: valori(P, "Spedizioni affidate per rotta: partenza", 1), impegno: valori(P, "Spedizioni affidate per rotta: impegno*", 1), consegnate: testi(P, "Consegnate su 100 affidate*", 1), capacita: Array.from({ length: 4 }, (_, i) => (numero(cap[i]) ? (cap[i] as number) : null)) },
     adeguamento: { cosa: piano(riga(C, "COSA CHIEDIAMO A GLS DI COPRIRE?")?.[1]), pct: valori(P, "Aumento da aggiungere alla tariffa", 3), spedizione: valori(P, "€ a spedizione", 3), rotta: valori(P, "€ a rotta", 3), tariffaSpedizione: valori(P, "TARIFFA CON L’ADEGUAMENTO*", 3), tariffaRotta: valori(P, "la stessa, € a rotta", 3) },
     alternative: { furgoni: valori(P, "Due tariffe*", 4), pesanti: valori(P, "sponde e motrici, € a rotta", 4), sabato: valori(P, "Sabato a chiamata*", 4) },
@@ -91,6 +99,11 @@ export function leggiProposta(f: Fogli): { proposta: Proposta } | { manca: strin
       resta26: valori(C, "CI RESTA AL MESE, con i costi del 2026", 4), resta27: valori(C, "CI RESTA AL MESE, con gli aumenti del 2027", 4), restaAdeguato: valori(C, "CI RESTA AL MESE, con l’adeguamento scelto", 5), fermi: valori(C, "Se il prezzo scende ma*", 4), minimo: valori(C, "PREZZO MINIMO A ROTTA*", 4),
       aumenti: { contratto: valori(C, "Contratto, € al mese", 5), premio: valori(C, "Premio di risultato, € al mese", 5), daCoprire: valori(C, "DA COPRIRE AL MESE*", 5) },
       scelte: voci(C, ["Nessun adeguamento", "Percentuale fissa", "Solo il contratto", "Contratto e premio"], 5), frasi: frasi(C),
+    },
+    base: {
+      ufficio: uno(D, "Coordinatori e ufficio, al mese", 1), motricisti: uno(D, "Motricisti, al mese", 1), autisti: uno(D, "Autisti a libro paga*", 1), assenze: uno(D, "Assenze del*", 1), malattia: uno(D, "Un giorno di malattia*", 1), flotta: uno(D, "Mezzi in flotta", 1),
+      struttura: uno(D, "Struttura, sui costi", 1), margine: uno(D, "Margine pieno, sui costi", 1), esodo: uno(D, "Esodo, al mese", 1), penali: valori(D, "Penali", 2, Math.max(1, q - 1)).reduce((a, b) => a + b, 0) / Math.max(1, q - 1),
+      scatti: [uno(C, "Contratto nazionale: scatto*", 5), uno(C, "Contratto nazionale: scatto*", 5, 2)], fissa: uno(C, "COSA CHIEDIAMO A GLS DI COPRIRE?", 5, 4), cassonati: uno(C, "Cassonati che posso restituire*", 1), canoni,
     },
     anno: {
       mesi, affidate: valori(A, "Spedizioni affidate", undefined, q), rotte: valori(A, "Rotte fatte", undefined, q), perRotta: valori(A, "Affidate per rotta", undefined, q), costi: voci(A, COSTI, undefined, q), totale: valori(A, "TUTTI I COSTI", undefined, q),
@@ -107,7 +120,7 @@ export function leggiProposta(f: Fogli): { proposta: Proposta } | { manca: strin
   return manca.length ? { manca: [...new Set(manca)] } : { proposta };
 }
 /** Quello che sta nel database: si usa solo se ha la forma di adesso. */
-export const propostaSalvata = (x: unknown): Proposta | null => (x && typeof x === "object" && (x as Proposta).tipo === "proposta" && (x as Proposta).versione === 1 && Array.isArray((x as Proposta).periodi) ? (x as Proposta) : null);
+export const propostaSalvata = (x: unknown): Proposta | null => (x && typeof x === "object" && (x as Proposta).tipo === "proposta" && (x as Proposta).versione === 2 && Array.isArray((x as Proposta).periodi) ? (x as Proposta) : null);
 
 /** Il periodo di prezzo di un mese: tre da quattro mesi nel 2027, poi il 2028. Prima del 2027 vale il primo. */
 export function periodoDelMese(mese: string): number {
