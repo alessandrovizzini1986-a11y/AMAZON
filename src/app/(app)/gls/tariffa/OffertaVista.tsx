@@ -6,6 +6,7 @@ import { COLORI } from "@/components/panoramica/colori";
 import type { OffertaInUso } from "@/lib/gls/tariffa";
 import { MESI_NOMI } from "@/lib/mesi";
 import { Prova } from "./Prova";
+import { Simulatore } from "./Simulatore";
 import { euro, n, pc } from "./sintesi";
 
 type R = { nome: string; valori: (number | null)[]; f?: Formato; tot?: number | null; forte?: boolean };
@@ -51,7 +52,12 @@ export function OffertaVista({ x }: { x: OffertaInUso }) {
       <section className="card scroll-mt-28 p-4 md:p-5" id="prova">
         <h2 className="text-[19px] font-semibold">E se cambiano spedizioni o prezzo?<Guida cosa="Quanto resta al mese muovendo spedizioni e prezzo." da={`${da}BREAK EVEN.`} come="Incasso = spedizioni × prezzo. Costi = costi fissi della fase, più il costo di ogni spedizione che i nostri autisti non riescono a portare. La struttura è dentro i costi; le penali no." perche="Al tavolo si chiede sempre: e se scendiamo di dieci centesimi?" /></h2>
         <p className="mb-3 text-sm text-ink-muted">Muovi le due barre: il conto cambia subito. Non salva niente.</p>
-        <Prova offerta={o} inizio={Math.round(o.volumi.mese[0] / 500) * 500} />
+        <Prova offerta={{ ...o, persone: null }} inizio={Math.round(o.volumi.mese[0] / 500) * 500} />
+      </section>
+
+      <section className="card scroll-mt-28 p-4 md:p-5" id="simulatore">
+        <h2 className="text-[19px] font-semibold">Le persone bastano?<Guida cosa="Quante rotte restano senza autista, e quanto costano le persone, muovendo fissi, part-time e MOG." da={`${da}SIMULATORE, PIANO 2027 e DOMANDA 2027.`} come="Gli stessi conti del foglio SIMULATORE, giorno per giorno. Si parte dal numero di persone del piano." perche="Dice subito se si può assumere di meno, e quanto si risparmia." /></h2>
+        {o.persone ? <><p className="mb-3 text-sm text-ink-muted">Scrivi quante persone in più o in meno rispetto al piano. Non salva niente.</p><Simulatore p={o.persone} /></> : <p className="mt-1 text-sm">Non lo so: in questo Excel non trovo il foglio SIMULATORE con i suoi dati. Carica la versione intera, con i fogli interni.</p>}
       </section>
 
       <Esplodi id="prezzo" titolo="Come nasce il prezzo, fase per fase" riassunto={`Personale, mezzi e altri costi, con struttura e margine già dentro: ${euro(o.costo.totale[0])} al mese all'inizio.`}>
@@ -90,7 +96,7 @@ export function OffertaVista({ x }: { x: OffertaInUso }) {
         <div className="mt-4"><Tabella file="Piano GLS 2027" colonne={mesi} totale="Anno" righe={[{ nome: "Spedizioni affidate", valori: o.anno.affidate, tot: somma(o.anno.affidate), f: "numero" }, { nome: "Rotte del martedì", valori: o.anno.martedi, f: "numero" }, { nome: "Giorno più pieno", valori: o.anno.massima, f: "numero" }, { nome: "Mezzi", valori: o.anno.mezzi, f: "numero" }, { nome: "Autisti fissi, senza motricisti", valori: o.anno.fissi, f: "numero" }, { nome: "Part-time", valori: o.anno.partTime, f: "numero" }, { nome: "MOG, nel giorno più pieno", valori: o.anno.mog, f: "numero" }, { nome: "Spesa", valori: o.anno.spesa, tot: somma(o.anno.spesa) }, { nome: "Incasso, minimo compreso", valori: o.anno.incasso, tot: somma(o.anno.incasso) }, { nome: "Resta, tolta la struttura", valori: o.anno.resta, tot: somma(o.anno.resta), forte: true }]} /></div>
         <p className="mb-2 mt-5 text-sm font-semibold">I 24 mesi, quattro alla volta</p>
         <Tabella file="Piano GLS 24 mesi" colonne={o.periodi} totale="24 mesi" righe={[...([["Dipendenti", o.quarter.dipendenti], ["Part-time", o.quarter.partTime], ["MOG", o.quarter.mog], ["Mezzi", o.quarter.mezzi], ["Telefoni, DPI, formazione", o.quarter.altri]] as [string, number[]][]).map(([nome, valori]) => ({ nome, valori, tot: somma(valori) })), { nome: "Totale spesa", valori: o.quarter.spesa, tot: somma(o.quarter.spesa), forte: true }, { nome: "Incasso, minimo compreso", valori: o.quarter.incasso, tot: somma(o.quarter.incasso) }, { nome: "Resta, tolta la struttura", valori: o.quarter.resta, tot: o.quarter.resta24, forte: true }]} />
-        <p className="mt-3 text-sm">Per aggiungere o togliere persone usa il foglio SIMULATORE dell&apos;Excel, poi salvalo e ricaricalo qui.</p>
+        <p className="mt-3 text-sm">Per aggiungere o togliere persone: <a className="font-semibold text-brand underline" href="#simulatore">Le persone bastano?</a></p>
       </Esplodi>
 
       {o.rischi.length > 0 && (
