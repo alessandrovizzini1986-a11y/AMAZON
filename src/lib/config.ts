@@ -181,6 +181,24 @@ export const CONFIG_DEFAULTS: Record<
     type: "string[]",
     description: "Targhe uscite con un palmare di GLS che non sono tra i mezzi del sito: il titolare ha detto di contarle come furgoni in «Com'è andata GLS»",
   },
+  "gls.zone.titolare": {
+    nome: "Titolare di una zona GLS: quante giornate", gruppo: "GLS e gli altri appalti",
+    value: "50",
+    type: "number",
+    description: "Chi fa almeno questa percentuale delle giornate di una zona ne è il titolare, in «Zone di GLS». Servono anche dieci giornate",
+  },
+  "gls.zone.sostituto": {
+    nome: "Sostituto di una zona GLS: quante giornate", gruppo: "GLS e gli altri appalti",
+    value: "15",
+    type: "number",
+    description: "Il secondo che va di più in una zona ne è il sostituto se fa almeno questa percentuale delle giornate",
+  },
+  "gls.zone.jolly": {
+    nome: "Jolly di GLS: quante giornate nella stessa zona", gruppo: "GLS e gli altri appalti",
+    value: "40",
+    type: "number",
+    description: "Un jolly va in almeno quattro zone, e in nessuna passa più di questa percentuale delle sue giornate",
+  },
   "gasolio.tessere.utenti": {
     nome: "Operations che aprono le tessere del gasolio", gruppo: "Chi fa cosa",
     value: "[]",

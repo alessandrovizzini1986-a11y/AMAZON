@@ -11,6 +11,7 @@
  *  - un valore «???» è un numero più largo della colonna: diventa null (mancante), non zero.
  * **Nomi e indirizzi dei destinatari non escono da qui**: i lettori non li estraggono nemmeno. Puro.
  */
+import { localitaDi } from "@/domain/gls/localita";
 import { motivoConsegna, motivoRitiro, vuoleGiacenza, vuoleNap } from "@/domain/gls/motivi";
 
 export type TipoTxt = "MANDATO" | "CONSEGNE" | "RITIRI_ORARIO" | "RITIRI_PANNELLO" | "RITIRI_ALTRA_STAMPA";
@@ -170,7 +171,7 @@ const R_TRATTINI = "-------------- ----------------- ----------------- ---------
 const R_NOMI = ["n_ritiro", "ragione_sociale", "indirizzo", "localita", "richiedente", "zona", "intras", "esito_sn", "cod", "motivazione", "data_esito", "ora_esito", "ddt", "spedizione", "nc"] as const;
 const RE_R_TOT = /^\s*(\d+)\s+Ritiri Totali\s*$/;
 
-export type RigaRitiro = { /** riga del file, da 1 */ riga: number; /** la spedizione nata da quel ritiro, se la stampa la porta */ spedizione: string | null; n_ritiro: string; zona: string; fatto: boolean; /** perché non è stato fatto; null = fatto */ motivo: string | null; /** GLS vuole il foglio firmato (NAP) */ nap: boolean; data_esito: string | null; /** minuti dall'inizio del giorno */ ora: number | null };
+export type RigaRitiro = { /** riga del file, da 1 */ riga: number; /** la spedizione nata da quel ritiro, se la stampa la porta */ spedizione: string | null; n_ritiro: string; zona: string; /** il paese o la frazione, solo se è in zona nostra (elenco chiuso) */ localita: string | null; fatto: boolean; /** perché non è stato fatto; null = fatto */ motivo: string | null; /** GLS vuole il foglio firmato (NAP) */ nap: boolean; data_esito: string | null; /** minuti dall'inizio del giorno */ ora: number | null };
 export type RitiriOrario = { tipo: "RITIRI_ORARIO"; data: string | null; dal: string | null; al: string | null; righe: RigaRitiro[]; avvisi: string[]; totale_dichiarato: number | null; anomalie: { ore_non_valide: number; righe_di_sistema: number; righe_ripetute: number } };
 
 /** Una riga per ritiro. Le righe di continuazione (solo la colonna Spedizione) appartengono al ritiro prima. */
@@ -201,7 +202,7 @@ export function leggiRitiriOrario(bytes: Uint8Array): RitiriOrario {
       const n = f("n_ritiro"), de = f("data_esito");
       // dopo un messaggio di sistema la stampa ripete la riga dello stesso ritiro: è lo stesso ritiro, non uno nuovo
       if (out.righe.length && out.righe[out.righe.length - 1].n_ritiro === n) { out.anomalie.righe_ripetute++; return; }
-      out.righe.push({ riga: i + 1, spedizione: f("spedizione") || null, n_ritiro: n, zona: f("zona").toUpperCase(), fatto: f("esito_sn") === "S", motivo: f("esito_sn") === "S" ? null : motivoRitiro(f("esito_sn"), f("cod")), nap: vuoleNap(f("esito_sn"), f("cod")), data_esito: /^\d{2}\/\d{2}\/\d{2}$/.test(de) ? data2(de) : null, ora: ora ? minuti(ora) : null });
+      out.righe.push({ riga: i + 1, spedizione: f("spedizione") || null, n_ritiro: n, zona: f("zona").toUpperCase(), localita: localitaDi(f("localita")), fatto: f("esito_sn") === "S", motivo: f("esito_sn") === "S" ? null : motivoRitiro(f("esito_sn"), f("cod")), nap: vuoleNap(f("esito_sn"), f("cod")), data_esito: /^\d{2}\/\d{2}\/\d{2}$/.test(de) ? data2(de) : null, ora: ora ? minuti(ora) : null });
       return;
     }
     if (dec(lb.subarray(0, pos.spedizione[0])).trim() === "" && f("spedizione") && out.righe.length) return; // un'altra spedizione dello stesso ritiro
@@ -311,13 +312,13 @@ export function consegnePerPda(o: Consegne): ConsegneGiornoPda[] {
 }
 
 /** Per giorno e zona: quanti ritiri, quanti fatti, e le ore degli esiti chiusi quel giorno (in minuti). La zona si lega al palmare con il pannello. */
-export type RitiriGiornoZona = { data: string; zona: string; ritiri: number; fatti: number; ore: number[]; /** i non fatti, per motivo */ motivi: Record<string, number> };
+export type RitiriGiornoZona = { data: string; zona: string; ritiri: number; fatti: number; ore: number[]; /** i non fatti, per motivo */ motivi: Record<string, number>; /** quanti ritiri in ogni paese o frazione */ localita: Record<string, number> };
 export function ritiriPerZona(o: RitiriOrario): RitiriGiornoZona[] {
   if (!o.data) return [];
   const per = new Map<string, RitiriGiornoZona>();
   for (const r of o.righe) {
-    const x = per.get(r.zona) ?? { data: o.data, zona: r.zona, ritiri: 0, fatti: 0, ore: [], motivi: {} };
-    x.ritiri++; if (r.fatto) x.fatti++; if (r.motivo) x.motivi[r.motivo] = (x.motivi[r.motivo] ?? 0) + 1;
+    const x = per.get(r.zona) ?? { data: o.data, zona: r.zona, ritiri: 0, fatti: 0, ore: [], motivi: {}, localita: {} };
+    x.ritiri++; if (r.localita) x.localita[r.localita] = (x.localita[r.localita] ?? 0) + 1; if (r.fatto) x.fatti++; if (r.motivo) x.motivi[r.motivo] = (x.motivi[r.motivo] ?? 0) + 1;
     if (r.ora !== null && r.data_esito === o.data) x.ore.push(r.ora);
     per.set(r.zona, x);
   }

@@ -86,7 +86,7 @@ describe("stampa delle consegne", () => {
 
 const R_TRATTINI = "-------------- ----------------- ----------------- ------------- ------------------ ---- ------- - --- --------------- -------- -------- ----------- ---------------- ---";
 const R_POS = [...R_TRATTINI.matchAll(/-+/g)].map((m) => m.index!);
-const ritiro = (num: string, zona: string, sn: string, data: string, ora: string, sp = "") => riga(R_TRATTINI.length, [[R_POS[0], num], [R_POS[1], "Cliente Prova"], [R_POS[5], zona], [R_POS[7], sn], [R_POS[8], sn === "N" ? "08" : "00"], [R_POS[10], data], [R_POS[11], ora], [R_POS[13], sp]]);
+const ritiro = (num: string, zona: string, sn: string, data: string, ora: string, sp = "") => riga(R_TRATTINI.length, [[R_POS[0], num], [R_POS[1], "Cliente Prova"], [R_POS[3], zona === "Z10" ? "BOLOGNA" : "ROMA"], [R_POS[5], zona], [R_POS[7], sn], [R_POS[8], sn === "N" ? "08" : "00"], [R_POS[10], data], [R_POS[11], ora], [R_POS[13], sp]]);
 const ritiriOrario = (totale: string) => file([
   testo("  Stampa Ritiri del Giorno"),
   testo("  Dal: 04/03/31  Al: 04/03/31"),
@@ -107,7 +107,7 @@ describe("stampe dei ritiri", () => {
     expect([o.data, o.righe.length, o.totale_dichiarato]).toEqual(["2031-03-04", 3, 3]);
     expect(o.anomalie).toEqual({ ore_non_valide: 1, righe_di_sistema: 1, righe_ripetute: 1 });
     expect(controlliRitiriOrario(o).ok).toBe(true);
-    expect(ritiriPerZona(o)).toEqual([{ data: "2031-03-04", zona: "Z10", ritiri: 2, fatti: 1, ore: [615], motivi: { senzaMotivo: 1 } }, { data: "2031-03-04", zona: "Z22", ritiri: 1, fatti: 1, ore: [], motivi: {} }]);
+    expect(ritiriPerZona(o)).toEqual([{ data: "2031-03-04", zona: "Z10", ritiri: 2, fatti: 1, ore: [615], motivi: { senzaMotivo: 1 }, localita: { Bologna: 1 } }, { data: "2031-03-04", zona: "Z22", ritiri: 1, fatti: 1, ore: [], motivi: {}, localita: {} }]);
     expect(controlliRitiriOrario(leggiRitiriOrario(ritiriOrario("4"))).ok).toBe(false); // il file dice 4 ritiri, ne ho letti 3
   });
   it("la stampa di un solo autista o di una sola zona si riconosce e non si legge", () => {

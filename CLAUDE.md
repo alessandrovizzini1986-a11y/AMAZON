@@ -781,6 +781,16 @@ Titolare 28/12/2026 («una pagina di recap dove vedono l'andamento, i top offend
 - **La telematica accanto al log** (`src/domain/gls/gpsGiornata.ts`, solo `gls.telematica`): partenza e rientro sono il primo e l'ultimo tratto di almeno 1 km; su 1.601 uscite la mediana è +7 minuti sulla partenza e +1 sul rientro. «Diverso» = 30 minuti o più: un segnale, non una prova. I furgoni GLS con la telematica sono meno della metà. Mai vie né luoghi in quella pagina.
 - È un controllo sulle singole persone: vale quanto scritto per le soste (informativa e art. 4 dello Statuto dei lavoratori prima di usarlo per una contestazione). Detto al titolare.
 
+## Zone di GLS (`/gls/zone`) e Bettermile
+
+Titolare 30/12/2026: prompt con le sei fasi in `docs/gls/PROMPT_zone_e_bettermile.md`. **Fatta la fase 1**, senza Bettermile: GLS → Zone di GLS e la scheda di una zona (`/gls/zone/B6`), per il titolare e chi segue GLS. Regole pure in `src/domain/gls/zone.ts`, letture in `src/lib/gls/zone.ts`.
+- **Zona = quella scritta nel log** (una lettera e un numero; «VOLUME», «RITIRI», «AFFIANCAMENTO» non sono zone). Completa da agosto 2026. I pacchi vanno a una zona solo se quel giorno il palmare ne aveva una sola. Le zone dei ritiri usano gli stessi codici, ma nel 28% dei giorni il pannello dà a quel palmare una zona diversa da quella del log.
+- **Titolare e jolly li calcola il sito**, perché nessun file li scrive: soglie in Configurazione (`gls.zone.*`). Quello scritto a mano vince (`GlsZonaScelta`, `GlsRuoloScelto`), e si legge sempre fuori dalla cache.
+- **Il nome viene dal paese dei ritiri** (`GlsRitiriZona.localita`): elenco chiuso in `src/domain/gls/localita.ts`. Un paese nuovo si aggiunge lì, poi `scripts/rileggi-file-gls-neon.mts RITIRI_ORARIO applica`.
+- **Regola del titolare**: c'è l'accordo sindacale, i dati per autista si usano per il controllo ma non per contestazioni. Resta scritto nelle pagine e negli Excel (`NOTA_USO`); niente testi o pulsanti pensati per una contestazione. `GLS_PENALI` non deve leggere «telematica» nemmeno qui (c'è un test).
+- **Zona o persona**: provato, non ancora in pagina (prima lo vede lui). Conto a due effetti sulle non consegnate, tolti la media del giorno e il tipo di mezzo; **i due effetti vanno centrati a ogni passo**, altrimenti la media scivola da uno all'altro e metà delle zone sembra difficile anche mescolando a caso. Da fine agosto: 19 zone difficili su 59 e 33 persone su 75; mescolando a caso 4% e 3%.
+- **Bettermile** (fasi 2–6): il portale tiene un mese solo. Per scrivere il giro mancano gli indirizzi esatti delle pagine, e la prova che numero del ritiro e della spedizione siano gli stessi delle stampe.
+
 ## Com'è fatto il menu
 
 **Menu nuovo dal 24/12/2026** (titolare, viste le immagini prima e dopo: «Si a tutto»). Proposta, prova e tabella «prima → adesso» in `docs/ux-guida/PROPOSTA_menu_2026-12-24.md`; il modello è `src/components/navModel.ts`. **Nessun indirizzo è cambiato.** Le sezioni di questo file usano spesso il nome di prima (In breve, Dati Amazon, Conto economico, Caricamenti…): valgono ancora, il nome in pagina è quello del menu.

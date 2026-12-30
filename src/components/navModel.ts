@@ -61,6 +61,7 @@ export const GRUPPI: Gruppo[] = [
       { href: "/gls/controllo", label: "Com'è andata GLS", short: "Com'è andata", icon: "dashboard", perm: "users.manage", descr: "Castel Maggiore giorno per giorno: rotte, pacchi, consegnati", sez: "gls", prima: "Controllo giornaliero GLS" },
       { href: "/gls/mattina", label: "Controllo di ogni mattina", short: "Ogni mattina", icon: "dashboard", perm: "users.manage", descr: "cinque passi: resa del giorno, il perché, cosa chiudere, le penali", sez: "gls", parole: "processo standard penali resa motivi cause giacenze ritiri nap ticket fifo" },
       { href: "/gls/giornata", label: "Giornata tipo dell'autista GLS", short: "Giornata tipo", icon: "dashboard", perm: "users.manage", descr: "a che ora arriva, parte, consegna, ritira e rientra un autista di GLS, per tipo di mezzo", sez: "gls" },
+      { href: "/gls/zone", label: "Zone di GLS", short: "Zone", icon: "map", perm: "users.manage", descr: "chi va in ogni zona, chi è il titolare, chi fa il jolly e come va la resa", sez: "gls", parole: "zona titolare jolly sostituto chi ci va paese mezzo giro fisso" },
       { href: "/gls/file", label: "Carica i file GLS", short: "Carica i file", icon: "import", perm: "forecast.view", descr: "i file di ogni giorno di Castel Maggiore, e quali mancano", prima: "File GLS", parole: "mandato consegne ritiri pannello log report forecast archivio originali" },
       { href: "/costi/gls/mandati", label: "Penali e mandati GLS", short: "Penali e mandati", icon: "receipt", perm: "costi.view", descr: "le sanzioni, le rotte e i pacchi del mandato, mese per mese", prima: "Mandati GLS" },
       { href: "/gls/pacco", label: "Costo di un pacco GLS", short: "Costo di un pacco", icon: "orders", perm: "costi.view", descr: "quanto costa e quanto rende", prima: "Costo per pacco GLS" },
@@ -233,6 +234,7 @@ export const MENU_PENALI_GLS: NavGroup[] = [
     { href: "/gls/cruscotto", label: "Cruscotto GLS", short: "Cruscotto", icon: "dashboard", descr: "andamento, top offender, chi migliora e chi no" },
     { href: "/gls/controllo", label: "Com'è andata GLS", icon: "dashboard", descr: "giorno per giorno: rotte, pacchi, consegnati" },
     { href: "/gls/giornata", label: "Giornata tipo dell'autista GLS", icon: "dashboard", descr: "a che ora arriva, parte, consegna e rientra" },
+    { href: "/gls/zone", label: "Zone di GLS", icon: "map", descr: "chi va in ogni zona, titolari e jolly" },
   ] },
   { id: "pen-mattina", label: "Controllo di ogni mattina", icon: "audit", items: [{ href: "/gls/mattina", label: "Controllo di ogni mattina", short: "Ogni mattina", icon: "audit", descr: "la resa di ieri, il perché, cosa chiudere" }] },
   { id: "pen-file", label: "Carica i file GLS", icon: "import", items: [{ href: "/gls/file", label: "Carica i file GLS", short: "Carica i file", icon: "import", descr: "i file di ogni giorno, e quali mancano" }] },
@@ -274,7 +276,7 @@ export const vociPer = (role: Role, nascosti: string[] = []) => menuPer(role, na
 const TUTTI_GLI_HREF = GRUPPI.flatMap((g) => g.voci.map((v) => v.href)).filter((h) => !h.includes("?"));
 
 /** Voci riservate al super admin: agli altri non compaiono mai e non si aprono (requireUser le aggiunge alle nascoste). */
-export const SOLO_SUPER = ["/riunione", "/gls/tariffa", "/gls/cruscotto", "/costi/gls/mandati/contesta", "/gls/controllo", "/gls/mattina", "/gls/giornata", "/cruscotto", "/panoramica", "/panoramica/soldi", "/panoramica/persone", "/panoramica/amazon", "/panoramica/controlli", "/panoramica/station", "/controlli", "/uso", "/personale-assenze", "/personale-buste", "/personale-buste/controlli", "/controlli/anomalie", "/controlli/totali", "/personale-buste/archivio", "/personale-buste/anagrafica", "/personale-malattia", "/personale-fabbisogno", "/personale-rotta", "/costi/ferie", "/richieste", "/telematica/furgoni-casa", "/telematica/soste", "/costo-pacco/driver", "/costo-pacco/collegamento", "/costo-pacco/importa"];
+export const SOLO_SUPER = ["/riunione", "/gls/tariffa", "/gls/cruscotto", "/costi/gls/mandati/contesta", "/gls/controllo", "/gls/mattina", "/gls/giornata", "/gls/zone", "/cruscotto", "/panoramica", "/panoramica/soldi", "/panoramica/persone", "/panoramica/amazon", "/panoramica/controlli", "/panoramica/station", "/controlli", "/uso", "/personale-assenze", "/personale-buste", "/personale-buste/controlli", "/controlli/anomalie", "/controlli/totali", "/personale-buste/archivio", "/personale-buste/anagrafica", "/personale-malattia", "/personale-fabbisogno", "/personale-rotta", "/costi/ferie", "/richieste", "/telematica/furgoni-casa", "/telematica/soste", "/costo-pacco/driver", "/costo-pacco/collegamento", "/costo-pacco/importa"];
 
 /**
  * Voci che al super admin non si mostrano nel menu (giro del sito del 18/12/2026, punto 11): «Situazione per station» per lui
