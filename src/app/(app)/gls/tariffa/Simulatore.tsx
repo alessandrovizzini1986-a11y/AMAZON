@@ -4,8 +4,9 @@ import { useMemo, useState } from "react";
 import { Esplodi } from "@/components/Esplodi";
 import { LineeSerie, ScaricaExcel } from "@/components/panoramica/Grafici";
 import { COLORI } from "@/components/panoramica/colori";
-import { NESSUNA_MOSSA, mogCheBastano, settimane, simula, type Gruppo, type Mosse, type PersoneSim } from "@/domain/gls/simulatorePersone";
+import { NESSUNA_MOSSA, mogCheBastano, settimane, simula, stesseMosse, type Gruppo, type Mosse, type PersoneSim, type ProvaSalvata } from "@/domain/gls/simulatorePersone";
 import { MESI_NOMI } from "@/lib/mesi";
+import { Prove } from "./Prove";
 import { euro, fraseSimulatore, n } from "./sintesi";
 
 const GRUPPI: { id: Gruppo; nome: string; spiega: string }[] = [
@@ -23,11 +24,11 @@ function Casella({ valore, metti, svuota, ...x }: { valore: number; metti: (v: n
     onChange={(e) => { const t = e.target.value.replace("−", "-"); setBozza(t); if (/^\s*[+-]?\d+\s*$/.test(t)) metti(Number(t)); }} />;
 }
 
-/** Il foglio SIMULATORE nella pagina: tre gruppi di persone da muovere, per tutto l'anno o un mese solo. Non salva niente. */
-export function Simulatore({ p }: { p: PersoneSim }) {
+/** Il foglio SIMULATORE nella pagina: tre gruppi di persone da muovere, per tutto l'anno o un mese solo. Una prova si salva con un nome. */
+export function Simulatore({ p, prove, tolte }: { p: PersoneSim; prove: ProvaSalvata[]; tolte: { id: string; nome: string }[] }) {
   const [anno, setAnno] = useState<0 | 1>(0), [m, setM] = useState<Mosse>(NESSUNA_MOSSA);
   const e = useMemo(() => simula(p, anno, m), [p, anno, m]), sett = useMemo(() => settimane(e.giorni).filter((s) => s.g.rotte > 0), [e]);
-  const mosso = m !== NESSUNA_MOSSA, mesi = MESI_NOMI.map((x) => x.slice(0, 3).toLowerCase());
+  const mosso = !stesseMosse(m, NESSUNA_MOSSA), mesi = MESI_NOMI.map((x) => x.slice(0, 3).toLowerCase());
   const piu = (g: Gruppo, v: number) => setM((x) => ({ ...x, [g]: { ...x[g], piu: Math.max(-150, Math.min(150, Math.round(v) || 0)) } }));
   const mese = (g: Gruppo, k: number, v: number | null) => setM((x) => { const q = { ...x[g].mesi }; if (v === null) delete q[k]; else q[k] = Math.max(0, Math.min(300, v)); return { ...x, [g]: { ...x[g], mesi: q } }; });
   const righe: { nome: string; v: number[]; tot: string; f?: (x: number) => string; rosso?: boolean; forte?: boolean }[] = [
@@ -66,6 +67,7 @@ export function Simulatore({ p }: { p: PersoneSim }) {
         <button type="button" className="btn-secondary h-11" disabled={!mosso} onClick={() => setM(NESSUNA_MOSSA)}>Torna al piano</button>
       </div>
       <p aria-live="polite" className={`rounded-control px-4 py-3 ${e.senza ? "bg-danger-soft" : "bg-ok-soft"}`}>{fraseSimulatore(e, 2027 + anno)}</p>
+      <Prove p={p} anno={anno} mosse={m} prove={prove} tolte={tolte} apri={(x) => { setAnno(x.anno); setM(x.mosse); }} />
       <div>
         <p className="mb-2 text-sm font-semibold">Il giorno peggiore di ogni settimana</p>
         <LineeSerie descrizione={`Autisti che ci sono e rotte da fare nel giorno peggiore di ogni settimana del ${2027 + anno}`} differenza={false} periodi={sett.map((s, i) => { const t = `${Number(s.g.data.slice(8))} ${mesi[s.g.mese - 1]}`; return { chiave: s.lunedi, etichetta: i % 4 === 0 ? t : "", stretta: i % 12 === 0 ? t : "", nome: anno ? `Settimana ${i + 1}, ${mesi[s.g.mese - 1]}` : `Giorno ${t}`, nota: s.g.senza ? `mancano ${n(s.g.senza)} autisti` : undefined }; })} serie={[{ nome: "Autisti che ci sono", colore: COLORI.blu, valori: sett.map((s) => s.g.fissi + s.g.partTime + s.g.mog) }, { nome: "Rotte da fare", colore: COLORI.arancio, valori: sett.map((s) => s.g.rotte) }]} />

@@ -14,7 +14,7 @@ describe("Tariffa GLS", () => {
     expect(leggi("src/app/(app)/gls/tariffa/page.tsx")).toContain("await requireSuperAdmin()");
     expect(leggi("src/app/api/gls/tariffa/[id]/route.ts")).toContain("await requireSuperAdmin()");
     const azioni = leggi("src/app/(app)/gls/tariffa/actions.ts").split("export async function ").slice(1);
-    expect(azioni.length).toBeGreaterThanOrEqual(4);
+    expect(azioni.length).toBeGreaterThanOrEqual(6);
     for (const a of azioni) expect(a.split("\n")[1], a.slice(0, 40)).toContain("await requireSuperAdmin()");
   });
   it("lo stesso nome è una versione nuova, e quella di prima resta sotto", () => {

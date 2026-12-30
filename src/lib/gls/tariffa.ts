@@ -5,6 +5,7 @@ import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { FRASE_PIN, MAX_FILE, PEZZO, eCategoria, erroreFile, haStatoParco, ordinaFile, stessoNome } from "@/domain/gls/tariffa";
 import { offertaSalvata, type Offerta } from "@/domain/gls/offerta";
+import { esitoDa, mosseDa, type ProvaSalvata } from "@/domain/gls/simulatorePersone";
 import { offertaDaFile } from "@/lib/gls/leggiOfferta";
 
 /**
@@ -28,6 +29,13 @@ export async function offertaInUso(): Promise<OffertaInUso | null> {
   const f = await db.tariffaFile.findMany({ where: { pronto: true, toltoIl: null, lettura: { not: Prisma.AnyNull } }, orderBy: { caricatoIl: "desc" }, take: 10, select: { id: true, nome: true, caricatoIl: true, lettura: true } });
   const buona = f.find((x) => offertaSalvata(x.lettura)), prima = f[0];
   return buona ? { offerta: offertaSalvata(buona.lettura)!, fileId: buona.id, nome: buona.nome, caricatoIl: buona.caricatoIl, nonLetta: prima.id === buona.id ? null : prima.nome } : null;
+}
+
+/** Le prove del simulatore salvate, dalla più recente, e quelle tolte a mano che si possono rimettere. Una riga che non si legge si salta. */
+export async function proveTariffa(): Promise<{ prove: ProvaSalvata[]; tolte: { id: string; nome: string }[] }> {
+  const r = await db.tariffaProva.findMany({ where: { sostituita: false }, orderBy: { salvataIl: "desc" }, take: 200 });
+  const prove = r.filter((x) => !x.toltaIl).flatMap((x): ProvaSalvata[] => { const mosse = mosseDa(x.mosse); return mosse ? [{ id: x.id, nome: x.nome, anno: x.anno === 2028 ? 1 : 0, mosse, esito: esitoDa(x.esito), salvataIl: x.salvataIl.toISOString() }] : []; });
+  return { prove, tolte: r.filter((x) => x.toltaIl).map((x) => ({ id: x.id, nome: x.nome })) };
 }
 
 /** I fogli di un Excel e i file di uno zip: serve solo a riconoscere lo Stato parco. Un file che non si apre non è uno zip. */

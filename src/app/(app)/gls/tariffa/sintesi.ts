@@ -1,7 +1,7 @@
 import type { GiornoFile, Casella } from "@/domain/gls/fileGls";
 import { fraseManca, lunga } from "@/domain/gls/fileGls";
 import type { Conto, Ritmo } from "@/domain/gls/offerta";
-import type { EsitoSim } from "@/domain/gls/simulatorePersone";
+import type { EsitoSim, Gruppo, Mosse } from "@/domain/gls/simulatorePersone";
 import { aMese } from "@/lib/mesi";
 
 /** Le frasi in testa alla pagina «Tariffa GLS». Pure, provate in tests/gls/offerta.test.ts. */
@@ -56,7 +56,17 @@ export const inFrase = (titolo: string) => titolo[0].toLowerCase() + titolo.slic
 
 /** Le persone scelte bastano? E quanto costano rispetto al piano. */
 export function fraseSimulatore(e: Pick<EsitoSim, "senza" | "giorniScoperti" | "peggiore" | "costo" | "piano">, anno: number): string {
-  const d = Math.round(e.costo - e.piano), costo = `Le persone costano ${euro(e.costo)} nell'anno, ${!d ? "come nel piano" : `${euro(Math.abs(d))} in ${d > 0 ? "più" : "meno"} del piano`}.`;
+  const d = Math.round(e.costo) - Math.round(e.piano), costo = `Le persone costano ${euro(e.costo)} nell'anno, ${!d ? "come nel piano" : `${euro(Math.abs(d))} in ${d > 0 ? "più" : "meno"} del piano`}.`;
   if (!e.senza) return `Sì, bastano: ogni giorno del ${anno} c'è chi guida. ${costo}`;
   return `No, non bastano: ${e.giorniScoperti === 1 ? "in un giorno" : `in ${n(e.giorniScoperti)} giorni`} manca qualcuno e ${e.senza === 1 ? "resta senza autista una rotta" : `restano senza autista ${n(e.senza)} rotte`}. Nel giorno peggiore ${e.peggiore === 1 ? "manca un autista" : `mancano ${n(e.peggiore)} autisti`}. ${costo}`;
+}
+
+const NOMI_GRUPPO: Record<Gruppo, string> = { fissi: "fissi", partTime: "part-time", mog: "MOG" };
+/** Cosa si è mosso: «−10 fissi, MOG scritti a mano in 3 mesi». */
+export function mosseInParole(m: Mosse): string {
+  const pezzi = (Object.keys(NOMI_GRUPPO) as Gruppo[]).flatMap((g) => {
+    const mesi = Object.keys(m[g].mesi).length, nome = NOMI_GRUPPO[g];
+    return [...(m[g].piu && mesi < 12 ? [`${m[g].piu > 0 ? "+" : "−"}${Math.abs(m[g].piu)} ${nome}`] : []), ...(mesi ? [`${nome} scritti a mano in ${mesi === 1 ? "un mese" : mesi === 12 ? "tutti i mesi" : `${mesi} mesi`}`] : [])];
+  });
+  return pezzi.length ? pezzi.join(", ") : "come nel piano";
 }

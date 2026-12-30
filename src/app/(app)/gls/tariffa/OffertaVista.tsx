@@ -4,6 +4,7 @@ import { ColonnePezzi, LineeSerie, ScaricaExcel } from "@/components/panoramica/
 import { fmt, type Formato } from "@/components/panoramica/formati";
 import { COLORI } from "@/components/panoramica/colori";
 import type { OffertaInUso } from "@/lib/gls/tariffa";
+import type { ProvaSalvata } from "@/domain/gls/simulatorePersone";
 import { MESI_NOMI } from "@/lib/mesi";
 import { Prova } from "./Prova";
 import { Simulatore } from "./Simulatore";
@@ -27,7 +28,7 @@ const Frasi = ({ titolo, frasi }: { titolo: string; frasi: string[] }) => (frasi
 const somma = (x: number[]) => x.reduce((a, b) => a + b, 0);
 
 /** L'Excel dell'offerta, letto e spiegato: ogni parte con il suo grafico, la tabella e le spiegazioni scritte nel file. */
-export function OffertaVista({ x }: { x: OffertaInUso }) {
+export function OffertaVista({ x, prove }: { x: OffertaInUso; prove: { prove: ProvaSalvata[]; tolte: { id: string; nome: string }[] } }) {
   const o = x.offerta, fasi = o.fasi, mesi = MESI_NOMI.map((m) => m.slice(0, 3).toLowerCase());
   const fase = (i: number) => ({ chiave: fasi[i], etichetta: fasi[i], stretta: i % 2 === 0 ? fasi[i] : "", nome: `${fasi[i]}${o.periodi[i] ? ` · ${o.periodi[i]}` : ""}` });
   const oggi = o.oggi.mesi, da = `L'Excel «${x.nome}», foglio `;
@@ -57,7 +58,7 @@ export function OffertaVista({ x }: { x: OffertaInUso }) {
 
       <section className="card scroll-mt-28 p-4 md:p-5" id="simulatore">
         <h2 className="text-[19px] font-semibold">Le persone bastano?<Guida cosa="Quante rotte restano senza autista, e quanto costano le persone, muovendo fissi, part-time e MOG." da={`${da}SIMULATORE, PIANO 2027 e DOMANDA 2027.`} come="Gli stessi conti del foglio SIMULATORE, giorno per giorno. Si parte dal numero di persone del piano." perche="Dice subito se si può assumere di meno, e quanto si risparmia." /></h2>
-        {o.persone ? <><p className="mb-3 text-sm text-ink-muted">Scrivi quante persone in più o in meno rispetto al piano. Non salva niente.</p><Simulatore p={o.persone} /></> : <p className="mt-1 text-sm">Non lo so: in questo Excel non trovo il foglio SIMULATORE con i suoi dati. Carica la versione intera, con i fogli interni.</p>}
+        {o.persone ? <><p className="mb-3 text-sm text-ink-muted">Scrivi quante persone in più o in meno rispetto al piano. Una prova che ti serve si salva con un nome.</p><Simulatore p={o.persone} {...prove} /></> : <p className="mt-1 text-sm">Non lo so: in questo Excel non trovo il foglio SIMULATORE con i suoi dati. Carica la versione intera, con i fogli interni.{prove.prove.length > 0 ? " Le prove salvate ci sono ancora: tornano appena la carichi." : ""}</p>}
       </section>
 
       <Esplodi id="prezzo" titolo="Come nasce il prezzo, fase per fase" riassunto={`Personale, mezzi e altri costi, con struttura e margine già dentro: ${euro(o.costo.totale[0])} al mese all'inizio.`}>

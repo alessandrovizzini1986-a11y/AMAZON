@@ -18,7 +18,7 @@ export const NOME_DATO: Record<string, string> = {
   Festivo: "Festivo", PresenzeReferente: "Referente delle presenze", PayrollRiga: "Riga del payroll", Q8Transazione: "Rifornimento Q8", Telefono: "Telefono",
   AppConfig: "Impostazione", Segnalibro: "Segnalibro", DecisioneCoda: "Decisione della coda", NoleggioFatturaRiga: "Riga di fattura del noleggio",
   ConsuntivoRiga: "Riga della contabilità", StdContratto: "Contratto STD", OrganicoScheda: "Scheda HR", BustaCedolino: "Cedolino", ConnettoreClaude: "Connettore per Claude",
-  LavoroDelMese: "Lavoro del mese", MandatoSanzione: "Penali di GLS", GlsGiornata: "Controllo di ogni mattina GLS", TariffaFile: "File della tariffa GLS", TariffaNota: "Appunto sulla tariffa GLS",
+  LavoroDelMese: "Lavoro del mese", MandatoSanzione: "Penali di GLS", GlsGiornata: "Controllo di ogni mattina GLS", TariffaFile: "File della tariffa GLS", TariffaNota: "Appunto sulla tariffa GLS", TariffaProva: "Prova del simulatore GLS",
 };
 
 const ETICHETTA: Record<string, string> = {

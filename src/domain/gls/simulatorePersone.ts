@@ -98,3 +98,33 @@ export function settimane(giorni: readonly GiornoEsito[]): { lunedi: string; g: 
   }
   return [...per].sort(([a], [b]) => a.localeCompare(b)).map(([lunedi, g]) => ({ lunedi, g }));
 }
+
+// ───────── le prove salvate ─────────
+export const GRUPPI_PERSONE: readonly Gruppo[] = ["fissi", "partTime", "mog"];
+export const LIMITE_PIU = 150, LIMITE_TESTE = 300;
+/** Le mosse arrivate dal browser o dal database, controllate: null se qualcosa non è un numero intero nei limiti. */
+export function mosseDa(x: unknown): Mosse | null {
+  if (!x || typeof x !== "object") return null;
+  const intero = (v: unknown, da: number, a: number): v is number => Number.isInteger(v) && (v as number) >= da && (v as number) <= a, out = {} as Mosse;
+  for (const g of GRUPPI_PERSONE) {
+    const q = (x as Record<string, unknown>)[g] as { piu?: unknown; mesi?: unknown } | undefined;
+    if (!q || typeof q !== "object" || !intero(q.piu, -LIMITE_PIU, LIMITE_PIU) || !q.mesi || typeof q.mesi !== "object" || Array.isArray(q.mesi)) return null;
+    const mesi: Record<number, number> = {};
+    for (const [k, v] of Object.entries(q.mesi)) { if (!/^(\d|1[01])$/.test(k) || !intero(v, 0, LIMITE_TESTE)) return null; mesi[Number(k)] = v; }
+    out[g] = { piu: q.piu, mesi };
+  }
+  return out;
+}
+/** Due prove con le stesse mosse. */
+export const stesseMosse = (a: Mosse, b: Mosse) => GRUPPI_PERSONE.every((g) => a[g].piu === b[g].piu && Array.from({ length: 12 }, (_, k) => k).every((k) => a[g].mesi[k] === b[g].mesi[k]));
+
+export type EsitoProva = { senza: number; giorniScoperti: number; peggiore: number; costo: number; piano: number };
+export const esitoDi = (e: EsitoSim): EsitoProva => ({ senza: e.senza, giorniScoperti: e.giorniScoperti, peggiore: e.peggiore, costo: Math.round(e.costo), piano: Math.round(e.piano) });
+export const esitoDa = (x: unknown): EsitoProva | null => { const q = x as EsitoProva | null; return q && typeof q === "object" && [q.senza, q.giorniScoperti, q.peggiore, q.costo, q.piano].every((v) => typeof v === "number" && Number.isFinite(v)) ? q : null; };
+/** Con l'offerta di adesso la prova dà un altro risultato? (gli euro si guardano arrotondati) */
+export const esitoCambiato = (prima: EsitoProva, adesso: EsitoProva) => prima.senza !== adesso.senza || prima.giorniScoperti !== adesso.giorniScoperti || Math.abs(prima.costo - adesso.costo) > 1 || Math.abs(prima.piano - adesso.piano) > 1;
+export type ProvaSalvata = { id: string; nome: string; anno: 0 | 1; mosse: Mosse; esito: EsitoProva | null; salvataIl: string };
+export const NOME_PROVA_MAX = 60;
+export const nomeProva = (x: unknown) => String(x ?? "").replace(/\s+/g, " ").trim();
+export function erroreNomeProva(nome: string): string | null { return !nome ? "Dai un nome alla prova." : nome.length > NOME_PROVA_MAX ? `Il nome è troppo lungo: al massimo ${NOME_PROVA_MAX} lettere.` : null; }
+export const stessoNomeProva = (a: string, b: string) => nomeProva(a).toLocaleLowerCase("it") === nomeProva(b).toLocaleLowerCase("it");
