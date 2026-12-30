@@ -34,8 +34,8 @@ L'app di prima resta sul telefono e continua a funzionare finché la nuova non �
 3. **App di prova** con un altro nome («Giro PROVA»), che si installa accanto a quella vecchia. Controllo: si costruisce, firma giusta,
    un solo permesso, si apre in un emulatore e fa i passi su portali finti.
 4. **Prova sul telefono vero** (la fa il titolare): accesso Q8, SMS, i due giri. Da una sessione non si può fare.
-5. **Solo dopo il suo sì**: la nuova diventa la versione 5 (la 3 e la 4 sono di prova) da scaricare dal sito, sopra la 2. Per tornare indietro si ricarica
-   `apk-backup-2`, ma va disinstallata la 5: Android non accetta una versione più bassa.
+5. **Solo dopo il suo sì**: la nuova diventa la versione 6 (la 3, la 4 e la 5 sono di prova) da scaricare dal sito, sopra la 2. Per tornare indietro si ricarica
+   `apk-backup-2`, ma va disinstallata la 6: Android non accetta una versione più bassa.
 
 ## Da non fare
 

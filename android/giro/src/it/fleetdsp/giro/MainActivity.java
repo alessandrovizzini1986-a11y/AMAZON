@@ -68,6 +68,10 @@ import java.util.regex.Pattern;
  * codice via SMS: Android mostra quel solo messaggio e chiede «Consenti» (SMS User Consent), l'app scrive il codice nella sua
  * casella e basta. Nessun permesso sugli SMS; il codice non si salva, non va al sito e non finisce in nessun registro.
  *
+ * Il terzo giro è quello di Bettermile (i giri di GLS, titolare 30/12/2026: «sempre saltabile»). L'accesso si fa dopo quello di
+ * Amazon e di solito resta valido; il giro parte per ultimo. L'app sa di essere dentro perché la pagina comincia a chiedere i
+ * suoi dati e il portale non li rifiuta: non legge la pagina né il token.
+ *
  * L'app non legge password, cookie o contenuti: mostra due pagine e le fa parlare, come fa il browser del computer.
  * Come sta andando il giro lo capisce solo dall'indirizzo della finestra del sito (/login, /giro-portale, #fine, #fermato).
  */
@@ -125,6 +129,17 @@ public class MainActivity extends Activity {
     /** Se il giro di Q8 non finisce entro questo tempo si passa ad Amazon: nessuno deve restare a guardare. */
     private static final long ATTESA_Q8 = 600000L;
     private Button cambia;
+
+    /** I tre portali. */
+    private static final int AMAZON = 0, PORTALE_Q8 = 1, BETTERMILE = 2;
+    private WebView bm;
+    private boolean faseBm;
+    private boolean bmDentro;
+    private boolean bmPartitoDaSolo;
+    private String codiceBm = "";
+    /** Bettermile si può rifare più volte al giorno (i numeri di oggi cambiano): l'esito non resta scritto sul telefono. */
+    private int esitoBm = Q8_DA_FARE;
+    private int caricamentiBm;
     private long ultimoAscolto;
     private static final int CONSENSO_SMS = 77;
     /** Android ascolta un messaggio per cinque minuti: si riparte un po' prima. */
@@ -135,6 +150,7 @@ public class MainActivity extends Activity {
         super.onCreate(stato);
         codice = leggi("giro.js");
         codiceQ8 = leggi("giroQ8.js");
+        codiceBm = leggi("giroBm.js");
         CookieManager.getInstance().setAcceptCookie(true);
 
         LinearLayout radice = new LinearLayout(this);
@@ -147,7 +163,9 @@ public class MainActivity extends Activity {
         barra.setGravity(Gravity.CENTER_VERTICAL);
         barra.setBackgroundColor(BLU);
         barra.setPadding(dp(12), dp(6), dp(8), dp(6));
-        barra.addView(scritta("FleetDSP Giro", 17, true), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView nome = scritta("FleetDSP Giro", 16, true);
+        nome.setSingleLine(true);
+        barra.addView(nome, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         Button ricarica = bottone("\u21bb");
         ricarica.setContentDescription("Ricarica la pagina");
         ricarica.setOnClickListener(new View.OnClickListener() {
@@ -155,14 +173,16 @@ public class MainActivity extends Activity {
                 if (sito != null || attiva() == null) return;
                 avviso = null;
                 if (faseQ8) q8.loadUrl(Costanti.Q8);
+                else if (faseBm) riapriBm();
                 else if (amazon.getUrl() == null) amazon.loadUrl(Costanti.PORTALE); else amazon.reload();
                 aggiornaGuida();
             }
         });
         barra.addView(ricarica, new LinearLayout.LayoutParams(dp(52), dp(44)));
-        cambia = bottone("Q8 \u203a");
+        cambia = bottone("Cambia");
+        cambia.setContentDescription("Vai a un altro portale");
         cambia.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { if (sito == null) { if (faseQ8) passaA(false); else riprendiQ8(); } }
+            @Override public void onClick(View v) { if (sito == null) scegliPortale(); }
         });
         LinearLayout.LayoutParams pq = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(44));
         pq.leftMargin = dp(6);
@@ -189,6 +209,7 @@ public class MainActivity extends Activity {
         salta.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 if (sito != null) return;
+                if (faseBm) { esitoBm = Q8_SALTATO; dopoBm(); return; }
                 if (esitoQ8 == Q8_SALTATO) { riprendiQ8(); return; }
                 esitoQ8 = Q8_SALTATO;
                 dopoQ8();
@@ -257,6 +278,77 @@ public class MainActivity extends Activity {
         q8.loadUrl(Costanti.Q8);
     }
 
+    /** La pagina di Bettermile. */
+    private void creaBm() {
+        bm = new WebView(this);
+        imposta(bm);
+        bm.getSettings().setSupportMultipleWindows(true);
+        bm.getSettings().setJavaScriptCanOpenWindowsAutomatically(true);
+        bm.setWebViewClient(new ClienteBm());
+        bm.setWebChromeClient(new FinestreAmazon());
+        corpo.addView(bm, 1, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        bmDentro = false;
+        bm.loadUrl(Costanti.BM);
+    }
+
+    /** Si riapre da capo: la pagina tiene in memoria le risposte già viste, e il giro ha bisogno che le richieda. */
+    private void riapriBm() {
+        bmDentro = false;
+        if (bm.getUrl() == null) bm.loadUrl(Costanti.BM); else bm.reload();
+    }
+
+    private boolean serveBm() { return esitoBm == Q8_DA_FARE; }
+
+    /** È il turno di Bettermile, per ultimo: il giro parte da solo appena si è dentro. */
+    private void vaiABm() {
+        boolean nuova = bm == null;
+        esitoBm = Q8_DA_FARE;
+        bmPartitoDaSolo = false;
+        passaA(BETTERMILE);
+        tieniAcceso();
+        if (!nuova) riapriBm();
+    }
+
+    /** Dentro Bettermile. Prima dei giri è solo un accesso, e si passa a quello dopo; alla fine parte il giro. */
+    private void avantiDaBm() {
+        if (!faseBm || sito != null || isFinishing()) return;
+        if (!partitoDaSolo) { dopoBm(); return; }
+        if (bmPartitoDaSolo) return;
+        bmPartitoDaSolo = true;
+        faiIlGiro();
+    }
+
+    /** Accesso fatto o saltato: tocca a Q8, o al giro di Amazon. Se i giri sono già partiti non resta altro. */
+    private void dopoBm() {
+        if (partitoDaSolo) { passaA(AMAZON); return; }
+        if (serveQ8()) { passaA(PORTALE_Q8); return; }
+        passaA(AMAZON);
+        avantiDaAmazon();
+    }
+
+    /** Tra un giro e l'altro lo schermo resta acceso, per due minuti al massimo. */
+    private void tieniAcceso() {
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        mano.postDelayed(new Runnable() {
+            @Override public void run() { if (sito == null) getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); }
+        }, 120000);
+    }
+
+    /** «Cambia»: si sceglie a mano il portale. Quello scelto si rifà, anche se era saltato. */
+    private void scegliPortale() {
+        new AlertDialog.Builder(this).setTitle("Dove vuoi andare?")
+            .setItems(new String[] { "Amazon", "Q8", "Bettermile (GLS)" }, new DialogInterface.OnClickListener() {
+                @Override public void onClick(DialogInterface d, int quale) {
+                    if (sito != null) return;
+                    if (quale == AMAZON) { passaA(AMAZON); avantiDaAmazon(); }
+                    else if (quale == PORTALE_Q8) riprendiQ8();
+                    // prima dei giri è l'accesso; dopo, il giro
+                    else if (partitoDaSolo) vaiABm();
+                    else { esitoBm = Q8_DA_FARE; passaA(BETTERMILE); if (bmDentro) avantiDaBm(); }
+                }
+            }).show();
+    }
+
     /** Q8 si fa prima di Amazon, se oggi non è già fatto, saltato o fermato. */
     private boolean serveQ8() { return esitoQ8 == Q8_DA_FARE; }
 
@@ -265,52 +357,53 @@ public class MainActivity extends Activity {
         boolean rifai = esitoQ8 != Q8_FATTO;
         if (rifai) { esitoQ8 = Q8_DA_FARE; q8PartitoDaSolo = false; }
         boolean nuova = q8 == null;
-        passaA(true);
+        passaA(PORTALE_Q8);
         if (rifai && !nuova) q8.loadUrl(Costanti.Q8);
     }
 
     /** Q8 finito, fermato o saltato: se il giro di Amazon non è ancora partito tocca a lui, da solo. */
     private void dopoQ8() {
         if (partitoDaSolo) {
-            if (sito == null) passaA(false);
+            if (serveBm()) vaiABm(); else if (sito == null) passaA(AMAZON);
             return;
         }
-        // la pagina di Amazon si riapre: se nel frattempo l'accesso è scaduto lo si vede subito, e si entra di nuovo.
-        // Tra un giro e l'altro lo schermo resta acceso, per due minuti al massimo
+        // la pagina di Amazon si riapre: se nel frattempo l'accesso è scaduto lo si vede subito, e si entra di nuovo
         boolean eraQ8 = faseQ8;
-        passaA(false);
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        mano.postDelayed(new Runnable() {
-            @Override public void run() { if (sito == null) getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); }
-        }, 120000);
+        passaA(AMAZON);
+        tieniAcceso();
         if (eraQ8) amazon.loadUrl(Costanti.PORTALE); else avantiDaAmazon();
     }
 
-    /** Dentro Amazon: prima si entra anche in Q8, se serve; altrimenti parte il giro. Un attimo di attesa, perché il portale appena aperto a volte cambia pagina da solo. */
+    /** Dentro Amazon: prima si entra anche in Bettermile e in Q8, se serve; altrimenti parte il giro. Un attimo di attesa, perché il portale appena aperto a volte cambia pagina da solo. */
     private void avantiDaAmazon() {
         if (partitoDaSolo || amazon == null || !dentroAmazon()) return;
         final int n = caricamenti;
         mano.postDelayed(new Runnable() {
             @Override public void run() {
-                if (n != caricamenti || partitoDaSolo || isFinishing() || sito != null || faseQ8 || !dentroAmazon()) return;
-                if (serveQ8()) { passaA(true); return; }
+                if (n != caricamenti || partitoDaSolo || isFinishing() || sito != null || faseQ8 || faseBm || !dentroAmazon()) return;
+                if (serveBm() && !bmDentro) { passaA(BETTERMILE); return; }
+                if (serveQ8()) { passaA(PORTALE_Q8); return; }
                 partitoDaSolo = true;
                 faiIlGiro();
             }
         }, 2500);
     }
 
-    private WebView attiva() { return faseQ8 ? q8 : amazon; }
+    private WebView attiva() { return faseBm ? bm : faseQ8 ? q8 : amazon; }
 
     /** Da un portale all'altro. Quello che non serve resta nascosto, con il suo accesso. */
-    private void passaA(boolean aQ8) {
+    private void passaA(int portale) {
+        boolean aQ8 = portale == PORTALE_Q8, aBm = portale == BETTERMILE;
         chiudiSito();
         avviso = null;
         aspettoGiro = false;
         faseQ8 = aQ8;
+        faseBm = aBm;
+        if (aBm && bm == null) creaBm();
+        if (bm != null) bm.setVisibility(aBm ? View.VISIBLE : View.GONE);
         if (aQ8 && q8 == null) creaQ8();
         if (q8 != null) q8.setVisibility(aQ8 ? View.VISIBLE : View.GONE);
-        if (amazon != null) amazon.setVisibility(aQ8 ? View.GONE : View.VISIBLE);
+        if (amazon != null) amazon.setVisibility(portale == AMAZON ? View.VISIBLE : View.GONE);
         if (aQ8 && !q8Dentro) ascoltaSms();
         aggiornaGuida();
     }
@@ -344,7 +437,7 @@ public class MainActivity extends Activity {
         return "https".equals(u.getScheme()) && host.equals(u.getHost());
     }
 
-    private boolean dentro() { return faseQ8 ? q8Dentro : dentroAmazon(); }
+    private boolean dentro() { return faseBm ? bmDentro : faseQ8 ? q8Dentro : dentroAmazon(); }
 
     private boolean dentroAmazon() {
         return amazon != null && sulPortale(amazon.getUrl());
@@ -357,7 +450,6 @@ public class MainActivity extends Activity {
     private void aggiornaGuida() {
         boolean dentro = dentro();
         boolean puo = dentro && sito == null;
-        cambia.setText(faseQ8 ? "\u2039 Amazon" : "Q8 \u203a");
         cambia.setEnabled(sito == null);
         cambia.setAlpha(sito == null ? 1f : 0.45f);
         vai.setEnabled(puo);
@@ -365,29 +457,46 @@ public class MainActivity extends Activity {
         boolean amazonFatto = oggi().equals(giornoFatto);
         boolean siPuoSaltare = serveQ8() && (faseQ8 || !partitoDaSolo);
         boolean siPuoRimettere = esitoQ8 == Q8_SALTATO && !partitoDaSolo;
-        salta.setText(siPuoRimettere ? "Rimetti anche Q8" : amazonFatto ? "Salta Q8 oggi" : "Salta Q8 oggi: fai solo Amazon");
+        if (faseBm) { siPuoSaltare = serveBm(); siPuoRimettere = false; }
+        salta.setText(faseBm ? "Salta Bettermile oggi" : siPuoRimettere ? "Rimetti anche Q8" : "Salta Q8 oggi");
         salta.setVisibility(sito == null && (siPuoSaltare || siPuoRimettere) ? View.VISIBLE : View.GONE);
         if (sito != null) { guida.setVisibility(View.GONE); return; }
         guida.setVisibility(View.VISIBLE);
         if (avviso != null) { guida.setBackgroundColor(GIALLO); guida.setText(avviso); return; }
         if (faseQ8) { guidaQ8(); return; }
+        if (faseBm) { guidaBm(); return; }
         if (!dentro) {
             guida.setBackgroundColor(GIALLO);
             guida.setText(partitoDaSolo ? "Entra in Amazon qui sotto, come sempre."
-                : serveQ8() ? "Accesso 1 di 2 \u00b7 Entra in Amazon qui sotto, come sempre. Poi entri in Q8, e da l\u00ec faccio tutto io."
+                : serveQ8() ? "Primo accesso \u00b7 Entra in Amazon qui sotto, come sempre. Poi ti chiedo gli altri accessi, e da l\u00ec faccio tutto io."
                 : daQ8() + "Entra in Amazon qui sotto, come sempre: il giro parte da solo.");
         } else if (amazonFatto) {
-            guida.setBackgroundColor(esitoQ8 == Q8_FERMATO ? GIALLO : VERDE);
-            guida.setText(esitoQ8 == Q8_FATTO ? "\u2713 Fatti tutti e due i giri di oggi. Puoi chiudere l'app."
-                : esitoQ8 == Q8_SALTATO ? "\u2713 Amazon fatto. Q8 l'hai saltato: per farlo tocca \u00abQ8 \u203a\u00bb."
-                : esitoQ8 == Q8_FERMATO ? "\u2713 Amazon fatto. Q8 invece non \u00e8 finito: per riprovare tocca \u00abQ8 \u203a\u00bb."
-                : "\u2713 Amazon fatto. Manca Q8: tocca \u00abQ8 \u203a\u00bb.");
+            guida.setBackgroundColor(esitoQ8 == Q8_FERMATO || esitoBm == Q8_FERMATO ? GIALLO : VERDE);
+            guida.setText("\u2713 Amazon fatto. " + com("Q8", esitoQ8) + com("Bettermile", esitoBm) + (esitoQ8 == Q8_FATTO && esitoBm == Q8_FATTO ? "Puoi chiudere l'app." : "Per rifare un giro tocca \u00abCambia\u00bb."));
         } else if (!partitoDaSolo) {
             guida.setBackgroundColor(AZZURRO);
-            guida.setText(serveQ8() ? "\u2713 Sei dentro Amazon. Adesso passo a Q8 per il secondo accesso\u2026" : daQ8() + "Il giro di Amazon parte tra un attimo\u2026");
+            guida.setText(serveQ8() || (serveBm() && !bmDentro) ? "\u2713 Sei dentro Amazon. Adesso passo all'altro accesso\u2026" : daQ8() + "Il giro di Amazon parte tra un attimo\u2026");
         } else {
             guida.setBackgroundColor(AZZURRO);
             guida.setText("Sei dentro Amazon. Tocca \u00ab\u25b6 Fai il giro\u00bb per partire.");
+        }
+    }
+
+    /** Com'è andato un giro, in due parole. */
+    private static String com(String nome, int esito) {
+        return nome + (esito == Q8_FATTO ? " fatto. " : esito == Q8_SALTATO ? " saltato. " : esito == Q8_FERMATO ? " non \u00e8 finito. " : " da fare. ");
+    }
+
+    private void guidaBm() {
+        if (!bmDentro) {
+            guida.setBackgroundColor(GIALLO);
+            guida.setText("Bettermile (GLS) \u00b7 Se ti chiede l'accesso, entra qui sotto come sempre. Se sei gi\u00e0 dentro, aspetta un attimo.");
+        } else if (esitoBm == Q8_FATTO) {
+            guida.setBackgroundColor(VERDE);
+            guida.setText("\u2713 Bettermile fatto. Per aggiornarlo tocca \u00ab\u25b6 Fai il giro\u00bb.");
+        } else {
+            guida.setBackgroundColor(AZZURRO);
+            guida.setText(!partitoDaSolo ? "\u2713 Sei dentro Bettermile. Vado avanti\u2026" : bmPartitoDaSolo ? "Sei dentro Bettermile. Tocca \u00ab\u25b6 Fai il giro\u00bb per partire." : "\u2713 Sei dentro Bettermile. Il giro parte tra un attimo\u2026");
         }
     }
 
@@ -400,10 +509,10 @@ public class MainActivity extends Activity {
         boolean amazonFatto = oggi().equals(giornoFatto);
         if (!q8Dentro) {
             guida.setBackgroundColor(GIALLO);
-            guida.setText((amazonFatto || partitoDaSolo ? "" : "Accesso 2 di 2 \u00b7 ") + "Entra in Q8 qui sotto: tocca \u00abAccedi\u00bb e poi apri CartissimaQ8. Quando arriva l'SMS tocca \u00abConsenti\u00bb: il codice lo scrivo io.");
+            guida.setText((amazonFatto || partitoDaSolo ? "" : "Ultimo accesso \u00b7 ") + "Entra in Q8 qui sotto: tocca \u00abAccedi\u00bb e poi apri CartissimaQ8. Quando arriva l'SMS tocca \u00abConsenti\u00bb: il codice lo scrivo io.");
         } else if (esitoQ8 == Q8_FATTO) {
             guida.setBackgroundColor(VERDE);
-            guida.setText(amazonFatto ? "\u2713 Fatti tutti e due i giri di oggi. Puoi chiudere l'app." : "\u2713 Q8 fatto. Manca Amazon: tocca \u00ab\u2039 Amazon\u00bb.");
+            guida.setText(amazonFatto ? "\u2713 Q8 e Amazon fatti." : "\u2713 Q8 fatto. Manca Amazon: tocca \u00abCambia\u00bb.");
         } else {
             guida.setBackgroundColor(AZZURRO);
             guida.setText(q8PartitoDaSolo ? "Sei dentro Q8. Tocca \u00ab\u25b6 Fai il giro\u00bb per partire." : "\u2713 Sei dentro Q8. Da qui faccio da solo: il giro parte tra un attimo\u2026");
@@ -430,17 +539,23 @@ public class MainActivity extends Activity {
             testoGiro.setText("Ultimo accesso \u00b7 Entra nel sito con la tua email e la password");
         } else if (statoSito == SITO_GIRO) {
             barraGiro.setBackgroundColor(BARRA_GIRO);
-            testoGiro.setText(faseQ8 ? (partitoDaSolo ? "Giro di Q8 in corso: lascia l'app aperta" : "Giro di Q8 in corso, poi parte Amazon. Lascia l'app aperta") : "Giro di Amazon in corso: lascia l'app aperta");
+            testoGiro.setText(faseBm ? "Giro di Bettermile in corso: lascia l'app aperta" : faseQ8 ? (partitoDaSolo ? "Giro di Q8 in corso: lascia l'app aperta" : "Giro di Q8 in corso, poi parte Amazon. Lascia l'app aperta") : "Giro di Amazon in corso: lascia l'app aperta");
         } else if (statoSito == SITO_FINE) {
             barraGiro.setBackgroundColor(BARRA_FATTO);
             if (faseQ8) {
                 esitoQ8 = Q8_FATTO;
                 getPreferences(MODE_PRIVATE).edit().putString("q8", oggi()).apply();
                 testoGiro.setText(partitoDaSolo ? "\u2713 Q8 fatto. Tocca Chiudi." : "\u2713 Q8 fatto. Adesso parte Amazon\u2026");
+            } else if (faseBm) {
+                esitoBm = Q8_FATTO;
+                boolean tutto = esitoQ8 != Q8_FERMATO && oggi().equals(giornoFatto);
+                if (!tutto) barraGiro.setBackgroundColor(BARRA_FERMO);
+                testoGiro.setText("\u2713 Fatto: giro di Bettermile finito." + (tutto ? "" : " Per\u00f2 " + (oggi().equals(giornoFatto) ? "" : "Amazon non \u00e8 finito. ") + (esitoQ8 == Q8_FERMATO ? "Q8 non \u00e8 finito." : "")) + " Tocca Chiudi.");
             } else {
                 giornoFatto = oggi();
-                if (esitoQ8 == Q8_FERMATO) barraGiro.setBackgroundColor(BARRA_FERMO);
+                if (esitoQ8 == Q8_FERMATO && !serveBm()) barraGiro.setBackgroundColor(BARRA_FERMO);
                 testoGiro.setText(serveQ8() ? "\u2713 Amazon fatto. Adesso passo a Q8\u2026"
+                    : serveBm() ? "\u2713 Amazon fatto. Adesso passo a Bettermile\u2026"
                     : esitoQ8 == Q8_FERMATO ? "\u2713 Amazon fatto, Q8 no. Tocca Chiudi per riprovare Q8."
                     : (niente ? "\u2713 Niente di nuovo dall'ultimo giro di Amazon." : "\u2713 Fatto: giro di Amazon finito.") + (esitoQ8 == Q8_FATTO ? " Q8 fatto." : esitoQ8 == Q8_SALTATO ? " Q8 saltato." : "") + " Tocca Chiudi.");
             }
@@ -448,9 +563,10 @@ public class MainActivity extends Activity {
         } else {
             barraGiro.setBackgroundColor(BARRA_FERMO);
             if (faseQ8 && esitoQ8 != Q8_FATTO) esitoQ8 = Q8_FERMATO;
-            boolean poiAmazon = faseQ8 && !partitoDaSolo;
-            testoGiro.setText(poiAmazon ? "Il giro di Q8 si \u00e8 fermato: leggi sotto perch\u00e9. Tra poco parte Amazon." : "Il giro si \u00e8 fermato: leggi sotto perch\u00e9, poi tocca Chiudi.");
-            if (poiAmazon) vaiAvanti(10000);
+            if (faseBm) esitoBm = Q8_FERMATO;
+            boolean poiAmazon = faseQ8 && !partitoDaSolo, poiBm = !faseBm && !poiAmazon && !(serveQ8() && !faseQ8) && serveBm();
+            testoGiro.setText(poiBm ? "Il giro si \u00e8 fermato: leggi sotto perch\u00e9. Tra poco passo a Bettermile." : poiAmazon ? "Il giro di Q8 si \u00e8 fermato: leggi sotto perch\u00e9. Tra poco parte Amazon." : "Il giro si \u00e8 fermato: leggi sotto perch\u00e9, poi tocca Chiudi.");
+            if (poiAmazon || poiBm) vaiAvanti(10000);
         }
     }
 
@@ -461,17 +577,19 @@ public class MainActivity extends Activity {
             @Override public void run() {
                 if (sito == null || sito != questa) return;
                 if (faseQ8 && !partitoDaSolo) dopoQ8();
-                else if (!faseQ8 && serveQ8()) riprendiQ8();
+                else if (faseBm) return;
+                else if (!faseQ8 && serveQ8() && statoSito == SITO_FINE) riprendiQ8();
+                else if (serveBm()) vaiABm();
             }
         }, attesa);
     }
 
-    private static boolean diGiro(String percorso) { return percorso.startsWith("/giro-portale") || percorso.startsWith("/giro-q8"); }
+    private static boolean diGiro(String percorso) { return percorso.startsWith("/giro-portale") || percorso.startsWith("/giro-q8") || percorso.startsWith("/giro-bettermile"); }
 
     /** Esegue sulla pagina di Amazon il codice del giro: lo stesso del preferito, che apre la finestra del sito. */
     private void faiIlGiro() {
         if (sito != null || !dentro()) { aggiornaGuida(); return; }
-        if (codice.length() == 0 || codiceQ8.length() == 0) {
+        if (codice.length() == 0 || codiceQ8.length() == 0 || codiceBm.length() == 0) {
             avviso = "L'app \u00e8 rovinata: scaricala di nuovo dal sito.";
             aggiornaGuida();
             return;
@@ -479,7 +597,7 @@ public class MainActivity extends Activity {
         aspettoGiro = true;
         guasti = 0;
         avviso = null;
-        if (faseQ8) q8.evaluateJavascript(codiceQ8, null); else amazon.evaluateJavascript(codice, null);
+        if (faseBm) bm.evaluateJavascript(codiceBm, null); else if (faseQ8) q8.evaluateJavascript(codiceQ8, null); else amazon.evaluateJavascript(codice, null);
         mano.postDelayed(new Runnable() {
             @Override public void run() {
                 if (!aspettoGiro) return;
@@ -510,9 +628,12 @@ public class MainActivity extends Activity {
                 q8PartitoDaSolo = true;
                 chiudiSito();
                 if (q8 != null) { corpo.removeView(q8); q8.destroy(); q8 = null; }
+                if (bm != null) { corpo.removeView(bm); bm.destroy(); bm = null; bmDentro = false; }
                 if (amazon != null) { corpo.removeView(amazon); amazon.destroy(); }
                 creaAmazon();
                 faseQ8 = false;
+                faseBm = false;
+                bmPartitoDaSolo = true;
                 if (guasti >= 3) {
                     avviso = "La pagina continua a chiudersi per un errore del telefono. Tocca \u21bb per riprovare; se succede ancora, chiudi l'app e riaprila.";
                 } else {
@@ -546,7 +667,7 @@ public class MainActivity extends Activity {
         @Override
         public void onPageFinished(WebView v, String indirizzo) {
             aggiornaGuida();
-            if (!faseQ8 && sulPortale(indirizzo)) avantiDaAmazon();
+            if (!faseQ8 && !faseBm && sulPortale(indirizzo)) avantiDaAmazon();
         }
 
         @Override
@@ -618,6 +739,90 @@ public class MainActivity extends Activity {
                     faiIlGiro();
                 }
             }, 2500);
+        }
+
+        @Override
+        public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+            return !"https".equals(r.getUrl().getScheme());
+        }
+
+        @Override
+        public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
+            guasto();
+            return true;
+        }
+    }
+
+    /**
+     * Bettermile è una pagina sola: l'indirizzo cambia solo dopo il cancelletto, e lo stesso indirizzo può mostrare i giri o la
+     * richiesta di accesso. Si è dentro quando la pagina chiede i dati dei giri e il portale non li rifiuta. Di quelle richieste
+     * si guarda solo a chi vanno: né il token né le risposte.
+     */
+    private class ClienteBm extends WebViewClient {
+        private boolean chiesto;
+        private boolean riportato;
+
+        @Override
+        public void onPageStarted(WebView v, String indirizzo, Bitmap icona) {
+            caricamentiBm++;
+            chiesto = false;
+            riportato = false;
+            bmDentro = false;
+            avviso = null;
+            aggiornaGuida();
+        }
+
+        @Override
+        public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+            Uri u = r.getUrl();
+            if (Costanti.HOST_DATI_BM.equals(u.getHost()) && u.getPath() != null && u.getPath().startsWith("/api/")) {
+                mano.post(new Runnable() {
+                    @Override public void run() { chiede(); }
+                });
+            }
+            return null; // la richiesta va avanti da sola
+        }
+
+        /** La pagina ha chiesto dei dati: se entro tre secondi il portale non dice di no, si è dentro. */
+        private void chiede() {
+            if (chiesto || bmDentro || bm == null) return;
+            chiesto = true;
+            final int n = caricamentiBm;
+            mano.postDelayed(new Runnable() {
+                @Override public void run() {
+                    if (n != caricamentiBm || !chiesto || bm == null || isFinishing()) return;
+                    chiesto = false;
+                    String dove = bm.getUrl() == null ? "" : bm.getUrl();
+                    if (!suHost(dove, Uri.parse(Costanti.BM).getHost()) || dove.toLowerCase(Locale.ROOT).contains("login")) return;
+                    // appena entrati il portale può aprire un'altra pagina: si va ai giri, una volta sola
+                    if (!dove.contains("#/subcontractor/")) { if (!riportato) { riportato = true; bm.loadUrl(Costanti.BM); } return; }
+                    bmDentro = true;
+                    CookieManager.getInstance().flush();
+                    aggiornaGuida();
+                    avantiDaBm();
+                }
+            }, 3000);
+        }
+
+        @Override
+        public void onReceivedHttpError(WebView v, WebResourceRequest r, WebResourceResponse risposta) {
+            int stato = risposta.getStatusCode();
+            if (r.isForMainFrame() && stato >= 500) { nonRisponde(); return; }
+            if (!Costanti.HOST_DATI_BM.equals(r.getUrl().getHost()) || (stato != 401 && stato != 403)) return;
+            chiesto = false;
+            bmDentro = false;
+            aggiornaGuida();
+        }
+
+        @Override
+        public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError errore) {
+            if (r.isForMainFrame()) nonRisponde();
+        }
+
+        private void nonRisponde() {
+            if (sito != null) return;
+            avviso = "Bettermile non risponde. Tocca \u21bb per riprovare, oppure saltalo qui sotto.";
+            aggiornaGuida();
         }
 
         @Override
@@ -830,9 +1035,12 @@ public class MainActivity extends Activity {
         if (sito == null) return;
         boolean eraQ8 = faseQ8;
         if (eraQ8 && esitoQ8 != Q8_FATTO) esitoQ8 = Q8_FERMATO;
+        if (faseBm && esitoBm != Q8_FATTO) esitoBm = Q8_FERMATO;
         chiudiSito();
-        if (eraQ8) dopoQ8();
+        if (faseBm) passaA(AMAZON);
+        else if (eraQ8) dopoQ8();
         else if (statoSito == SITO_FINE && serveQ8()) riprendiQ8();
+        else if (serveBm()) vaiABm();
     }
 
     /** Chiudere a giro in corso chiede conferma; a giro finito, fermato o prima dell'accesso al sito si chiude e basta. */
@@ -867,7 +1075,9 @@ public class MainActivity extends Activity {
             q8PartitoDaSolo = false;
             esitoQ8 = Q8_DA_FARE;
             if (q8 != null) { corpo.removeView(q8); q8.destroy(); q8 = null; q8Dentro = false; }
-            passaA(false);
+            if (bm != null) { corpo.removeView(bm); bm.destroy(); bm = null; bmDentro = false; }
+            esitoBm = Q8_DA_FARE;
+            passaA(AMAZON);
             amazon.reload();
         }
         if (guida != null) aggiornaGuida();
@@ -884,6 +1094,7 @@ public class MainActivity extends Activity {
         mano.removeCallbacksAndMessages(null);
         try { unregisterReceiver(ricevitore); } catch (RuntimeException e) { /* non registrato */ }
         if (q8 != null) { q8.destroy(); q8 = null; }
+        if (bm != null) { bm.destroy(); bm = null; }
         if (sito != null) { sito.destroy(); sito = null; }
         if (amazon != null) { amazon.destroy(); amazon = null; }
         super.onDestroy();
