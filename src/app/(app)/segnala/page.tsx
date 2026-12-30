@@ -28,7 +28,7 @@ export default async function SegnalaPage({ searchParams }: { searchParams: Prom
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-4">
-      <PageHeader eyebrow={can(user, "gls.penali") ? "GLS" : "Tracking"} title="Richieste modifica" subtitle="Un errore, una modifica, un suggerimento. Ti risponde una persona, in questa pagina." />
+      <PageHeader eyebrow={can(user, "gls.penali") ? "GLS" : partenza.startsWith("/carburante-telepass") ? "Gasolio" : "Tracking"} title="Richieste modifica" subtitle="Un errore, una modifica, un suggerimento. Ti risponde una persona, in questa pagina." />
       {partenza && <p className="-mt-2 text-sm"><Link href={partenza} className="font-semibold text-brand underline">← Torna alla pagina di prima</Link></p>}
 
       {miei.length === 0 ? <p className="card p-4 text-sm text-ink-muted">Non hai ancora mandato richieste. Quando ne mandi una resta qui, con lo stato e la risposta.</p> : (

@@ -175,6 +175,12 @@ export const CONFIG_DEFAULTS: Record<
     type: "string[]",
     description: "Targhe uscite con un palmare di GLS che non sono tra i mezzi del sito: il titolare ha detto di contarle come furgoni in «Com'è andata GLS»",
   },
+  "gasolio.tessere.utenti": {
+    nome: "Operations che aprono le tessere del gasolio", gruppo: "Chi fa cosa",
+    value: "[]",
+    type: "string[]",
+    description: "Gli Operations che aprono anche «Tessere del gasolio da controllare»: vedono e caricano i fogli dei giri di tutte le station. Togli il nome per richiuderla",
+  },
   "gls.file.utenti": {
     nome: "Chi carica i file di GLS", gruppo: "GLS e gli altri appalti",
     value: "[]",

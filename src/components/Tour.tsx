@@ -31,8 +31,8 @@ const rett = (e: HTMLElement): Rett => { const r = e.getBoundingClientRect(); re
  */
 export function Tour({ passi, chiave, auto, home, variante = "benvenuto" }: { passi: PassoTour[]; chiave: string; auto: boolean; home: string;
   /** novita = il giro delle novità del sito (src/content/novita.ts): si apre con ?novita=1 e si segna a parte */
-  variante?: "benvenuto" | "novita" | "operations" }) {
-  const novita = variante === "novita", operations = variante === "operations", parametro = novita ? "novita" : "tour";
+  variante?: "benvenuto" | "novita" | "operations" | "gasolio" }) {
+  const novita = variante === "novita", operations = variante === "operations", gasolio = variante === "gasolio", parametro = novita ? "novita" : "tour";
   const router = useRouter(), pathname = usePathname(), params = useSearchParams();
   const [i, setI] = useState<number | null>(null);
   const [lista, setLista] = useState(passi);
@@ -67,11 +67,16 @@ export function Tour({ passi, chiave, auto, home, variante = "benvenuto" }: { pa
 
   // partenza: da sola al primo accesso, o chiesta dal menu Aiuto
   useEffect(() => {
-    if (params.get(parametro) === "1") { avviato.current = true; apri(); router.replace(pathname, { scroll: false }); return; }
+    if (params.get(parametro) === (gasolio ? "gasolio" : "1")) {
+      // un attimo dopo, non subito: con la pagina ancora in accensione l'apertura si perdeva (misurato il 30/12/2026: 10 volte su 12 agli Operations)
+      const t = setTimeout(() => { avviato.current = true; apri(); router.replace(pathname, { scroll: false }); }, 500);
+      return () => clearTimeout(t);
+    }
     if (!auto || avviato.current) return;
+    if (params.get("tour") || params.get("novita")) return; // un altro giro è stato chiesto dall'indirizzo: viene prima quello
     let rimandato = false; try { rimandato = sessionStorage.getItem("tour:rimandato") === chiave; } catch { /* ok */ }
     if (rimandato) return;
-    const t = setTimeout(() => { avviato.current = true; apri(); }, 500);
+    const t = setTimeout(() => { if (document.getElementById("tour-titolo")) return; /* un altro giro è già aperto */ avviato.current = true; apri(); }, 500);
     return () => clearTimeout(t);
   }, [params, auto, chiave, apri, router, pathname, parametro]);
 
@@ -183,7 +188,7 @@ export function Tour({ passi, chiave, auto, home, variante = "benvenuto" }: { pa
                 <div className="tour-barra h-full rounded-full bg-brand" style={{ width: `${(i / tappe) * 100}%` }} />
               </div>
               <span className="shrink-0 text-xs font-medium text-ink-muted">{i} di {tappe}</span>
-              <button type="button" onClick={rimanda} aria-label={operations ? "Chiudi il tour: lo rifai con «Rivedi il tour»" : "Chiudi il tour: lo ritrovi nel menu Aiuto"} title={operations ? "Chiudi: lo rifai con «Rivedi il tour»" : "Chiudi: lo ritrovi nel menu Aiuto"}
+              <button type="button" onClick={rimanda} aria-label={gasolio ? "Chiudi il giro: lo rifai con «Rivedi il giro»" : operations ? "Chiudi il tour: lo rifai con «Rivedi il tour»" : "Chiudi il tour: lo ritrovi nel menu Aiuto"} title={gasolio ? "Chiudi: lo rifai con «Rivedi il giro»" : operations ? "Chiudi: lo rifai con «Rivedi il tour»" : "Chiudi: lo ritrovi nel menu Aiuto"}
                 className="-mr-1.5 -mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-control text-ink-muted hover:bg-surface hover:text-ink [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11">✕</button>
             </div>
           )}
@@ -191,7 +196,7 @@ export function Tour({ passi, chiave, auto, home, variante = "benvenuto" }: { pa
           {benvenuto && (
             <div className="mb-4 flex items-center gap-3">
               <div className="brand-mark flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-[22px] font-bold">F</div>
-              <span className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{novita ? "FleetDSP · novità del sito" : "FleetDSP · primo accesso"}</span>
+              <span className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{gasolio ? "FleetDSP · tessere del gasolio" : novita ? "FleetDSP · novità del sito" : "FleetDSP · primo accesso"}</span>
             </div>
           )}
 
@@ -203,7 +208,7 @@ export function Tour({ passi, chiave, auto, home, variante = "benvenuto" }: { pa
 
           {benvenuto && (
             <ul className="mt-3 grid gap-1 text-[13px] sm:mt-4 sm:grid-cols-3 sm:gap-2">
-              {(operations ? [["1", "Carica", "i tracking delle tue station"], ["2", "Verifica", "il sito trova gli errori"], ["3", "Correggi", "e a fine mese controlla Zucchetti"]] : novita ? [["1", "Il menu", "un gruppo per riga"], ["2", "I nomi", "dicono cosa trovi"], ["3", "La ricerca", "trova anche i nomi vecchi"]] : [["1", "Da fare", "i lavori di oggi"], ["2", "Il menu", "cosa trovi e quando serve"], ["3", "L'aiuto", "come non sbagliare"]]).map(([n, a, b]) => (
+              {(gasolio ? [["1", "Guarda", "le tessere segnalate"], ["2", "Carica", "i fogli dei giri"], ["3", "Scrivi", "errori, dubbi e idee"]] : operations ? [["1", "Carica", "i tracking delle tue station"], ["2", "Verifica", "il sito trova gli errori"], ["3", "Correggi", "e a fine mese controlla Zucchetti"]] : novita ? [["1", "Il menu", "un gruppo per riga"], ["2", "I nomi", "dicono cosa trovi"], ["3", "La ricerca", "trova anche i nomi vecchi"]] : [["1", "Da fare", "i lavori di oggi"], ["2", "Il menu", "cosa trovi e quando serve"], ["3", "L'aiuto", "come non sbagliare"]]).map(([n, a, b]) => (
                 <li key={n} className="flex items-center gap-2.5 rounded-control py-0.5 sm:flex-col sm:items-start sm:gap-1.5 sm:border sm:border-line sm:px-3 sm:py-2.5">
                   <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-light text-xs font-bold text-brand">{n}</span>
                   <span><span className="font-semibold sm:block">{a}</span><span className="text-ink-muted"><span className="sm:hidden">: </span>{b}</span></span>
@@ -261,7 +266,24 @@ export function Tour({ passi, chiave, auto, home, variante = "benvenuto" }: { pa
             </ol>
           )}
 
-          {passo.tipo === "fine" && !novita && !operations && (
+          {passo.tipo === "fine" && gasolio && (
+            <ol className="mt-3 flex flex-col gap-2 text-sm">
+              {[
+                { n: 1, testo: <>Le tessere segnalate delle station che conosci: c&apos;è un <b>motivo normale</b> che il sito non sa?</> },
+                { n: 2, testo: <>Quelle che <b>mancano</b>: sai di una tessera usata male che qui non c&apos;è?</> },
+                { n: 3, testo: <>I <b>km e le targhe</b> del giornale di bordo: tornano con il file della station?</> },
+                { n: 4, testo: <>Il <b>caricamento</b> di un foglio dei giri: è chiaro cosa succede prima e dopo «Conferma e salva»?</> },
+                { n: 5, testo: <>Le <b>parole</b>: segna ogni frase che hai dovuto leggere due volte.</> },
+              ].map((x) => (
+                <li key={x.n} className="flex items-start gap-2.5 rounded-control border border-line px-3 py-2.5">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-light text-xs font-bold text-brand">{x.n}</span><span>{x.testo}</span>
+                </li>
+              ))}
+              <li className="list-none text-[13px] text-ink-muted">Scrivi tutto con <b>Segnala un errore o un&apos;idea</b>, in alto. Il giro lo rifai con <b>Rivedi il giro</b>.</li>
+            </ol>
+          )}
+
+          {passo.tipo === "fine" && !novita && !operations && !gasolio && (
             <ol className="mt-3 flex flex-col gap-2 text-sm">
               {[
                 { n: 1, testo: <>Apri <b>Da fare</b> e tocca il primo lavoro.</> },
@@ -279,9 +301,9 @@ export function Tour({ passi, chiave, auto, home, variante = "benvenuto" }: { pa
           <div className={`flex flex-wrap items-center gap-2 ${benvenuto ? "mt-5 md:mt-6" : "mt-3 md:mt-4"}`}>
             {benvenuto ? (
               <>
-                <button type="button" className="btn-primary" onClick={avanti}>{novita ? "Vediamo le novità" : "Inizia il tour"}</button>
+                <button type="button" className="btn-primary" onClick={avanti}>{novita ? "Vediamo le novità" : gasolio ? "Fammi vedere" : "Inizia il tour"}</button>
                 <button type="button" className="btn-secondary" onClick={rimanda}>Più tardi</button>
-                <button type="button" className="ml-auto min-h-[44px] px-1 text-[13px] text-ink-muted underline hover:text-ink" onClick={() => segna("saltato")}>Non mostrarlo più</button>
+                {!gasolio && <button type="button" className="ml-auto min-h-[44px] px-1 text-[13px] text-ink-muted underline hover:text-ink" onClick={() => segna("saltato")}>Non mostrarlo più</button>}
               </>
             ) : (
               <>

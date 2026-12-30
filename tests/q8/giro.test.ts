@@ -119,6 +119,10 @@ describe("scarico da Q8: il preferito", () => {
     expect(codice).toContain(JSON.stringify(PERCORSI_Q8));
     expect(codice).toContain("lettura non permessa");
   });
+  it("le carte: apre la loro pagina e basta; i PIN non sono tra gli indirizzi permessi", () => {
+    expect(codice).toContain('CARTE="/private/carte"'); expect(codice).toContain("f.src=CARTE");
+    expect(PERCORSI_Q8.some((x) => "/private/carte/pin/visualizza".startsWith(x))).toBe(false);
+  });
   it("è codice che si può eseguire", () => { expect(() => new Function(codice.replace(/^\(\(\)=>/, "return (()=>").replace(/\)\(\)$/, ")"))).not.toThrow(); });
 });
 

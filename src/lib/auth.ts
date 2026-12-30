@@ -10,6 +10,7 @@ import { accessoTolto, COOKIE_TOLTO, PAGINA_USCITA } from "@/domain/accesso";
 import { bloccato, FUORI_MENU_SUPER, SOLO_SUPER } from "@/components/navModel";
 import { soloCompliance } from "@/domain/compliance/stato";
 import { CASA_OPERATIONS, soloOperations } from "@/domain/presenze/operations";
+import { CHI_PROVA_TESSERE, soloTessere } from "@/domain/carburante/accesso";
 import { CASA_PENALI, soloPenaliGls } from "@/domain/gls/accessoPenali";
 import { eRuoloGls, ruoloChiuso } from "@/domain/ruoli";
 import { can } from "./rbac";
@@ -39,6 +40,8 @@ export type SessionUser = {
   fuoriMenu?: string[];
   /** ruolo Operations: i codici delle station che segue (dal database a ogni richiesta) */
   stazioni?: string[];
+  /** un operations che apre anche le tessere del gasolio (AppConfig `gasolio.tessere.utenti`), di tutte le station */
+  gasolio?: boolean;
   /** password data da altri: finché non la cambia apre solo «Il mio account» */
   deveCambiarePassword?: boolean;
   /** «Guarda come»: il titolare sta vedendo il sito come questa persona, in sola lettura (il blocco è nel middleware). È il suo id */
@@ -169,6 +172,9 @@ const fuoriFileGls = cache(async (id: string): Promise<boolean> => { try { retur
 const PAGINE_GIRO = ["/portale-amazon", "/incentivi-peak", "/qualita-amazon", "/caricamenti"];
 const fuoriGiro = cache(async (id: string): Promise<boolean> => { try { return !(await getConfigStringArray("portale.utenti")).includes(id); } catch { return false; } });
 
+/** Gli operations che aprono anche le tessere del gasolio (domain/carburante/accesso.ts). Se la lettura non riesce, la pagina resta chiusa. */
+const provaTessere = cache(async (id: string): Promise<boolean> => { try { return (await getConfigStringArray(CHI_PROVA_TESSERE)).includes(id); } catch { return false; } });
+
 /** Da usare nelle pagine/azioni protette: redirect a /login se non autenticato, e fuori subito chi non ha più l'accesso. */
 export async function requireUser(): Promise<SessionUser> {
   const entrato = await getSession();
@@ -183,7 +189,7 @@ export async function requireUser(): Promise<SessionUser> {
   const fuori = [...(vedeForecast && (await fuoriFileGls(session.id)) ? ["/gls/file"] : []), ...(vedeForecast && (await fuoriGiro(session.id)) ? PAGINE_GIRO : [])];
   // il super admin non ha voci nascoste (apre tutto); alcune però non gli si mostrano nel menu: FUORI_MENU_SUPER.
   // Nemmeno un operations o chi segue le penali di GLS: le loro pagine le decidono soloOperations e soloPenaliGls, più sotto (voci nascoste rimaste dal ruolo di prima lo chiuderebbero fuori)
-  const user: SessionUser = { ...session, superAdmin: f?.superAdmin ?? false, nascosti: f?.superAdmin || ruoloChiuso(session.role) ? [] : [...(f?.menuNascosti ?? []), ...SOLO_SUPER], fuoriMenu: f?.superAdmin ? FUORI_MENU_SUPER : fuori, stazioni: f?.stazioni ?? [], // chi guarda non deve cambiare la password di un altro
+  const user: SessionUser = { ...session, superAdmin: f?.superAdmin ?? false, nascosti: f?.superAdmin || ruoloChiuso(session.role) ? [] : [...(f?.menuNascosti ?? []), ...SOLO_SUPER], fuoriMenu: f?.superAdmin ? FUORI_MENU_SUPER : fuori, stazioni: f?.stazioni ?? [], gasolio: session.role === "OPERATIONS" && (await provaTessere(session.id)), // chi guarda non deve cambiare la password di un altro
     deveCambiarePassword: !altro && (f?.deveCambiarePassword ?? false) };
   // voce di menu tolta dal super admin: la pagina (e le sue chiamate) non si apre nemmeno scrivendo l'indirizzo a mano
   const percorso = (await headers()).get("x-percorso");
@@ -193,7 +199,7 @@ export async function requireUser(): Promise<SessionUser> {
   if (percorso && user.deveCambiarePassword && percorso !== PAGINA_ACCOUNT && !percorso.startsWith(`${PAGINA_ACCOUNT}/`)) redirect(`${PAGINA_ACCOUNT}?cambia=1`);
   if (percorso && user.role === "COMPLIANCE" && !soloCompliance(percorso)) redirect("/compliance");
   // gli operations: le due pagine dei tracking, le richieste di modifica e il proprio account, nient'altro
-  if (percorso && user.role === "OPERATIONS" && !soloOperations(percorso)) redirect(CASA_OPERATIONS);
+  if (percorso && user.role === "OPERATIONS" && !soloOperations(percorso) && !(user.gasolio && soloTessere(percorso))) redirect(CASA_OPERATIONS);
   if (percorso && eRuoloGls(user.role) && !soloPenaliGls(percorso, user.role)) redirect(CASA_PENALI);
   return user;
 }

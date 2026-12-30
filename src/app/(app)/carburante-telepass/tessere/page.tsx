@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
-import { assertCan } from "@/lib/rbac";
+import { can } from "@/lib/rbac";
+import { assertTessere } from "@/domain/carburante/accesso";
 import { PageHeader } from "@/components/ui";
 import { percorsoMenu } from "@/components/navModel";
 import { Esplodi } from "@/components/Esplodi";
@@ -41,15 +42,15 @@ function Filtro({ etichetta, nome, voci, attiva, altri }: { etichetta: string; n
   );
 }
 
-function Tessera({ c, stato, decide }: { c: CasoTessera; stato?: StatoCaso; decide: boolean }) {
+function Tessera({ c, stato, decide, prima }: { c: CasoTessera; stato?: StatoCaso; decide: boolean; /** la prima in elenco: la indica il giro guidato */ prima?: boolean }) {
   return (
     <div className="card p-4 md:p-5">
-      <div className="mb-2 flex flex-wrap items-start justify-between gap-2">
+      <div data-tour={prima ? "gas-scheda" : undefined} className="mb-2 flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <h2 className="text-[17px] font-semibold">{c.carta} · {c.station} · {meseScritto(c.mese)}</h2>
           <p className="text-sm font-semibold tabular-nums">{panInParole(c) || "PAN non scritto nel file di Q8"}</p>
           <p className="text-sm text-ink-muted">{segnaliInParole(c)}.{c.solito ? ` Prima faceva gasolio quasi sempre a ${c.solito}.` : ""}</p>
-          {!c.station.startsWith("GLS") && c.mese >= GIRI_DAL.slice(0, 7) && <Link className="text-sm font-semibold text-brand underline" href={dettaglio({ carta: c.carta, mese: c.mese })}>Tutti i rifornimenti del mese e il giornale di bordo →</Link>}
+          {!c.station.startsWith("GLS") && c.mese >= GIRI_DAL.slice(0, 7) && <Link data-tour={prima ? "gas-dettaglio" : undefined} className="text-sm font-semibold text-brand underline" href={dettaglio({ carta: c.carta, mese: c.mese })}>Tutti i rifornimenti del mese e il giornale di bordo →</Link>}
         </div>
         {decide ? <SegnaCaso controllo="TESSERA" chiave={c.chiave} titolo={titoloCaso(c).slice(0, 200)} stato={stato ? { stato: stato.stato, nota: stato.nota, gestitoDa: stato.gestitoDa } : undefined} domanda="Cosa hai scoperto? (per esempio: tessera bloccata, era un recupero serale, chiesto alla station)" /> : stato?.stato === "GESTITO" ? <span className="text-xs text-emerald-700">✓ gestito</span> : null}
       </div>
@@ -106,7 +107,7 @@ function Furgoni({ righe }: { righe: FurgoneAssetato[] }) {
 export default async function TesserePage({ searchParams }: { searchParams: Promise<{ station?: string; tipo?: string }> }) {
   const sp = await searchParams;
   const user = await requireUser();
-  assertCan(user, "telepass.run");
+  assertTessere(user);
   const [d, salvati] = await Promise.all([datiTessere(), statiCasi()]);
   const stati = statoPerChiave(salvati, "TESSERA"), decide = !!user.superAdmin;
   const eAperto = (c: CasoTessera) => casiAperti([{ controllo: "TESSERA", chiave: c.chiave, titolo: "", href: "" }], salvati).length > 0;
@@ -116,34 +117,38 @@ export default async function TesserePage({ searchParams }: { searchParams: Prom
   const f = { station: stations.find((x) => x === sp.station) ?? "", tipo: tipoScelto(sp.tipo) }, filtrato = !!(f.station || f.tipo);
   const visti = filtraCasi(aperti, f), gestiti = filtraCasi(d?.recenti.filter((c) => !eAperto(c)) ?? [], f), prima = filtraCasi(d?.prima.filter((c) => !c.debole) ?? [], f);
   const deboli = filtraCasi(d?.recenti.filter((c) => c.debole && eAperto(c)) ?? [], f), furgoni = (d?.furgoni ?? []).filter((x) => !f.station || x.station === f.station);
-  const elenco = (xs: CasoTessera[]) => <div className="flex flex-col gap-3">{xs.map((c) => <Tessera key={c.chiave} c={c} stato={stati[c.chiave]} decide={decide} />)}</div>;
+  const elenco = (xs: CasoTessera[], prime = false) => <div className="flex flex-col gap-3">{xs.map((c, i) => <Tessera prima={prime && i === 0} key={c.chiave} c={c} stato={stati[c.chiave]} decide={decide} />)}</div>;
   return (
     <div className="flex flex-col gap-5">
       <PageHeader pagina="/carburante-telepass/tessere" title="Tessere del gasolio da controllare" subtitle="Le tessere Q8 usate a station ferma, di notte o in giorni in cui non erano uscite." />
-      <div className="flex flex-col gap-1.5">
+      <div className="-mt-2 flex flex-wrap gap-2 print:hidden">
+        <Link href={`${BASE}?tour=gasolio`} className="btn-secondary h-10">Rivedi il giro</Link>
+        {can(user, "segnala.invia") && <Link data-tour="gas-segnala" href={`/segnala?da=${encodeURIComponent(BASE)}`} className="btn-secondary h-10">Segnala un errore o un&apos;idea</Link>}
+      </div>
+      <div data-tour="gas-risposta" className="flex flex-col gap-1.5">
         <p className="text-[19px] font-bold leading-snug md:text-[22px]">{fraseTessere(d, aperti)}</p>
-        {d && <div className="text-sm">Il file di Q8 nel sito arriva al {d.finoAl.split("-").reverse().join("/")}: dopo quel giorno non so niente.<Guida cosa="Le tessere con almeno un segnale strano negli ultimi due mesi del file di Q8." da={`${DA}, caricato in ${percorsoMenu("/carburante-telepass/q8")}`} come="Le regole sono in fondo, in «Come le trovo». Un caso è una tessera in un mese." perche="Una tessera persa o prestata si vede solo da come viene usata: nessun altro controllo guarda l'ora." /> <Link className="font-semibold text-brand underline" href="/carburante-telepass/q8">Carica un file più nuovo →</Link></div>}
+        {d && <div className="text-sm">Il file di Q8 nel sito arriva al {d.finoAl.split("-").reverse().join("/")}: dopo quel giorno non so niente.<Guida cosa="Le tessere con almeno un segnale strano negli ultimi due mesi del file di Q8." da={`${DA}, caricato in ${percorsoMenu("/carburante-telepass/q8")}`} come="Le regole sono in fondo, in «Come le trovo». Un caso è una tessera in un mese." perche="Una tessera persa o prestata si vede solo da come viene usata: nessun altro controllo guarda l'ora." />{can(user, "telepass.run") && <> <Link className="font-semibold text-brand underline" href="/carburante-telepass/q8">Carica un file più nuovo →</Link></>}</div>}
         {d && <p className="text-sm">{fraseGiri(d.giri)}</p>}
         <p className="text-sm text-ink-muted">È un segnale, non una prova: prima di parlarne chiedi alla station chi aveva la tessera.</p>
       </div>
       {tutti.length > 0 && (
-        <div className="flex flex-col">
+        <div data-tour="gas-filtri" className="flex flex-col">
           <Filtro etichetta="Station" nome="station" voci={stations.map((x) => ({ v: x, t: x }))} attiva={f.station} altri={{ tipo: f.tipo }} />
           <Filtro etichetta="Problema" nome="tipo" voci={SEGNALI.map((x) => ({ v: x, t: PILLOLA[x] }))} attiva={f.tipo} altri={{ station: f.station }} />
           {filtrato && <p className="mt-1 text-sm">{fraseFiltro(visti.length, aperti.length, [f.station, f.tipo && PILLOLA[f.tipo].toLowerCase()].filter(Boolean).join(", "))} <Link className="font-semibold text-brand underline" href={BASE}>Togli il filtro</Link></p>}
         </div>
       )}
-      {visti.length > 0 && elenco(visti)}
+      {visti.length > 0 && elenco(visti, true)}
       {gestiti.length > 0 && <Esplodi id="gestite" titolo="Già guardate" riassunto={`${gestiti.length === 1 ? "una tessera" : `${gestiti.length} tessere`} da ${meseScritto(d!.daQuando)}`}>{elenco(gestiti)}</Esplodi>}
       {prima.length > 0 && <Esplodi id="prima" titolo="I mesi prima" riassunto={`${prima.length === 1 ? "un caso" : `${prima.length} casi`} negli altri dieci mesi: non contano nei controlli`}>{elenco(prima)}</Esplodi>}
       {deboli.length > 0 && <Esplodi id="deboli" titolo="Segnali deboli" riassunto={`${deboli.length === 1 ? "una tessera" : `${deboli.length} tessere`} con un segnale solo e visto poche volte: da guardare solo se hai tempo`}>{elenco(deboli)}</Esplodi>}
       {furgoni.length > 0 && (
-        <Esplodi id="furgoni" titolo="Furgoni che bevono troppo" riassunto={`${furgoni.length === 1 ? "un furgone" : `${furgoni.length} furgoni`} sotto i ${G.kmLitro} km con un litro, da ${meseScritto(d!.daQuando)}`}>
+        <div data-tour="gas-furgoni"><Esplodi id="furgoni" titolo="Furgoni che bevono troppo" riassunto={`${furgoni.length === 1 ? "un furgone" : `${furgoni.length} furgoni`} sotto i ${G.kmLitro} km con un litro, da ${meseScritto(d!.daQuando)}`}>
           <p className="mb-2 text-sm">Tocca la targa per vedere i rifornimenti uno per uno e il giornale di bordo. I km vengono dai fogli dei giri, i litri da Q8.<Guida cosa={`I furgoni che in un mese hanno fatto meno di ${G.kmLitro} km con un litro.`} da={`${DA} e ${GIRI}`} come={`Km dei giri del mese diviso i litri messi dalle tessere di quel furgone. Solo furgoni usciti almeno ${G.giorniFurgone} giorni, con almeno ${G.litriFurgone} litri.`} perche="Se una tessera fa gasolio anche per altri mezzi, il suo furgone sembra bere il doppio." /> Se i km di partenza e arrivo sono scritti male, il conto esce basso anche senza motivo: guarda prima quelli.</p>
           <Furgoni righe={furgoni} />
-        </Esplodi>
+        </Esplodi></div>
       )}
-      <Esplodi id="come" titolo="Come le trovo" riassunto="sette regole: tre dal file di Q8, quattro con i fogli dei giri e le carte">
+      <div data-tour="gas-come"><Esplodi id="come" titolo="Come le trovo" riassunto="sette regole: tre dal file di Q8, quattro con i fogli dei giri e le carte">
         <ul className="list-disc space-y-1.5 pl-5 text-sm">
           <li><strong>Station ferma</strong>: un rifornimento in un giorno in cui la station non ha lavorato. Per Amazon: nessun pacco consegnato sul portale. Per GLS: nessuna rotta nel mandato e nessun giro nel log. Se quei dati mancano non lo so dire, e non lo segnalo.</li>
           <li><strong>Di notte</strong>: un rifornimento tra le {Number(R.notteDa)} e le {Number(R.notteA)}.</li>
@@ -161,8 +166,8 @@ export default async function TesserePage({ searchParams }: { searchParams: Prom
           <li>Se segni una tessera come gestita e poi arriva un altro rifornimento strano, torna tra quelle da guardare.</li>
           <li>L&apos;avviso arriva quando si carica il file di Q8. Se il file si carica una volta al mese, l&apos;avviso arriva una volta al mese.</li>
         </ul>
-      </Esplodi>
-      <section id="giri" className="scroll-mt-28 flex flex-col gap-2">
+      </Esplodi></div>
+      <section id="giri" data-tour="gas-giri" className="scroll-mt-28 flex flex-col gap-2">
         <h2 className="text-[17px] font-semibold">Fogli dei giri delle station</h2>
         <CaricaGiri />
       </section>

@@ -6,7 +6,7 @@ import type { SessionUser } from "@/lib/auth";
 import { logoutAction } from "@/app/login/actions";
 import { BottomGruppoLink } from "./NavLink";
 import { NavIcon } from "./icons";
-import { GRUPPI_DESTRA, bloccato, comeVoceMenu, menuPer, nascostiElenchi, nascostiMenu, pagineApribili, pagineCercabili, vociBarra } from "./navModel";
+import { GRUPPI_DESTRA, GRUPPO_TESSERE, bloccato, comeVoceMenu, menuPer, nascostiElenchi, nascostiMenu, pagineApribili, pagineCercabili, vociBarra } from "./navModel";
 import { can } from "@/lib/rbac";
 import { Campanella } from "./Campanella";
 import { CercaPagine } from "./CercaPagine";
@@ -39,7 +39,7 @@ function initials(name: string): string {
 export function AppShell({ user, fileGls, children }: { user: SessionUser; /** apre File GLS (`apreFileGls`): è un elenco di persone, dal ruolo non si vede */ fileGls: boolean; children: React.ReactNode }) {
   // il menu non disegna le voci «fuori menu» dell'utente (vedi FUORI_MENU_SUPER); la ricerca, più sotto, le trova lo stesso
   const nelMenu = nascostiMenu(user);
-  const gruppi = menuPer(user.role, nelMenu);
+  const gruppi = [...menuPer(user.role, nelMenu), ...(user.gasolio ? [GRUPPO_TESSERE] : [])];
   const operativi = gruppi.filter((g) => !GRUPPI_DESTRA.includes(g.id)), destra = gruppi.filter((g) => GRUPPI_DESTRA.includes(g.id));
   const pagine = pagineCercabili(user.role, nascostiElenchi(user));
   // le persone si cercano solo per il super admin (scelta del titolare): il testo della casella lo dice

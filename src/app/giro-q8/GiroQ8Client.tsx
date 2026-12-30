@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Carta } from "@/domain/telepass/anagrafiche";
 import { elaboraQ8, type EsitoQ8 } from "@/domain/telepass/q8";
 import { partiDaInviare, transazioniDaEsito } from "@/domain/carburante/q8Righe";
-import { PORTALE_Q8, VERSIONE_PREFERITO_Q8, type MessaggioQ8, type Periodo, type RichiestaQ8, type RispostaQ8 } from "@/domain/q8/giro";
+import { PAGINA_CARTE_Q8, PORTALE_Q8, VERSIONE_PREFERITO_Q8, type MessaggioQ8, type Periodo, type RichiestaQ8, type RispostaQ8 } from "@/domain/q8/giro";
 import { leggiFile } from "@/lib/telepass/riconosci";
 import { erroreSalvando } from "@/lib/erroreClient";
 import { meseScritto } from "@/lib/mesi";
@@ -91,8 +91,10 @@ export function GiroQ8Client({ periodi, censimento: censimentoIniziale, prima, p
       if (puoCarte) {
         log("Leggo l'elenco delle carte…");
         // l'Excel; se il portale non lo dà come Excel si prova a leggerlo come testo, e poi il CSV
-        let letto: ReturnType<typeof carteDaExport> = null, perche = "";
+        let letto: ReturnType<typeof carteDaExport> = null, perche = "", vuoti = 0;
         try {
+          // l'export dà l'ultima ricerca della sessione: prima va aperta la pagina delle carte (dal preferito 3)
+          if (versione >= 3) await leggi({ percorso: PAGINA_CARTE_Q8, formato: "pagina" });
           for (const percorso of [Q8.carte, Q8.carteCsv]) {
             const r = await leggi({ percorso, formato: "file" });
             if (r.blocco) { portale.postMessage({ tipo: "fine" }, PORTALE_Q8); setFine({ ok: false, testo: PERCHE_FERMO[r.blocco] }); return; }
@@ -100,10 +102,12 @@ export function GiroQ8Client({ periodi, censimento: censimentoIniziale, prima, p
             const bytes = r.altro ?? (letto ? undefined : r.file);
             if (!letto && bytes) letto = carteDaTesto(new TextDecoder("utf-8").decode(bytes));
             if (letto) break;
+            if (bytes?.byteLength === 0) vuoti++;
             perche += `${perche ? "; " : ""}${percorso.endsWith("csv") ? "CSV" : "Excel"}: ${bytes ? ritrattoFile(bytes, r.contenuto) : r.errore ?? (r.status ? "nessun file" : "nessuna risposta")}`;
             if (versione < 2) break;
           }
-          if (!letto) log(`Carte: non lette (${perche}). Vado avanti con i rifornimenti.`, "errore");
+          if (!letto && vuoti) log("Carte: Q8 ha dato un elenco vuoto. Sul portale apri «Carte → Le tue carte», aspetta l'elenco e premi lì il preferito. Vado avanti con i rifornimenti.", "errore");
+          else if (!letto) log(`Carte: non lette (${perche}). Vado avanti con i rifornimenti.`, "errore");
           else {
             const c = await aggiornaCarteDaQ8({ righe: letto.carte });
             if ("errore" in c) log(`Carte: ${c.errore}. Vado avanti con i rifornimenti.`, "errore");

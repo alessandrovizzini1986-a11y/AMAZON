@@ -1,7 +1,7 @@
 "use server";
 
 import { requireUser } from "@/lib/auth";
-import { assertCan } from "@/lib/rbac";
+import { assertTessere } from "@/domain/carburante/accesso";
 import { db } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { GIRI_DAL, correggiGiri, stationDelFoglio, type GiroGiornale } from "@/domain/carburante/giornale";
@@ -11,7 +11,7 @@ const carteDi = (pan: string[]) => db.cartaCarburante.findMany({ where: { pan: {
 
 /** Di che station è il foglio, dalle sue tessere: lo decide il sito, non chi carica. Serve all'anteprima. */
 export async function stationDeiGiri(pan: string[]): Promise<{ station: string | null; conosciute: number; sue: number; giaFinoAl: string | null }> {
-  assertCan(await requireUser(), "telepass.run");
+  assertTessere(await requireUser());
   if (!Array.isArray(pan) || pan.length > 60000) return { station: null, conosciute: 0, sue: 0, giaFinoAl: null };
   const buoni = pan.filter((p) => typeof p === "string" && /^\d{15,20}$/.test(p)), s = stationDelFoglio(buoni, await carteDi(buoni));
   const gia = s.station ? (await db.giornaleGiro.aggregate({ where: { station: s.station }, _max: { giorno: true } }))._max.giorno : null;
@@ -24,7 +24,7 @@ export async function stationDeiGiri(pan: string[]): Promise<{ station: string |
  */
 export async function salvaGiri(righe: GiroGiornale[]): Promise<{ ok: true; station: string; giri: number; da: string; a: string; /** errori di scrittura corretti */ tessereCorrette: number; targheCorrette: number } | { ok: false; errore: string }> {
   const user = await requireUser();
-  assertCan(user, "telepass.run");
+  assertTessere(user);
   if (!Array.isArray(righe) || !righe.length) return { ok: false, errore: "Nel file non c'è nessun giro da salvare." };
   if (righe.length > 60000) return { ok: false, errore: "Il file ha troppi giri." };
   const lette: GiroGiornale[] = [];

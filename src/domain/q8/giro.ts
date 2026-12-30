@@ -9,7 +9,7 @@
 export const PORTALE_Q8 = "https://clienti-cartissimaq8.q8.it";
 export const PAGINA_GIRO_Q8 = "/giro-q8";
 export const NOME_PREFERITO_Q8 = "FleetDSP – Gasolio Q8";
-export const VERSIONE_PREFERITO_Q8 = 2;
+export const VERSIONE_PREFERITO_Q8 = 3;
 
 export const Q8 = {
   ricerca: "/private/transazioni/datatables",
@@ -21,10 +21,17 @@ export const Q8 = {
   /** lo stesso elenco in CSV (punto e virgola): riserva, se l'Excel non arriva */
   carteCsv: "/private/carte/export/csv",
 } as const;
+/**
+ * La pagina «Le tue carte». L'export delle carte, come quello dei rifornimenti, dà l'ultima ricerca della sessione: senza una
+ * ricerca il file arriva vuoto, zero byte (visto dal titolare il 30/12/2026). I parametri di quella ricerca non li conosciamo:
+ * il preferito 3 apre questa pagina in un riquadro nascosto, dentro il portale, e la ricerca la fa lei come sempre. Non sta in
+ * PERCORSI_Q8 apposta: lì vale l'inizio dell'indirizzo, e sotto «/private/carte» ci sono anche i PIN.
+ */
+export const PAGINA_CARTE_Q8 = "/private/carte";
 /** I soli indirizzi che il preferito legge (tutti GET). */
 export const PERCORSI_Q8 = [Q8.ricerca, Q8.avvio, Q8.carte, Q8.carteCsv] as const;
 
-export type RichiestaQ8 = { percorso: string; parametri?: Record<string, string>; formato?: "json" | "file" };
+export type RichiestaQ8 = { percorso: string; parametri?: Record<string, string>; formato?: "json" | "file" | "pagina" };
 export type RispostaQ8 = { tipo: "risposta"; id: number; status: number; body?: unknown; file?: ArrayBuffer; /** un file che non è un Excel (dal preferito 2): i suoi byte e il tipo dichiarato dal portale */ altro?: ArrayBuffer; contenuto?: string; blocco?: "login" | "captcha"; errore?: string };
 export type MessaggioQ8 = { tipo: "ciao"; versione: number } | RispostaQ8;
 
@@ -92,13 +99,19 @@ export function controllaFile(x: { periodo: Periodo; attese: number[]; anno: num
 export function codiceSegnalibroQ8(sito: string): string {
   const origine = new URL(sito).origin;
   const sorgente = `(()=>{"use strict";
-const SITO=${JSON.stringify(origine)},Q8=${JSON.stringify(PORTALE_Q8)},OK=${JSON.stringify(PERCORSI_Q8)},V=${VERSIONE_PREFERITO_Q8};
+const SITO=${JSON.stringify(origine)},Q8=${JSON.stringify(PORTALE_Q8)},OK=${JSON.stringify(PERCORSI_Q8)},V=${VERSIONE_PREFERITO_Q8},CARTE=${JSON.stringify(PAGINA_CARTE_Q8)};
 const CAP=/captcha|robot|verifica di sicurezza|unusual activity/i,FUORI=/accesso non consentito|<form[^>]*login|name="password"/i;
 if(location.origin!==Q8){alert(location.origin===SITO?"Il preferito funziona. Ora entra nel portale delle carte Q8 e premilo l\\u00ec.":"Apri prima il portale delle carte Q8, entra come sempre e poi premi di nuovo il preferito.");return;}
 const w=window.open(SITO+${JSON.stringify(PAGINA_GIRO_Q8)},"fleetdsp_q8","width=600,height=760");
 if(!w){alert("Il browser ha bloccato la finestra di FleetDSP: consenti i popup per questo sito e premi di nuovo il preferito.");return;}
 const pausa=ms=>new Promise(r=>setTimeout(r,ms));let fermo=false;
+const cercaCarte=()=>new Promise(ok=>{
+ const f=document.createElement("iframe");f.style.cssText="position:fixed;left:-5000px;top:0;width:1200px;height:800px;border:0";let n=0;
+ const t=setInterval(()=>{n++;let e=[];try{e=f.contentWindow.performance.getEntriesByType("resource").filter(x=>x.name.includes(CARTE+"/datatables")&&x.responseEnd>0);}catch(z){}
+  if(e.length||n>60){clearInterval(t);f.remove();ok(e.length?{status:200,body:{cercate:true}}:{status:200,errore:"la pagina delle carte non si \u00e8 aperta"});}},500);
+ f.src=CARTE;document.body.appendChild(f);});
 async function leggi(p,par,fmt){
+ if(fmt==="pagina")return cercaCarte();
  if(!OK.some(x=>p.startsWith(x)))return{status:0,errore:"lettura non permessa: "+p};
  const u=new URL(p,location.origin);for(const[k,v]of Object.entries(par||{}))u.searchParams.set(k,v);
  for(let t=1;t<=3;t++){

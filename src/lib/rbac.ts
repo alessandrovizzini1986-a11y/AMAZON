@@ -107,6 +107,7 @@ const MATRIX: Record<Role, Action[]> = {
   ],
   ADMIN: [
     "home.view",
+    "segnala.invia", // dal 30/12/2026: una richiesta scritta a mano, oltre all'assistente
     "vehicle.view",
     "vehicle.manage",
     "dashboard.station",

@@ -221,6 +221,9 @@ export const MENU_OPERATIONS: NavGroup[] = [
   { id: "ops-segnala", label: "Richieste modifica", icon: "users", items: [{ href: "/segnala", label: "Richieste modifica", icon: "users", descr: "un errore, un'idea, una schermata" }] },
 ];
 
+/** In più per gli operations in `gasolio.tessere.utenti` (domain/carburante/accesso.ts): lo aggiunge il guscio, il ruolo da solo non basta. */
+export const GRUPPO_TESSERE: NavGroup = { id: "ops-tessere", label: "Tessere del gasolio", icon: "fuel", items: [{ href: "/carburante-telepass/tessere", label: "Tessere del gasolio", icon: "fuel", descr: "quelle usate in modo strano, in tutte le station" }] };
+
 /**
  * Il menu di chi segue GLS (titolare 28/12/2026), fuori da GRUPPI per lo stesso motivo: cruscotto, controllo di ogni mattina, file,
  * penali, richieste. I costi solo a chi ha `gls.costi`. I nomi sono quelli delle voci di GLS.
