@@ -3285,6 +3285,7 @@ model TariffaFile {
   toltoIl      DateTime?
   caricatoDa   String
   caricatoIl   DateTime           @default(now())
+  lettura      Json? // i numeri letti dal file, se è l'offerta (src/domain/gls/offerta.ts)
   parti        TariffaFileParte[]
 
   @@index([sha256])

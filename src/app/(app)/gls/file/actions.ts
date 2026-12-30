@@ -55,7 +55,7 @@ export async function caricaParteGls(dati: FormData): Promise<{ fileId: string }
 /** A fine caricamento: le pagine che leggono questi dati si rifanno. */
 export async function fineCaricamentoGls(): Promise<void> {
   await requireFileGls();
-  revalidatePath("/gls/file"); revalidatePath("/gls"); revalidatePath("/costi/gls/mandati"); revalidatePath("/conto-economico/rotta");
+  revalidatePath("/gls/file"); revalidatePath("/gls/tariffa"); revalidatePath("/gls"); revalidatePath("/costi/gls/mandati"); revalidatePath("/conto-economico/rotta");
 }
 
 /** Il titolare fa entrare nei numeri un file rimasto «da verificare». */
@@ -71,6 +71,6 @@ export async function segnaAssenti(giorno: string, tipi: string[], assente: bool
   const user = await requireFileGls();
   if (typeof giorno !== "string" || !Array.isArray(tipi) || tipi.length > 6) return { ok: false, errore: "La richiesta non è arrivata bene: riprova." };
   const r = await segnaAssentiGls(giorno, tipi.map(String), assente === true, user, oggiRoma());
-  if (r.ok) revalidatePath("/gls/file");
+  if (r.ok) { revalidatePath("/gls/file"); revalidatePath("/gls/tariffa"); }
   return r;
 }

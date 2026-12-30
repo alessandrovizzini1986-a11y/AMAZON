@@ -140,7 +140,8 @@ export async function leggiFoglio(
     const t = /\bt="([^"]+)"/.exec(attr)?.[1];
     if (t === "inlineStr") return testoT(inner);
     const v = /<v>([\s\S]*?)<\/v>/.exec(inner)?.[1];
-    if (v === undefined) return null;
+    // una formula salvata senza il suo valore («<v></v>») è un dato che manca, non zero
+    if (v === undefined || (v.trim() === "" && t !== "str")) return null;
     if (t === "s") return shared[Number(v)] ?? null;
     if (t === "str" || t === "e") return decodeXml(v);
     if (t === "b") return v === "1";

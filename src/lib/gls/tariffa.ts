@@ -1,12 +1,16 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { gunzipSync } from "node:zlib";
+import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { FRASE_PIN, MAX_FILE, PEZZO, eCategoria, erroreFile, haStatoParco, ordinaFile, stessoNome } from "@/domain/gls/tariffa";
+import { offertaSalvata, type Offerta } from "@/domain/gls/offerta";
+import { offertaDaFile } from "@/lib/gls/leggiOfferta";
 
 /**
  * La pagina «Tariffa» di GLS: file e appunti della trattativa (docs/gls/PROMPT_tariffa.md). Solo il titolare: chi chiama ha già
- * passato `requireSuperAdmin`. Il sito non legge questi file e non fa conti: li tiene e li ridà identici.
+ * passato `requireSuperAdmin`. I file si tengono e si ridanno identici; dell'offerta si leggono anche i numeri (`lettura`), per
+ * mostrarli in pagina. I conti restano quelli dell'Excel.
  */
 const PARTI_MAX = Math.ceil(MAX_FILE / PEZZO) + 2;
 
@@ -16,6 +20,14 @@ export async function datiTariffa() {
     db.tariffaNota.findMany({ where: { toltaIl: null }, orderBy: [{ ordine: "asc" }, { scrittaIl: "asc" }] }),
   ]);
   return { ...ordinaFile(file), note };
+}
+
+export type OffertaInUso = { offerta: Offerta; fileId: string; nome: string; caricatoIl: Date; /** un file più nuovo che c'è ma non si è potuto leggere */ nonLetta: string | null };
+/** L'offerta che la pagina mostra: l'ultima caricata che si legge. Se la più nuova non si legge, resta quella di prima e si dice. */
+export async function offertaInUso(): Promise<OffertaInUso | null> {
+  const f = await db.tariffaFile.findMany({ where: { pronto: true, toltoIl: null, lettura: { not: Prisma.AnyNull } }, orderBy: { caricatoIl: "desc" }, take: 10, select: { id: true, nome: true, caricatoIl: true, lettura: true } });
+  const buona = f.find((x) => offertaSalvata(x.lettura)), prima = f[0];
+  return buona ? { offerta: offertaSalvata(buona.lettura)!, fileId: buona.id, nome: buona.nome, caricatoIl: buona.caricatoIl, nonLetta: prima.id === buona.id ? null : prima.nome } : null;
 }
 
 /** I fogli di un Excel e i file di uno zip: serve solo a riconoscere lo Stato parco. Un file che non si apre non è uno zip. */
@@ -32,7 +44,7 @@ async function contieneStatoParco(bytes: Uint8Array): Promise<boolean> {
   return false;
 }
 
-export type EsitoTariffa = { fileId: string } | { ok: true; frase: string } | { ok: false; frase: string };
+export type EsitoTariffa = { fileId: string } | { ok: true; frase: string; attenzione?: boolean } | { ok: false; frase: string };
 export async function riceviParteTariffa(x: { fileId: string | null; sha256: string; nome: string; categoria: string; nota: string; dimensione: number; n: number; parti: number; dati: Uint8Array }, chi: string): Promise<EsitoTariffa> {
   if (!/^[0-9a-f]{64}$/.test(x.sha256) || !Number.isInteger(x.n) || !Number.isInteger(x.parti) || x.parti < 1 || x.parti > PARTI_MAX || x.n < 0 || x.n >= x.parti || !x.dati.length || !eCategoria(x.categoria)) return { ok: false, frase: "Il file non è arrivato bene: trascinalo di nuovo." };
   const nome = x.nome.replace(/[\u0000-\u001f/\\]/g, " ").trim().slice(0, 200), no = erroreFile(nome, x.dimensione);
@@ -57,14 +69,18 @@ export async function riceviParteTariffa(x: { fileId: string | null; sha256: str
   try { bytes = gunzipSync(Buffer.concat(parti.map((p) => Buffer.from(p.dati))), { maxOutputLength: MAX_FILE }); } catch { return scarta("Il file è arrivato rovinato: trascinalo di nuovo."); }
   if (bytes.length !== x.dimensione || createHash("sha256").update(bytes).digest("hex") !== x.sha256) return scarta("Il file è arrivato diverso da com'era partito: trascinalo di nuovo.");
   if (await contieneStatoParco(bytes)) return scarta(FRASE_PIN);
+  // se è l'offerta se ne leggono i numeri: quelli che non si leggono restano scritti, così la pagina sa dire perché
+  const letta = await offertaDaFile(bytes).catch(() => ({ manca: ["il file non si apre"] }));
   const altri = await db.tariffaFile.findMany({ where: { pronto: true, sostituitoIl: null, toltoIl: null }, select: { id: true, nome: true, nota: true } });
   const prima = altri.filter((a) => stessoNome(a.nome, nome));
   await db.$transaction([
     db.tariffaFile.updateMany({ where: { id: { in: prima.map((p) => p.id) } }, data: { sostituitoIl: new Date() } }),
     // chi non riscrive a cosa serve tiene la spiegazione della versione di prima
-    db.tariffaFile.update({ where: { id: riga.id }, data: { pronto: true, ...(x.nota.trim() || !prima.length ? {} : { nota: prima[0].nota }) } }),
+    db.tariffaFile.update({ where: { id: riga.id }, data: { pronto: true, ...(letta ? { lettura: ("offerta" in letta ? letta.offerta : letta) as unknown as Prisma.InputJsonValue } : {}), ...(x.nota.trim() || !prima.length ? {} : { nota: prima[0].nota }) } }),
   ]);
-  return { ok: true, frase: prima.length ? "Salvato come versione nuova. Quella di prima resta qui sotto." : "Salvato." };
+  const dove = prima.length ? "Salvato come versione nuova. Quella di prima resta scaricabile." : "Salvato.";
+  if (letta && "manca" in letta) return { ok: true, attenzione: true, frase: `${dove} Però non riesco a leggere i numeri: non trovo ${letta.manca.slice(0, 3).join(", ")}${letta.manca.length > 3 ? ` e altre ${letta.manca.length - 3} righe` : ""}. Aprilo con Excel, salvalo e caricalo di nuovo. Intanto la pagina mostra l'offerta di prima.` };
+  return { ok: true, frase: letta ? `${dove} Ho letto i numeri: la pagina mostra questa offerta.` : dove };
 }
 
 export const fileTariffa = (id: string) => db.tariffaFile.findFirst({ where: { id, pronto: true }, select: { id: true, nome: true, dimensione: true, _count: { select: { parti: true } } } });
