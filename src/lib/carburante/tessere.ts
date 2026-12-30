@@ -14,7 +14,7 @@ import { festiviGls } from "@/lib/gls/file";
 const KM_TORNANO = Prisma.sql`x."kmA" - x."kmDa" between 0 and ${G.kmGiroMax}::int and r.km between x."kmDa" - ${G.kmMargine}::int and x."kmA" + ${G.kmMargine}::int`;
 /**
  * I km della pompa sono in fila con il furgone della tessera (`l.targa`): stanno tra l'arrivo del suo ultimo giro di prima e la
- * partenza del primo di dopo. Allora era lui, anche se quel giorno manca dal foglio (titolare 30/12/2026, dalla AMZ990: HA318JK
+ * partenza del primo di dopo. Allora era lui, anche se quel giorno manca dal foglio (titolare 30/12/2026, da un falso allarme: un furgone
  * non era nel foglio per tredici giorni, ma viaggiava). Un buco di troppi km non prova niente, e nemmeno i km tondi.
  */
 const inFila = (km: Prisma.Sql, giorno: Prisma.Sql) => Prisma.sql`(${km} >= ${G.kmMinimi}::int and ${km} % 100 <> 0 and exists(select 1
