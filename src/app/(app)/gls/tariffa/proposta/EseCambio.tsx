@@ -38,12 +38,12 @@ export function EseCambio({ p, corti }: { p: Proposta; corti: string[] }) {
     return <input className={`input h-11 w-full px-2 text-right tabular-nums ${male ? "border-danger bg-danger-soft" : ""}`} inputMode="decimal" aria-label={`${r.nome}${dove}`} aria-invalid={male} title={male ? `Da ${n(r.min)} a ${n(r.max)}` : undefined} value={t} onChange={(ev) => scrivi(id, ev.target.value, r, metti)} />;
   };
   const fuori = [...RIGHE.flatMap((r) => corti.map((_, i) => ({ id: `${r.k}${i}`, r }))), ...SOLI.map((r) => ({ id: r.k, r })), { id: "fissa", r: { nome: "Percentuale", min: 0, max: 30 } }].filter(({ id, r }) => { const t = testi[id]; if (t === undefined) return false; const v = leggiNumero(t); return v === null || v < r.min || v > r.max; });
-  const riga = (nome: string, v: number[], f: (x: number) => string, forte = false) => <tr key={nome} className={forte ? "font-semibold" : ""}><td className="min-w-[8rem]">{nome}</td>{v.map((t, i) => <td key={i} className={`whitespace-nowrap text-right tabular-nums ${t < 0 ? "text-danger" : ""}`}>{f(t)}</td>)}</tr>;
-  const segno = (d: number) => (Math.abs(d) < 0.5 ? "=" : `${d > 0 ? "+" : "−"}${euro(Math.abs(d))}`);
+  const riga = (nome: string, v: number[], f: (x: number) => string) => <tr key={nome}><td className="min-w-[8rem]">{nome}</td>{v.map((t, i) => <td key={i} className={`whitespace-nowrap text-right tabular-nums ${t < 0 ? "text-danger" : ""}`}>{f(t)}</td>)}</tr>;
+  const segno = (d: number) => (Math.abs(d) < 0.5 ? "come nel file" : `${d > 0 ? "+" : "-"}${euro(Math.abs(d))} rispetto al file`);
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-3">
-        <div className="grid grid-cols-4 gap-2 text-right text-[13px] font-semibold text-ink-muted" aria-hidden>{corti.map((c) => <span key={c}>{c}</span>)}</div>
+        <div className="grid grid-cols-4 gap-2 whitespace-nowrap text-right text-xs font-semibold tracking-tight text-ink-muted" aria-hidden>{corti.map((c) => <span key={c}>{c}</span>)}</div>
         {RIGHE.map((r) => (
           <fieldset key={r.k}><legend className="mb-1 text-sm font-semibold">{r.nome}</legend>
             <div className="grid grid-cols-4 gap-2">{corti.map((c, i) => <div key={c}>{casella(`${r.k}${i}`, x[r.k][i], r, (v) => setX((y) => ({ ...y, [r.k]: y[r.k].map((z, j) => (j === i ? v : z)) })), `, ${p.periodi[i]}`)}</div>)}</div>
@@ -61,11 +61,10 @@ export function EseCambio({ p, corti }: { p: Proposta; corti: string[] }) {
           {fuori.length > 0 ? <p className="font-semibold text-danger">Controlla la casella rossa: {fuori[0].r.nome.toLowerCase()}, da {n(fuori[0].r.min)} a {n(fuori[0].r.max)}. Il conto usa ancora il numero di prima.</p>
             : <p className="font-semibold">{cambiato ? fraseResta(e.map((q) => q.resta), p.periodi, "con i tuoi numeri") : "Sono i numeri del file: cambiane uno e il conto si rifà."}</p>}
         </div>
-        <div className="mt-2 overflow-x-auto"><table className="table-base text-[14px] [&_td]:px-2 [&_th]:px-2" data-tabella="larga" data-tabella-intera>
-          <thead><tr><th scope="col">Al mese</th>{corti.map((c) => <th key={c} scope="col" className="whitespace-nowrap !text-right">{c}</th>)}</tr></thead>
+        <dl className="mt-3 grid grid-cols-2 gap-2 lg:grid-cols-4">{e.map((q, i) => <div key={corti[i]} className="rounded-control border border-line bg-surface-raised p-3"><dt className="text-[13px] font-semibold text-ink-muted">Ci resta al mese, {corti[i]}</dt><dd className={`text-[20px] font-bold tabular-nums ${q.resta < 0 ? "text-danger" : ""}`}>{euro(q.resta)}</dd><dd className="text-[13px] text-ink-muted">{segno(q.resta - prima[i].resta)}</dd></div>)}</dl>
+        <div className="mt-3 overflow-x-auto"><table className="table-base text-[14px] [&_td]:px-2 [&_th]:px-2" data-tabella="larga" data-tabella-intera>
+          <thead><tr><th scope="col">Voce</th>{corti.map((c) => <th key={c} scope="col" className="whitespace-nowrap !text-right">{c}</th>)}</tr></thead>
           <tbody>
-            {riga("Ci resta", e.map((q) => q.resta), (v) => euro(v), true)}
-            {riga("Rispetto al file", e.map((q, i) => q.resta - prima[i].resta), segno)}
             {riga("Autisti, senza motricisti", e.map((q) => q.autisti), (v) => n(v, 1))}
             {riga("Ancora da far uscire", e.map((q) => q.daUscire), (v) => n(v, 1))}
             {riga("Costo di una rotta", e.map((q) => q.costoRotta), (v) => euro(v))}
