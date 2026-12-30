@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
-import { assertCan } from "@/lib/rbac";
+import { assertTessere } from "@/domain/carburante/accesso";
 import { db } from "@/lib/db";
 import { PageHeader } from "@/components/ui";
 import { Guida } from "@/components/Guida";
@@ -26,7 +26,7 @@ const PAROLA: Record<Esito, string> = { si: "✓ Sì", no: "✗ No", nonso: "? N
 export default async function DettaglioPage({ searchParams }: { searchParams: Promise<{ targa?: string; carta?: string; mese?: string }> }) {
   const sp = await searchParams;
   const user = await requireUser();
-  assertCan(user, "telepass.run");
+  assertTessere(user);
   const targa = /^[A-Z]{2}\d{3}[A-Z]{2}$/.test(sp.targa ?? "") ? sp.targa! : undefined, carta = !targa && /^[A-Z]{2,4}\d{1,5}$/.test(sp.carta ?? "") ? sp.carta! : undefined;
   if (!isMese(sp.mese) || (!targa && !carta)) redirect("/carburante-telepass/tessere");
   const mese = sp.mese, { rifornimenti, giri } = await datiDettaglio({ mese, targa, carta });

@@ -10,6 +10,8 @@ import { schedeCarburante } from "../schedeCarburante";
 
 export default async function CarburanteTelepassLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
+  // un operations in elenco apre solo le tessere: niente schede né passi di Q8 e Telepass.
+  if (user.gasolio) return children;
   assertCan(user, "telepass.view");
   const percorso = can(user, "telepass.run") ? await percorsoTelepassOra() : null;
   // schede = voci della sezione "spese" del menu che l'utente vede: stessi nomi del menu, permessi e voci nascoste compresi
