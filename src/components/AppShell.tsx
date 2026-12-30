@@ -6,7 +6,7 @@ import type { SessionUser } from "@/lib/auth";
 import { logoutAction } from "@/app/login/actions";
 import { BottomGruppoLink } from "./NavLink";
 import { NavIcon } from "./icons";
-import { GRUPPI_DESTRA, GRUPPO_PROPOSTA, GRUPPO_TESSERE, bloccato, comeVoceMenu, menuPer, nascostiElenchi, nascostiMenu, pagineApribili, pagineCercabili, vociBarra } from "./navModel";
+import { GRUPPI_DESTRA, GRUPPO_TESSERE, bloccato, comeVoceMenu, conProposta, menuPer, nascostiElenchi, nascostiMenu, pagineApribili, pagineCercabili, vociBarra } from "./navModel";
 import { can } from "@/lib/rbac";
 import { Campanella } from "./Campanella";
 import { CercaPagine } from "./CercaPagine";
@@ -22,7 +22,7 @@ import { Interfaccia } from "./Interfaccia";
 import { Addobbi } from "./natale/Addobbi";
 import { Suspense } from "react";
 import { Passa } from "./Passa";
-import { NOME_RUOLO, ruoloChiuso } from "@/domain/ruoli";
+import { NOME_RUOLO, eRuoloGls, ruoloChiuso } from "@/domain/ruoli";
 import { BarraGuardaCome } from "./GuardaCome";
 
 const ROLE_LABEL: Record<SessionUser["role"], string> = NOME_RUOLO;
@@ -39,7 +39,7 @@ function initials(name: string): string {
 export function AppShell({ user, fileGls, children }: { user: SessionUser; /** apre File GLS (`apreFileGls`): è un elenco di persone, dal ruolo non si vede */ fileGls: boolean; children: React.ReactNode }) {
   // il menu non disegna le voci «fuori menu» dell'utente (vedi FUORI_MENU_SUPER); la ricerca, più sotto, le trova lo stesso
   const nelMenu = nascostiMenu(user);
-  const gruppi = [...menuPer(user.role, nelMenu), ...(user.gasolio ? [GRUPPO_TESSERE] : []), ...(user.proposta ? [GRUPPO_PROPOSTA] : [])];
+  const base = [...menuPer(user.role, nelMenu), ...(user.gasolio ? [GRUPPO_TESSERE] : [])], gruppi = user.proposta ? conProposta(base) : base;
   const operativi = gruppi.filter((g) => !GRUPPI_DESTRA.includes(g.id)), destra = gruppi.filter((g) => GRUPPI_DESTRA.includes(g.id));
   const pagine = pagineCercabili(user.role, nascostiElenchi(user));
   // le persone si cercano solo per il super admin (scelta del titolare): il testo della casella lo dice
@@ -47,7 +47,8 @@ export function AppShell({ user, fileGls, children }: { user: SessionUser; /** a
   const { barra } = vociBarra(user.role, 4, nelMenu);
   const gruppiBarra = gruppi.filter((g) => barra.some((b) => b.gruppo === g.id));
   // tablet: i primi 4 gruppi in vista, gli altri (e la gestione) in "Altro"
-  const tabletVista = operativi.slice(0, 4), tabletAltro = [...operativi.slice(4), ...destra];
+  // chi segue GLS ha gruppi con il nome lungo: con quattro la barra usciva dallo schermo di un tablet
+  const inVista = eRuoloGls(user.role) ? 2 : 4, tabletVista = operativi.slice(0, inVista), tabletAltro = [...operativi.slice(inVista), ...destra];
 
   return (
     <div className="min-h-screen">

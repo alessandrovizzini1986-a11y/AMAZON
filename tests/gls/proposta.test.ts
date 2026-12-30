@@ -4,7 +4,7 @@ import type { Fogli } from "@/domain/gls/offerta";
 import { eProposta, leggiProposta, periodoDelMese, propostaSalvata, type Proposta } from "@/domain/gls/proposta";
 import { offertaSalvata } from "@/domain/gls/offerta";
 import { PAGINA_PROPOSTA, soloPenaliGls, soloProposta } from "@/domain/gls/accessoPenali";
-import { GRUPPO_PROPOSTA, SOLO_SUPER, bloccato, menuPer } from "@/components/navModel";
+import { GRUPPO_PROPOSTA, SOLO_SUPER, bloccato, conProposta, menuPer } from "@/components/navModel";
 import { parametriDelFile, provaProposta, tornaConIlFile } from "@/domain/gls/provaProposta";
 import { parametriConMosse, propostaInTesto, provaInTesto } from "@/domain/gls/propostaChat";
 import { passiProposta } from "@/content/tourProposta";
@@ -136,6 +136,9 @@ describe("chi vede la proposta", () => {
     for (const r of ["GLS_PENALI", "GLS_COMPLETO"]) for (const p of ["/gls/tariffa", PAGINA_PROPOSTA, "/api/gls/tariffa/proposta"]) expect(soloPenaliGls(p, r), `${r} ${p}`).toBe(false);
     expect(bloccato(PAGINA_PROPOSTA, SOLO_SUPER)).toBe(true); expect(bloccato("/api/gls/tariffa/proposta", SOLO_SUPER)).toBe(true);
     expect(menuPer("GLS_COMPLETO").flatMap((g) => g.items.map((i) => i.href))).not.toContain(PAGINA_PROPOSTA); expect(GRUPPO_PROPOSTA.items[0].href).toBe(PAGINA_PROPOSTA);
+    // chi ha già i costi la trova lì: stessi gruppi di prima, la barra non si allunga
+    const m = conProposta(menuPer("GLS_COMPLETO")); expect(m).toHaveLength(menuPer("GLS_COMPLETO").length); expect(m.find((g) => g.id === "pen-costi")!.items[0].href).toBe(PAGINA_PROPOSTA);
+    expect(conProposta(menuPer("GLS_PENALI")).at(-1)).toBe(GRUPPO_PROPOSTA);
   });
   it("il blocco sta sul server, in pagina e nello scarico, e vale solo per chi vede i costi ed è in elenco", () => {
     for (const p of ["src/app/(app)/gls/tariffa/proposta/page.tsx", "src/app/api/gls/tariffa/proposta/route.ts"]) expect(leggi(p), p).toContain("await requireProposta()");
