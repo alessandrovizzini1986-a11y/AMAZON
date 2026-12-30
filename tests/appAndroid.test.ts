@@ -41,7 +41,9 @@ describe("app Android del giro", () => {
     expect(genera).toContain('codiceSegnalibro(sito.origin, "app", versioneApp)');
   });
   it("è guidata: pulsante spento fuori dal portale, conferma a giro in corso, e non si chiude se cade il motore delle pagine", () => {
-    expect(java).toContain("boolean puo = dentro && sito == null;");
+    // il giro lo fa partire solo l'app, e solo dentro il portale; a giro aperto non si sceglie altro
+    expect(java).toContain("p != portale() || !dentro()) return;");
+    expect(java).toContain("vai.setEnabled(sito == null);");
     expect(java).toContain("if (statoSito != SITO_GIRO) { chiudiDaPersona(); return; }");
     expect(java.match(/onRenderProcessGone/g)!.length).toBeGreaterThanOrEqual(3);
     // l'esito lo dice il sito con l'ancora dell'indirizzo, e nell'app resta
@@ -64,7 +66,6 @@ describe("app Android del giro", () => {
     expect(java).toContain("Costanti.HOST_SITO.equals(u.getHost())");
     expect(java).toContain("Costanti.HOST_PORTALE.equals(u.getHost())");
     expect(java).toContain("if (sito != null || !dentro()) { aggiornaGuida(); return; }");
-    expect(java).toContain("vai.setEnabled(puo)");
   });
 });
 
@@ -75,14 +76,20 @@ describe("app Android e Q8", () => {
     expect(java).toContain('cifre.matches("[0-9]{6}")');
     expect(java).toContain("getElementById('otp-code');if(!e||!e.offsetParent)return 'no'");
     expect(java).not.toMatch(/\.submit\(|\.click\(|Log\.|SharedPreferences/);
-    // sul telefono resta scritta solo la data dell'ultimo giro di Q8 finito
-    expect(java.match(/putString\([^;]*;/g)).toEqual(['putString("q8", oggi()).apply();']);
+    // sul telefono resta scritta solo l'ora dell'ultimo giro finito di ogni portale
+    expect(java.match(/putString\([^;]*;/g)).toEqual(['putString("fatto" + p, adesso()).apply();']);
     expect(java).toContain('"com.google.android.gms".equals(chi.getPackageName())');
   });
-  it("prima i due accessi, poi Q8 e poi Amazon; Q8 si salta, e se si ferma Amazon parte lo stesso (titolare 30/12/2026)", () => {
-    expect(java).toContain("if (serveBm() && !bmAccesso) { passaA(BETTERMILE); return; }\n                if (serveQ8()) { passaA(PORTALE_Q8); return; }\n                partitoDaSolo = true;\n                faiIlGiro();");
-    expect(java).toContain("esitoQ8 = Q8_SALTATO;\n                dopoQ8();");
-    expect(java).toContain("if (poiAmazon || poiBm) vaiAvanti(10000);");
+  it("i giri li sceglie la persona, ogni volta; uno già fatto oggi si può rifare (titolare 30/12/2026)", () => {
+    expect(java).toContain("final boolean[] si = { true, true, true };");
+    expect(java).toContain("esito[ORDINE[i]] = si[i] ? DA_FARE : ESCLUSO;");
+    // l'ora dell'ultima volta si mostra e basta: si legge in un posto solo, l'elenco
+    expect(java.match(/getString\(/g)).toHaveLength(1);
+  });
+  it("prima gli accessi (Q8 per ultimo), poi Q8, Amazon, Bettermile; se uno si ferma gli altri partono", () => {
+    expect(java).toContain("ORDINE = { PORTALE_Q8, AMAZON, BETTERMILE };");
+    expect(java).toContain("if (esito[AMAZON] == DA_FARE && !accesso[AMAZON]) return AMAZON;\n        if (esito[BETTERMILE] == DA_FARE && !accesso[BETTERMILE]) return BETTERMILE;\n        for (int p : ORDINE) if (esito[p] == DA_FARE) return p;");
+    expect(java).toContain("if (poi >= 0) vaiAvanti(fine ? 4000 : 10000);");
     expect(java).toContain("if (stato >= 500) { nonRisponde(); return; }");
   });
   it("il giro di Q8 parte solo dentro il portale, e la finestra sa di essere nell'app", () => {
@@ -94,10 +101,9 @@ describe("app Android e Q8", () => {
 });
 
 describe("app Android e Bettermile", () => {
-  it("ultimo giro, sempre saltabile, anche quando è solo l'accesso (titolare 30/12/2026)", () => {
-    expect(java).toContain("if (faseBm) { esitoBm = Q8_SALTATO; dopoBm(); return; }");
-    expect(java).toContain("if (!partitoDaSolo) { dopoBm(); return; }");
-    expect(java).toContain('"Salta Bettermile oggi"');
+  it("ogni portale si può saltare anche dopo la scelta", () => {
+    expect(java).toContain("esito[portale()] = ESCLUSO;\n                vaiAlProssimo();");
+    expect(java).toContain('salta.setText("Salta " + nomePortale(p));');
   });
   it("capisce di essere dentro da chi va la richiesta, mai dal token né dalla risposta", () => {
     expect(java).toContain("return null; // la richiesta va avanti da sola");

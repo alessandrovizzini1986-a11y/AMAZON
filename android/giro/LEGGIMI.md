@@ -15,23 +15,25 @@ Regole che non vanno cambiate senza dirlo al titolare:
 - **Il codice del giro sta dentro l'app** (`assets/giro.js`, scritto quando si costruisce): l'app non scarica codice dal sito. Così il sito, anche se qualcuno lo manomettesse, non può far fare all'app niente di diverso dalle letture permesse (solo GET, solo i percorsi di `PERCORSI_PERMESSI`). Se il codice del giro cambia serve un'app nuova, come il preferito va rifatto.
 - L'app non legge password, cookie o contenuti delle pagine, non ha ponti tra le pagine e il telefono (`addJavascriptInterface`), non accede ai file né alla posizione. Unico permesso: Internet.
 - La finestra del sito resta sul sito (un collegamento verso altri indirizzi non si apre); la pagina di Amazon apre solo indirizzi `https`.
-- Il giro di Amazon parte da solo una volta per apertura (e di nuovo se cambia il giorno); poi c'è il pulsante «▶ Giro».
-- **Il percorso è guidato e non si va avanti se il passo prima non è fatto** (titolare 20/12/2026): la riga in alto dice il passo (accesso 1 di 2 Amazon, accesso 2 di 2 Q8, poi giro di Q8, giro di Amazon, «Fatto» o «Il giro si è fermato»; l'accesso al sito, se serve, lo chiede il primo giro); il pulsante del giro è spento finché non si è dentro il portale; chiudere a giro in corso chiede conferma. L'app capisce il passo solo dall'indirizzo della finestra del sito (`/login`, `/giro-portale`, ancora `#fine` o `#fermato` messa dal sito a giro chiuso): non legge le pagine.
+- **Quali giri fare lo sceglie la persona, ogni volta** (titolare 30/12/2026: «perché non posso rifare il giro Q8 più volte al giorno? Glieli escludo io i giri che non voglio fare»). All'apertura e con «▶ Giri» c'è l'elenco dei tre, tutti già scelti; accanto, l'ora se oggi è già stato fatto. **Nessun giro si blocca perché è già stato fatto**: non rimettere quella regola.
+- **Da lì è guidato** (titolare 20/12/2026): la riga in alto dice a che punto si è; il giro parte solo quando si è dentro il portale; chiudere a giro in corso chiede conferma. L'app capisce il passo solo dall'indirizzo della finestra del sito (`/login`, `/giro-portale`, ancora `#fine`, `#niente` o `#fermato` messa dal sito a giro chiuso): non legge le pagine.
 - Se Android chiude il motore delle pagine (poca memoria, errore) l'app non si chiude: riapre la pagina di Amazon e lo dice; al terzo guasto in un minuto smette di riprovare.
 - Non lavora in secondo piano e non manda notifiche.
 
 ## Il giro di Q8 (dalla versione 3)
 
-Prompt in `docs/portale/PROMPT_app_giro_completo.md`. Il pulsante «Q8 ›» / «‹ Amazon» cambia a mano.
+Prompt in `docs/portale/PROMPT_app_giro_completo.md`. 
 
 **L'ordine** (titolare 30/12/2026, dopo la prima prova: «fare subito i 2 login in modo da non tenermi impegnato, facendo prima il giro Q8
 per evitare timeout e solo dopo Amazon, dandomi la possibilità di saltare il giro Q8»):
 
-1. Accesso ad Amazon (di solito è già fatto), poi subito accesso a Q8. Q8 è l'ultimo accesso perché scade prima.
-2. Da lì da solo: giro di Q8, poi giro di Amazon (la pagina di Amazon si riapre: se l'accesso è scaduto si vede).
-3. **«Salta Q8 oggi»** c'è finché Q8 non è fatto, anche quando il sito non risponde (errore di rete o 5xx). «Rimetti anche Q8» lo riprende.
-4. Se il giro di Q8 si ferma, si chiude o dura più di dieci minuti, parte Amazon lo stesso e alla fine l'app dice che Q8 non è finito.
-5. Se Q8 è già finito oggi, riaprendo l'app non lo chiede più. Sul telefono resta scritta solo quella data.
+Tutto l'ordine sta in `prossimo()`, solo tra i giri scelti:
+
+1. Gli accessi: Amazon, Bettermile, Q8. Q8 è l'ultimo perché scade prima.
+2. I giri, da soli: Q8, Amazon, Bettermile. Un portale si riapre prima del suo giro: se l'accesso è scaduto si vede.
+3. «Salta …» c'è finché il giro del portale davanti non è fatto, anche quando il sito non risponde.
+4. Un giro che si ferma o si chiude non tiene fermi gli altri (Q8 anche se dura più di dieci minuti), e alla fine l'app lo dice.
+5. Sul telefono resta scritta solo l'ora dell'ultimo giro finito di ogni portale.
 
 - Apre `clienti-cartissimaq8.q8.it`: se risponde 403 non si è dentro e si apre `www.q8.it`, dove entra la persona. Dentro il portale parte `assets/giroQ8.js`, lo stesso codice del preferito Q8, che apre `/giro-q8?app=1`.
 - **Codice via SMS**: SMS User Consent. Android mostra quel solo messaggio e chiede «Consenti»; l'app prende le sei cifre e le scrive in `#otp-code`, solo su `www.q8.it` e solo se la casella è in vista. Non preme «Accedi», non salva il codice, non lo manda al sito. Nessun permesso sugli SMS: non aggiungerlo. Se il mittente è in rubrica, o mancano i servizi di Google, Android non avvisa l'app e il codice si scrive a mano.
@@ -39,13 +41,10 @@ per evitare timeout e solo dopo Amazon, dandomi la possibilità di saltare il gi
 
 ## Il giro di Bettermile (dalla versione 5)
 
-I giri di GLS (titolare 30/12/2026: «sempre saltabile»). L'accesso si chiede dopo quello di Amazon, prima di Q8; di solito resta valido e
-non si vede niente. **Il giro è l'ultimo**: l'ordine è Q8, Amazon, Bettermile. «Salta Bettermile oggi» c'è finché il giro non è fatto.
+I giri di GLS (titolare 30/12/2026: «sempre saltabile»). Di solito l'accesso resta valido e non si vede niente.
 
 - Bettermile è una pagina sola: l'app capisce di essere dentro quando la pagina chiede i dati dei giri a `bobby.gls-ecl.com` e nessuno risponde 401 o 403. Guarda solo a chi va la richiesta.
 - Dentro parte `assets/giroBm.js`, lo stesso codice del preferito, che apre `/giro-bettermile?app=1`: i numeri di oggi e tre giorni passati. I giorni arretrati si recuperano dal computer.
-- L'esito non resta sul telefono: durante il giorno si può rifare per aggiornare i numeri di oggi («Cambia» → Bettermile).
-- «Cambia» in alto porta a uno dei tre portali.
 
 ## Costruirla
 
@@ -88,7 +87,8 @@ Titolare 30/12/2026: «mettici un qualcosa di debug, che ti fa un md che ti poss
 
 ## Versioni
 
-- **7** (30/12/2026, in prova): il diario; Bettermile si apre sull'elenco del giorno e non sulla mappa in diretta, perché 5 e 6 si sono piantate tutte e due appena partito quel giro. Quella per il sito sarà la 8.
+- **8** (30/12/2026, in prova): si sceglie ogni volta quali giri fare, e si rifanno quante volte si vuole. Quella per il sito sarà la 9.
+- **7** (30/12/2026, in prova): il diario; Bettermile si apre sull'elenco del giorno e non sulla mappa in diretta, perché 5 e 6 si sono piantate tutte e due appena partito quel giro.
 - **6** (30/12/2026, in prova): Bettermile letto dalle API (tre giorni passati per volta) e **un portale aperto per volta**: quello da cui si esce si chiude davvero, l'accesso resta. La 5 si era chiusa da sola all'inizio di Bettermile, con quattro pagine aperte. Riaprendosi, l'app dice quando e perché si era chiusa (lo sa Android, dalla versione 11): il messaggio resta sul telefono. 
 - **5** (30/12/2026, in prova): terzo giro, Bettermile. Si è chiusa da sola una volta.
 - **4** (30/12/2026, in prova): prima i due accessi, poi Q8 e poi Amazon; «Salta Q8».
