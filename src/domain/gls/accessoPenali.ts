@@ -16,7 +16,7 @@ export const CORSO_PENALI = "penali-gls";
  * Percorsi aperti a tutti e due. Fuori apposta: `/api/gls/file` (gli originali, con nomi e indirizzi dei destinatari: solo il titolare),
  * il costo del personale (`/costi/gls`: ci sono le paghe delle persone), le pagine della telematica (tutte le station) e il resto.
  */
-const APERTI = [CASA_PENALI, "/gls/controllo", "/gls/giornata", "/gls/zone", "/gls/mattina", "/gls/file", "/costi/gls/mandati", "/corsi/mattina-gls", `/corsi/${CORSO_PENALI}`, ISTRUZIONI_PENALI, "/segnala", "/account",
+const APERTI = [CASA_PENALI, "/gls/controllo", "/gls/giornata", "/gls/zone", "/gls/mattina", "/gls/file", "/giro-bettermile", "/costi/gls/mandati", "/corsi/mattina-gls", `/corsi/${CORSO_PENALI}`, ISTRUZIONI_PENALI, "/segnala", "/account",
   "/api/gls/cruscotto", "/api/gls/mattina", "/api/gls/penali", "/api/corsi/mattina-gls", "/api/segnala", "/api/errore-client", "/api/uso"];
 /** Solo per chi vede anche i costi: le due pagine mostrano sempre e solo GLS a chi ha questo ruolo. */
 const APERTI_COSTI = ["/gls/pacco", "/conto-economico/rotta"];

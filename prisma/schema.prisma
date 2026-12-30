@@ -3192,7 +3192,7 @@ model GlsRigaAperta {
   pda          Int?
   zona         String?
   motivo       String
-  giacenza     Boolean @default(false) // l'esito vuole la giacenza e nella stampa il numero non c'è
+  giacenza     Boolean  @default(false) // l'esito vuole la giacenza e nella stampa il numero non c'è
   ora          Int?
   rivista      String? // la prima stampa dopo in cui si rivede
   rivistaFatto Boolean?
@@ -3206,32 +3206,32 @@ model GlsRigaAperta {
 
 // Il controllo di ogni mattina di GLS: cosa ha scritto una persona di quella giornata. Una riga per giorno, niente si cancella.
 model GlsGiornata {
-  data         String   @id
+  data         String    @id
   cause        String[]
-  nota         String   @default("") @db.Text
-  azione       String   @default("") @db.Text // cosa si fa perché non risucceda
-  ticket       String   @default("") // ServiceNow
-  senzaTicket  Boolean  @default(false)
+  nota         String    @default("") @db.Text
+  azione       String    @default("") @db.Text // cosa si fa perché non risucceda
+  ticket       String    @default("") // ServiceNow
+  senzaTicket  Boolean   @default(false)
   tempo        Int? // servizi con un orario o un documento non riusciti, contati dalla sede; null = non chiesto
-  risposta     String   @default("") @db.Text // cosa ha risposto la sede
-  fatti        Json     @default("{}") // { gruppo: { da, il, quante, file } }
+  risposta     String    @default("") @db.Text // cosa ha risposto la sede
+  fatti        Json      @default("{}") // { gruppo: { da, il, quante, file } }
   chiusaDa     String?
   chiusaIl     DateTime?
   foto         Json? // i numeri alla chiusura
   aggiornataDa String
-  aggiornataIl DateTime @updatedAt
+  aggiornataIl DateTime  @updatedAt
 }
 
 // Ritiri per giorno e zona, dalla «Stampa Ritiri del Giorno»: quanti, quanti fatti, e le ore degli esiti (minuti).
 model GlsRitiriZona {
-  data   String
-  zona   String
-  ritiri Int
-  fatti  Int
-  ore    Int[]
-  motivi Json? // non fatti per motivo
+  data     String
+  zona     String
+  ritiri   Int
+  fatti    Int
+  ore      Int[]
+  motivi   Json? // non fatti per motivo
   localita Json? // ritiri per paese o frazione (elenco chiuso in src/domain/gls/localita.ts): dà il nome alla zona
-  fileId String
+  fileId   String
 
   @@id([data, zona])
 }
@@ -3261,6 +3261,41 @@ model GlsZonaCella {
   soste Int
 
   @@id([data, zona, q, r])
+}
+
+// Bettermile, il portale dei giri di GLS. **Sono numeri provvisori: quelli ufficiali sono i mandati** (titolare 30/12/2026).
+// I giri di oggi all'ultima lettura: servono al widget. Una riga per giorno, vale l'ultima.
+model GlsBmLive {
+  giorno  String   @id
+  lettoIl DateTime
+  giri    Json // [palmare, consegne, consegnate, non consegnate, ritiri, ritirati][]
+}
+
+// Un giorno passato letto dal portale: quanti giri c'erano e quanti se ne sono letti.
+model GlsBmGiorno {
+  giorno    String   @id
+  attesi    Int
+  letti     Int
+  tentativi Int      @default(1)
+  lettoIl   DateTime
+}
+
+// Un giro di un giorno passato, con le sue fermate. Mai nomi, telefoni o indirizzi. Serve alla mappa delle zone, non alla resa.
+model GlsBmGiro {
+  giorno        String
+  pda           Int
+  consegne      Int
+  consegnate    Int
+  nonConsegnate Int
+  ritiri        Int
+  ritirati      Int
+  nonRitirati   Int
+  primo         Int? // minuti dall'inizio del giorno
+  ultimo        Int?
+  fermate       Json // [lat, lon, cap, minuto, secondi di sosta, [numero, C o R, S/N o vuoto, privato o azienda][]][]
+  lettoIl       DateTime
+
+  @@id([giorno, pda])
 }
 
 // Un autista GLS segnato a mano come jolly, o come non jolly.

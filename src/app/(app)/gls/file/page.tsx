@@ -9,6 +9,9 @@ import { CASELLE, NOME_TIPO, QUANDO_MANDATO, SIGLA_TIPO, fraseManca, lunga, peri
 import { CaricaFileGls } from "./CaricaFileGls";
 import { Conferma } from "./Conferma";
 import { NonCe } from "./NonCe";
+import { PreferitoBettermile } from "./PreferitoBettermile";
+import { statoBm } from "@/lib/gls/bettermile";
+import { fraseLive } from "@/app/giro-bettermile/sintesi";
 import { pulsantiGls } from "../../schedeGls";
 
 export const dynamic = "force-dynamic";
@@ -30,7 +33,7 @@ export default async function FileGlsPage({ searchParams }: { searchParams: Prom
   const user = await requireFileGls();
   const oggi = oggiRoma(), sp = await searchParams;
   const mese = /^\d{4}-\d{2}$/.test(sp.mese ?? "") ? sp.mese! : oggi.slice(0, 7);
-  const s = await statoFileGls(mese, oggi);
+  const [s, bm] = await Promise.all([statoFileGls(mese, oggi), statoBm(oggi).catch(() => null)]);
   const conBuchi = s.giorni.filter((g) => g.manca.length).reverse();
   const nomeMese = etichettaMese(mese).toLowerCase();
   const pulsanti = pulsantiGls(user, [...(user.superAdmin ? [{ href: "/costi/gls/mandati", nome: "Penali e mandati GLS" }] : []), { href: "/presenze/gls", nome: "Presenze GLS" }]);
@@ -55,6 +58,14 @@ export default async function FileGlsPage({ searchParams }: { searchParams: Prom
         <h2 className="mb-2 text-[19px] font-semibold">Carica i file<Guida cosa="La zona dove trascinare i file di GLS: uno, tanti insieme, o uno zip con le cartelle." da="Le stampe e i file Excel del deposito di Castel Maggiore, che stanno nelle cartelle di OneDrive." come="Il sito apre ogni file e capisce che cos'è da quello che c'è dentro, mai dal nome; la data è quella scritta dentro. Poi lo rilegge, rifà i controlli (per esempio: le righe lette devono essere quante il file dice nei suoi totali) e risponde file per file. Lo stesso file non si carica due volte; un file nuovo per lo stesso giorno prende il posto del vecchio, che resta in archivio." perche="Chi carica non deve sapere che tipo di file ha in mano né rinominarlo: basta trascinarlo." /></h2>
         <p className="mb-3 text-sm text-ink-muted">I file stanno nelle cartelle di OneDrive: trascinali da lì, anche tutti insieme in uno zip.</p>
         <CaricaFileGls />
+      </section>
+
+      <section id="oggi" className="card scroll-mt-28 p-4 md:p-5">
+        <h2 className="mb-1 text-[19px] font-semibold">I giri di oggi, da Bettermile<Guida cosa="Un preferito del browser che legge i giri in corso di GLS e ne porta qui i numeri provvisori." da="Bettermile, il portale dove GLS segue i giri, con il tuo accesso." come="Prima legge i giri di oggi: rotte, spedizioni affidate e consegnate finora. Li mostra il widget del telefono. Poi legge i giorni passati, uno alla volta, per disegnare le zone. I numeri ufficiali restano quelli del mandato: niente di qui li cambia." perche="Il mandato arriva il giorno dopo. Bettermile tiene un mese solo: un giorno non letto in tempo si perde." /></h2>
+        <p className="mb-1 text-sm">{!bm ? "Non riesco a leggere l'ultima lettura: ricarica la pagina." : bm.live ? fraseLive(bm.live) : "Oggi nessuno li ha ancora letti."}</p>
+        {bm && <p className="mb-3 text-sm text-ink-muted">{bm.daLeggere ? <>Giorni passati da leggere: <b className="text-ink">{n(bm.daLeggere)}</b>. Il {lunga(bm.primo!)} è il primo che sparisce dal portale.</> : "I giorni passati ci sono tutti."}</p>}
+        <PreferitoBettermile />
+        <p className="mt-3 text-xs text-ink-muted">Trascinalo nella barra dei preferiti, una volta sola. Poi entra in Bettermile e premilo lì.</p>
       </section>
 
       <section id="manca" className="card scroll-mt-28 p-4 md:p-5">
