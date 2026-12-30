@@ -28,7 +28,7 @@ export type Proposta = {
   base: BaseProposta;
   anno: { mesi: string[]; affidate: number[]; rotte: number[]; perRotta: number[]; costi: Voce[]; totale: number[]; struttura: number[]; margine: number[]; fatturato: number[]; costoRotta: number[]; fatturatoRotta: number[]; costoSpedizione: number[]; giornate: Voce[]; frasi: string[] };
   ipotesi: { nomi: string[]; righe: { nome: string; testi: string[] }[]; frasi: string[] };
-  prove: { nome: string; esito: string; cosa: string }[]; mancano: string[];
+  prove: { nome: string; esito: string; cosa: string }[]; mancano: string[]; /** le spiegazioni scritte accanto alle righe: le legge l'assistente (domain/gls/propostaChat.ts) */ spiegazioni?: string[];
 };
 
 export type BaseProposta = { ufficio: number; motricisti: number; autisti: number; assenze: number; malattia: number; flotta: number; struttura: number; margine: number; esodo: number; penali: number; scatti: [number, number]; fissa: number; cassonati: number; /** dal più caro, nell'ordine del file */ canoni: { cassonato: boolean; canone: number }[] };
@@ -85,10 +85,15 @@ export function leggiProposta(f: Fogli): { proposta: Proposta } | { manca: strin
   const canoni = parte(D, 3).filter((r) => /^(furgone|cassonato)$/i.test(piano(r[0])) && numero(r[1])).map((r) => ({ cassonato: /^cassonato$/i.test(piano(r[0])), canone: r[1] as number }));
   if (!canoni.length) no(D, "i canoni dei mezzi");
 
+  const spiega = (foglio: string, colonna: number, righe = f[foglio] ?? []) => righe.flatMap((r) => (piano(r[0]) && piano(r[colonna]) && piano(r[0]) !== "Voce" ? [`${piano(r[0])}: ${piano(r[colonna])}`] : []));
+  // i numeri del sabato stanno in una tabella a parte: tre colonne, spesso solo l'ultima
+  const daSabato = parte(I, 3), k0 = daSabato.findIndex((r) => /^Il sabato, in un anno/.test(piano(r[0])));
+  const sabato = k0 < 0 ? [] : daSabato.slice(k0 + 1).filter((r) => piano(r[0]) && r.slice(1, 4).some(numero)).map((r) => `${piano(r[0])}: ${r.slice(1, 4).flatMap((v, i) => (numero(v) ? [`${["lunedì–venerdì", "lunedì–sabato", "differenza"][i]} ${Math.round(v * 10) / 10}`] : [])).join(", ")}`);
+
   const proposta: Proposta = {
     tipo: "proposta", versione: 2, periodi,
     prezzo: { spedizione: valori(P, "TARIFFA, € a spedizione affidata", 2), rotta: valori(P, "La stessa tariffa, € a rotta", 2), abort: valori(P, "Rotta annullata*", 2), partenza: valori(P, "Spedizioni affidate per rotta: partenza", 1), impegno: valori(P, "Spedizioni affidate per rotta: impegno*", 1), consegnate: testi(P, "Consegnate su 100 affidate*", 1), capacita: Array.from({ length: 4 }, (_, i) => (numero(cap[i]) ? (cap[i] as number) : null)) },
-    adeguamento: { cosa: piano(riga(C, "COSA CHIEDIAMO A GLS DI COPRIRE?")?.[1]), pct: valori(P, "Aumento da aggiungere alla tariffa", 3), spedizione: valori(P, "€ a spedizione", 3), rotta: valori(P, "€ a rotta", 3), tariffaSpedizione: valori(P, "TARIFFA CON L’ADEGUAMENTO*", 3), tariffaRotta: valori(P, "la stessa, € a rotta", 3) },
+    adeguamento: { cosa: piano(riga(C, "COSA CHIEDIAMO A GLS DI COPRIRE?")?.[1]), pct: valori(P, "Aumento della tariffa", 3), spedizione: valori(P, "€ a spedizione", 3), rotta: valori(P, "€ a rotta", 3), tariffaSpedizione: valori(P, "TARIFFA CON L’AUMENTO*", 3), tariffaRotta: valori(P, "la stessa, € a rotta", 3) },
     alternative: { furgoni: valori(P, "Due tariffe*", 4), pesanti: valori(P, "sponde e motrici, € a rotta", 4), sabato: valori(P, "Sabato a chiamata*", 4) },
     condizioni: punti(P, 5),
     conti: {
@@ -111,7 +116,7 @@ export function leggiProposta(f: Fogli): { proposta: Proposta } | { manca: strin
       giornate: voci(A, ["Tutte", "Senza scioperi, agosto e sabati", "Senza le giornate sotto*", "GIORNATE BUONE*"], undefined, 6).map((v) => ({ ...v, nome: piano(riga(A, v.nome)?.[0]) })), frasi: frasi(A),
     },
     ipotesi: { nomi: nomiI, righe: parte(I, 2).map((r) => ({ nome: piano(r[0]), testi: r.slice(1, 4).map(piano) })).filter((r) => r.nome && r.testi.every(Boolean) && r.testi.length === 3), frasi: frasi(I) },
-    prove, mancano: punti(D, 5),
+    prove, mancano: punti(D, 5), spiegazioni: [...spiega(C, 5), ...sabato, ...spiega(I, 5), ...spiega(D, 2, parte(D, 1))],
   };
   // un prezzo o un costo a zero non è una proposta: è un file salvato senza i valori calcolati
   if (!manca.length && [proposta.prezzo.spedizione, proposta.prezzo.rotta, proposta.conti.totale, proposta.anno.fatturato].some((v) => v.some((x) => x <= 0))) manca.push("i valori calcolati: un prezzo o un costo è a zero");

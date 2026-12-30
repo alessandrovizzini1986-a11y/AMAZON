@@ -86,7 +86,7 @@ export function AppShell({ user, fileGls, children }: { user: SessionUser; /** a
             <span data-albero-natale className="empty:hidden" />
             <Campanella />
             {/* assistente con intelligenza artificiale: compare solo quando la chiave Anthropic è impostata sul server */}
-            {!!process.env.ANTHROPIC_API_KEY && puoUsareAssistente(user.role) && <Assistente />}
+            {!!process.env.ANTHROPIC_API_KEY && (puoUsareAssistente(user.role) || !!user.proposta) && <Assistente tariffa={!puoUsareAssistente(user.role)} />}
             {/* gli operations e chi segue le penali di GLS hanno poche pagine in tutto: niente ricerca */}
             {pagine.length > 2 && !ruoloChiuso(user.role) && <CercaPagine pagine={pagine} segnaposto={segnaposto} />}
             <Link

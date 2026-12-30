@@ -17,6 +17,11 @@ export function fraseResta(valori: readonly number[], periodi: readonly string[]
   return perde.length === valori.length ? `No, ${come}: mancano ${perde.join(", ")}.` : `Solo in parte, ${come}: mancano ${perde.join(" e ")}.`;
 }
 export const COPERTURA: Record<string, string> = { Giugno: "con lo scatto di giugno chiesto a GLS", Contratto: "con i due scatti del contratto chiesti a GLS", Tutto: "con contratto e premio chiesti a GLS", Fissa: "con una percentuale fissa chiesta a GLS" };
+/** L'aumento è uno solo e parte dal 1° giugno: detto così non sembra che ce ne siano due. null = nel file c'è un'altra scelta. */
+export function fraseAumento(p: Proposta): string | null {
+  const { cosa, pct, tariffaSpedizione: t } = p.adeguamento;
+  return cosa === "Giugno" ? `Dal 1° giugno 2027 la tariffa sale ${/^(1,|8|11,)/.test(n(pct[1] * 100, 1)) ? "dell'" : "del "}${n(pct[1] * 100, 1)}%, per lo scatto del contratto nazionale: a maggio resta ${euro(p.prezzo.spedizione[1], 2)}, da giugno è ${euro(t[1], 2)}.` : null;
+}
 /** Un numero scritto a mano, con la virgola o con il punto delle migliaia: «84.131», «23,5». null = non è un numero. */
 export function leggiNumero(t: string): number | null {
   const x = t.replace(/[\s%€]/g, "");

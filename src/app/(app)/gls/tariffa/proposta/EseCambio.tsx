@@ -69,7 +69,7 @@ export function EseCambio({ p, corti }: { p: Proposta; corti: string[] }) {
             {riga("Ancora da far uscire", e.map((q) => q.daUscire), (v) => n(v, 1))}
             {riga("Costo di una rotta", e.map((q) => q.costoRotta), (v) => euro(v))}
             {riga("Prezzo minimo a rotta", e.map((q) => q.minimo), (v) => euro(v))}
-            {riga("Tariffa a spedizione, con l'adeguamento", e.map((q) => q.tariffaSpedizione), (v) => euro(v, 2))}
+            {riga(x.copre === "Giugno" ? "Tariffa a spedizione, da giugno 2027" : "Tariffa a spedizione, con l'aumento", e.map((q) => q.tariffaSpedizione), (v) => euro(v, 2))}
           </tbody>
         </table></div>
         <button type="button" className="btn-secondary mt-3 h-11" disabled={!cambiato} onClick={() => { setX(file); setTesti({}); }}>Torna ai numeri del file</button>

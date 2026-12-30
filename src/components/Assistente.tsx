@@ -14,7 +14,7 @@ const CHIAVE = "fleet:assistente-finestra";
  * Pulsante "Chiedi" nella barra in alto e chat dell'assistente. La chat si può ridurre a icona (tonda, in basso a destra,
  * su tutte le pagine): riaprendola la conversazione c'è ancora. Aperta, ridotta o chiusa si ricorda anche cambiando pagina.
  */
-export function Assistente() {
+export function Assistente({ tariffa = false }: { /** la chat parla solo della proposta di tariffa GLS */ tariffa?: boolean }) {
   const [stato, setStato] = useState<Stato>("chiusa");
   const [usato, setUsato] = useState(false);
   const [nuova, setNuova] = useState(false);
@@ -37,10 +37,10 @@ export function Assistente() {
   return (
     <>
       <button type="button" data-tour="chiedi" onClick={() => cambia("aperta")} aria-haspopup="dialog" aria-expanded={stato === "aperta"}
-        className="flex h-9 items-center gap-1.5 rounded-full border border-[#d5dbe3] px-3 text-xs font-semibold text-ink transition-colors hover:border-brand hover:text-brand md:h-10 md:text-sm" title="Chiedi all'assistente del sito">
+        className="flex h-9 items-center gap-1.5 rounded-full border border-[#d5dbe3] px-3 text-xs font-semibold text-ink transition-colors hover:border-brand hover:text-brand md:h-10 md:text-sm" title={tariffa ? "Chiedi a Claude della proposta di tariffa" : "Chiedi all'assistente del sito"}>
         <span aria-hidden>✦</span><span className="max-[359px]:sr-only">Chiedi</span>
       </button>
-      {usato && <Pannello aperto={stato === "aperta"} chiudi={chiudi} riduci={riduci} onRisposta={onRisposta} />}
+      {usato && <Pannello aperto={stato === "aperta"} chiudi={chiudi} riduci={riduci} onRisposta={onRisposta} tariffa={tariffa} />}
       {montato && stato === "ridotta" && createPortal(
         <button type="button" onClick={() => cambia("aperta")} aria-label={nuova ? "Riapri la chat dell'assistente: c'è una risposta nuova" : "Riapri la chat dell'assistente"} title="Riapri la chat"
           className="fixed bottom-[calc(76px+env(safe-area-inset-bottom))] right-3 z-[90] flex h-12 w-12 items-center justify-center rounded-full bg-brand text-xl text-white shadow-lg ring-2 ring-white transition-transform hover:scale-105 md:bottom-5 md:right-5 md:h-14 md:w-14 print:hidden">

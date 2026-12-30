@@ -6,7 +6,8 @@ import { db } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { getConfigStringArray } from "@/lib/config";
 import { DOMANDE_AL_GIORNO, IMMAGINI, MAX_ALLEGATI_TOTALE, MAX_STORIA, MAX_TESTO_ALLEGATO, puoUsareAssistente } from "@/domain/assistente";
-import { strumentiPer, type Proposta } from "@/lib/assistente/strumenti";
+import { strumentiPer, strumentiTariffa, type Proposta } from "@/lib/assistente/strumenti";
+import { ISTRUZIONI_TARIFFA } from "@/lib/assistente/tariffa";
 import { ISTRUZIONI, contesto } from "@/lib/assistente/prompt";
 
 // una domanda con qualche ricerca può durare più dei 10 secondi di default
@@ -44,7 +45,9 @@ function inizioGiorno(): Date {
 /** Una domanda all'assistente (Claude Opus 5.5, o il modello in ASSISTENTE_MODELLO): legge vademecum e dati con i permessi di chi chiede, non cambia niente. */
 export async function POST(req: Request) {
   const user = await requireUser();
-  if (!puoUsareAssistente(user.role)) return NextResponse.json({ errore: "L'assistente non è disponibile per questo utente." }, { status: 403 });
+  // chi apre la proposta di tariffa GLS ha la chat solo su quella: altre istruzioni e altri strumenti, nessun altro dato del sito
+  const soloTariffa = !puoUsareAssistente(user.role) && !!user.proposta;
+  if (!puoUsareAssistente(user.role) && !soloTariffa) return NextResponse.json({ errore: "L'assistente non è disponibile per questo utente." }, { status: 403 });
   if (!process.env.ANTHROPIC_API_KEY) return NextResponse.json({ errore: "L'assistente non è ancora attivo: manca la chiave Anthropic nelle impostazioni del sito." }, { status: 503 });
   const parsed = corpo.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ errore: "Domanda non valida." }, { status: 400 });
@@ -72,8 +75,8 @@ export async function POST(req: Request) {
       max_iterations: 6,
       output_config: { effort: "low" },
       ...(riserva ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const } : {}),
-      system: [{ type: "text", text: ISTRUZIONI, cache_control: { type: "ephemeral" } }, { type: "text", text: contesto(user, pagina ?? null) }],
-      tools: strumentiPer(user, { pagina: pagina ?? null, allegati, proposte, puoRichiedere }),
+      system: [{ type: "text", text: soloTariffa ? ISTRUZIONI_TARIFFA : ISTRUZIONI, cache_control: { type: "ephemeral" } }, { type: "text", text: contesto(user, pagina ?? null) }],
+      tools: soloTariffa ? strumentiTariffa(user, { pagina: pagina ?? null, allegati }) : strumentiPer(user, { pagina: pagina ?? null, allegati, proposte, puoRichiedere }),
       messages: messaggi.map((m) => (m.ruolo === "assistente" ? { role: "assistant" as const, content: m.testo } : { role: "user" as const, content: [...(m.allegati ?? []).map(blocco), { type: "text" as const, text: m.testo }] })),
     });
     let fine: Anthropic.Beta.BetaMessage | null = null;

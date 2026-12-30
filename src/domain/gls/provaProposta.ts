@@ -36,10 +36,13 @@ export function provaProposta(p: Proposta, x: Parametri): EsitoProva[] {
     const pareggio = ((costo + (x.esodo ? b.esodo : 0) + b.penali) * str) / R, incasso = x.prezzo[i] * R;
     const [s1, s2] = b.scatti, scatto = i === 0 ? s1 : i === 1 ? (1 + s1) * (1 + s2 * 0.75) - 1 : (1 + s1) * (1 + s2) - 1;
     const contratto = lavoro * scatto * str, tutto = contratto + p.conti.premio * x.quotaPremio * str;
-    const adeguamento = x.copre === "Niente" ? 0 : x.copre === "Fissa" ? x.fissa : (x.copre === "Tutto" ? tutto : x.copre === "Contratto" ? contratto : lavoro * (scatto - s1) * str) / incasso;
+    // lo scatto di giugno è un aumento solo, arrotondato al decimo come nel file; a maggio non c'è ancora: nel conto del periodo vale tre mesi su quattro
+    const giugno = i === 0 ? 0 : Math.round(((lavoro * (1 + s1) * s2 * str) / incasso) * 1000) / 1000;
+    const adeguamento = x.copre === "Niente" ? 0 : x.copre === "Fissa" ? x.fissa : x.copre === "Giugno" ? giugno : (x.copre === "Tutto" ? tutto : contratto) / incasso;
+    const inMedia = adeguamento * (x.copre === "Giugno" && i === 1 ? 0.75 : 1);
     const resta26 = incasso - pareggio * R;
     if (i === 0) autistiPrima = autisti;
-    return { rotte: R, autisti, mezzi, costoRotta: costo / R, pareggio, minimo: pareggio + tutto / R, aSpedizione: x.prezzo[i] / q, adeguamento, tariffaSpedizione: (x.prezzo[i] / q) * (1 + adeguamento), resta26, resta: resta26 - tutto + incasso * adeguamento, daUscire: Math.max(0, autistiPrima - autisti - 4 * i) };
+    return { rotte: R, autisti, mezzi, costoRotta: costo / R, pareggio, minimo: pareggio + tutto / R, aSpedizione: x.prezzo[i] / q, adeguamento, tariffaSpedizione: (x.prezzo[i] / q) * (1 + adeguamento), resta26, resta: resta26 - tutto + incasso * inMedia, daUscire: Math.max(0, autistiPrima - autisti - 4 * i) };
   });
 }
 /** Con i parametri del file i conti ridanno il file, entro un euro al mese? */

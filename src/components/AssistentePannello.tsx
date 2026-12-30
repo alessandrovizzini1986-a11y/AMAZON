@@ -11,6 +11,7 @@ type Proposta = { id: string; riassunto: string; prima: string; dopo: string; de
 type Msg = { ruolo: "utente" | "assistente"; testo: string; errore?: boolean; allegati?: Allegato[]; azioni?: Proposta[] };
 const CHIAVE = "fleet:assistente";
 const ESEMPI = ["Ferie residue per station", "Chi ha caricato file questa settimana?", "Anomalie presenze ancora aperte", "Come si fa la fine mese delle presenze?"];
+const ESEMPI_TARIFFA = ["Riassumimi la proposta in cinque righe", "Perché il prezzo scende?", "Se escono solo 2 responsabili, cosa succede?", "Qual è il rischio più grande?"];
 const ACCETTA = ".pdf,.png,.jpg,.jpeg,.webp,.gif,.xlsx,.xlsm,.csv,.txt";
 const pesoDi = (a: Allegato) => (a.tipo === "testo" ? a.dati.length : (a.dati.length * 3) / 4);
 const leggiBase64 = (f: File) => new Promise<string>((ok, ko) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1] ?? ""); r.onerror = () => ko(r.error); r.readAsDataURL(f); });
@@ -64,7 +65,7 @@ function Risposta({ testo, chiudi }: { testo: string; chiudi: () => void }) {
 }
 
 /** Conversazione con l'assistente: finestra in basso a destra (telefono: dal basso, lascia vedere il sito sopra). Resta finché la scheda è aperta. */
-export function AssistentePannello({ aperto, chiudi, riduci, onRisposta }: { aperto: boolean; chiudi: () => void; riduci: () => void; onRisposta?: () => void }) {
+export function AssistentePannello({ aperto, chiudi, riduci, onRisposta, tariffa = false }: { tariffa?: boolean; aperto: boolean; chiudi: () => void; riduci: () => void; onRisposta?: () => void }) {
   const pagina = usePathname();
   const [msg, setMsg] = useState<Msg[]>(() => { try { return JSON.parse(sessionStorage.getItem(CHIAVE) ?? "[]"); } catch { return []; } });
   const [testo, setTesto] = useState("");
@@ -134,7 +135,7 @@ export function AssistentePannello({ aperto, chiudi, riduci, onRisposta }: { ape
       onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void aggiungi([...e.dataTransfer.files]); }}
       className={`fixed inset-0 z-[100] flex h-[100dvh] flex-col border-line bg-surface-raised shadow-2xl md:inset-auto md:bottom-4 md:right-4 md:rounded-2xl md:border ${grande ? "md:h-[calc(100dvh-96px)] md:w-[min(720px,calc(100vw-32px))]" : "md:h-[min(620px,calc(100dvh-96px))] md:w-[420px]"}`}>
       <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-2.5">
-        <div className="min-w-0"><p className="font-semibold">✦ Assistente <span className="badge-info ml-1">prova</span></p><p className="truncate text-xs text-ink-muted">Legge istruzioni, dati e file con i tuoi permessi. Cambia un dato solo se confermi.</p></div>
+        <div className="min-w-0"><p className="font-semibold">✦ Assistente <span className="badge-info ml-1">prova</span></p><p className="truncate text-xs text-ink-muted">{tariffa ? "Legge la proposta di tariffa e rifà i conti. Non cambia niente." : "Legge istruzioni, dati e file con i tuoi permessi. Cambia un dato solo se confermi."}</p></div>
         <div className="flex shrink-0 items-center gap-1">
           {msg.length > 0 && <button type="button" className="btn-secondary px-2 py-1 text-xs" onClick={() => { setMsg([]); setPronti([]); }}>Nuova</button>}
           <button type="button" className="hidden h-9 w-9 items-center justify-center rounded-full text-ink-muted hover:bg-surface md:flex" onClick={() => setGrande(!grande)} aria-label={grande ? "Rimpicciolisci" : "Ingrandisci"} title={grande ? "Rimpicciolisci" : "Ingrandisci"}>{grande ? "⤡" : "⤢"}</button>
@@ -145,8 +146,8 @@ export function AssistentePannello({ aperto, chiudi, riduci, onRisposta }: { ape
       <div className="flex-1 overflow-y-auto px-4 py-3 text-sm leading-relaxed" aria-live="polite">
         {msg.length === 0 && (
           <div className="flex flex-col gap-2">
-            <p className="text-ink-muted">Chiedimi dati del sito, come si fa qualcosa, dove si trova una pagina. Puoi allegare un file (📎): PDF, foto, Excel.</p>
-            {ESEMPI.map((e) => <button key={e} type="button" className="rounded-control border border-line px-3 py-2 text-left hover:border-brand hover:text-brand" onClick={() => manda(e)}>{e}</button>)}
+            <p className="text-ink-muted">{tariffa ? "Chiedimi quello che vuoi sulla proposta di tariffa: i prezzi, i conti, un «e se…». Se vuoi cambiare qualcosa, dimmelo: lo mando al titolare." : "Chiedimi dati del sito, come si fa qualcosa, dove si trova una pagina. Puoi allegare un file (📎): PDF, foto, Excel."}</p>
+            {(tariffa ? ESEMPI_TARIFFA : ESEMPI).map((e) => <button key={e} type="button" className="rounded-control border border-line px-3 py-2 text-left hover:border-brand hover:text-brand" onClick={() => manda(e)}>{e}</button>)}
           </div>
         )}
         {msg.map((m, i) => (
