@@ -36,8 +36,8 @@ export async function registraEsagoniRecenti(): Promise<number> {
   return registraEsagoni(g.map((x) => x.data));
 }
 
-/** Chi vede la mappa: il titolare e chi ha `gls.telematica`, come quando nasceva dal GPS. Aprirla ad altri lo decide il titolare. */
-export const vedeMappaZone = (user: Parameters<typeof can>[0] & { superAdmin?: boolean }) => !!user.superAdmin || can(user, "gls.telematica");
+/** Chi vede la mappa: il titolare e chi segue GLS (titolare 30/12/2026). Nasce dai giri di consegna, non dal GPS dei furgoni. */
+export const vedeMappaZone = (user: Parameters<typeof can>[0] & { superAdmin?: boolean }) => !!user.superAdmin || can(user, "gls.penali");
 
 export type MappaZoneDati = { zone: ZonaDisegnata[]; /** giorni nella mappa */ giorni: number; /** l'ultimo */ ultimo: string | null };
 /** I confini nel periodo. Le somme le fa il database: mai le singole fermate. */
