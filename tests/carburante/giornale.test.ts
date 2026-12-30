@@ -47,21 +47,21 @@ describe("lettore dei fogli dei giri", () => {
 
 const r = (giorno: string, x: Partial<RifornimentoSegnato> = {}): RifornimentoSegnato => ({ carta: "AMZ001", station: "DLO2", giorno, ora: "10:00:00", litri: 30, importo: 60, citta: "PAESE", indirizzo: null, km: null, ferma: false, notte: false, nuovo: false, solito: null, ...x });
 describe("i segnali con i fogli dei giri: pochi e ripetuti", () => {
-  it("fuori giro in un giorno solo è rumore: non fa un caso", () => {
+  it("una tessera non uscita in un giorno solo è rumore: non fa un caso", () => {
     expect(casiTessere([r("2026-12-05", { fuori: true }), r("2026-12-09")])).toEqual([]);
   });
   it("in due giorni è un segnale debole, in cinque è un caso; due rifornimenti nello stesso giorno contano un giorno", () => {
     const due = casiTessere([r("2026-12-05", { fuori: true }), r("2026-12-05", { fuori: true, ora: "18:00:00" }), r("2026-12-09", { fuori: true })])[0];
-    expect([due.debole, due.segnali, segnaliInParole(due)]).toEqual([true, ["FUORI"], "2 giorni in cui né la tessera né il suo furgone erano in giro"]);
+    expect([due.debole, due.segnali, segnaliInParole(due)]).toEqual([true, ["FUORI"], "2 giorni in cui la tessera non è uscita ma ha fatto gasolio"]);
     const giorni = ["05", "09", "12", "15", "19"].map((g) => r(`2026-12-${g}`, { fuori: true }));
     expect(casiTessere(giorni.slice(0, 4))[0].debole).toBe(true);
     const cinque = casiTessere(giorni)[0];
     expect([cinque.debole, eForte(cinque), daAvviso(cinque)]).toEqual([false, false, false]);
   });
   it("se anche il suo furgone beve troppo, una tessera con un segnale debole diventa da guardare per prima; senza altri segnali non nasce un caso", () => {
-    const f = [{ station: "DLO2", targa: "AB123CD", mese: "2026-12", litri: 800, km: 1900, giorni: 19, tessere: [{ carta: "AMZ001", pan: null }, { carta: "AMZ009", pan: null }] }];
+    const f = [{ station: "DLO2", targa: "AB123CD", mese: "2026-12", litri: 800, provati: 500, km: 1900, giorni: 19, tessere: [{ carta: "AMZ001", pan: null }, { carta: "AMZ009", pan: null }] }];
     const [c] = conConsumo(casiTessere([r("2026-12-05", { fuori: true }), r("2026-12-09", { fuori: true })]), f);
-    expect([c.debole, eForte(c), daAvviso(c), c.segnali, segnaliInParole(c)]).toEqual([false, true, true, ["FUORI", "CONSUMO"], "2 giorni in cui né la tessera né il suo furgone erano in giro, il suo furgone ha fatto 2,4 km con un litro"]);
+    expect([c.debole, eForte(c), daAvviso(c), c.segnali, segnaliInParole(c)]).toEqual([false, true, true, ["FUORI", "CONSUMO"], "2 giorni in cui la tessera non è uscita ma ha fatto gasolio, il suo furgone ha fatto 2,4 km con un litro"]);
     expect(conConsumo(casiTessere([r("2026-12-05")]), f)).toEqual([]);
     expect(conConsumo(casiTessere([r("2026-11-05", { notte: true })]), f)[0].segnali).toEqual(["NOTTE"]); // altro mese
   });
@@ -84,7 +84,7 @@ describe("i segnali con i fogli dei giri: pochi e ripetuti", () => {
   it("fin dove arrivano i fogli: una station che manca non è «nessun caso»", () => {
     const tutte = ["DER1", "DER2", "DLO2", "DLO4", "DLO5", "DLZ2", "DVN1"].map((station) => ({ station, finoAl: "2026-12-29" }));
     expect(fraseGiri(tutte)).toBe("Fogli dei giri: arrivano al 29/12 per tutte le station Amazon.");
-    expect(fraseGiri([{ station: "DLO2", finoAl: "2026-12-29" }, { station: "DER1", finoAl: "2026-12-20" }])).toBe("Fogli dei giri: DLO2 al 29/12, DER1 al 20/12. Mancano DER2, DLO4, DLO5, DLZ2, DVN1: lì non so dire se una tessera era fuori giro.");
+    expect(fraseGiri([{ station: "DLO2", finoAl: "2026-12-29" }, { station: "DER1", finoAl: "2026-12-20" }])).toBe("Fogli dei giri: DLO2 al 29/12, DER1 al 20/12. Mancano DER2, DLO4, DLO5, DLZ2, DVN1: lì non so dire se una tessera è uscita.");
     expect(fraseGiri([])).toContain("nessuno nel sito");
   });
 });

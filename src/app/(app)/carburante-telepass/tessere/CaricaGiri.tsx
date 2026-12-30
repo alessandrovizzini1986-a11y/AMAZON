@@ -42,17 +42,17 @@ export function CaricaGiri() {
     } catch { setErrore(`Non riesco a leggere «${f.name}». Serve il file Excel dei giri della station.`); } finally { setLavoro(false); }
   };
 
+  const n = (x: number) => x.toLocaleString("it-IT", { useGrouping: "always" });
   const salva = async () => {
     if (!attesa || lavoro) return;
     setLavoro(true); setErrore("");
     try {
       const r = await salvaGiri(attesa.e.giri);
       if (!r.ok) { setErrore(r.errore); return; }
-      setMsg(`Salvato ✓ ${r.station}: ${r.giri.toLocaleString("it-IT", { useGrouping: "always" })} giri dal ${it(r.da)} al ${it(r.a)}.`); setAttesa(null); router.refresh();
+      setMsg(`Salvato ✓ ${r.station}: ${r.giri.toLocaleString("it-IT", { useGrouping: "always" })} giri dal ${it(r.da)} al ${it(r.a)}.${r.tessereCorrette + r.targheCorrette ? ` Ho corretto gli errori di scrittura: ${n(r.tessereCorrette)} tessere e ${n(r.targheCorrette)} targhe.` : ""}`); setAttesa(null); router.refresh();
     } catch (e) { setErrore(erroreSalvando(e)); } finally { setLavoro(false); }
   };
 
-  const n = (x: number) => x.toLocaleString("it-IT", { useGrouping: "always" });
   return (
     <div className="flex flex-col gap-3">
       <Dropzone compatta riservato archivio={false} condividi={false} titolo="Trascina qui il foglio dei giri di una station" accept=".xlsx,.xlsm" lavoro={lavoro} onFiles={carica}

@@ -484,6 +484,7 @@ export const PAGINE_INTERNE: Interna[] = [
   // tolte dal menu il 18/12/2026 (giro del sito, deciso dal titolare): l'indirizzo è lo stesso, si trovano dalla ricerca e da un
   // collegamento nella pagina della loro voce. Si rimettono nel menu riportandole in GRUPPI.
   { href: "/carburante-telepass", label: "Telepass e carburante: stato del mese", descr: "cosa manca per Telepass e carburante", perm: "telepass.view", voce: "/carburante-telepass/telepass" },
+  { href: "/carburante-telepass/tessere/dettaglio", label: "Gasolio di un furgone o di una tessera", descr: "i rifornimenti di un mese accanto al giornale di bordo, con i km che tornano o no", perm: "telepass.run", voce: "/carburante-telepass/tessere", parole: "rifornimenti giornale di bordo km litro furgone tessera pan" },
   { href: "/carburante-telepass/storico", label: "File elaborati Q8 e Telepass", descr: "carica i mesi già lavorati fuori dal sito", perm: "telepass.run", voce: "/carburante-telepass/telepass" },
   // una prova di accesso ai due portali GPS: chi cerca un furgone la scambiava per la mappa (24/12/2026)
   { href: "/telematica", label: "Collegamento GPS (Targa e FlottaWeb)", descr: "prova l'accesso ai due portali della telematica", perm: "users.manage", voce: "/config" },

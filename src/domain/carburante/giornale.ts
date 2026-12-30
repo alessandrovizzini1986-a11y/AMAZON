@@ -38,11 +38,11 @@ export function giornoDi(c: Cella): string | null {
   return it ? `${it[3]}-${it[2].padStart(2, "0")}-${it[1].padStart(2, "0")}` : null;
 }
 const km = (c: Cella): number | null => (typeof c === "number" && Number.isFinite(c) && c >= 0 && c < 2_000_000 ? Math.round(c) : null);
-/** Il PAN: da 16 a 19 cifre scritte come testo. Scritto come numero ha perso le ultime cifre: «rovinato». */
+/** Il PAN: di solito 19 cifre scritte come testo. Una cifra in più o in meno resta: la guarda `correggiGiri`. Scritto come numero ha perso le ultime cifre: «rovinato». */
 export function panDi(c: Cella): { pan: string; rovinato: boolean } {
   if (typeof c === "number") return { pan: "", rovinato: c > 1e15 };
   const s = String(c ?? "").replace(/\D/g, "");
-  return { pan: s.length >= 16 && s.length <= 19 ? s : "", rovinato: false };
+  return { pan: s.length >= 15 && s.length <= 20 ? s : "", rovinato: false };
 }
 /** Il numero dell'apparecchio Telepass: solo cifre, da 6 a 12. «NT», «NON ASSEGNATO», «SI» e i conteggi non sono un numero. */
 export const telepassDi = (c: Cella): string => { const s = typeof c === "number" ? String(Math.round(c)) : String(c ?? "").trim(); return /^\d{6,12}$/.test(s) ? s : ""; };
@@ -59,7 +59,7 @@ export function lettoreGiri(dal: string = GIRI_DAL) {
       if (!col) { if (viste++ < 10) col = colonneGiri(r); return; }
       const giorno = giornoDi(r[col.giorno]);
       if (!giorno || giorno < dal) return;
-      const targa = String(r[col.targa] ?? "").replace(/\s/g, "").toUpperCase();
+      const targa = String(r[col.targa] ?? "").replace(/[^A-Za-z0-9]/g, "").toUpperCase();
       if (!TARGA.test(targa)) { if (r[col.kmDa] != null || r[col.pan] != null) e.senzaTarga++; return; }
       const p = panDi(r[col.pan]), kmDa = km(r[col.kmDa]), kmA = km(r[col.kmA]);
       if (p.rovinato) e.panRovinati++; else if (!p.pan) e.senzaPan++;
@@ -82,4 +82,47 @@ export function stationDelFoglio(pan: string[], carte: { pan: string; ds: string
   for (const p of new Set(pan)) { const s = ds.get(p); if (s) { conosciute++; conta.set(s, (conta.get(s) ?? 0) + 1); } }
   const [station, sue] = [...conta].sort((a, b) => b[1] - a[1])[0] ?? [null, 0];
   return { station: station && conosciute >= 20 && sue / conosciute >= 0.6 ? station : null, conosciute, sue };
+}
+
+/** Una lettera sbagliata, in più, in meno, o due vicine scambiate: l'errore di chi scrive a mano. */
+export function unErrore(a: string, b: string): boolean {
+  if (a === b || Math.abs(a.length - b.length) > 1) return false;
+  if (a.length !== b.length) { const [corta, lunga] = a.length < b.length ? [a, b] : [b, a]; return [...lunga].some((_, i) => lunga.slice(0, i) + lunga.slice(i + 1) === corta); }
+  const d = [...a].flatMap((c, i) => (c === b[i] ? [] : [i]));
+  return d.length === 1 || (d.length === 2 && d[1] === d[0] + 1 && a[d[0]] === b[d[1]] && a[d[1]] === b[d[0]]);
+}
+const giorniTra = (a: string, b: string) => Math.abs(Date.parse(a) - Date.parse(b)) / 86400000;
+/**
+ * Gli errori di scrittura (titolare 30/12/2026: «controlla gli errori di battitura, maiuscole, spazi, strafalcioni»). Spazi,
+ * trattini e minuscole li toglie già il lettore. Qui:
+ * - una tessera che il sito non conosce prende quella con un solo errore di differenza, se è una sola;
+ * - una targa che non è in flotta prende quella con un solo errore **solo se i km sono in fila** con i giri di quel furgone
+ *   (al massimo 300 km al giorno): due targhe simili possono essere due furgoni veri. Senza prove resta com'è.
+ */
+export function correggiGiri(giri: GiroGiornale[], noti: { pan: string[]; targhe: string[] }): { giri: GiroGiornale[]; pan: number; targhe: number } {
+  const pan = new Set(noti.pan.map((p) => p.trim())), targhe = new Set(noti.targhe.map((t) => t.replace(/[^A-Za-z0-9]/g, "").toUpperCase()));
+  const suoi = new Map<string, GiroGiornale[]>();
+  for (const g of giri) suoi.set(g.targa, [...(suoi.get(g.targa) ?? []), g]);
+  const giustoPan = new Map<string, string>(), giustaTarga = new Map<string, string>();
+  for (const p of new Set(giri.map((g) => g.pan))) if (p && !pan.has(p)) {
+    const v = [...pan].filter((x) => unErrore(p, x));
+    giustoPan.set(p, v.length === 1 ? v[0] : p.length >= 16 && p.length <= 19 ? p : "");
+  }
+  for (const [t, righe] of suoi) if (!targhe.has(t)) {
+    const conKm = righe.filter((g) => g.kmDa);
+    const v = [...suoi.keys()].filter((x) => targhe.has(x) && unErrore(t, x)).filter((x) => {
+      const altri = suoi.get(x)!.filter((g) => g.kmDa);
+      // con i tre giri più vicini nel tempo: uno solo può avere i km scritti male anche lui
+      const tornano = conKm.filter((g) => [...altri].sort((y, z) => giorniTra(y.giorno, g.giorno) - giorniTra(z.giorno, g.giorno)).slice(0, 3).some((y) => Math.abs(y.kmDa! - g.kmDa!) <= 300 * (giorniTra(y.giorno, g.giorno) + 1)));
+      return conKm.length > 0 && tornano.length * 2 > conKm.length;
+    });
+    if (v.length === 1) giustaTarga.set(t, v[0]);
+  }
+  let np = 0, nt = 0;
+  return { giri: giri.map((g) => {
+    const p = giustoPan.get(g.pan) ?? g.pan, t = giustaTarga.get(g.targa) ?? g.targa;
+    if (p !== g.pan && p) np++;
+    if (t !== g.targa) nt++;
+    return p === g.pan && t === g.targa ? g : { ...g, pan: p, targa: t };
+  }), pan: np, targhe: nt };
 }

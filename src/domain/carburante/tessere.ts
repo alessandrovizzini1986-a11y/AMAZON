@@ -16,10 +16,11 @@ export const REGOLE_TESSERE = {
  * Si cambiano solo rifacendo quella prova.
  */
 export const REGOLE_GIRI = {
-  /** fuori giro: quel giorno né la tessera né il suo ultimo furgone sono nel foglio, e la tessera non usciva da almeno tanti giorni */ fermoGiorni: 3,
+  /** tessera non uscita: quel giorno né la tessera né il suo ultimo furgone sono nel foglio, e la tessera non usciva da almeno tanti giorni */ fermoGiorni: 3,
   /** in quanti giorni del mese deve succedere per essere un caso, e per essere un segnale debole */ giorniForte: 5, giorniDebole: 2,
   /** più litri di quanti ne entrano nel serbatoio di un furgone (solo Amazon: GLS ha anche i camion) */ litriSerbatoio: 75,
   /** furgone che beve troppo: km dei giri ÷ litri sotto questa soglia, con almeno tanti giorni di uscita e tanti litri nel mese */ kmLitro: 4, giorniFurgone: 8, litriFurgone: 100,
+  /** i km scritti alla pompa: sotto `kmMinimi` non sono km veri; `kmMargine` è quanto possono scostarsi da partenza e arrivo */ kmMinimi: 1000, kmMargine: 10,
   /** un giro con più km di così è un errore di battitura: non si conta */ kmGiroMax: 600,
 } as const;
 
@@ -59,7 +60,7 @@ export function casiTessere(righe: RifornimentoSegnato[]): CasoTessera[] {
   const gruppi = new Map<string, RifornimentoSegnato[]>();
   for (const r of righe) { const k = `${r.carta}|${r.giorno.slice(0, 7)}`; gruppi.set(k, [...(gruppi.get(k) ?? []), r]); }
   return [...gruppi].flatMap(([k, tutte]): CasoTessera[] => {
-    // «fuori giro» in un giorno solo del mese è rumore (il foglio dei giri è scritto a mano): non è un segnale
+    // la tessera non uscita in un giorno solo del mese è rumore (il foglio dei giri è scritto a mano): non è un segnale
     const gf = giorniFuori(tutte), viste = gf >= REGOLE_GIRI.giorniDebole ? tutte : tutte.map((x) => (x.fuori ? { ...x, fuori: false } : x));
     const sue = viste.filter((x) => segnaliDi(x).length).sort((a, b) => (a.giorno + a.ora).localeCompare(b.giorno + b.ora));
     if (!sue.length) return [];
@@ -78,7 +79,7 @@ export function segnaliInParole(c: CasoTessera): string {
   const volte = (x: number) => (x === 1 ? "una volta" : `${x} volte`), nuovi = n((x) => x.nuovo);
   const gf = giorniFuori(c.righe);
   return c.segnali.map((s) => (s === "FERMA" ? `${volte(n((x) => x.ferma))} con la station ferma` : s === "NOTTE" ? `${volte(n((x) => x.notte))} di notte`
-    : s === "BLOCCATA" ? `${volte(n((x) => !!x.bloccata))} dopo il blocco della carta` : s === "FUORI" ? `${gf === 1 ? "un giorno" : `${gf} giorni`} in cui né la tessera né il suo furgone erano in giro`
+    : s === "BLOCCATA" ? `${volte(n((x) => !!x.bloccata))} dopo il blocco della carta` : s === "FUORI" ? `${gf === 1 ? "un giorno" : `${gf} giorni`} in cui la tessera non è uscita ma ha fatto gasolio`
     : s === "CONSUMO" ? `il suo furgone ha fatto ${String(c.consumo ?? "pochi").replace(".", ",")} km con un litro`
     : s === "SERBATOIO" ? `${volte(n((x) => !!x.serbatoio))} più litri di un serbatoio` : `${volte(nuovi)} di sera a un distributore mai usato prima`)).join(", ");
 }
@@ -98,7 +99,7 @@ export const filtraCasi = (casi: CasoTessera[], f: { station?: string; tipo?: Se
   casi.filter((c) => (!f.station || c.station === f.station) && (!f.tipo || c.segnali.includes(f.tipo)));
 
 /** Un furgone che in un mese ha fatto pochi km per i litri messi dalle sue tessere (`REGOLE_GIRI.kmLitro`). */
-export type FurgoneAssetato = { station: string; targa: string; mese: string; litri: number; km: number; giorni: number; tessere: { carta: string; pan: string | null }[] };
+export type FurgoneAssetato = { station: string; targa: string; mese: string; litri: number; /** i litri in cui i km scritti alla pompa sono proprio i suoi */ provati: number; km: number; giorni: number; tessere: { carta: string; pan: string | null }[] };
 export const kmPerLitro = (f: Pick<FurgoneAssetato, "km" | "litri">): number | null => (f.litri > 0 ? Math.round((f.km / f.litri) * 10) / 10 : null);
 /**
  * Una tessera che ha già un segnale, e il cui furgone quel mese beve troppo, ha un segnale in più: due conti diversi che

@@ -9,19 +9,22 @@ import { SegnaCaso } from "@/components/SegnaCaso";
 import { ThSpiegato } from "@/components/ThSpiegato";
 import { casiAperti, statoPerChiave, type StatoCaso } from "@/domain/casi";
 import { REGOLE_GIRI as G, REGOLE_TESSERE as R, SEGNALI, filtraCasi, kmPerLitro, segnaliDi, panInParole, segnaliInParole, stationDeiCasi, tipoScelto, titoloCaso, type CasoTessera, type FurgoneAssetato } from "@/domain/carburante/tessere";
+import { GIRI_DAL } from "@/domain/carburante/giornale";
 import { datiTessere } from "@/lib/carburante/tessere";
 import { statiCasi } from "@/lib/casi";
 import { meseScritto } from "@/lib/mesi";
 import { fraseFiltro, fraseGiri, fraseTessere } from "./sintesi";
 import { CaricaGiri } from "./CaricaGiri";
 
+const dettaglio = (q: { targa?: string; carta?: string; mese: string }) => `/carburante-telepass/tessere/dettaglio?${new URLSearchParams(Object.entries(q).filter(([, v]) => !!v) as [string, string][])}`;
+
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Tessere del gasolio da controllare — FleetDSP" };
 
 const DA = "il file di Q8 del mese";
 const num = (x: number, d = 2) => x.toLocaleString("it-IT", { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: "always" });
-const NOME = { FERMA: "station ferma", BLOCCATA: "carta bloccata", FUORI: "fuori giro", CONSUMO: "furgone che beve troppo", SERBATOIO: "più di un serbatoio", NOTTE: "di notte", NUOVO: "distributore nuovo" } as const;
-const PILLOLA = { FERMA: "Station ferma", BLOCCATA: "Carta bloccata", FUORI: "Fuori giro", CONSUMO: "Furgone che beve troppo", SERBATOIO: "Più di un serbatoio", NOTTE: "Di notte", NUOVO: "Distributore nuovo" } as const;
+const NOME = { FERMA: "station ferma", BLOCCATA: "carta bloccata", FUORI: "tessera non uscita, ma ha fatto gasolio", CONSUMO: "furgone che beve troppo", SERBATOIO: "più di un serbatoio", NOTTE: "di notte", NUOVO: "distributore nuovo" } as const;
+const PILLOLA = { FERMA: "Station ferma", BLOCCATA: "Carta bloccata", FUORI: "Tessera non uscita", CONSUMO: "Furgone che beve troppo", SERBATOIO: "Più di un serbatoio", NOTTE: "Di notte", NUOVO: "Distributore nuovo" } as const;
 const GIRI = "i fogli dei giri delle station, caricati in fondo a questa pagina";
 const BASE = "/carburante-telepass/tessere";
 
@@ -46,6 +49,7 @@ function Tessera({ c, stato, decide }: { c: CasoTessera; stato?: StatoCaso; deci
           <h2 className="text-[17px] font-semibold">{c.carta} · {c.station} · {meseScritto(c.mese)}</h2>
           <p className="text-sm font-semibold tabular-nums">{panInParole(c) || "PAN non scritto nel file di Q8"}</p>
           <p className="text-sm text-ink-muted">{segnaliInParole(c)}.{c.solito ? ` Prima faceva gasolio quasi sempre a ${c.solito}.` : ""}</p>
+          {!c.station.startsWith("GLS") && c.mese >= GIRI_DAL.slice(0, 7) && <Link className="text-sm font-semibold text-brand underline" href={dettaglio({ carta: c.carta, mese: c.mese })}>Tutti i rifornimenti del mese e il giornale di bordo →</Link>}
         </div>
         {decide ? <SegnaCaso controllo="TESSERA" chiave={c.chiave} titolo={titoloCaso(c).slice(0, 200)} stato={stato ? { stato: stato.stato, nota: stato.nota, gestitoDa: stato.gestitoDa } : undefined} domanda="Cosa hai scoperto? (per esempio: tessera bloccata, era un recupero serale, chiesto alla station)" /> : stato?.stato === "GESTITO" ? <span className="text-xs text-emerald-700">✓ gestito</span> : null}
       </div>
@@ -79,20 +83,21 @@ function Furgoni({ righe }: { righe: FurgoneAssetato[] }) {
       <thead><tr>
         <ThSpiegato cosa="La station del furgone e il mese." da={GIRI}>Station e mese</ThSpiegato>
         <ThSpiegato cosa="La targa del furgone." da={GIRI}>Furgone</ThSpiegato>
-        <ThSpiegato cosa="Le tessere che quel mese erano su questo furgone, con il PAN." da={GIRI} come="Un rifornimento va al furgone su cui la tessera era quel giorno o, se non era in giro, l'ultima volta.">Tessere</ThSpiegato>
+        <ThSpiegato cosa="Le tessere che quel mese erano su questo furgone, con il PAN." da={GIRI} come="Un rifornimento va al furgone che quel giorno aveva i km scritti alla pompa. Se i km non ci sono o non tornano, va al furgone a cui la tessera era assegnata.">Tessere</ThSpiegato>
         <ThSpiegato className="text-right" cosa="In quanti giorni del mese il furgone è uscito." da={GIRI}>Giorni</ThSpiegato>
         <ThSpiegato className="text-right" cosa="I km dei giri del mese: arrivo meno partenza." da={GIRI} come={`Un giro con più di ${G.kmGiroMax} km è un errore di battitura e non si conta.`}>Km</ThSpiegato>
         <ThSpiegato className="text-right" cosa="I litri messi nel mese dalle sue tessere." da={DA}>Litri</ThSpiegato>
+        <ThSpiegato className="text-right" cosa="Quanti di quei litri sono di sicuro suoi." da={DA} come="Sono i rifornimenti in cui i km scritti alla pompa stanno tra la partenza e l'arrivo di quel furgone.">Litri provati dai km</ThSpiegato>
         <ThSpiegato className="text-right" cosa="Quanti km ha fatto con un litro." da={`${DA} e ${GIRI}`} come="Km dei giri diviso litri. Un furgone carico in città ne fa di solito tra 7 e 10.">Km con un litro</ThSpiegato>
       </tr></thead>
       <tbody>{righe.map((f) => (
         <tr key={f.targa + f.mese}>
-          <td className="whitespace-nowrap">{f.station} · {meseScritto(f.mese)}</td><td className="font-semibold">{f.targa}</td>
+          <td className="whitespace-nowrap">{f.station} · {meseScritto(f.mese)}</td><td className="font-semibold"><Link className="text-brand underline" href={dettaglio({ targa: f.targa, mese: f.mese })}>{f.targa}</Link></td>
           <td>{f.tessere.map((t) => `${t.carta}${t.pan ? ` (PAN ${t.pan})` : ""}`).join(", ")}</td>
-          <td className="text-right tabular-nums">{f.giorni}</td><td className="text-right tabular-nums">{num(f.km, 0)}</td><td className="text-right tabular-nums">{num(f.litri, 0)}</td>
+          <td className="text-right tabular-nums">{f.giorni}</td><td className="text-right tabular-nums">{num(f.km, 0)}</td><td className="text-right tabular-nums">{num(f.litri, 0)}</td><td className="text-right tabular-nums">{num(f.provati, 0)}</td>
           <td className="text-right font-semibold tabular-nums">{num(kmPerLitro(f) ?? 0, 1)}</td>
         </tr>))}</tbody>
-      <tfoot><tr className="font-semibold"><td>Totale</td><td>{righe.length === 1 ? "un furgone" : `${righe.length} furgoni`}</td><td /><td /><td className="text-right tabular-nums">{num(righe.reduce((a, f) => a + f.km, 0), 0)}</td><td className="text-right tabular-nums">{num(righe.reduce((a, f) => a + f.litri, 0), 0)}</td><td /></tr></tfoot>
+      <tfoot><tr className="font-semibold"><td>Totale</td><td>{righe.length === 1 ? "un furgone" : `${righe.length} furgoni`}</td><td /><td /><td className="text-right tabular-nums">{num(righe.reduce((a, f) => a + f.km, 0), 0)}</td><td className="text-right tabular-nums">{num(righe.reduce((a, f) => a + f.litri, 0), 0)}</td><td className="text-right tabular-nums">{num(righe.reduce((a, f) => a + f.provati, 0), 0)}</td><td /></tr></tfoot>
     </table></div>
   );
 }
@@ -114,7 +119,7 @@ export default async function TesserePage({ searchParams }: { searchParams: Prom
   const elenco = (xs: CasoTessera[]) => <div className="flex flex-col gap-3">{xs.map((c) => <Tessera key={c.chiave} c={c} stato={stati[c.chiave]} decide={decide} />)}</div>;
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader pagina="/carburante-telepass/tessere" title="Tessere del gasolio da controllare" subtitle="Le tessere Q8 usate a station ferma, di notte o quando il furgone non era in giro." />
+      <PageHeader pagina="/carburante-telepass/tessere" title="Tessere del gasolio da controllare" subtitle="Le tessere Q8 usate a station ferma, di notte o in giorni in cui non erano uscite." />
       <div className="flex flex-col gap-1.5">
         <p className="text-[19px] font-bold leading-snug md:text-[22px]">{fraseTessere(d, aperti)}</p>
         {d && <div className="text-sm">Il file di Q8 nel sito arriva al {d.finoAl.split("-").reverse().join("/")}: dopo quel giorno non so niente.<Guida cosa="Le tessere con almeno un segnale strano negli ultimi due mesi del file di Q8." da={`${DA}, caricato in ${percorsoMenu("/carburante-telepass/q8")}`} come="Le regole sono in fondo, in «Come le trovo». Un caso è una tessera in un mese." perche="Una tessera persa o prestata si vede solo da come viene usata: nessun altro controllo guarda l'ora." /> <Link className="font-semibold text-brand underline" href="/carburante-telepass/q8">Carica un file più nuovo →</Link></div>}
@@ -134,7 +139,7 @@ export default async function TesserePage({ searchParams }: { searchParams: Prom
       {deboli.length > 0 && <Esplodi id="deboli" titolo="Segnali deboli" riassunto={`${deboli.length === 1 ? "una tessera" : `${deboli.length} tessere`} con un segnale solo e visto poche volte: da guardare solo se hai tempo`}>{elenco(deboli)}</Esplodi>}
       {furgoni.length > 0 && (
         <Esplodi id="furgoni" titolo="Furgoni che bevono troppo" riassunto={`${furgoni.length === 1 ? "un furgone" : `${furgoni.length} furgoni`} sotto i ${G.kmLitro} km con un litro, da ${meseScritto(d!.daQuando)}`}>
-          <p className="mb-2 text-sm">I km vengono dai fogli dei giri, i litri da Q8.<Guida cosa={`I furgoni che in un mese hanno fatto meno di ${G.kmLitro} km con un litro.`} da={`${DA} e ${GIRI}`} come={`Km dei giri del mese diviso i litri messi dalle tessere di quel furgone. Solo furgoni usciti almeno ${G.giorniFurgone} giorni, con almeno ${G.litriFurgone} litri.`} perche="Se una tessera fa gasolio anche per altri mezzi, il suo furgone sembra bere il doppio." /> Se i km di partenza e arrivo sono scritti male, il conto esce basso anche senza motivo: guarda prima quelli.</p>
+          <p className="mb-2 text-sm">Tocca la targa per vedere i rifornimenti uno per uno e il giornale di bordo. I km vengono dai fogli dei giri, i litri da Q8.<Guida cosa={`I furgoni che in un mese hanno fatto meno di ${G.kmLitro} km con un litro.`} da={`${DA} e ${GIRI}`} come={`Km dei giri del mese diviso i litri messi dalle tessere di quel furgone. Solo furgoni usciti almeno ${G.giorniFurgone} giorni, con almeno ${G.litriFurgone} litri.`} perche="Se una tessera fa gasolio anche per altri mezzi, il suo furgone sembra bere il doppio." /> Se i km di partenza e arrivo sono scritti male, il conto esce basso anche senza motivo: guarda prima quelli.</p>
           <Furgoni righe={furgoni} />
         </Esplodi>
       )}
@@ -142,12 +147,14 @@ export default async function TesserePage({ searchParams }: { searchParams: Prom
         <ul className="list-disc space-y-1.5 pl-5 text-sm">
           <li><strong>Station ferma</strong>: un rifornimento in un giorno in cui la station non ha lavorato. Per Amazon: nessun pacco consegnato sul portale. Per GLS: nessuna rotta nel mandato e nessun giro nel log. Se quei dati mancano non lo so dire, e non lo segnalo.</li>
           <li><strong>Di notte</strong>: un rifornimento tra le {Number(R.notteDa)} e le {Number(R.notteA)}.</li>
-          <li><strong>Fuori giro</strong>: un rifornimento in un giorno in cui la tessera non è nel foglio dei giri, il furgone su cui era l&apos;ultima volta nemmeno, e la tessera non usciva da almeno {G.fermoGiorni} giorni. Se il furgone è uscito non lo segnalo: spesso la tessera non è stata scritta. Da solo vale da {G.giorniForte} giorni nel mese; da {G.giorniDebole} sta tra i segnali deboli, a meno che la tessera abbia anche un altro segnale; un giorno solo non conta.</li>
+          <li><strong>Tessera non uscita</strong>: ha fatto gasolio in un giorno in cui non è nel foglio dei giri, il furgone su cui era l&apos;ultima volta nemmeno, e non usciva da almeno {G.fermoGiorni} giorni. Se i km scritti alla pompa sono quelli di un altro furgone uscito quel giorno non lo segnalo: la tessera era lì sopra.</li>
+          <li><strong>Perché capita</strong>: nei fogli dei giri la tessera non la scrive l&apos;autista, la mette una formula che parte dalla targa. Se un autista prende un&apos;altra tessera, o il furgone cambia e l&apos;elenco no, il foglio continua a dire quella di prima. Gli errori di battitura li correggo quando carichi il foglio.</li>
+          <li>Quante volte serve: una tessera non uscita vale da sola da {G.giorniForte} giorni nel mese; da {G.giorniDebole} sta tra i segnali deboli, a meno che la tessera abbia anche un altro segnale; un giorno solo non conta.</li>
           <li><strong>Carta bloccata</strong>: un rifornimento dopo il giorno in cui la carta risulta bloccata.</li>
           <li><strong>Più di un serbatoio</strong>: oltre {G.litriSerbatoio} litri in un rifornimento solo. Vale per Amazon: GLS ha anche i camion.</li>
           <li><strong>Furgone che beve troppo</strong>: il furgone della tessera quel mese ha fatto meno di {G.kmLitro} km con un litro. Si aggiunge solo a una tessera che ha già un altro segnale; gli altri furgoni sono nell&apos;elenco più sotto.</li>
           <li>L&apos;avviso sul telefono arriva per le regole di prima (station ferma, notte, distributore nuovo) e per le tessere con due segnali diversi. Un segnale solo dei fogli dei giri, anche ripetuto, si vede qui e non avvisa.</li>
-          <li>Per GLS «fuori giro» non c&apos;è: nel log dei giri di GLS la tessera non è scritta.</li>
+          <li>Per GLS non so dire se una tessera è uscita: nel log dei giri di GLS la tessera non è scritta.</li>
           <li><strong>PAN</strong>: è il numero stampato sulla carta, uno per carta. La punzonatura (AMZ…) può passare a una carta nuova, il PAN no: per bloccare una tessera con Q8 serve quello. Se una punzonatura nel mese ha due PAN, li vedi tutti e due.</li>
           <li><strong>Distributore nuovo</strong>: dalle {Number(R.seraDa)} alle {Number(R.notteA)}, in un posto dove quella tessera non era mai andata. Vale solo per tessere con almeno {R.storiaMin} rifornimenti prima.</li>
           <li>È un controllo sul lavoro delle persone: prima di usarlo per una contestazione va verificato con il consulente del lavoro che informativa e accordi sui controlli a distanza lo permettano (art. 4 dello Statuto dei lavoratori).</li>

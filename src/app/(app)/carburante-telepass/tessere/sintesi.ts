@@ -21,10 +21,10 @@ export function fraseFiltro(viste: number, aperte: number, filtro: string): stri
 }
 
 const STATION_AMAZON = ["DER1", "DER2", "DLO2", "DLO4", "DLO5", "DLZ2", "DVN1"];
-/** Fin dove arrivano i fogli dei giri: dove mancano, «fuori giro» non si può dire, ed è diverso da «nessun caso». */
+/** Fin dove arrivano i fogli dei giri: dove mancano, non si può dire se una tessera è uscita, ed è diverso da «nessun caso». */
 export function fraseGiri(giri: { station: string; finoAl: string }[]): string {
   if (!giri.length) return "Fogli dei giri: nessuno nel sito. Per ora guardo solo il file di Q8.";
   const g = (x: string) => `${x.slice(8)}/${x.slice(5, 7)}`, date = [...new Set(giri.map((x) => x.finoAl))], mancano = STATION_AMAZON.filter((s) => !giri.some((x) => x.station === s));
   const fin = date.length === 1 ? `arrivano al ${g(date[0])} per ${giri.length === STATION_AMAZON.length && !mancano.length ? "tutte le station Amazon" : giri.map((x) => x.station).join(", ")}` : giri.map((x) => `${x.station} al ${g(x.finoAl)}`).join(", ");
-  return `Fogli dei giri: ${fin}.${mancano.length ? ` Mancano ${mancano.join(", ")}: lì non so dire se una tessera era fuori giro.` : ""}`;
+  return `Fogli dei giri: ${fin}.${mancano.length ? ` Mancano ${mancano.join(", ")}: lì non so dire se una tessera è uscita.` : ""}`;
 }
