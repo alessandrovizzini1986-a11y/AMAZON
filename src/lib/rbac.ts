@@ -49,7 +49,7 @@ export type Action =
   | "presenze.station" // operations: i tracking delle proprie station (caricare, verificare, cambiare lo stato di un errore)
   | "gls.penali" // chi segue le penali di GLS: controllo di ogni mattina, file di GLS, mandati e contestazioni (il titolare li apre comunque)
   | "gls.costi" // i costi di GLS: costo di un pacco e di una rotta (mai Amazon, mai le paghe delle persone)
-  | "gls.assenze" // malattie e infortuni degli autisti GLS in numeri: mai i nomi, mai Amazon
+  | "gls.assenze" // malattie e infortuni degli autisti GLS: mai Amazon
   | "gls.telematica" // nella pagina di un autista GLS, la giornata vista dalla telematica
   | "segnala.invia"; // mandare una richiesta di modifica dalla sua pagina, senza assistente
 

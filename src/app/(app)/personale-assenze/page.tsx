@@ -17,7 +17,7 @@ const scelta = (on: boolean) => `inline-flex min-h-10 items-center rounded-full 
 export default async function PersonaleAssenzePage({ searchParams }: { searchParams: Promise<{ cliente?: string; scheda?: string }> }) {
   const user = await requireUser(), titolare = !!user.superAdmin;
   if (!titolare && !can(user, "gls.assenze")) redirect("/");
-  // chi segue GLS vede solo GLS, e i nomi non partono nemmeno dal server
+  // chi segue GLS vede solo GLS, con i nomi (titolare 30/12/2026): di Amazon dal server non parte niente
   const q = await searchParams, gls = !titolare || q.cliente === "gls", dove = gls ? "GLS" : { not: "GLS" };
   const scheda: Scheda = SCHEDE.find(([id]) => id === q.scheda)?.[0] ?? "assenteismo";
   // un anno alla volta, quello dell'ultimo mese caricato (prima era fisso da gennaio 2026)
@@ -30,8 +30,6 @@ export default async function PersonaleAssenzePage({ searchParams }: { searchPar
   ]);
   const dati: RigaMese[] = righe.map((r) => ({ mese: r.mese, station: r.station, gruppo: r.gruppo as "SIC" | "STD", teste: r.teste, calendario: r.calendario, rotte: r.rotte, rotteTd: r.rotteTd, ggLavorati: r.ggLavorati, ggAltre: r.ggAltre, ggMalattia: r.ggMalattia, ggInfortunio: r.ggInfortunio, persMalattia: r.persMalattia, persInfortunio: r.persInfortunio, persAssenti: r.persAssenti }));
   const persone: RigaPersona[] = pp.map((r) => ({ mese: r.mese, station: r.station, gruppo: r.gruppo as "SIC" | "STD", codice: r.codice, nome: r.nome, ggLavorati: r.ggLavorati, ggMalattia: r.ggMalattia, ggInfortunio: r.ggInfortunio, ggAltre: r.ggAltre, ggNonRetribuite: r.ggNonRetribuite, ggIngiustificate: r.ggIngiustificate, ggMalattiaFiglio: r.ggMalattiaFiglio }));
-  const numeri = new Map<string, string>(), numero = (codice: string) => numeri.get(codice) ?? (numeri.set(codice, String(numeri.size + 1)), String(numeri.size));
-  const inPagina = titolare ? persone : persone.map((p) => ({ ...p, codice: numero(`${p.gruppo}|${p.codice}`), nome: "" }));
   const coperti = ultimo && <p className="text-sm text-ink-muted"><BadgeDato info={{ stato: "definitivo", periodo: `${MESI_NOMI[0].toLowerCase()}–${etichettaMese(ultimo.mese).toLowerCase()}`, fonte: "calendari delle buste paga (mese di lavoro)", nota: "Il mese di lavoro dopo arriva con le buste del mese seguente." }} /> I mesi di lavoro nelle buste caricate.</p>;
   return (
     <div className="flex flex-col gap-5">
@@ -43,7 +41,7 @@ export default async function PersonaleAssenzePage({ searchParams }: { searchPar
         <Link className={scelta(!gls)} aria-current={!gls ? "true" : undefined} href="/personale-assenze">Amazon</Link>
         <Link className={scelta(gls)} aria-current={gls ? "true" : undefined} href="/personale-assenze?cliente=gls">GLS</Link>
       </div></>}
-      {dati.length === 0 ? <p className="card p-4 text-sm text-slate-600">Ancora nessun mese: i dati arrivano con le buste paga.</p> : <AssenzeClient key={gls ? "gls" : "amazon"} righe={dati} persone={compatta(inPagina)} gls={gls} senzaNomi={!titolare} scheda={scheda} coperti={coperti} />}
+      {dati.length === 0 ? <p className="card p-4 text-sm text-slate-600">Ancora nessun mese: i dati arrivano con le buste paga.</p> : <AssenzeClient key={gls ? "gls" : "amazon"} righe={dati} persone={compatta(persone)} gls={gls} excel={titolare} scheda={scheda} coperti={coperti} />}
     </div>
   );
 }

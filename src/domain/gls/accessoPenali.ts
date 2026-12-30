@@ -28,7 +28,7 @@ export const PAGINA_PROPOSTA = "/gls/tariffa/proposta";
 export const CHI_VEDE_PROPOSTA = "gls.tariffa.utenti";
 /** La chat dell'assistente c'è, ma solo sulla proposta (`strumentiTariffa`): `/api/assistente/azione`, che cambia i dati, resta chiusa. */
 export const soloProposta = (percorso: string) => [PAGINA_PROPOSTA, `/api${PAGINA_PROPOSTA}`, "/api/assistente"].includes(percorso);
-/** Malattie e infortuni (titolare 30/12/2026): solo questa pagina, solo GLS e senza nomi. I certificati e l'Excel, che hanno i nomi, restano del titolare. */
+/** Malattie e infortuni (titolare 30/12/2026): solo questa pagina e solo GLS, con i nomi degli autisti. I certificati e l'Excel restano del titolare. */
 export const PAGINA_ASSENZE = "/personale-assenze";
 const dentro = (elenco: readonly string[], percorso: string) => elenco.some((p) => percorso === p || percorso.startsWith(`${p}/`));
 export const soloPenaliGls = (percorso: string, role: string = "GLS_PENALI") => dentro(APERTI, percorso) || (role === "GLS_COMPLETO" && (dentro(APERTI_COSTI, percorso) || percorso === PAGINA_ASSENZE));
