@@ -96,13 +96,13 @@ export function controllaFile(x: { periodo: Periodo; attese: number[]; anno: num
  * solo a lei; legge solo `PERCORSI_Q8`, con GET, una richiesta alla volta e con una pausa. Se il portale ha fatto uscire
  * l'utente o chiede una verifica si ferma e lo dice.
  */
-export function codiceSegnalibroQ8(sito: string): string {
+export function codiceSegnalibroQ8(sito: string, /** app = dentro l'app Android (android/giro): la finestra lo sa e alla fine lo scrive nell'indirizzo */ modo: "giro" | "app" = "giro"): string {
   const origine = new URL(sito).origin;
   const sorgente = `(()=>{"use strict";
 const SITO=${JSON.stringify(origine)},Q8=${JSON.stringify(PORTALE_Q8)},OK=${JSON.stringify(PERCORSI_Q8)},V=${VERSIONE_PREFERITO_Q8},CARTE=${JSON.stringify(PAGINA_CARTE_Q8)};
 const CAP=/captcha|robot|verifica di sicurezza|unusual activity/i,FUORI=/accesso non consentito|<form[^>]*login|name="password"/i;
 if(location.origin!==Q8){alert(location.origin===SITO?"Il preferito funziona. Ora entra nel portale delle carte Q8 e premilo l\\u00ec.":"Apri prima il portale delle carte Q8, entra come sempre e poi premi di nuovo il preferito.");return;}
-const w=window.open(SITO+${JSON.stringify(PAGINA_GIRO_Q8)},"fleetdsp_q8","width=600,height=760");
+const w=window.open(SITO+${JSON.stringify(PAGINA_GIRO_Q8 + (modo === "app" ? "?app=1" : ""))},"fleetdsp_q8","width=600,height=760");
 if(!w){alert("Il browser ha bloccato la finestra di FleetDSP: consenti i popup per questo sito e premi di nuovo il preferito.");return;}
 const pausa=ms=>new Promise(r=>setTimeout(r,ms));let fermo=false;
 const cercaCarte=()=>new Promise(ok=>{

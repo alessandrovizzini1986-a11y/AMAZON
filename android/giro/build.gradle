@@ -1,0 +1,28 @@
+// L'app «FleetDSP Giro» (vedi LEGGIMI.md). Si costruisce con build.sh, che prima prepara i due codici dei giri in build/genera.
+plugins { id 'com.android.application' version '8.7.3' }
+def prova = project.hasProperty('prova')
+android {
+    namespace 'it.fleetdsp.giro'
+    compileSdk 34
+    buildToolsVersion '35.0.0'
+    defaultConfig {
+        applicationId prova ? 'it.fleetdsp.giro.prova' : 'it.fleetdsp.giro'
+        minSdk 26
+        targetSdk 34
+        versionCode project.property('versione') as int
+        versionName project.property('versione')
+        manifestPlaceholders = [nome: prova ? 'Giro PROVA' : 'FleetDSP Giro']
+    }
+    sourceSets.main {
+        manifest.srcFile 'AndroidManifest.xml'
+        java.srcDirs = ['src', 'build/genera/gen']
+        res.srcDirs = ['res']
+        assets.srcDirs = ['build/genera/assets']
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8 }
+    signingConfigs { giro { storeFile file(project.property('chiave')); storePassword System.getenv('GIRO_PASS'); keyAlias System.getenv('GIRO_ALIAS'); keyPassword System.getenv('GIRO_PASS'); storeType 'PKCS12' } }
+    buildTypes { release { minifyEnabled true; shrinkResources true; proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'); signingConfig signingConfigs.giro } }
+    lint { checkReleaseBuilds false }
+}
+// solo il pezzo dei servizi di Google che chiede «Consenti» su un SMS: nessun permesso
+dependencies { implementation 'com.google.android.gms:play-services-auth-api-phone:18.1.0' }

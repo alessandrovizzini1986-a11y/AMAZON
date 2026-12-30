@@ -4,7 +4,7 @@ Titolare 20/12/2026: «fai l'app Android». Il giro del portale Amazon dal telef
 
 ## Com'è fatta
 
-Una schermata sola (`src/it/fleetdsp/giro/MainActivity.java`, niente librerie):
+Una schermata sola (`src/it/fleetdsp/giro/MainActivity.java`; dalla versione 3 una libreria sola, il pezzo di Google che chiede «Consenti» su un SMS):
 
 - sotto, la pagina di `logistics.amazon.it`: si entra come sempre, password e codici si scrivono nella pagina di Amazon e restano nel telefono;
 - quando si è dentro, l'app esegue su quella pagina **lo stesso codice del preferito** (`codiceSegnalibro(sito, "app")` di `src/lib/portale-sync/giro.ts`), che apre la finestra del sito `/giro-portale?app=1`;
@@ -20,9 +20,17 @@ Regole che non vanno cambiate senza dirlo al titolare:
 - Se Android chiude il motore delle pagine (poca memoria, errore) l'app non si chiude: riapre la pagina di Amazon e lo dice; al terzo guasto in un minuto smette di riprovare.
 - Non lavora in secondo piano e non manda notifiche.
 
+## Il giro di Q8 (dalla versione 3)
+
+Prompt in `docs/portale/PROMPT_app_giro_completo.md`. Finito Amazon l'app passa da sola a Q8; il pulsante «Q8 ›» / «‹ Amazon» cambia a mano.
+
+- Apre `clienti-cartissimaq8.q8.it`: se risponde 403 non si è dentro e si apre `www.q8.it`, dove entra la persona. Dentro il portale parte `assets/giroQ8.js`, lo stesso codice del preferito Q8, che apre `/giro-q8?app=1`.
+- **Codice via SMS**: SMS User Consent. Android mostra quel solo messaggio e chiede «Consenti»; l'app prende le sei cifre e le scrive in `#otp-code`, solo su `www.q8.it` e solo se la casella è in vista. Non preme «Accedi», non salva il codice, non lo manda al sito. Nessun permesso sugli SMS: non aggiungerlo. Se il mittente è in rubrica, o mancano i servizi di Google, Android non avvisa l'app e il codice si scrive a mano.
+- Se Q8 cambia nome alla casella, l'app mostra il codice in alto e chiede di scriverlo.
+
 ## Costruirla
 
-Serve l'SDK Android (strumenti da riga di comando, `build-tools;35.0.0` e `platforms;android-34`; con `build-tools;34.0.0` e Java 21 lo strumento `d8` si rompe) e Java. Niente Gradle.
+Serve l'SDK Android (strumenti da riga di comando, `build-tools;35.0.0` e `platforms;android-34`; con `build-tools;34.0.0` e Java 21 lo strumento `d8` si rompe) e Java 17 o più recente e Gradle (8.9 o più recente).
 
 ```bash
 # la chiave della firma sta nel database, mai nel repo
@@ -30,6 +38,9 @@ NEON_URL=… node scripts/app-android-neon.mjs chiave /cartella/fuori/dal/repo
 android/giro/build.sh <cartella SDK> <origine del sito> /cartella/firma.p12 /cartella/firma.pass <versione> /cartella/FleetDSP-Giro-<versione>.apk
 NEON_URL=… node scripts/app-android-neon.mjs carica /cartella/FleetDSP-Giro-<versione>.apk <versione> "<nome>"
 ```
+
+- **App di prova**: aggiungendo `prova` in fondo a `build.sh` esce «Giro PROVA», che si installa accanto all'app vera senza toccarla. Non si carica nel database.
+- **Copia di riserva**: la versione 2 è nella riga `apk-backup-2` di `AppAndroid`. Per tornarci si rimette nella riga `apk`; chi ha già la nuova deve prima disinstallarla.
 
 - `<versione>` è un numero intero che **cresce sempre** (il telefono rifiuta un'app con un numero più basso di quella installata).
 - **La chiave è sempre la stessa**: un'app firmata con un'altra chiave non aggiorna quella installata (andrebbe disinstallata, perdendo l'accesso ad Amazon salvato). `salva-chiave` non sostituisce mai una chiave che c'è già.
@@ -44,6 +55,8 @@ Nel sito: Amazon → Rotte fatte → «Il giro dal telefono» (`/portale-amazon/
 Da una sessione non c'è un telefono vero. Si può provare in un emulatore senza accelerazione (`ANDROID_I_WANT_MY_TCG=yes`, immagine `android-28;default;x86`, lenta ma parte), con un finto portale e il sito locale dietro i nomi veri (file `hosts` e un certificato di prova nel sistema dell'emulatore, avviato con `-writable-system`). Con Android 9 (motore delle pagine del 2018) il sito vero non gira: per i passi dell'app basta un finto sito con le stesse pagine e gli stessi indirizzi. Con Android 14 l'emulatore senza accelerazione non riesce a disegnare le pagine (il motore cade): serve solo a vedere che l'app parte e regge. Quello che un emulatore non dice: se Amazon accetta l'accesso dentro l'app e come si comporta il portale vero.
 
 ## Versioni
+
+- **3** (30/12/2026, in prova): i giri diventano due, Amazon e poi Q8, con il codice dell'SMS scritto dall'app.
 
 - **1** (20/12/2026): la prima. Non dice al sito che versione è; conosce gli esiti «fine» e «fermato».
 - **2** (21/12/2026, titolare: «rifai l'app con la striscia giusta»): quando un giro finisce senza niente di nuovo la striscia

@@ -1,12 +1,13 @@
 /**
  * Prepara i due file che l'app Android «FleetDSP Giro» porta dentro di sé (vedi android/giro/LEGGIMI.md):
- *  - assets/giro.js: il codice del giro, lo stesso del preferito, nella versione per l'app;
+ *  - assets/giro.js e assets/giroQ8.js: il codice dei due giri, lo stesso dei preferiti, nella versione per l'app;
  *  - gen/…/Costanti.java: il sito e il portale con cui l'app può parlare.
  * Uso: npx tsx scripts/android-genera.mts <origine del sito, es. https://…> <cartella di build> <versione dell'app, numero intero>
  * La versione finisce nel saluto che il codice manda al sito: così il sito sa cosa quell'app capisce (per esempio «niente di nuovo»).
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { codiceSegnalibroQ8, PORTALE_Q8, VERSIONE_PREFERITO_Q8 } from "../src/domain/q8/giro";
 import { codiceSegnalibro, PORTALE, VERSIONE_SEGNALIBRO } from "../src/lib/portale-sync/giro";
 
 const [origine, cartella, v] = process.argv.slice(2);
@@ -18,6 +19,7 @@ if (sito.protocol !== "https:") { console.error("L'origine del sito deve essere 
 const codice = decodeURIComponent(codiceSegnalibro(sito.origin, "app", versioneApp).slice("javascript:".length));
 mkdirSync(join(cartella, "assets"), { recursive: true });
 writeFileSync(join(cartella, "assets", "giro.js"), codice);
+writeFileSync(join(cartella, "assets", "giroQ8.js"), decodeURIComponent(codiceSegnalibroQ8(sito.origin, "app").slice("javascript:".length)));
 
 const dir = join(cartella, "gen", "it", "fleetdsp", "giro");
 mkdirSync(dir, { recursive: true });
@@ -28,8 +30,11 @@ final class Costanti {
     static final String HOST_SITO = ${JSON.stringify(sito.host)};
     static final String HOST_PORTALE = ${JSON.stringify(new URL(PORTALE).host)};
     static final String PORTALE = ${JSON.stringify(`${PORTALE}/performance`)};
+    static final String HOST_Q8 = ${JSON.stringify(new URL(PORTALE_Q8).host)};
+    static final String Q8 = ${JSON.stringify(`${PORTALE_Q8}/private/dashboard`)};
+    static final String ACCESSO_Q8 = "https://www.q8.it/";
     static final int VERSIONE_CODICE = ${VERSIONE_SEGNALIBRO};
     private Costanti() {}
 }
 `);
-console.log(`app versione ${versioneApp}, codice del giro versione ${VERSIONE_SEGNALIBRO}, ${codice.length} caratteri; sito ${sito.host}`);
+console.log(`app versione ${versioneApp}, codice del giro versione ${VERSIONE_SEGNALIBRO}, di Q8 ${VERSIONE_PREFERITO_Q8}, ${codice.length} caratteri; sito ${sito.host}`);

@@ -54,6 +54,11 @@ export function GiroQ8Client({ periodi, censimento: censimentoIniziale, prima, p
   const partito = useRef(false);
   const log = (testo: string, tipo: Riga["tipo"] = "info") => setRighe((x) => [...x.slice(-30), { testo, tipo }]);
 
+  // l'app Android non legge la pagina: sa com'è andata dall'ancora dell'indirizzo, come per il giro di Amazon
+  useEffect(() => {
+    if (fine && new URLSearchParams(window.location.search).get("app") === "1") try { window.history.replaceState(null, "", `#${fine.ok ? "fine" : "fermato"}`); } catch { /* resta com'è */ }
+  }, [fine]);
+
   useEffect(() => {
     if (partito.current) return;
     partito.current = true;

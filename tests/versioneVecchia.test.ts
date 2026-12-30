@@ -44,7 +44,7 @@ describe("l'accesso non dipende dalla versione del sito", () => {
     expect(pagina).not.toMatch(/useActionState|useFormState/);
     expect(pagina).toContain('fetch("/login/accedi"');
     // dopo l'accesso il sito si apre da capo (versione nuova), non con una navigazione interna
-    expect(pagina).toMatch(/window\.location\.assign\(dopo === "giro-app" \? "\/giro-portale\?app=1" : dopo === "giro" \? "\/giro-portale" : dopo === "giro-q8" \? "\/giro-q8" : "\/"\)/);
+    expect(pagina).toMatch(/window\.location\.assign\(dopo === "giro-app" \? "\/giro-portale\?app=1" : dopo === "giro" \? "\/giro-portale" : dopo === "giro-q8-app" \? "\/giro-q8\?app=1" : dopo === "giro-q8" \? "\/giro-q8" : "\/"\)/);
   });
 
   it("l'indirizzo fisso c'è, è sotto /login (pubblico per il middleware) e scrive l'accesso nel registro", () => {
