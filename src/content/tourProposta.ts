@@ -18,7 +18,7 @@ export const passiProposta = ({ nome, chat, password }: { nome: string; /** la c
   { id: "prop-prova", bersaglio: "prop-prova", pagina, titolo: "Prova a cambiare un numero",
     testo: ["Responsabili che escono, malattie, prezzo, volumi: scrivi il tuo numero e il conto si rifà subito.", "È una prova: non salva niente e non cambia la proposta."] },
   { id: "prop-malattie", bersaglio: "assenteismo", pagina: PAGINA_ASSENZE, titolo: "Quanto pesano le malattie",
-    testo: ["Malattie e infortuni degli autisti GLS, mese per mese. Tocca un numero per vedere quanti giorni e quante persone.", "La ritrovi nel menu, sotto «Cruscotto GLS»."] },
+    testo: ["Malattie e infortuni degli autisti GLS, mese per mese. Tocca un numero per vedere chi e quanti giorni.", "La ritrovi nel menu, sotto «Cruscotto GLS»."] },
   ...(chat ? [
     { id: "prop-chiedi", bersaglio: "chiedi", pagina, titolo: "✦ Chiedi: parla con Claude",
       testo: ["Premi «Chiedi» e scrivi come parleresti a un collega. Per esempio: «perché il prezzo scende?», oppure «e se le malattie non scendono?».", "Claude legge la proposta e rifà i conti. Può sbagliare: controlla dal link che ti dà."] },
