@@ -40,7 +40,7 @@ describe("app Android del giro", () => {
   });
   it("è guidata: pulsante spento fuori dal portale, conferma a giro in corso, e non si chiude se cade il motore delle pagine", () => {
     expect(java).toContain("boolean puo = dentro && sito == null;");
-    expect(java).toContain("if (statoSito != SITO_GIRO) { chiudiSito(); return; }");
+    expect(java).toContain("if (statoSito != SITO_GIRO) { chiudiDaPersona(); return; }");
     expect(java.match(/onRenderProcessGone/g)!.length).toBeGreaterThanOrEqual(3);
     // l'esito lo dice il sito con l'ancora dell'indirizzo, e nell'app resta
     expect(java).toContain('"fine".equals(ancora)');
@@ -73,7 +73,15 @@ describe("app Android e Q8", () => {
     expect(java).toContain('cifre.matches("[0-9]{6}")');
     expect(java).toContain("getElementById('otp-code');if(!e||!e.offsetParent)return 'no'");
     expect(java).not.toMatch(/\.submit\(|\.click\(|Log\.|SharedPreferences/);
+    // sul telefono resta scritta solo la data dell'ultimo giro di Q8 finito
+    expect(java.match(/putString\([^;]*;/g)).toEqual(['putString("q8", oggi()).apply();']);
     expect(java).toContain('"com.google.android.gms".equals(chi.getPackageName())');
+  });
+  it("prima i due accessi, poi Q8 e poi Amazon; Q8 si salta, e se si ferma Amazon parte lo stesso (titolare 30/12/2026)", () => {
+    expect(java).toContain("if (serveQ8()) { passaA(true); return; }\n                partitoDaSolo = true;\n                faiIlGiro();");
+    expect(java).toContain("esitoQ8 = Q8_SALTATO;\n                dopoQ8();");
+    expect(java).toContain("if (poiAmazon) vaiAvanti(10000);");
+    expect(java).toContain("if (stato >= 500) { nonRisponde(); return; }");
   });
   it("il giro di Q8 parte solo dentro il portale, e la finestra sa di essere nell'app", () => {
     expect(java).toContain("if (stato != 401 && stato != 403) return;");

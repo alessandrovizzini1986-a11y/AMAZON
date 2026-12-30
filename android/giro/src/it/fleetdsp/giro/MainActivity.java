@@ -25,6 +25,7 @@ import android.view.WindowManager;
 import android.webkit.CookieManager;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -61,7 +62,9 @@ import java.util.regex.Pattern;
  * davvero (passo 1: si è dentro il portale; passo 2: si è entrati nel sito; passo 3: il giro; poi «Fatto»). Il pulsante
  * del giro è spento finché non si è dentro Amazon.
  *
- * Dalla versione 3 (titolare 30/12/2026) i giri sono due, in fila: Amazon e poi Q8. Per Q8 si entra da www.q8.it, che manda un
+ * I giri sono due. Ordine deciso dal titolare il 30/12/2026: prima i due accessi, uno dietro l'altro (Amazon, poi Q8, che si
+ * scollega prima), poi da soli il giro di Q8 e quello di Amazon. Q8 si può saltare in qualunque momento. Se Q8 si ferma, il giro
+ * di Amazon parte lo stesso e alla fine l'app dice com'è andata con tutti e due. Per Q8 si entra da www.q8.it, che manda un
  * codice via SMS: Android mostra quel solo messaggio e chiede «Consenti» (SMS User Consent), l'app scrive il codice nella sua
  * casella e basta. Nessun permesso sugli SMS; il codice non si salva, non va al sito e non finisce in nessun registro.
  *
@@ -97,6 +100,7 @@ public class MainActivity extends Activity {
     private String giornoAperto = "";
     private String giornoFatto = "";
     private int caricamenti;
+    private int caricamentiQ8;
     private int statoSito;
     /** Il giro è finito senza niente di nuovo (ancora «niente»): la striscia lo dice. */
     private boolean niente;
@@ -114,7 +118,12 @@ public class MainActivity extends Activity {
     private boolean q8Rifiutato;
     private boolean q8PartitoDaSolo;
     private String codiceQ8 = "";
-    private String giornoFattoQ8 = "";
+    /** Com'è andata oggi con Q8. «Fatto» resta scritto sul telefono (solo la data): riaprendo l'app non lo richiede. */
+    private static final int Q8_DA_FARE = 0, Q8_FATTO = 1, Q8_FERMATO = 2, Q8_SALTATO = 3;
+    private int esitoQ8 = Q8_DA_FARE;
+    private Button salta;
+    /** Se il giro di Q8 non finisce entro questo tempo si passa ad Amazon: nessuno deve restare a guardare. */
+    private static final long ATTESA_Q8 = 600000L;
     private Button cambia;
     private long ultimoAscolto;
     private static final int CONSENSO_SMS = 77;
@@ -153,7 +162,7 @@ public class MainActivity extends Activity {
         barra.addView(ricarica, new LinearLayout.LayoutParams(dp(52), dp(44)));
         cambia = bottone("Q8 \u203a");
         cambia.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { if (sito == null) passaA(!faseQ8); }
+            @Override public void onClick(View v) { if (sito == null) { if (faseQ8) passaA(false); else riprendiQ8(); } }
         });
         LinearLayout.LayoutParams pq = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(44));
         pq.leftMargin = dp(6);
@@ -173,6 +182,19 @@ public class MainActivity extends Activity {
         guida.setTextColor(Color.parseColor("#1f2937"));
         guida.setPadding(dp(12), dp(8), dp(12), dp(8));
         radice.addView(guida, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        // saltare Q8: già fatto, o sito in manutenzione
+        salta = bottone("");
+        salta.setBackgroundColor(Color.parseColor("#e5e7eb"));
+        salta.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (sito != null) return;
+                if (esitoQ8 == Q8_SALTATO) { riprendiQ8(); return; }
+                esitoQ8 = Q8_SALTATO;
+                dopoQ8();
+            }
+        });
+        radice.addView(salta, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46)));
 
         corpo = new FrameLayout(this);
         corpo.setBackgroundColor(Color.WHITE);
@@ -206,6 +228,7 @@ public class MainActivity extends Activity {
 
         registraRicevitore();
         giornoAperto = oggi();
+        if (oggi().equals(getPreferences(MODE_PRIVATE).getString("q8", ""))) esitoQ8 = Q8_FATTO;
         aggiornaGuida();
         amazon.loadUrl(Costanti.PORTALE);
     }
@@ -232,6 +255,49 @@ public class MainActivity extends Activity {
         corpo.addView(q8, 1, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         q8Dentro = false;
         q8.loadUrl(Costanti.Q8);
+    }
+
+    /** Q8 si fa prima di Amazon, se oggi non è già fatto, saltato o fermato. */
+    private boolean serveQ8() { return esitoQ8 == Q8_DA_FARE; }
+
+    /** «Q8 ›» o «Rimetti Q8»: si torna a Q8, che riparte da solo appena si è dentro (se oggi è già fatto aspetta il pulsante). */
+    private void riprendiQ8() {
+        boolean rifai = esitoQ8 != Q8_FATTO;
+        if (rifai) { esitoQ8 = Q8_DA_FARE; q8PartitoDaSolo = false; }
+        boolean nuova = q8 == null;
+        passaA(true);
+        if (rifai && !nuova) q8.loadUrl(Costanti.Q8);
+    }
+
+    /** Q8 finito, fermato o saltato: se il giro di Amazon non è ancora partito tocca a lui, da solo. */
+    private void dopoQ8() {
+        if (partitoDaSolo) {
+            if (sito == null) passaA(false);
+            return;
+        }
+        // la pagina di Amazon si riapre: se nel frattempo l'accesso è scaduto lo si vede subito, e si entra di nuovo.
+        // Tra un giro e l'altro lo schermo resta acceso, per due minuti al massimo
+        boolean eraQ8 = faseQ8;
+        passaA(false);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        mano.postDelayed(new Runnable() {
+            @Override public void run() { if (sito == null) getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); }
+        }, 120000);
+        if (eraQ8) amazon.loadUrl(Costanti.PORTALE); else avantiDaAmazon();
+    }
+
+    /** Dentro Amazon: prima si entra anche in Q8, se serve; altrimenti parte il giro. Un attimo di attesa, perché il portale appena aperto a volte cambia pagina da solo. */
+    private void avantiDaAmazon() {
+        if (partitoDaSolo || amazon == null || !dentroAmazon()) return;
+        final int n = caricamenti;
+        mano.postDelayed(new Runnable() {
+            @Override public void run() {
+                if (n != caricamenti || partitoDaSolo || isFinishing() || sito != null || faseQ8 || !dentroAmazon()) return;
+                if (serveQ8()) { passaA(true); return; }
+                partitoDaSolo = true;
+                faiIlGiro();
+            }
+        }, 2500);
     }
 
     private WebView attiva() { return faseQ8 ? q8 : amazon; }
@@ -296,35 +362,51 @@ public class MainActivity extends Activity {
         cambia.setAlpha(sito == null ? 1f : 0.45f);
         vai.setEnabled(puo);
         vai.setAlpha(puo ? 1f : 0.45f);
+        boolean amazonFatto = oggi().equals(giornoFatto);
+        boolean siPuoSaltare = serveQ8() && (faseQ8 || !partitoDaSolo);
+        boolean siPuoRimettere = esitoQ8 == Q8_SALTATO && !partitoDaSolo;
+        salta.setText(siPuoRimettere ? "Rimetti anche Q8" : amazonFatto ? "Salta Q8 oggi" : "Salta Q8 oggi: fai solo Amazon");
+        salta.setVisibility(sito == null && (siPuoSaltare || siPuoRimettere) ? View.VISIBLE : View.GONE);
         if (sito != null) { guida.setVisibility(View.GONE); return; }
         guida.setVisibility(View.VISIBLE);
         if (avviso != null) { guida.setBackgroundColor(GIALLO); guida.setText(avviso); return; }
         if (faseQ8) { guidaQ8(); return; }
         if (!dentro) {
             guida.setBackgroundColor(GIALLO);
-            guida.setText("Prima Amazon, poi Q8 \u00b7 Passo 1 di 3 \u00b7 Entra in Amazon qui sotto, come sempre. Appena sei dentro si va avanti da soli.");
-        } else if (oggi().equals(giornoFatto)) {
-            guida.setBackgroundColor(VERDE);
-            guida.setText(oggi().equals(giornoFattoQ8) ? "\u2713 Fatti tutti e due i giri di oggi. Puoi chiudere l'app." : "\u2713 Amazon fatto. Manca Q8: tocca \u00abQ8 \u203a\u00bb.");
+            guida.setText(partitoDaSolo ? "Entra in Amazon qui sotto, come sempre."
+                : serveQ8() ? "Accesso 1 di 2 \u00b7 Entra in Amazon qui sotto, come sempre. Poi entri in Q8, e da l\u00ec faccio tutto io."
+                : daQ8() + "Entra in Amazon qui sotto, come sempre: il giro parte da solo.");
+        } else if (amazonFatto) {
+            guida.setBackgroundColor(esitoQ8 == Q8_FERMATO ? GIALLO : VERDE);
+            guida.setText(esitoQ8 == Q8_FATTO ? "\u2713 Fatti tutti e due i giri di oggi. Puoi chiudere l'app."
+                : esitoQ8 == Q8_SALTATO ? "\u2713 Amazon fatto. Q8 l'hai saltato: per farlo tocca \u00abQ8 \u203a\u00bb."
+                : esitoQ8 == Q8_FERMATO ? "\u2713 Amazon fatto. Q8 invece non \u00e8 finito: per riprovare tocca \u00abQ8 \u203a\u00bb."
+                : "\u2713 Amazon fatto. Manca Q8: tocca \u00abQ8 \u203a\u00bb.");
         } else if (!partitoDaSolo) {
             guida.setBackgroundColor(AZZURRO);
-            guida.setText("Passo 1 fatto \u2713 \u00b7 Sei dentro Amazon: il giro parte tra un attimo\u2026");
+            guida.setText(serveQ8() ? "\u2713 Sei dentro Amazon. Adesso passo a Q8 per il secondo accesso\u2026" : daQ8() + "Il giro di Amazon parte tra un attimo\u2026");
         } else {
             guida.setBackgroundColor(AZZURRO);
             guida.setText("Sei dentro Amazon. Tocca \u00ab\u25b6 Fai il giro\u00bb per partire.");
         }
     }
 
+    /** Com'è andata con Q8, davanti a quello che si dice di Amazon. */
+    private String daQ8() {
+        return esitoQ8 == Q8_FATTO ? "\u2713 Q8 \u00e8 gi\u00e0 fatto oggi. " : esitoQ8 == Q8_SALTATO ? "Q8 saltato. " : esitoQ8 == Q8_FERMATO ? "Q8 non \u00e8 finito. " : "";
+    }
+
     private void guidaQ8() {
+        boolean amazonFatto = oggi().equals(giornoFatto);
         if (!q8Dentro) {
             guida.setBackgroundColor(GIALLO);
-            guida.setText("Q8 \u00b7 Entra qui sotto: tocca \u00abAccedi\u00bb e poi apri CartissimaQ8. Quando arriva l'SMS tocca \u00abConsenti\u00bb: il codice lo scrivo io.");
-        } else if (oggi().equals(giornoFattoQ8)) {
+            guida.setText((amazonFatto || partitoDaSolo ? "" : "Accesso 2 di 2 \u00b7 ") + "Entra in Q8 qui sotto: tocca \u00abAccedi\u00bb e poi apri CartissimaQ8. Quando arriva l'SMS tocca \u00abConsenti\u00bb: il codice lo scrivo io.");
+        } else if (esitoQ8 == Q8_FATTO) {
             guida.setBackgroundColor(VERDE);
-            guida.setText(oggi().equals(giornoFatto) ? "\u2713 Fatti tutti e due i giri di oggi. Puoi chiudere l'app." : "\u2713 Q8 fatto. Manca Amazon: tocca \u00ab\u2039 Amazon\u00bb.");
+            guida.setText(amazonFatto ? "\u2713 Fatti tutti e due i giri di oggi. Puoi chiudere l'app." : "\u2713 Q8 fatto. Manca Amazon: tocca \u00ab\u2039 Amazon\u00bb.");
         } else {
             guida.setBackgroundColor(AZZURRO);
-            guida.setText(q8PartitoDaSolo ? "Sei dentro Q8. Tocca \u00ab\u25b6 Fai il giro\u00bb per partire." : "Sei dentro Q8: il giro parte tra un attimo\u2026");
+            guida.setText(q8PartitoDaSolo ? "Sei dentro Q8. Tocca \u00ab\u25b6 Fai il giro\u00bb per partire." : "\u2713 Sei dentro Q8. Da qui faccio da solo: il giro parte tra un attimo\u2026");
         }
     }
 
@@ -345,25 +427,43 @@ public class MainActivity extends Activity {
         else statoSito = SITO_GIRO;
         if (statoSito == SITO_ACCESSO) {
             barraGiro.setBackgroundColor(BARRA_GIRO);
-            testoGiro.setText("Passo 2 di 3 \u00b7 Entra nel sito con la tua email e la password");
+            testoGiro.setText("Ultimo accesso \u00b7 Entra nel sito con la tua email e la password");
         } else if (statoSito == SITO_GIRO) {
             barraGiro.setBackgroundColor(BARRA_GIRO);
-            testoGiro.setText("Passo 3 di 3 \u00b7 Giro in corso: lascia l'app aperta");
+            testoGiro.setText(faseQ8 ? (partitoDaSolo ? "Giro di Q8 in corso: lascia l'app aperta" : "Giro di Q8 in corso, poi parte Amazon. Lascia l'app aperta") : "Giro di Amazon in corso: lascia l'app aperta");
         } else if (statoSito == SITO_FINE) {
             barraGiro.setBackgroundColor(BARRA_FATTO);
-            if (faseQ8) giornoFattoQ8 = oggi(); else giornoFatto = oggi();
-            boolean mancaQ8 = !faseQ8 && !oggi().equals(giornoFattoQ8);
-            testoGiro.setText(mancaQ8 ? "\u2713 Amazon fatto. Adesso passo a Q8\u2026" : niente ? "\u2713 Niente di nuovo dall'ultimo giro. Tocca Chiudi." : "\u2713 Fatto: giro finito. Tocca Chiudi.");
-            if (mancaQ8) {
-                final WebView questa = sito;
-                mano.postDelayed(new Runnable() {
-                    @Override public void run() { if (sito != null && sito == questa && statoSito == SITO_FINE && !faseQ8) passaA(true); }
-                }, 4000);
+            if (faseQ8) {
+                esitoQ8 = Q8_FATTO;
+                getPreferences(MODE_PRIVATE).edit().putString("q8", oggi()).apply();
+                testoGiro.setText(partitoDaSolo ? "\u2713 Q8 fatto. Tocca Chiudi." : "\u2713 Q8 fatto. Adesso parte Amazon\u2026");
+            } else {
+                giornoFatto = oggi();
+                if (esitoQ8 == Q8_FERMATO) barraGiro.setBackgroundColor(BARRA_FERMO);
+                testoGiro.setText(serveQ8() ? "\u2713 Amazon fatto. Adesso passo a Q8\u2026"
+                    : esitoQ8 == Q8_FERMATO ? "\u2713 Amazon fatto, Q8 no. Tocca Chiudi per riprovare Q8."
+                    : (niente ? "\u2713 Niente di nuovo dall'ultimo giro di Amazon." : "\u2713 Fatto: giro di Amazon finito.") + (esitoQ8 == Q8_FATTO ? " Q8 fatto." : esitoQ8 == Q8_SALTATO ? " Q8 saltato." : "") + " Tocca Chiudi.");
             }
+            vaiAvanti(4000);
         } else {
             barraGiro.setBackgroundColor(BARRA_FERMO);
-            testoGiro.setText("Il giro si \u00e8 fermato: leggi sotto perch\u00e9, poi tocca Chiudi.");
+            if (faseQ8 && esitoQ8 != Q8_FATTO) esitoQ8 = Q8_FERMATO;
+            boolean poiAmazon = faseQ8 && !partitoDaSolo;
+            testoGiro.setText(poiAmazon ? "Il giro di Q8 si \u00e8 fermato: leggi sotto perch\u00e9. Tra poco parte Amazon." : "Il giro si \u00e8 fermato: leggi sotto perch\u00e9, poi tocca Chiudi.");
+            if (poiAmazon) vaiAvanti(10000);
         }
+    }
+
+    /** A giro chiuso si passa da soli a quello che manca; se non manca niente la finestra resta, con «Chiudi». */
+    private void vaiAvanti(long attesa) {
+        final WebView questa = sito;
+        mano.postDelayed(new Runnable() {
+            @Override public void run() {
+                if (sito == null || sito != questa) return;
+                if (faseQ8 && !partitoDaSolo) dopoQ8();
+                else if (!faseQ8 && serveQ8()) riprendiQ8();
+            }
+        }, attesa);
     }
 
     private static boolean diGiro(String percorso) { return percorso.startsWith("/giro-portale") || percorso.startsWith("/giro-q8"); }
@@ -424,6 +524,19 @@ public class MainActivity extends Activity {
         });
     }
 
+    /** Un giro di Q8 che non finisce mai non deve tenere fermo quello di Amazon. */
+    private void sorvegliaQ8() {
+        if (!faseQ8 || partitoDaSolo) return;
+        final WebView questa = sito;
+        mano.postDelayed(new Runnable() {
+            @Override public void run() {
+                if (sito == null || sito != questa || statoSito != SITO_GIRO || partitoDaSolo) return;
+                if (esitoQ8 != Q8_FATTO) esitoQ8 = Q8_FERMATO;
+                dopoQ8();
+            }
+        }, ATTESA_Q8);
+    }
+
     private class ClienteAmazon extends WebViewClient {
         @Override
         public void onPageStarted(WebView v, String indirizzo, Bitmap icona) {
@@ -433,16 +546,7 @@ public class MainActivity extends Activity {
         @Override
         public void onPageFinished(WebView v, String indirizzo) {
             aggiornaGuida();
-            if (partitoDaSolo || !sulPortale(indirizzo)) return;
-            final int n = caricamenti;
-            // un attimo di attesa: il portale, appena aperto, a volte cambia pagina da solo
-            mano.postDelayed(new Runnable() {
-                @Override public void run() {
-                    if (n != caricamenti || partitoDaSolo || isFinishing() || sito != null || faseQ8 || !dentroAmazon()) return;
-                    partitoDaSolo = true;
-                    faiIlGiro();
-                }
-            }, 2500);
+            if (!faseQ8 && sulPortale(indirizzo)) avantiDaAmazon();
         }
 
         @Override
@@ -466,7 +570,7 @@ public class MainActivity extends Activity {
     private class ClienteQ8 extends WebViewClient {
         @Override
         public void onPageStarted(WebView v, String indirizzo, Bitmap icona) {
-            caricamenti++;
+            caricamentiQ8++;
             q8Dentro = false;
             q8Rifiutato = false;
             avviso = null;
@@ -475,13 +579,28 @@ public class MainActivity extends Activity {
 
         @Override
         public void onReceivedHttpError(WebView v, WebResourceRequest r, WebResourceResponse risposta) {
-            if (!r.isForMainFrame() || !Costanti.HOST_Q8.equals(r.getUrl().getHost())) return;
+            if (!r.isForMainFrame()) return;
             int stato = risposta.getStatusCode();
+            if (stato >= 500) { nonRisponde(); return; }
+            if (!Costanti.HOST_Q8.equals(r.getUrl().getHost())) return;
             if (stato != 401 && stato != 403) return;
             q8Rifiutato = true;
             mano.post(new Runnable() {
                 @Override public void run() { if (q8 != null) q8.loadUrl(Costanti.ACCESSO_Q8); }
             });
+        }
+
+        @Override
+        public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError errore) {
+            if (r.isForMainFrame()) nonRisponde();
+        }
+
+        /** Sito di Q8 offline o in manutenzione: lo si dice, e «Salta Q8» è lì sotto. */
+        private void nonRisponde() {
+            q8Rifiutato = true;
+            if (sito != null) return;
+            avviso = "Il sito di Q8 non risponde. Tocca \u21bb per riprovare, oppure salta Q8 e faccio solo Amazon.";
+            aggiornaGuida();
         }
 
         @Override
@@ -491,10 +610,10 @@ public class MainActivity extends Activity {
             aggiornaGuida();
             if (!q8Dentro) { ascoltaSms(); return; }
             if (q8PartitoDaSolo) return;
-            final int n = caricamenti;
+            final int n = caricamentiQ8;
             mano.postDelayed(new Runnable() {
                 @Override public void run() {
-                    if (n != caricamenti || q8PartitoDaSolo || isFinishing() || sito != null || !faseQ8 || !q8Dentro) return;
+                    if (n != caricamentiQ8 || q8PartitoDaSolo || isFinishing() || sito != null || !faseQ8 || !q8Dentro) return;
                     q8PartitoDaSolo = true;
                     faiIlGiro();
                 }
@@ -631,7 +750,7 @@ public class MainActivity extends Activity {
         q8 = nuova;
         q8Dentro = false;
         q8Rifiutato = false;
-        caricamenti++;
+        caricamentiQ8++;
         nuova.setWebViewClient(new ClienteQ8());
         nuova.setWebChromeClient(new FinestreAmazon());
         corpo.removeView(vecchia);
@@ -679,12 +798,13 @@ public class MainActivity extends Activity {
             @Override
             public void onCloseWindow(WebView w) {
                 mano.post(new Runnable() {
-                    @Override public void run() { chiudiSito(); }
+                    @Override public void run() { chiudiDaPersona(); }
                 });
             }
         });
         statoSito = SITO_GIRO;
         niente = false;
+        sorvegliaQ8();
         barraGiro.setBackgroundColor(BARRA_GIRO);
         testoGiro.setText("Apro la finestra del sito\u2026");
         pannello.addView(sito, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
@@ -705,14 +825,25 @@ public class MainActivity extends Activity {
         aggiornaGuida();
     }
 
+    /** Finestra chiusa con «Chiudi»: dopo Q8 tocca ad Amazon, se non è ancora partito. */
+    private void chiudiDaPersona() {
+        if (sito == null) return;
+        boolean eraQ8 = faseQ8;
+        if (eraQ8 && esitoQ8 != Q8_FATTO) esitoQ8 = Q8_FERMATO;
+        chiudiSito();
+        if (eraQ8) dopoQ8();
+        else if (statoSito == SITO_FINE && serveQ8()) riprendiQ8();
+    }
+
     /** Chiudere a giro in corso chiede conferma; a giro finito, fermato o prima dell'accesso al sito si chiude e basta. */
     private void chiediChiusura() {
         if (sito == null) return;
-        if (statoSito != SITO_GIRO) { chiudiSito(); return; }
+        if (statoSito != SITO_GIRO) { chiudiDaPersona(); return; }
+        final WebView questa = sito;
         new AlertDialog.Builder(this)
-            .setMessage("Chiudere il giro? Quello che \u00e8 gi\u00e0 stato letto \u00e8 salvato: il prossimo giro riparte da l\u00ec.")
+            .setMessage((faseQ8 && !partitoDaSolo ? "Chiudere il giro di Q8 e passare ad Amazon? Quello" : "Chiudere il giro? Quello") + " che \u00e8 gi\u00e0 stato letto \u00e8 salvato: il prossimo giro riparte da l\u00ec.")
             .setPositiveButton("Chiudi il giro", new DialogInterface.OnClickListener() {
-                @Override public void onClick(DialogInterface d, int quale) { chiudiSito(); }
+                @Override public void onClick(DialogInterface d, int quale) { if (sito == questa) chiudiDaPersona(); }
             })
             .setNegativeButton("Resta", null)
             .show();
@@ -734,6 +865,7 @@ public class MainActivity extends Activity {
             giornoAperto = adesso;
             partitoDaSolo = false;
             q8PartitoDaSolo = false;
+            esitoQ8 = Q8_DA_FARE;
             if (q8 != null) { corpo.removeView(q8); q8.destroy(); q8 = null; q8Dentro = false; }
             passaA(false);
             amazon.reload();

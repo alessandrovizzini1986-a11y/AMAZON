@@ -6,7 +6,7 @@ lavora per step, controlla tutto per bene e fai un backup della vecchia app, dat
 
 ## Risultato voluto
 
-Si apre l'app e si fanno i due giri in fila: prima Amazon, poi Q8. Il codice via SMS di Q8 si scrive da solo nella casella giusta.
+Si apre l'app, si fanno subito i due accessi e poi i due giri vanno da soli: prima Q8, poi Amazon. Q8 si può saltare (titolare 30/12/2026, dopo la prima prova). Il codice via SMS di Q8 si scrive da solo nella casella giusta.
 L'app di prima resta sul telefono e continua a funzionare finché la nuova non è provata.
 
 ## Vincoli (non cambiarli senza dirlo al titolare)
@@ -34,8 +34,8 @@ L'app di prima resta sul telefono e continua a funzionare finché la nuova non �
 3. **App di prova** con un altro nome («Giro PROVA»), che si installa accanto a quella vecchia. Controllo: si costruisce, firma giusta,
    un solo permesso, si apre in un emulatore e fa i passi su portali finti.
 4. **Prova sul telefono vero** (la fa il titolare): accesso Q8, SMS, i due giri. Da una sessione non si può fare.
-5. **Solo dopo il suo sì**: la nuova diventa la versione 4 (la 3 è quella di prova) da scaricare dal sito, sopra la 2. Per tornare indietro si ricarica
-   `apk-backup-2`, ma va disinstallata la 4: Android non accetta una versione più bassa.
+5. **Solo dopo il suo sì**: la nuova diventa la versione 5 (la 3 e la 4 sono di prova) da scaricare dal sito, sopra la 2. Per tornare indietro si ricarica
+   `apk-backup-2`, ma va disinstallata la 5: Android non accetta una versione più bassa.
 
 ## Da non fare
 

@@ -15,14 +15,23 @@ Regole che non vanno cambiate senza dirlo al titolare:
 - **Il codice del giro sta dentro l'app** (`assets/giro.js`, scritto quando si costruisce): l'app non scarica codice dal sito. Così il sito, anche se qualcuno lo manomettesse, non può far fare all'app niente di diverso dalle letture permesse (solo GET, solo i percorsi di `PERCORSI_PERMESSI`). Se il codice del giro cambia serve un'app nuova, come il preferito va rifatto.
 - L'app non legge password, cookie o contenuti delle pagine, non ha ponti tra le pagine e il telefono (`addJavascriptInterface`), non accede ai file né alla posizione. Unico permesso: Internet.
 - La finestra del sito resta sul sito (un collegamento verso altri indirizzi non si apre); la pagina di Amazon apre solo indirizzi `https`.
-- Il giro parte da solo una volta al giorno, alla prima apertura in cui si è dentro il portale; poi c'è il pulsante «▶ Fai il giro».
-- **Il percorso è guidato e non si va avanti se il passo prima non è fatto** (titolare 20/12/2026): la riga in alto dice il passo (1 di 3 entra in Amazon, 2 di 3 entra nel sito, 3 di 3 giro in corso, poi «Fatto» o «Il giro si è fermato»); il pulsante del giro è spento finché non si è dentro il portale; chiudere a giro in corso chiede conferma. L'app capisce il passo solo dall'indirizzo della finestra del sito (`/login`, `/giro-portale`, ancora `#fine` o `#fermato` messa dal sito a giro chiuso): non legge le pagine.
+- Il giro di Amazon parte da solo una volta per apertura (e di nuovo se cambia il giorno); poi c'è il pulsante «▶ Fai il giro».
+- **Il percorso è guidato e non si va avanti se il passo prima non è fatto** (titolare 20/12/2026): la riga in alto dice il passo (accesso 1 di 2 Amazon, accesso 2 di 2 Q8, poi giro di Q8, giro di Amazon, «Fatto» o «Il giro si è fermato»; l'accesso al sito, se serve, lo chiede il primo giro); il pulsante del giro è spento finché non si è dentro il portale; chiudere a giro in corso chiede conferma. L'app capisce il passo solo dall'indirizzo della finestra del sito (`/login`, `/giro-portale`, ancora `#fine` o `#fermato` messa dal sito a giro chiuso): non legge le pagine.
 - Se Android chiude il motore delle pagine (poca memoria, errore) l'app non si chiude: riapre la pagina di Amazon e lo dice; al terzo guasto in un minuto smette di riprovare.
 - Non lavora in secondo piano e non manda notifiche.
 
 ## Il giro di Q8 (dalla versione 3)
 
-Prompt in `docs/portale/PROMPT_app_giro_completo.md`. Finito Amazon l'app passa da sola a Q8; il pulsante «Q8 ›» / «‹ Amazon» cambia a mano.
+Prompt in `docs/portale/PROMPT_app_giro_completo.md`. Il pulsante «Q8 ›» / «‹ Amazon» cambia a mano.
+
+**L'ordine** (titolare 30/12/2026, dopo la prima prova: «fare subito i 2 login in modo da non tenermi impegnato, facendo prima il giro Q8
+per evitare timeout e solo dopo Amazon, dandomi la possibilità di saltare il giro Q8»):
+
+1. Accesso ad Amazon (di solito è già fatto), poi subito accesso a Q8. Q8 è l'ultimo accesso perché scade prima.
+2. Da lì da solo: giro di Q8, poi giro di Amazon (la pagina di Amazon si riapre: se l'accesso è scaduto si vede).
+3. **«Salta Q8 oggi»** c'è finché Q8 non è fatto, anche quando il sito non risponde (errore di rete o 5xx). «Rimetti anche Q8» lo riprende.
+4. Se il giro di Q8 si ferma, si chiude o dura più di dieci minuti, parte Amazon lo stesso e alla fine l'app dice che Q8 non è finito.
+5. Se Q8 è già finito oggi, riaprendo l'app non lo chiede più. Sul telefono resta scritta solo quella data.
 
 - Apre `clienti-cartissimaq8.q8.it`: se risponde 403 non si è dentro e si apre `www.q8.it`, dove entra la persona. Dentro il portale parte `assets/giroQ8.js`, lo stesso codice del preferito Q8, che apre `/giro-q8?app=1`.
 - **Codice via SMS**: SMS User Consent. Android mostra quel solo messaggio e chiede «Consenti»; l'app prende le sei cifre e le scrive in `#otp-code`, solo su `www.q8.it` e solo se la casella è in vista. Non preme «Accedi», non salva il codice, non lo manda al sito. Nessun permesso sugli SMS: non aggiungerlo. Se il mittente è in rubrica, o mancano i servizi di Google, Android non avvisa l'app e il codice si scrive a mano.
@@ -61,7 +70,8 @@ no**: l'immagine con i servizi di Google (Android 11) senza accelerazione si ria
 
 ## Versioni
 
-- **3** (30/12/2026, in prova): i giri diventano due, Amazon e poi Q8, con il codice dell'SMS scritto dall'app.
+- **4** (30/12/2026, in prova): prima i due accessi, poi Q8 e poi Amazon; «Salta Q8».
+- **3** (30/12/2026, solo di prova): i giri diventano due, Amazon e poi Q8, con il codice dell'SMS scritto dall'app. Provata dal titolare sul telefono: tutti e due finiti senza errori, e l'elenco delle carte letto per la prima volta.
 
 - **1** (20/12/2026): la prima. Non dice al sito che versione è; conosce gli esiti «fine» e «fermato».
 - **2** (21/12/2026, titolare: «rifai l'app con la striscia giusta»): quando un giro finisce senza niente di nuovo la striscia
