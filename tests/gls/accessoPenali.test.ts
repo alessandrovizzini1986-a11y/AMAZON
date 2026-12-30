@@ -44,6 +44,19 @@ describe("chi segue le penali di GLS apre solo quella parte", () => {
   });
 });
 
+describe("malattie e infortuni di GLS: solo i numeri, solo a GLS_COMPLETO", () => {
+  it("si apre quella pagina e basta: certificati ed Excel hanno i nomi", () => {
+    expect(soloPenaliGls("/personale-assenze", "GLS_COMPLETO")).toBe(true); expect(soloPenaliGls("/personale-assenze")).toBe(false);
+    for (const p of ["/personale-assenze/certificati", "/api/personale/assenze", "/personale-malattia", "/personale-buste"]) expect(soloPenaliGls(p, "GLS_COMPLETO"), p).toBe(false);
+    expect(can({ role: "GLS_COMPLETO" }, "gls.assenze")).toBe(true); for (const r of Object.keys(NOME_RUOLO).filter((x) => x !== "GLS_COMPLETO" && x !== "ADMIN")) expect(can({ role: r as typeof RUOLO }, "gls.assenze"), r).toBe(false);
+    expect(menuPer("GLS_COMPLETO")[0].items.at(-1)!.href).toBe("/personale-assenze"); expect(menuPer(RUOLO).flatMap((g) => g.items.map((i) => i.href))).not.toContain("/personale-assenze");
+  });
+  it("la pagina decide da sé: GLS per forza, e i nomi si tolgono sul server", () => {
+    const s = leggi("src/app/(app)/personale-assenze/page.tsx");
+    expect(s).toMatch(/if \(!titolare && !can\(user, "gls\.assenze"\)\) redirect\("\/"\)/); expect(s).toContain('gls = !titolare || q.cliente === "gls"'); expect(s).toContain('nome: ""'); expect(s).toContain("compatta(inPagina)"); expect(s).not.toContain("compatta(persone)");
+  });
+});
+
 describe("i blocchi stanno sul server", () => {
   it("pagine e azioni delle penali chiedono requirePenaliGls, ognuna da sé", () => {
     for (const p of ["src/app/(app)/gls/mattina/page.tsx", "src/app/(app)/costi/gls/mandati/contesta/page.tsx", "src/app/api/gls/penali/route.ts", "src/app/api/gls/mattina/route.ts", "src/app/api/gls/cruscotto/route.ts"]) expect(leggi(p), p).toMatch(/await requirePenaliGls\(\)/);

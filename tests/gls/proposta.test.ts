@@ -124,8 +124,8 @@ describe("l'assistente sulla proposta", () => {
   });
   it("il giro guidato spiega la chat solo se c'è, e la password solo a chi ha ancora quella di un altro", () => {
     const id = (chat: boolean, password: boolean) => passiProposta({ nome: "Prova", chat, password }).map((x) => x.id);
-    expect(id(true, true)).toEqual(["prop-benvenuto", "prop-prezzo", "prop-resta", "prop-prova", "prop-chiedi", "prop-modifica", "prop-password", "prop-fine"]);
-    expect(id(false, false)).toEqual(["prop-benvenuto", "prop-prezzo", "prop-resta", "prop-prova", "prop-fine"]);
+    expect(id(true, true)).toEqual(["prop-benvenuto", "prop-prezzo", "prop-resta", "prop-prova", "prop-malattie", "prop-chiedi", "prop-modifica", "prop-password", "prop-fine"]);
+    expect(id(false, false)).toEqual(["prop-benvenuto", "prop-prezzo", "prop-resta", "prop-prova", "prop-malattie", "prop-fine"]);
     const vista = leggi("src/app/(app)/gls/tariffa/proposta/PropostaVista.tsx"); for (const b of ["prop-prezzo", "prop-resta", "prop-prova"]) expect(vista).toContain(`data-tour="${b}"`);
   });
 });
