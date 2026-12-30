@@ -21,6 +21,7 @@ export const REGOLE_GIRI = {
   /** più litri di quanti ne entrano nel serbatoio di un furgone (solo Amazon: GLS ha anche i camion) */ litriSerbatoio: 75,
   /** furgone che beve troppo: km dei giri ÷ litri sotto questa soglia, con almeno tanti giorni di uscita e tanti litri nel mese */ kmLitro: 4, giorniFurgone: 8, litriFurgone: 100,
   /** i km scritti alla pompa: sotto `kmMinimi` non sono km veri; `kmMargine` è quanto possono scostarsi da partenza e arrivo */ kmMinimi: 1000, kmMargine: 10,
+  /** tra un giro e quello dopo, i km in più di così al giorno sono scritti male: sotto, sono giri veri che mancano dal foglio */ kmGiornoMax: 300,
   /** un giro con più km di così è un errore di battitura: non si conta */ kmGiroMax: 600,
 } as const;
 

@@ -12,6 +12,15 @@ import { festiviGls } from "@/lib/gls/file";
  * Misurato da settembre a dicembre 2026: 76 volte su 100 tornano con il furgone della tessera; per caso ne tornerebbero 7.
  */
 const KM_TORNANO = Prisma.sql`x."kmA" - x."kmDa" between 0 and ${G.kmGiroMax}::int and r.km between x."kmDa" - ${G.kmMargine}::int and x."kmA" + ${G.kmMargine}::int`;
+/**
+ * I km della pompa sono in fila con il furgone della tessera (`l.targa`): stanno tra l'arrivo del suo ultimo giro di prima e la
+ * partenza del primo di dopo. Allora era lui, anche se quel giorno manca dal foglio (titolare 30/12/2026, dalla AMZ990: HA318JK
+ * non era nel foglio per tredici giorni, ma viaggiava). Un buco di troppi km non prova niente, e nemmeno i km tondi.
+ */
+const inFila = (km: Prisma.Sql, giorno: Prisma.Sql) => Prisma.sql`(${km} >= ${G.kmMinimi}::int and ${km} % 100 <> 0 and exists(select 1
+  from (select x."kmA" a, x.giorno g from "GiornaleGiro" x where x.targa = l.targa and x.giorno < ${giorno} and x."kmA" > 0 order by x.giorno desc, x."kmA" desc limit 1) p,
+    (select x."kmDa" d, x.giorno g from "GiornaleGiro" x where x.targa = l.targa and x.giorno > ${giorno} and x."kmDa" > 0 order by x.giorno, x."kmDa" limit 1) s
+  where s.d - p.a between 0 and ${G.kmGiornoMax}::int * (s.g::date - p.g::date) and ${km} between p.a - ${G.kmMargine}::int and s.d + ${G.kmMargine}::int))`;
 
 /**
  * I rifornimenti con un segnale, dal mese `da`. Li sceglie il database: al sito arrivano poche decine di righe, non le
@@ -40,7 +49,8 @@ async function segnati(da: string): Promise<RifornimentoSegnato[]> {
         and not exists(select 1 from "GiornaleGiro" x where x.pan = cc.pan and x.giorno = f.giorno)
         and not exists(select 1 from "GiornaleGiro" x where x.targa = l.targa and x.giorno = f.giorno)
         and f.giorno::date - l.giorno::date >= ${G.fermoGiorni}::int
-        and not exists(select 1 from "GiornaleGiro" x, (select f.km) r where r.km >= ${G.kmMinimi}::int and r.km % 100 <> 0 and x.station = f.station and x.giorno = f.giorno and ${KM_TORNANO}) fuori,
+        and not exists(select 1 from "GiornaleGiro" x, (select f.km) r where r.km >= ${G.kmMinimi}::int and r.km % 100 <> 0 and x.station = f.station and x.giorno = f.giorno and ${KM_TORNANO})
+        and not ${inFila(Prisma.sql`f.km`, Prisma.sql`f.giorno`)} fuori,
         (cc.blocco is not null and f.giorno > to_char(cc.blocco, 'YYYY-MM-DD')) bloccata, (f.station not like 'GLS%' and f.litri > ${G.litriSerbatoio}::float) serbatoio
       from f left join lateral (select c.pan, c."dataBlocco" blocco from "CartaCarburante" c where c.identificativo = f.carta and right(c.pan, 4) = right(f.pan, 4) limit 1) cc on true
       left join lateral (select x.giorno, x.targa from "GiornaleGiro" x where x.pan = cc.pan and x.giorno <= f.giorno order by x.giorno desc, x.n desc limit 1) l on true),
@@ -56,27 +66,30 @@ async function segnati(da: string): Promise<RifornimentoSegnato[]> {
  * Ogni rifornimento Amazon con il suo furgone (`targa`). Nei fogli dei giri la tessera non la scrive nessuno: la mette una
  * formula che parte dalla targa, quindi dice su che furgone la tessera **dovrebbe** stare (`attesa`: quel giorno o, se non
  * c'era, l'ultima volta). Chi ha fatto gasolio davvero lo dicono i km scritti alla pompa. `prova`: SUO = tornano con il
- * furgone della tessera; ALTRO = tornano solo con un altro furgone, e il rifornimento va a lui; DUBBIO = vanno bene per più
+ * furgone della tessera; FILA = sono in fila con i suoi giri di prima e di dopo (`inFila`); ALTRO = tornano solo con un altro furgone, e il rifornimento va a lui; DUBBIO = vanno bene per più
  * furgoni, o sono km tondi (12.000) che tornano con un altro furgone per caso; NESSUNO = per nessuno; SENZA = km non scritti. Negli ultimi tre casi resta il furgone della tessera.
  */
 const conFurgone = (da: string, a: string) => Prisma.sql`
   b as (select distinct on (coalesce(identificativo, pan), giorno, ora) coalesce(identificativo, pan) carta, pan, station, giorno, ora, litri, importo, citta, indirizzo, km from "Q8Transazione" where giorno >= ${`${da}-01`} and giorno <= ${`${a}-31`} and station not like 'GLS%'),
-  r as (select b.*, cc.pan intero, l.targa attesa, coalesce(m.n, 0)::int adatti, case when m.suo or m.n <> 1 or b.km % 100 = 0 then l.targa else m.targa end targa,
-      case when coalesce(b.km, 0) < ${G.kmMinimi}::int then 'SENZA' when m.suo then 'SUO' when m.n = 1 and b.km % 100 <> 0 then 'ALTRO' when m.n > 0 then 'DUBBIO' else 'NESSUNO' end prova
+  r as (select b.*, cc.pan intero, l.targa attesa, coalesce(m.n, 0)::int adatti, case when m.suo or w.fila or m.n <> 1 or b.km % 100 = 0 then l.targa else m.targa end targa,
+      case when coalesce(b.km, 0) < ${G.kmMinimi}::int then 'SENZA' when m.suo then 'SUO' when w.fila then 'FILA' when m.n = 1 and b.km % 100 <> 0 then 'ALTRO' when m.n > 0 then 'DUBBIO' else 'NESSUNO' end prova
     from b join lateral (select c.pan from "CartaCarburante" c where c.identificativo = b.carta and right(c.pan, 4) = right(b.pan, 4) limit 1) cc on true
     left join lateral (select x.targa from "GiornaleGiro" x where x.pan = cc.pan and x.giorno <= b.giorno order by x.giorno desc, x.n desc limit 1) l on true
     cross join lateral (select count(distinct x.targa) n, min(x.targa) targa, coalesce(bool_or(x.targa = l.targa), false) suo
-      from "GiornaleGiro" x, (select b.km) r where r.km >= ${G.kmMinimi}::int and x.station = b.station and x.giorno = b.giorno and ${KM_TORNANO}) m)`;
+      from "GiornaleGiro" x, (select b.km) r where r.km >= ${G.kmMinimi}::int and x.station = b.station and x.giorno = b.giorno and ${KM_TORNANO}) m
+    cross join lateral (select coalesce(${inFila(Prisma.sql`b.km`, Prisma.sql`b.giorno`)}, false) fila) w)`;
 
 /**
  * I furgoni che dal mese `da` hanno fatto pochi km per i litri che hanno messo (`conFurgone`). I km sono quelli dei giri
- * (arrivo meno partenza). `provati` = i litri dei rifornimenti in cui i km alla pompa sono proprio i suoi.
+ * (arrivo meno partenza) più quelli tra un giro e l'altro, che mancano dal foglio: la stessa regola di `kmNonScritti`. `provati` = i litri dei rifornimenti in cui i km alla pompa sono proprio i suoi.
  */
 async function assetati(da: string): Promise<FurgoneAssetato[]> {
   return db.$queryRaw<FurgoneAssetato[]>`
     with ${conFurgone(da, "9999-12")},
-    lt as (select targa, left(giorno, 7) mese, max(station) station, sum(litri)::float litri, coalesce(sum(litri) filter (where prova in ('SUO', 'ALTRO')), 0)::float provati, json_agg(distinct jsonb_build_object('carta', carta, 'pan', intero)) tessere from r where targa is not null group by 1, 2),
-    km as (select targa, left(giorno, 7) mese, count(distinct giorno)::int giorni, coalesce(sum("kmA" - "kmDa") filter (where "kmA" - "kmDa" between 1 and ${G.kmGiroMax}::int), 0)::int km from "GiornaleGiro" where giorno >= ${`${da}-01`} group by 1, 2)
+    lt as (select targa, left(giorno, 7) mese, max(station) station, sum(litri)::float litri, coalesce(sum(litri) filter (where prova in ('SUO', 'FILA', 'ALTRO')), 0)::float provati, json_agg(distinct jsonb_build_object('carta', carta, 'pan', intero)) tessere from r where targa is not null group by 1, 2),
+    fg as (select targa, giorno, "kmDa", "kmA", "kmDa" - lag("kmA") over w buco, giorno::date - lag(giorno) over w::date dopo from "GiornaleGiro" where giorno >= ${`${da}-01`} and "kmDa" > 0 and "kmA" > "kmDa" and "kmA" - "kmDa" <= ${G.kmGiroMax}::int window w as (partition by targa, left(giorno, 7) order by giorno, "kmDa", n)),
+    km as (select t.targa, t.mese, t.giorni, coalesce(k.km, 0)::int km from (select targa, left(giorno, 7) mese, count(distinct giorno)::int giorni from "GiornaleGiro" where giorno >= ${`${da}-01`} group by 1, 2) t
+      left join (select targa, left(giorno, 7) mese, sum("kmA" - "kmDa" + case when buco between 1 and ${G.kmGiornoMax}::int * greatest(dopo, 1) then buco else 0 end) km from fg group by 1, 2) k using (targa, mese))
     select lt.station, lt.targa, lt.mese, round(lt.litri::numeric, 1)::float litri, round(lt.provati::numeric, 1)::float provati, km.km, km.giorni, lt.tessere from lt join km using (targa, mese)
     where km.giorni >= ${G.giorniFurgone}::int and lt.litri >= ${G.litriFurgone}::float and km.km < lt.litri * ${G.kmLitro}::float order by lt.mese desc, km.km / lt.litri`;
 }

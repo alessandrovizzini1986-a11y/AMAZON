@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { correggiGiri, unErrore, type GiroGiornale } from "@/domain/carburante/giornale";
-import { deiSuoi, esitoRifornimento, fraseDettaglio, giriStrani, kmDelGiro, type RifornimentoFurgone } from "@/domain/carburante/furgone";
+import { deiSuoi, esitoRifornimento, fraseDettaglio, giriStrani, kmDelGiro, kmNonScritti, type RifornimentoFurgone } from "@/domain/carburante/furgone";
 
 // Tutto inventato: targhe, tessere, distributori.
 const P1 = "7000000000000000011", P2 = "7000000000000000086";
@@ -46,6 +46,17 @@ describe("il dettaglio di un furgone: la prova sono i km alla pompa", () => {
     expect(fraseDettaglio([r({ prova: "NESSUNO" })])).toMatch(/^No:/);
     expect(fraseDettaglio([r({ prova: "SENZA" })])).toMatch(/^Non lo so:/);
     expect(fraseDettaglio([], "AB123CD")).toBe("Nessun rifornimento di questo furgone nel mese.");
+  });
+  it("i km in fila tra il giro prima e quello dopo: è suo, anche se quel giorno manca dal foglio", () => {
+    expect(esitoRifornimento(r({ prova: "FILA" }), "AB123CD")).toEqual({ esito: "si", perche: "i km sono in fila con i giri di questo furgone prima e dopo" });
+    expect(esitoRifornimento(r({ prova: "FILA" }))).toEqual({ esito: "si", perche: "i km sono in fila con i giri di AB123CD prima e dopo" });
+  });
+  it("i km tra un giro e l'altro si contano, quelli impossibili no", () => {
+    const g = (giorno: string, kmDa: number | null, kmA: number | null) => ({ station: "DLO2", giorno, targa: "AB123CD", kmDa, kmA, pan: "", carta: null, autista: "" });
+    expect(kmNonScritti([g("2026-12-02", 1000, 1100), g("2026-12-12", 2600, 2700), g("2026-12-13", 2700, 2800)])).toBe(1500);
+    expect(kmNonScritti([g("2026-12-02", 1000, 1100), g("2026-12-03", 9000, 9100)])).toBe(0); // 7.900 km in un giorno
+    expect(kmNonScritti([g("2026-12-02", 1000, 1100), g("2026-12-03", null, null), g("2026-12-04", 1250, 1300)])).toBe(150);
+    expect(kmNonScritti([])).toBe(0);
   });
   it("un giro scritto male non si conta e si dice", () => {
     expect([kmDelGiro({ kmDa: 100, kmA: 200 }), kmDelGiro({ kmDa: 200, kmA: 100 }), kmDelGiro({ kmDa: 0, kmA: 9000 }), kmDelGiro({ kmDa: null, kmA: 5 })]).toEqual([100, null, null, null]);
