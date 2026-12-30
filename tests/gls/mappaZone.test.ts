@@ -33,9 +33,10 @@ describe("mappa delle zone di GLS", () => {
   it("il colore dei consegnati è contro la media, e con pochi giorni non si dice", () => {
     expect([coloreResa(0.95, 0.92, 20), coloreResa(0.915, 0.92, 20), coloreResa(0.9, 0.92, 20), coloreResa(0.9, 0.92, 4), coloreResa(null, 0.92, 20)]).toEqual(["sopra", "media", "sotto", "manca", "manca"]);
   });
-  it("la mappa si legge solo per chi può vedere le posizioni", () => {
-    expect(vedeMappaZone({ role: "GLS_PENALI" } as never)).toBe(false);
-    expect(vedeMappaZone({ role: "GLS_COMPLETO" } as never)).toBe(true);
+  it("la mappa la vede solo chi segue GLS, e non nomina la telematica", () => {
+    for (const role of ["GLS_PENALI", "GLS_COMPLETO"]) expect(vedeMappaZone({ role } as never), role).toBe(true);
+    for (const role of ["ADMIN", "OPERATIONS"]) expect(vedeMappaZone({ role } as never), role).toBe(false);
+    for (const f of ["MappaZone.tsx", "mappa.ts"]) expect(readFileSync(`src/app/(app)/gls/zone/${f}`, "utf8"), f).not.toMatch(/telematic|\bgps\b/i);
     expect(readFileSync("src/app/(app)/gls/zone/page.tsx", "utf8")).toMatch(/vede \? await datiMappaZone/);
   });
 });
