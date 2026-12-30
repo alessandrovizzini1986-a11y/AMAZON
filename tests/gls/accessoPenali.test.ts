@@ -14,7 +14,7 @@ const leggi = (p: string) => fs.readFileSync(path.join(process.cwd(), p), "utf8"
 
 describe("chi segue le penali di GLS apre solo quella parte", () => {
   it("aperte: il controllo, i file, le penali, la prova, le regole, le richieste e il proprio account", () => {
-    for (const p of ["/gls/cruscotto", "/gls/cruscotto/SIC-12", "/gls/controllo", "/gls/giornata", "/gls/zone", "/gls/zone/B6", "/gls/mattina", "/gls/file", "/costi/gls/mandati", "/costi/gls/mandati/contesta", "/corsi/mattina-gls", "/corsi/penali-gls/chi-paga", ISTRUZIONI_PENALI, "/segnala", "/account", "/api/gls/cruscotto", "/api/gls/mattina", "/api/gls/penali", "/api/segnala/abc"]) expect(soloPenaliGls(p), p).toBe(true);
+    for (const p of ["/gls/cruscotto", "/gls/cruscotto/SIC-12", "/gls/controllo", "/gls/giornata", "/gls/zone", "/gls/zone/B6", "/gls/zone/chi", "/gls/mattina", "/gls/file", "/costi/gls/mandati", "/costi/gls/mandati/contesta", "/corsi/mattina-gls", "/corsi/penali-gls/chi-paga", ISTRUZIONI_PENALI, "/segnala", "/account", "/api/gls/cruscotto", "/api/gls/mattina", "/api/gls/penali", "/api/segnala/abc"]) expect(soloPenaliGls(p), p).toBe(true);
   });
   it("chiuse: gli originali con i nomi dei destinatari, gli altri numeri di GLS, i costi e tutto il resto", () => {
     for (const p of ["/", "/api/gls/file/abc", "/api/gls/file", "/gls/pacco", "/gls/mattinata", "/costi/gls", "/costi", "/costi/consuntivo", "/conto-economico", "/conto-economico/rotta", "/riunione", "/inizio", "/panoramica", "/home", "/richieste", "/users", "/corsi", "/corsi/sicurezza", "/vademecum", "/vademecum/01-contatti", "/presenze/gls", "/personale-buste", "/caricamenti", "/api/cerca", "/api/assistente", "/api/mcp", "/fatture-amazon/registro"]) expect(soloPenaliGls(p), p).toBe(false);

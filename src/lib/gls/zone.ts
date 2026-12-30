@@ -21,7 +21,7 @@ export type RottaZona = RottaAutista & { zona: string };
 type Base = { dal: string; al: string; uscite: Uscita[]; rotte: RottaZona[]; nomi: Record<string, string>; localita: Record<string, Conteggi>; tipi: Record<string, string>; /** penali delle ultime 26 settimane, per zona; null = non si leggono adesso */ penali: Record<string, { quante: number; euro: number }> | null };
 
 /** Le uscite del log, una per palmare e giorno. Un palmare con due autisti, o con un nome non riconosciuto, resta senza autista. */
-async function usciteLog(dal: string, al: string): Promise<Uscita[]> {
+export async function usciteLog(dal: string, al: string): Promise<Uscita[]> {
   const r = await db.$queryRaw<{ data: string; pda: number; chi: string | null; zone: (string | null)[]; targa: string | null; u1: number | null; e2: number | null }[]>`
     select data, pda, case when count(distinct persona) = 1 and not bool_or("autistaIgnoto") then min(persona) end as chi, array_agg(zona order by giro, n) as zone,
       (array_agg(targa order by giro, n) filter (where targa is not null))[1] as targa, min(u1) as u1, max(e2) as e2
@@ -32,7 +32,7 @@ async function usciteLog(dal: string, al: string): Promise<Uscita[]> {
 const feriale = (d: string) => { const g = new Date(`${d}T12:00:00Z`).getUTCDay(); return g > 0 && g < 6; };
 const diMezzo = (xs: readonly Uscita[], f: (u: Uscita) => number | null) => mediana(xs.flatMap((u) => { const v = feriale(u.data) ? f(u) : null; return v === null ? [] : [v]; }));
 /** I pacchi si danno a una zona solo se quel giorno il palmare ne aveva una sola: con due non si sa come dividerli. */
-const conZona = (rotte: readonly RottaAutista[], uscite: readonly UscitaZona[]): RottaZona[] => { const z = new Map(uscite.filter((u) => u.zone.length === 1).map((u) => [`${u.data}|${u.pda}`, u.zone[0]])); return rotte.flatMap((r) => { const zona = z.get(`${r.data}|${r.pda}`); return zona ? [{ ...r, zona }] : []; }); };
+export const conZona = (rotte: readonly RottaAutista[], uscite: readonly UscitaZona[]): RottaZona[] => { const z = new Map(uscite.filter((u) => u.zone.length === 1).map((u) => [`${u.data}|${u.pda}`, u.zone[0]])); return rotte.flatMap((r) => { const zona = z.get(`${r.data}|${r.pda}`); return zona ? [{ ...r, zona }] : []; }); };
 
 async function calcola(dal: string, al: string): Promise<Base> {
   const da26 = lunediGrafico(al);
