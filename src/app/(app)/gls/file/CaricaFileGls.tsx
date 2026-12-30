@@ -6,6 +6,8 @@ import { NonAncoraSalvato, useDaConfermare } from "@/components/InVista";
 import { classificaTesto, decodificaGls } from "@/domain/gls/lettoriTxt";
 import { FRASE_STAMPA_SBAGLIATA, NOME_TIPO, type EsitoFile, type TipoFile, type Verdetto } from "@/domain/gls/fileGls";
 import { effettoInsieme, effettoMandati, sintesiMandato, type EffettoMandato, type SintesiMandato } from "@/domain/gls/anteprimaMandati";
+import { eOfferta } from "@/domain/gls/offerta";
+import { fogliDelFile } from "@/lib/fatture/xlsxStream";
 import { riprendi } from "@/lib/archivioFile";
 import { EffettoGiorni, RiepilogoMandato } from "./AnteprimaMandato";
 import { caricaParteGls, fileGiaCaricati, fineCaricamentoGls, giorniMandatiNelSito } from "./actions";
@@ -53,7 +55,8 @@ const TITOLO: Record<EsitoFile, string> = {
 };
 const DA_GUARDARE: EsitoFile[] = ["DA_VERIFICARE", "STAMPA_SBAGLIATA", "NON_RICONOSCIUTO", "NON_ENTRATO", "NON_CONSERVATO"];
 
-export function CaricaFileGls() {
+/** `offertaA` = dove va il file della tariffa, se chi carica può aprire quella pagina: qui non entra. */
+export function CaricaFileGls({ offertaA }: { offertaA?: string } = {}) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [sopra, setSopra] = useState(false), [lavoro, setLavoro] = useState(""), [errore, setErrore] = useState("");
@@ -91,7 +94,8 @@ export function CaricaFileGls() {
         const sha = await sha256(g.bytes);
         if (visti.has(sha)) continue; // lo stesso file due volte nello stesso trascinamento
         visti.add(sha);
-        lista.push({ ...g, sha, ...aOcchio(g.nome, g.bytes), gia: false });
+        const offerta = offertaA && eZip(g.bytes) && eOfferta(await fogliDelFile(g.bytes).catch(() => []));
+        lista.push({ ...g, sha, ...(offerta ? { cosa: "Offerta", scarto: `È l'offerta della tariffa: caricala in «${offertaA}».` } : aOcchio(g.nome, g.bytes)), gia: false });
       }
       const gia = new Set(await fileGiaCaricati(lista.map((x) => x.sha)));
       const tutti: InAttesa[] = lista.map((x) => ({ ...x, gia: gia.has(x.sha) }));
