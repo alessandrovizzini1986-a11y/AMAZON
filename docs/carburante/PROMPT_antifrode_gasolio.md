@@ -21,7 +21,7 @@ una volta al giorno e ha tempo per cinque casi, non per cinquanta.
 4. **Forte e debole stanno in due posti.** I forti in vista, i deboli chiusi in una sezione. Mai nello stesso elenco.
 5. **Quello che non si sa si dice.** Una station senza il foglio dei giri del periodo non ha «nessun caso»: ha «non lo so».
 6. **Sono segnali, mai prove.** Nessun nome accanto a una tessera. Mai «furto» o «frode» nei testi.
-7. **Niente avvisi nuovi sul telefono** finché il titolare non ha visto i casi. Quelli che ci sono restano.
+7. **Avvisi sul telefono** (titolare 30/12/2026: «sì»): per un segnale di prima o per due segnali diversi insieme (`daAvviso`). Un segnale nuovo da solo, anche ripetuto, resta in pagina. Un altro allargamento lo decide il titolare, dopo aver visto i casi.
 8. **PIN**: non si leggono, non si salvano. Del foglio dei giri si leggono solo le colonne che servono, per posizione.
 9. Amazon e GLS separati. Una tessera si nomina sempre con il PAN.
 
