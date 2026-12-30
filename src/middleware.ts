@@ -48,6 +48,7 @@ function avanti(req: NextRequest) {
  */
 function accesso(req: NextRequest): string {
   if (req.nextUrl.pathname === "/giro-q8") return req.nextUrl.searchParams.get("app") === "1" ? "/login?dopo=giro-q8-app" : "/login?dopo=giro-q8";
+  if (req.nextUrl.pathname === "/giro-bettermile") return req.nextUrl.searchParams.get("app") === "1" ? "/login?dopo=giro-gls-app" : "/login?dopo=giro-gls";
   if (req.nextUrl.pathname !== "/giro-portale") return "/login";
   return req.nextUrl.searchParams.get("app") === "1" ? "/login?dopo=giro-app" : "/login?dopo=giro";
 }

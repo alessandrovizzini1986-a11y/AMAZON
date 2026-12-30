@@ -14,7 +14,7 @@ Nella vista GLS, dall'alto:
 
 1. **Oggi.**
    - Se `gls.oggi.live` c'è: rotte, spedizioni affidate, consegnate finora, produttività, e «provvisorio, letto alle …» con l'ora di `alle`.
-   - Se è null: scrivi «Oggi previste N spedizioni» con `gls.oggi.previste` e sotto, in piccolo, «Dati live non ancora collegati». Se le previste sono 0 scrivi «Oggi deposito chiuso». Se sono null scrivi «—».
+   - Se è null: scrivi «Oggi previste N spedizioni» con `gls.oggi.previste` e sotto, in piccolo, «Giri di oggi non ancora letti». Se le previste sono 0 scrivi «Oggi deposito chiuso». Se sono null scrivi «—».
 2. **Ultimo giorno chiuso**, da `gls.ultimoGiorno`: la data scritta per esteso, rotte, affidate, consegnate con la percentuale, produttività.
 3. **Questa settimana**, da `gls.settimana`: affidate in grande, poi rotte, consegnate % e produttività. Accanto la differenza con `stessiGiorniPrima`, in numero e in %. Scrivi «fino a …» con `finoAl`. Se `numeri` è null scrivi «Questa settimana non c'è ancora nessun mandato». Se `senzaMandato` non è vuoto scrivi quanti giorni mancano.
 4. **Storico**: due grafici piccoli a barre, le spedizioni affidate degli ultimi giorni (`storico.giorni`) e delle ultime settimane (`storico.settimane`), con la produttività scritta sopra ogni barra. Una settimana con `completa` = false ha la barra più chiara.

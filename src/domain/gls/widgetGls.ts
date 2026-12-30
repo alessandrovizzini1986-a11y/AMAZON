@@ -3,7 +3,7 @@ import { giornoDellaSettimana, riepilogo, type RigaGiorno, type SogliePerformanc
 /**
  * GLS nel connettore per Claude (widget del telefono): solo conteggi del deposito, mai palmari, autisti, zone o importi.
  * Nessun conto nuovo: sono le righe di «Com'è andata GLS» (`datiControlloGls`). La settimana va da lunedì a domenica.
- * null = dato mancante, non zero. `oggi.live` resta null finché il sito non legge i giri in corso di GLS.
+ * null = dato mancante, non zero. `oggi.live` = il provvisorio di Bettermile, null se oggi nessuno ha letto i giri.
  */
 export type NumeriGls = {
   rotte: number; /** spedizioni affidate */ affidate: number; consegnate: number;

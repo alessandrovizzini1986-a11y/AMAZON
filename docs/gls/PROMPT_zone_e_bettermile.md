@@ -34,7 +34,7 @@ In Bettermile il palmare (PDA) è preceduto dal codice della station: **E3 + PDA
 | Dettaglio di un giro | `/api/tours/<id>` (circa 150 KB) | ogni fermata con coordinate, ora, esito, tempo di sosta calcolato, privato o azienda, servizi, colli, peso | **Sì**, è il cuore |
 | Ultima posizione | `/api/tourLocationHistory/<id>` | una sola posizione, l'ultima. Non è una traccia | Solo live |
 | Attività | `/api/activities?date&subcontractorId` | primo e ultimo uso dell'app, minuti d'uso, quanto è stata seguita la sequenza | Sì, per sapere se l'app è stata usata davvero |
-| Prestazioni | `/api/tourPerformance?dcId&from&to` | per giro: consegne, ritiri, kg, **km**; scarico Excel o CSV | **Sì**, i km |
+| Prestazioni | `/api/tourPerformance?dcId&from&to` | per giro: consegne, ritiri, kg, km **quasi tutti in linea d'aria** (non di strada); scarico Excel o CSV | Sì, per volumi; i km no |
 | Prestazioni di un giro | `/api/tourPerformance/details` | lo stesso giorno per giorno | Sì, per recuperare il mese |
 | Account dell'app | `/api/v3/users/app` | nomi e telefoni degli autisti | **No** |
 
@@ -117,7 +117,7 @@ Da correggere rispetto alla prova: in centro a Bologna 600 metri sono troppi (un
 | Quando si fermano e ripartono? | striscia della giornata: soste vere, consegne, vuoti | **telematica** (`TelematicaGiorno.tappe`), poi Bettermile | telematica solo sul 39–44% delle uscite |
 | Che cosa fanno tutto il giorno? | carico, viaggio, prima consegna, ritmo per ora, pausa, ritiri, rientro | log + Bettermile + telematica | da comporre |
 | Come va la resa? | affidate, riuscite, non riuscite e motivi | mandato; stampe per i motivi | **c'è già**, da portare sulla zona |
-| Quanto si guida? | km e litri | Bettermile, telematica, Q8 | da collegare |
+| Quanto si guida? | km e litri | telematica, km del log, Q8 | da collegare |
 | Ci sono penali? | quante, quali, quanto | `GlsPenaleTrovata` (numero, PDA, zona) | **c'è già** |
 
 ### 6.4 Titolare e jolly: regola proposta
@@ -184,8 +184,8 @@ Collegamenti da valutare, oltre alla mappa:
 - **Controllo di ogni mattina**: «dove sono successe», con la zona accanto alle righe aperte.
 - **Com'è andata GLS**: il live di oggi con «provvisorio» finché non arriva il mandato.
 - **Telematica**: distanza tra il furgone fermo e l'indirizzo quando la consegna viene chiusa.
-- **Gasolio**: i km di Bettermile dove la telematica non c'è.
-- **Tariffa GLS**: fermate, km e minuti per zona. Solo per il titolare.
+- **Gasolio**: non usare i km di Bettermile, sono quasi tutti in linea d'aria (corretto il 30/12, vedi `RISPOSTE_bettermile.md`). Dove la telematica non c'è valgono i km del log.
+- **Tariffa GLS**: fermate e minuti per zona; i km dalla telematica o dal log. Solo per il titolare.
 - **Registro di completezza, Caricamenti, promemoria**: il giro di Bettermile va aggiunto, con una scadenza corta perché dopo un mese il dato si perde.
 
 ## 9. Regole d'uso, già decise dal titolare
