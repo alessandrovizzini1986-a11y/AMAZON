@@ -11,7 +11,7 @@ type Solo = "spedizioni" | "cassonati" | "quotaPremio" | "fissa";
 const RIGHE: { k: PerPeriodo; nome: string; dec: number; per?: number; max: number; min: number }[] = [
   { k: "responsabili", nome: "Responsabili che escono a consegnare", dec: 0, min: 0, max: 20 },
   { k: "giorni", nome: "Per quanti giorni al mese, ognuno", dec: 0, min: 0, max: 26 },
-  { k: "assenze", nome: "Assenze su 100 giornate", dec: 1, per: 100, min: 0, max: 60 },
+  { k: "assenze", nome: "Malattie, infortuni e congedi su 100 giornate", dec: 1, per: 100, min: 0, max: 60 },
   { k: "perRotta", nome: "Spedizioni affidate per rotta", dec: 1, min: 20, max: 150 },
   { k: "prezzo", nome: "Prezzo a rotta, €", dec: 0, min: 100, max: 900 },
 ];
@@ -45,7 +45,7 @@ export function EseCambio({ p, corti }: { p: Proposta; corti: string[] }) {
       <div className="flex flex-col gap-3">
         <div className="grid grid-cols-4 gap-2 whitespace-nowrap text-right text-xs font-semibold tracking-tight text-ink-muted" aria-hidden>{corti.map((c) => <span key={c}>{c}</span>)}</div>
         {RIGHE.map((r) => (
-          <fieldset key={r.k}><legend className="mb-1 text-sm font-semibold">{r.nome}</legend>
+          <fieldset key={r.k}><legend className="mb-1 text-sm font-semibold">{r.nome}{r.k === "assenze" && !!p.base.ferie && <span className="block text-[13px] font-normal text-ink-muted">Ferie e ROL non sono qui: sono {n(p.base.ferie * 100)} su 100, un diritto, e il conto le copre sempre.</span>}</legend>
             <div className="grid grid-cols-4 gap-2">{corti.map((c, i) => <div key={c}>{casella(`${r.k}${i}`, x[r.k][i], r, (v) => setX((y) => ({ ...y, [r.k]: y[r.k].map((z, j) => (j === i ? v : z)) })), `, ${p.periodi[i]}`)}</div>)}</div>
           </fieldset>
         ))}

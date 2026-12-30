@@ -20,13 +20,13 @@ const fogli = (): Fogli => ({
     ["4 — In alternativa", ...PER], ["Due tariffe, stesso totale: furgoni e cassonati, € a spedizione", ...q(3)], ["     sponde e motrici, € a rotta", ...q(60)], ["Sabato a chiamata, € a rotta", ...q(40)], ["5 — Le condizioni"], ["• Una condizione inventata."]],
   "COSA È SUCCESSO NEL 2026": [["", "Gennaio", "Febbraio", "Due mesi"], ...["Spedizioni affidate", "Rotte fatte", "Affidate per rotta", "Autisti e motricisti", "Interinali", "Coordinatori e ufficio", "Mezzi", "Telefoni, DPI, formazione, materiale", "TUTTI I COSTI", "Struttura, 7%", "Margine che è rimasto", "FATTURATO", "Costo di una rotta", "Fatturato di una rotta", "Costo di una spedizione"].map((x, i) => tre(x, i + 1)),
     ...["Tutte", "Senza scioperi, agosto e sabati", "Senza le giornate sotto le 9 spedizioni", "GIORNATE BUONE: senza affiancamenti"].map((x) => [x, 1, 2, 3, 4, 5, 6]), ["1. Una frase inventata."]],
-  "I CONTI": [["ESODO NEL PREZZO?  SI / NO", "SI"], ["PREMIO DI RISULTATO 2027, € al mese (pieno)", 12, "quanto", null, 0.5], ["1 — Le leve"], ["Responsabili che escono a consegnare: quanti", 0, 1, 1, 1], ["     giorni al mese, ciascuno", 0, 2, 2, 2], ["Assenze su 100 giornate", ...q(0.1)], ["Cassonati che posso restituire, al massimo", 1],
+  "I CONTI": [["ESODO NEL PREZZO?  SI / NO", "SI"], ["PREMIO DI RISULTATO 2027, € al mese (pieno)", 12, "quanto", null, 0.5], ["1 — Le leve"], ["Responsabili che escono a consegnare: quanti", 0, 1, 1, 1], ["     giorni al mese, ciascuno", 0, 2, 2, 2], ["Malattie, infortuni e congedi su 100 giornate", ...q(0.1)], ["Cassonati che posso restituire, al massimo", 1],
     ["2 — Chi serve"], ["Spedizioni al mese", ...q(900)], ["Rotte al mese", ...q(90)], ["Autisti + motricisti", "8+1", "7+1", "6+1", "5+1"], ["Autisti ancora da far uscire a inizio periodo, se ne esce uno al mese", 0, 1, 2, 3], ["Interinali, in media", ...q(1)], ["Coordinatori + ufficio", "1+1", "1+1", "1+1", "1+1"], ["Mezzi", ...q(8)],
     ["3 — Quanto costa una rotta (€)"], ...["Autisti e motricisti", "Interinali", "Coordinatori e ufficio", "Mezzi", "Telefoni, DPI, formazione, materiale", "COSTO DI UNA ROTTA", "Esodo e penali", "Struttura, 7%", "SOTTO QUESTO PREZZO SI PERDE", "Prezzo con il margine pieno (6,5%)"].map((x, i) => [x, ...q(100 + i * 10)]),
     ["4 — Quanto ci resta"], ["CI RESTA AL MESE, con i costi del 2026", ...q(5)], ["CI RESTA AL MESE, con gli aumenti del 2027", -4, -3, -2, -1], ["Se il prezzo scende ma restiamo a 10", ...q(1)], ["PREZZO MINIMO A ROTTA PER NON PERDERE, con gli aumenti", ...q(39)],
     ["5 — Gli aumenti del 2027"], ["Contratto, € al mese", ...q(1)], ["Premio di risultato, € al mese", ...q(2)], ["DA COPRIRE AL MESE, con la struttura", ...q(3)], ["Contratto nazionale: scatto del 1° gennaio", 0.1, 0.2], ["COSA CHIEDIAMO A GLS DI COPRIRE?", "Contratto", "", "", 0.03], ["CI RESTA AL MESE, con l’adeguamento scelto", 700, 0, -300, -1200], ...["Nessun adeguamento", "Solo lo scatto di giugno", "Percentuale fissa", "Tutti e due gli scatti", "Scatti e premio"].map((x) => [x, ...q(1)]), ["1. Un conto inventato."]],
   "LE 3 IPOTESI": [["1 — I prezzi", ...PER], ["2 — A confronto", "A · Una", "B · Due", "C · Tre"], ["Come funziona", "uno", "due", "tre"], ["3 — I numeri"], ["1. La A."]],
-  "DATI E PROVE": [["1 — I numeri fissi"], ["Coordinatori e ufficio, al mese", 30], ["Motricisti, al mese", 10], ["Autisti a libro paga, media", 8], ["Assenze del 2026", 0.2], ["Un giorno di malattia, rispetto a uno lavorato", 0.5], ["Mezzi in flotta", 10], ["Struttura, sui costi", 0.1], ["Margine pieno, sui costi", 0.05], ["Esodo, al mese", 20],
+  "DATI E PROVE": [["1 — I numeri fissi"], ["Coordinatori e ufficio, al mese", 30], ["Motricisti, al mese", 10], ["Autisti a libro paga, media", 8], ["Assenze del 2026", 0.2], ["Ferie e permessi (ROL) del 2026, su quelle assenze", 0.1], ["Un giorno di malattia, rispetto a uno lavorato", 0.5], ["Mezzi in flotta", 10], ["Struttura, sui costi", 0.1], ["Margine pieno, sui costi", 0.05], ["Esodo, al mese", 20],
     ["2 — Mese per mese"], ["Penali", 4, 6], ["3 — Furgoni e cassonati"], ["Cassonato", 9], ["Cassonato", 8], ["Furgone", 5], ["4 — Le prove"], ["Prova", "Numero del file", "Controllo", "Esito", "Cosa"], ["Rotte", 3, 3, "Torna", "Inventata."], ["5 — Cosa manca"], ["• Manca una cosa."]],
 });
 const letta = (): Proposta => { const r = leggiProposta(fogli()); if (!("proposta" in r)) throw new Error(r.manca.join()); return r.proposta; };
@@ -71,7 +71,7 @@ describe("e se cambio qualcosa?", () => {
   const p = (): Proposta => {
     const x = letta(), due = (v: number) => [v, v, v * 2];
     x.anno = { ...x.anno, rotte: due(100), costi: [["Autisti e motricisti", 810], ["Interinali", 40], ["Coordinatori e ufficio", 30], ["Mezzi", 100], ["Telefoni", 20]].map(([nome, v]) => ({ nome: nome as string, valori: due(v as number) })) };
-    x.conti = { ...x.conti, spedizioni: [1000, 1000, 1000, 1000], rotte: [100, 100, 80, 80], assenze: [0.2, 0.2, 0.2, 0.2], responsabili: [0, 0, 0, 0], giorniResponsabili: [0, 0, 0, 0], premio: 10, quotaPremio: 1 };
+    x.conti = { ...x.conti, spedizioni: [1000, 1000, 1000, 1000], rotte: [100, 100, 80, 80], assenze: [0.1, 0.1, 0.1, 0.1], responsabili: [0, 0, 0, 0], giorniResponsabili: [0, 0, 0, 0], premio: 10, quotaPremio: 1 };
     x.prezzo = { ...x.prezzo, rotta: [12, 12, 14, 14] };
     return x;
   };
@@ -90,7 +90,9 @@ describe("e se cambio qualcosa?", () => {
   });
   it("ogni parametro si muove nel verso giusto", () => {
     const base = prova()[2].resta, r = (x: Parameters<typeof prova>[0]) => prova(x)[2].resta;
-    expect(r({ responsabili: [0, 0, 1, 1], giorni: [0, 0, 5, 5] })).toBeGreaterThan(base); expect(r({ assenze: [0.2, 0.2, 0.1, 0.1] })).toBeGreaterThan(base);
+    expect(r({ responsabili: [0, 0, 1, 1], giorni: [0, 0, 5, 5] })).toBeGreaterThan(base); expect(r({ assenze: [0.1, 0.1, 0.05, 0.05] })).toBeGreaterThan(base);
+    // ferie e ROL restano: chi azzera malattie, infortuni e congedi ha ancora 10 assenti su 100
+    expect(prova({ assenze: [0, 0, 0, 0] })[0].autisti).toBeCloseTo((8 * 0.8) / 0.9);
     expect(r({ prezzo: [12, 12, 13, 13] })).toBeLessThan(base); expect(r({ esodo: false })).toBeCloseTo(base + 22); expect(r({ quotaPremio: 0 })).toBeCloseTo(base + 11); expect(r({ copre: "Tutto" })).toBeCloseTo(base + 11); expect(r({ cassonati: 0 })).toBeCloseTo(base - 9 * 1.1);
   });
   it("se i conti non ridanno i numeri del file la prova non si mostra", () => { expect(tornaConIlFile(letta())).toBe(false); });
@@ -98,11 +100,11 @@ describe("e se cambio qualcosa?", () => {
 });
 
 describe("l'assistente sulla proposta", () => {
-  const file = (): Fogli => { const f = fogli(); f["I CONTI"].find((r) => r[0] === "Assenze su 100 giornate")!.push("Obiettivo inventato."); f["LE 3 IPOTESI"].splice(4, 0, ["Il sabato, in un anno", "a", "b", "c"], ["Costi in più per lavorare il sabato", null, null, 77]); return f; };
+  const file = (): Fogli => { const f = fogli(); f["I CONTI"].find((r) => r[0] === "Malattie, infortuni e congedi su 100 giornate")!.push("Obiettivo inventato."); f["LE 3 IPOTESI"].splice(4, 0, ["Il sabato, in un anno", "a", "b", "c"], ["Costi in più per lavorare il sabato", null, null, 77]); return f; };
   const p = (): Proposta => { const r = leggiProposta(file()); if (!("proposta" in r)) throw new Error(r.manca.join()); return r.proposta; };
   it("legge tutto quello che c'è nella pagina e nel file, con le spiegazioni", () => {
     const t = propostaInTesto(p());
-    for (const x of ["Tariffa € a spedizione affidata | 4,00 | 3,00 | 2,00 | 1,00", "| da concordare", "- Una condizione inventata.", "Assenze su 100 giornate: Obiettivo inventato.", "Costi in più per lavorare il sabato: differenza 77", "Come funziona | uno | due | tre", "- Manca una cosa."]) expect(t, x).toContain(x);
+    for (const x of ["Tariffa € a spedizione affidata | 4,00 | 3,00 | 2,00 | 1,00", "| da concordare", "- Una condizione inventata.", "Malattie, infortuni e congedi su 100 giornate: Obiettivo inventato.", "Costi in più per lavorare il sabato: differenza 77", "Come funziona | uno | due | tre", "- Manca una cosa."]) expect(t, x).toContain(x);
     expect(t).not.toMatch(/undefined|NaN|\[object/);
   });
   it("cambia solo quello che gli si chiede, e rifiuta numeri impossibili", () => {
