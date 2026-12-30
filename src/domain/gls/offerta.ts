@@ -4,6 +4,8 @@
  * stessa cosa. Una riga che manca non si indovina: il file si tiene, ma i numeri in pagina restano quelli di prima.
  * Nel codice ci sono solo i nomi delle righe, mai le cifre.
  */
+import type { PersoneSim } from "./simulatorePersone";
+
 export type Cella = string | number | boolean | null;
 export type Fogli = Record<string, Cella[][]>;
 /** I fogli che servono: se ci sono i primi due, il file è un'offerta. */
@@ -27,6 +29,8 @@ export type Offerta = {
   /** dodici valori, da gennaio a dicembre 2027 */
   anno: { affidate: number[]; martedi: number[]; massima: number[]; mezzi: number[]; fissi: number[]; partTime: number[]; mog: number[]; spesa: number[]; incasso: number[]; resta: number[] };
   rischi: Rischio[];
+  /** il foglio SIMULATORE; manca nei file letti prima del 30/12/2026 o senza i fogli interni */
+  persone?: PersoneSim | null;
   testi: { contratto: string[]; pareggio: string[]; engineer: string[]; oggi: string[]; breve: string[] };
 };
 

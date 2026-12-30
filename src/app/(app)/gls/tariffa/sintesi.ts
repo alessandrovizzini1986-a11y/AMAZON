@@ -1,6 +1,7 @@
 import type { GiornoFile, Casella } from "@/domain/gls/fileGls";
 import { fraseManca, lunga } from "@/domain/gls/fileGls";
 import type { Conto, Ritmo } from "@/domain/gls/offerta";
+import type { EsitoSim } from "@/domain/gls/simulatorePersone";
 import { aMese } from "@/lib/mesi";
 
 /** Le frasi in testa alla pagina «Tariffa GLS». Pure, provate in tests/gls/offerta.test.ts. */
@@ -52,3 +53,10 @@ export function passiFile(x: { giorni: readonly GiornoFile[]; oggi: string; fore
 export const daFareQui = (p: readonly Passo[]) => p.filter((x) => !x.fatto && x.id !== "STAMPE");
 /** Il titolo di un passo dentro una frase: «mandato di GLS», non «mandato di gls». */
 export const inFrase = (titolo: string) => titolo[0].toLowerCase() + titolo.slice(1);
+
+/** Le persone scelte bastano? E quanto costano rispetto al piano. */
+export function fraseSimulatore(e: Pick<EsitoSim, "senza" | "giorniScoperti" | "peggiore" | "costo" | "piano">, anno: number): string {
+  const d = Math.round(e.costo - e.piano), costo = `Le persone costano ${euro(e.costo)} nell'anno, ${!d ? "come nel piano" : `${euro(Math.abs(d))} in ${d > 0 ? "più" : "meno"} del piano`}.`;
+  if (!e.senza) return `Sì, bastano: ogni giorno del ${anno} c'è chi guida. ${costo}`;
+  return `No, non bastano: ${e.giorniScoperti === 1 ? "in un giorno" : `in ${n(e.giorniScoperti)} giorni`} manca qualcuno e ${e.senza === 1 ? "resta senza autista una rotta" : `restano senza autista ${n(e.senza)} rotte`}. Nel giorno peggiore ${e.peggiore === 1 ? "manca un autista" : `mancano ${n(e.peggiore)} autisti`}. ${costo}`;
+}
