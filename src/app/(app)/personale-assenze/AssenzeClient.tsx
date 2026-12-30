@@ -42,7 +42,7 @@ function Frase({ f }: { f: ReturnType<typeof riepilogo>[number] }) {
 }
 
 /** `coperti` = la riga con i mesi che le buste coprono: sta sopra i filtri, dopo i numeri. */
-export function AssenzeClient({ righe, persone: compatte, gls = false, scheda: schedaIniziale = "assenteismo", coperti }: { righe: RigaMese[]; persone: PersoneCompatte; gls?: boolean; scheda?: Scheda; coperti?: React.ReactNode }) {
+export function AssenzeClient({ righe, persone: compatte, gls = false, senzaNomi = false, scheda: schedaIniziale = "assenteismo", coperti }: { /** chi segue GLS: i numeri sì, le persone una per una no (i nomi non arrivano nemmeno al browser) */ senzaNomi?: boolean; righe: RigaMese[]; persone: PersoneCompatte; gls?: boolean; scheda?: Scheda; coperti?: React.ReactNode }) {
   // le persone arrivano in forma compatta (compatta.ts): qui tornano le righe di sempre
   const persone = useMemo(() => espandi(compatte), [compatte]);
   // schede (solo Amazon; la pagina GLS è corta e resta intera). Si cambia senza ricaricare: l'indirizzo si aggiorna, e ogni scheda tiene i suoi filtri
@@ -51,7 +51,7 @@ export function AssenzeClient({ righe, persone: compatte, gls = false, scheda: s
   const [misura, setMisura] = useState<Misura>(() => MISURE.find((m) => m === indirizzo.get("misura")) ?? "pct");
   const apri = (id: Scheda, m: Misura = misura) => { setScheda(id); const q = new URLSearchParams({ ...(id === "assenteismo" ? {} : { scheda: id }), ...(id === "assenteismo" && m !== "pct" ? { misura: m } : {}) }).toString(); window.history.replaceState(null, "", q ? `/personale-assenze?${q}` : "/personale-assenze"); };
   /** Le tessere in alto: aprono la scheda col dettaglio (e la misura della tabella) e ci portano. La pagina GLS non ha schede. */
-  const vai = (id: Scheda, m?: Misura) => () => { if (m) setMisura(m); if (!gls) apri(id, m ?? misura); setTimeout(() => document.getElementById(`scheda-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 30); };
+  const vai = (scelta: Scheda, m?: Misura) => () => { const id = senzaNomi ? "assenteismo" : scelta; if (m) setMisura(m); if (!gls) apri(id, m ?? misura); setTimeout(() => document.getElementById(`scheda-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 30); };
   // se l'indirizzo cambia da fuori (clic su "Amazon" o sulla voce del menu) la scheda lo segue: senza ?scheda= si torna ad Assenteismo
   const nellIndirizzo = indirizzo.get("scheda"), daIndirizzo: Scheda = SCHEDE.find(([id]) => id === nellIndirizzo)?.[0] ?? "assenteismo";
   const [vistoIndirizzo, setVistoIndirizzo] = useState(daIndirizzo);
@@ -117,7 +117,7 @@ export function AssenzeClient({ righe, persone: compatte, gls = false, scheda: s
         {!gls && <span className="mx-1 h-6 w-px bg-slate-200" />}
         {([["ANNO", "Da inizio anno"], ["6", "Ultimi 6 mesi"], ["3", "Ultimi 3 mesi"]] as [Periodo, string][]).map(([k, nome]) => <button key={k} aria-pressed={periodo === k} className={pill(periodo === k)} onClick={() => setPeriodo(k)}>{nome}</button>)}
         <span className="text-slate-500">{mesi.length ? `${mb(mesi[0])} – ${mb(ultimo)} ${ultimo.slice(0, 4)} · ${mesi.length === 1 ? "un mese" : `${mesi.length} mesi`}${gls || vista !== "TOTALE" ? "" : mesi.length === 1 ? ", con le buste di tutti e due i gruppi" : ", quelli con le buste di tutti e due i gruppi"}` : "nessun mese"}</span>
-        <a className="btn-secondary ml-auto" href={gls ? "/api/personale/assenze?cliente=gls" : "/api/personale/assenze"}>Scarica tutto in Excel</a>
+        {!senzaNomi && <a className="btn-secondary ml-auto" href={gls ? "/api/personale/assenze?cliente=gls" : "/api/personale/assenze"}>Scarica tutto in Excel</a>}
       </div>
 
       {!gls && (
@@ -126,9 +126,9 @@ export function AssenzeClient({ righe, persone: compatte, gls = false, scheda: s
         </nav>
       )}
 
-      <div id="scheda-assenteismo" className={`scroll-mt-4 ${vedi("assenteismo")}`}>{gls ? <TassiUnici righe={righe} persone={persone} /> : <Tassi righe={righe} vista={vista} persone={persone} misura={misura} setMisura={setMisura} />}</div>
+      <div id="scheda-assenteismo" data-tour="assenteismo" className={`scroll-mt-4 ${vedi("assenteismo")}`}>{gls ? <TassiUnici righe={righe} persone={persone} senzaNomi={senzaNomi} /> : <Tassi righe={righe} vista={vista} persone={persone} misura={misura} setMisura={setMisura} />}</div>
 
-      <div id="scheda-persone" className={`scroll-mt-4 ${vedi("persone")}`}><Assenti persone={persone} vista={vista} fissa={gls ? "GLS" : undefined} /></div>
+      {!senzaNomi && <div id="scheda-persone" className={`scroll-mt-4 ${vedi("persone")}`}><Assenti persone={persone} vista={vista} fissa={gls ? "GLS" : undefined} /></div>}
 
       {!gls && <div id="scheda-priorita" className={`scroll-mt-4 ${vedi("priorita")}`}>
       <Riquadro guida={{ cosa: "Poche frasi che riassumono i numeri della pagina, dalla più importante.", da: "Il calendario delle buste paga di ogni mese.", perche: "Dice subito dove guardare." }} titolo="Le cose da sapere" sotto={`${chi[0].toUpperCase()}${chi.slice(1)}. Prima quello che conta di più.`}>
@@ -424,7 +424,7 @@ function Assenti({ persone, vista, fissa }: { persone: RigaPersona[]; vista: Vis
 }
 
 /** Assenteismo di un solo gruppo (autisti GLS): le quattro voci per mese e da inizio anno. */
-function TassiUnici({ righe, persone }: { righe: RigaMese[]; persone: RigaPersona[] }) {
+function TassiUnici({ righe, persone, senzaNomi }: { righe: RigaMese[]; persone: RigaPersona[]; senzaNomi: boolean }) {
   const [scelta, setScelta] = useState<{ mese?: string } | null>(null);
   const t = useMemo(() => tabellaTassi(righe, "SIC"), [righe]), n = t.network;
   const p = (v: number | null) => (v === null ? "—" : `${n1(v)}%`);
@@ -447,13 +447,14 @@ function TassiUnici({ righe, persone }: { righe: RigaMese[]; persone: RigaPerson
           </tbody>
         </table>
       </div>
-      {scelta ? <Dettaglio persone={persone} vista="SIC" station="GLS" mese={scelta.mese} mesi={t.mesi} chiudi={() => setScelta(null)} autisti /> : <p className="text-xs text-slate-500">Tocca un numero per vedere le persone e i giorni.</p>}
+      {scelta ? <Dettaglio persone={persone} vista="SIC" station="GLS" mese={scelta.mese} mesi={t.mesi} chiudi={() => setScelta(null)} autisti senzaNomi={senzaNomi} /> : <p className="text-xs text-slate-500">{senzaNomi ? "Tocca un numero per vedere i giorni e quante persone." : "Tocca un numero per vedere le persone e i giorni."}</p>}
+      <p className="text-sm text-ink-muted">Nella proposta di tariffa la percentuale è un’altra: lì si contano tutte le giornate a libro paga, ferie comprese, e ci sono anche i congedi.</p>
     </Riquadro>
   );
 }
 
 /** Cosa c'è dentro un numero: i giorni per tipo di assenza e le persone, per una station (o tutte) in un mese (o da inizio anno). */
-function Dettaglio({ persone, vista, station, mese, mesi, chiudi, autisti = false }: { persone: RigaPersona[]; vista: Vista; station?: string; mese?: string; mesi: string[]; chiudi: () => void; autisti?: boolean }) {
+function Dettaglio({ persone, vista, station, mese, mesi, chiudi, autisti = false, senzaNomi = false }: { senzaNomi?: boolean; persone: RigaPersona[]; vista: Vista; station?: string; mese?: string; mesi: string[]; chiudi: () => void; autisti?: boolean }) {
   const [tutti, setTutti] = useState(false);
   const elenco = useMemo(() => piuAssenti(mese ? persone : persone.filter((p) => mesi.includes(p.mese)), { vista, station, mese }), [persone, vista, station, mese, mesi]);
   const tot = elenco.reduce((a, x) => ({ malattia: a.malattia + x.malattia, infortunio: a.infortunio + x.infortunio, altre: a.altre + x.altre, nr: a.nr + x.nonRetribuite, ing: a.ing + x.ingiustificate, mf: a.mf + x.malattiaFiglio }), { malattia: 0, infortunio: 0, altre: 0, nr: 0, ing: 0, mf: 0 });
@@ -461,12 +462,12 @@ function Dettaglio({ persone, vista, station, mese, mesi, chiudi, autisti = fals
   const conta = (f: (x: Assente) => number) => elenco.filter((x) => f(x) > 0).length;
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-slate-300 bg-slate-50 p-3">
-      <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-semibold">{station ?? "Tutte le station"} · {mese ? `${MESI_LUNGHI[Number(mese.slice(5)) - 1]} ${mese.slice(0, 4)}` : "da inizio anno"}: {tot.malattia + tot.infortunio + tot.altre} giorni di assenza, {elenco.length} persone<Guida {...{ cosa: "Cosa c'è dentro il numero che hai toccato: i giorni per tipo di assenza e le persone, una per una.", da: "Il calendario delle buste paga di ogni mese.", come: "Si sommano i giorni di ogni persona della station e del periodo scelti.", perche: "Per passare dalla percentuale ai nomi." }} /></h3><button className="btn-secondary text-xs" onClick={chiudi}>Chiudi</button></div>
+      <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-semibold">{station ?? "Tutte le station"} · {mese ? `${MESI_LUNGHI[Number(mese.slice(5)) - 1]} ${mese.slice(0, 4)}` : "da inizio anno"}: {tot.malattia + tot.infortunio + tot.altre} giorni di assenza, {elenco.length} persone<Guida {...{ cosa: "Cosa c'è dentro il numero che hai toccato: i giorni per tipo di assenza e le persone.", da: "Il calendario delle buste paga di ogni mese.", come: "Si sommano i giorni di ogni persona della station e del periodo scelti.", perche: senzaNomi ? "Per passare dalla percentuale ai giorni." : "Per passare dalla percentuale ai nomi." }} /></h3><button className="btn-secondary text-xs" onClick={chiudi}>Chiudi</button></div>
       <div className="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
         <Voce nome="Malattia" n={tot.malattia} chi={conta((x) => x.malattia)} /><Voce nome="Infortunio" n={tot.infortunio} chi={conta((x) => x.infortunio)} />
         <Voce nome="Altre: ingiustificate" n={tot.ing} chi={conta((x) => x.ingiustificate)} /><Voce nome="Altre: non retribuite" n={tot.nr} chi={conta((x) => x.nonRetribuite)} />
       </div>
-      <div className="overflow-x-auto">
+      {!senzaNomi && <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead><tr className="text-left text-slate-500"><th className="py-1 pr-3 font-normal">Persona</th>{!station && <th className="py-1 pr-3 font-normal">Station</th>}{!autisti && <th className="py-1 pr-3 font-normal">Gruppo</th>}<th className="py-1 pr-3 text-right font-normal">Malattia</th><th className="py-1 pr-3 text-right font-normal">Infortunio</th><th className="py-1 pr-3 text-right font-normal">Ingiustificate</th><th className="py-1 pr-3 text-right font-normal">Non retribuite</th><th className="py-1 pr-3 text-right font-normal">Totale</th><th className="py-1 text-right font-normal">Lavorati</th></tr></thead>
           <tbody>
@@ -476,8 +477,8 @@ function Dettaglio({ persone, vista, station, mese, mesi, chiudi, autisti = fals
             {elenco.length === 0 && <tr><td colSpan={10} className="py-2 text-slate-500">Nessuna assenza.</td></tr>}
           </tbody>
         </table>
-      </div>
-      {elenco.length > 12 && <button className="btn-secondary self-start text-xs" onClick={() => setTutti(!tutti)}>{tutti ? "Mostra solo i primi 12" : `Mostra tutti (${elenco.length})`}</button>}
+      </div>}
+      {!senzaNomi && elenco.length > 12 && <button className="btn-secondary self-start text-xs" onClick={() => setTutti(!tutti)}>{tutti ? "Mostra solo i primi 12" : `Mostra tutti (${elenco.length})`}</button>}
     </div>
   );
 }

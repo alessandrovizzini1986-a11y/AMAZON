@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import type { Proposta } from "@/domain/gls/proposta";
 import { parametriDelFile, provaProposta, type Copre, type Parametri } from "@/domain/gls/provaProposta";
 import { euro, n } from "../sintesi";
@@ -45,7 +46,7 @@ export function EseCambio({ p, corti }: { p: Proposta; corti: string[] }) {
       <div className="flex flex-col gap-3">
         <div className="grid grid-cols-4 gap-2 whitespace-nowrap text-right text-xs font-semibold tracking-tight text-ink-muted" aria-hidden>{corti.map((c) => <span key={c}>{c}</span>)}</div>
         {RIGHE.map((r) => (
-          <fieldset key={r.k}><legend className="mb-1 text-sm font-semibold">{r.nome}{r.k === "assenze" && !!p.base.ferie && <span className="block text-[13px] font-normal text-ink-muted">Ferie e ROL non sono qui: sono {n(p.base.ferie * 100)} su 100, un diritto, e il conto le copre sempre.</span>}</legend>
+          <fieldset key={r.k}><legend className="mb-1 text-sm font-semibold">{r.nome}{r.k === "assenze" && !!p.base.ferie && <span className="block text-[13px] font-normal text-ink-muted">Ferie e ROL non sono qui: sono {n(p.base.ferie * 100)} su 100, un diritto, e il conto le copre sempre. <Link className="font-semibold text-brand underline" href="/personale-assenze?cliente=gls">Vedi malattie e infortuni mese per mese</Link></span>}</legend>
             <div className="grid grid-cols-4 gap-2">{corti.map((c, i) => <div key={c}>{casella(`${r.k}${i}`, x[r.k][i], r, (v) => setX((y) => ({ ...y, [r.k]: y[r.k].map((z, j) => (j === i ? v : z)) })), `, ${p.periodi[i]}`)}</div>)}</div>
           </fieldset>
         ))}

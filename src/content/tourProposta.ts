@@ -3,7 +3,7 @@
  * la prima volta e si rifà con «Rivedi il giro» (?tour=proposta). Niente cifre qui: stanno nella pagina.
  */
 import type { PassoTour } from "./tour";
-import { PAGINA_PROPOSTA } from "@/domain/gls/accessoPenali";
+import { PAGINA_ASSENZE, PAGINA_PROPOSTA } from "@/domain/gls/accessoPenali";
 
 export const CHIAVE_TOUR_PROPOSTA = "proposta-v1";
 const pagina = PAGINA_PROPOSTA;
@@ -17,6 +17,8 @@ export const passiProposta = ({ nome, chat, password }: { nome: string; /** la c
     testo: ["La stessa proposta vista da noi: quello che rimane ogni mese, con i costi del 2026 e con gli aumenti del 2027.", "Questi numeri sono nostri: a GLS va solo il primo foglio dell'Excel."] },
   { id: "prop-prova", bersaglio: "prop-prova", pagina, titolo: "Prova a cambiare un numero",
     testo: ["Responsabili che escono, malattie, prezzo, volumi: scrivi il tuo numero e il conto si rifà subito.", "È una prova: non salva niente e non cambia la proposta."] },
+  { id: "prop-malattie", bersaglio: "assenteismo", pagina: PAGINA_ASSENZE, titolo: "Quanto pesano le malattie",
+    testo: ["Malattie e infortuni degli autisti GLS, mese per mese. Tocca un numero per vedere quanti giorni e quante persone.", "La ritrovi nel menu, sotto «Cruscotto GLS»."] },
   ...(chat ? [
     { id: "prop-chiedi", bersaglio: "chiedi", pagina, titolo: "✦ Chiedi: parla con Claude",
       testo: ["Premi «Chiedi» e scrivi come parleresti a un collega. Per esempio: «perché il prezzo scende?», oppure «e se le malattie non scendono?».", "Claude legge la proposta e rifà i conti. Può sbagliare: controlla dal link che ti dà."] },

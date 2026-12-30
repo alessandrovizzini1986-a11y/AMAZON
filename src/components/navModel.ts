@@ -249,6 +249,7 @@ export const MENU_PENALI_GLS: NavGroup[] = [
   { id: "pen-penali", label: "Penali e mandati GLS", icon: "receipt", items: [{ href: "/costi/gls/mandati", label: "Penali e mandati GLS", short: "Penali", icon: "receipt", descr: "quanto costano, quali non tornano, cosa contestare" }] },
   { id: "pen-segnala", label: "Richieste modifica", icon: "users", items: [{ href: "/segnala", label: "Richieste modifica", icon: "users", descr: "un errore, un'idea, una schermata" }] },
 ];
+const ASSENZE_GLS: NavItem = { href: "/personale-assenze", label: "Malattie e infortuni GLS", icon: "users", descr: "quanto mancano gli autisti, mese per mese" };
 const COSTI_GLS: NavGroup = { id: "pen-costi", label: "Costi GLS", icon: "euro", items: [
   { href: "/gls/pacco", label: "Costo di un pacco GLS", icon: "orders", descr: "quanto costa e quanto rende" },
   { href: "/conto-economico/rotta", label: "Quanto costa una rotta", icon: "euro", descr: "le voci di costo di una rotta di GLS" },
@@ -271,7 +272,7 @@ export const GRUPPI_DESTRA = ["aiuto", "gestione"];
  */
 export function menuPer(role: Role, nascosti: string[] = []): NavGroup[] {
   if (role === "OPERATIONS") return MENU_OPERATIONS;
-  if (eRuoloGls(role)) return can({ role }, "gls.costi") ? [...MENU_PENALI_GLS.slice(0, 4), COSTI_GLS, ...MENU_PENALI_GLS.slice(4)] : MENU_PENALI_GLS;
+  if (eRuoloGls(role)) return can({ role }, "gls.costi") ? [{ ...MENU_PENALI_GLS[0], items: [...MENU_PENALI_GLS[0].items, ASSENZE_GLS] }, ...MENU_PENALI_GLS.slice(1, 4), COSTI_GLS, ...MENU_PENALI_GLS.slice(4)] : MENU_PENALI_GLS;
   return GRUPPI.map((g) => ({
     id: g.id, label: g.label, icon: g.icon, descr: g.descr,
     items: g.voci.filter((v) => can({ role }, v.perm) && !nascosta(v.href, nascosti)).map(({ perm: _p, ...v }) => v),

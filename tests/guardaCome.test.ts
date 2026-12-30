@@ -39,6 +39,10 @@ describe("«Guarda come»: il titolare vede il sito come chi segue GLS, senza po
     expect(["/gls/cruscotto/SIC-12", "/gls/file"].map(tornaA)).toEqual(["/gls/cruscotto/SIC-12", "/gls/file"]);
     for (const x of ["//male.it", "https://male.it", "/\\male.it", "gls", "", null, "/guarda-come/fine", "/a?b=c"]) expect(tornaA(x), String(x)).toBe("/");
   });
+  it("il collegamento diretto lo apre solo il titolare, e parte il solito modulo", () => {
+    const s = leggi("src/app/(app)/guarda/[id]/page.tsx"); expect(s).toMatch(/await requireSuperAdmin\(\)/); expect(s).toContain("!siPuoGuardare(u)"); expect(s).toContain("tornaA(dove)"); expect(s).not.toContain("comincia(");
+    expect(leggi("src/app/guarda-come/route.ts")).toMatch(/if \(!host \|\| host !== qui\) return vai\("\/"\);[\s\S]*tornaA\(dove\)/);
+  });
   it("comincia solo il titolare, resta scritto a nome suo, e chi esce smette di guardare", () => {
     const auth = leggi("src/lib/auth.ts"), a = leggi("src/lib/audit.ts");
     expect(auth).toMatch(/comincia[\s\S]{0,260}!f\?\.active \|\| !f\.superAdmin\) return null/); expect(auth.match(/delete\(COOKIE_GUARDA\)/g)!.length).toBe(3);
