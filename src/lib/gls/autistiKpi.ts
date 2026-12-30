@@ -102,8 +102,8 @@ export async function datiCruscottoGls(oggi: string, settimane: number): Promise
 /** La giornata tipo di tutti nel periodo, per tipo di mezzo: è il metro accanto a quella di un autista. */
 const tipoDiTutti = async (dal: string, al: string) => { const v = await versioneDati(); return tieniSeCompleto([`giornata-tipo-gls-${dal}-${al}`, "1", v], async () => giornataTipo((await datiGiornataTipo(dal, al)).giornate), () => true, ["gls"]); };
 
-/** Le giornate di un autista con gli orari di log, consegne e ritiri: si leggono solo i suoi palmari, e le zone che ha avuto. */
-async function giornateDi(rotte: readonly RottaAutista[]): Promise<GiornataAutista[]> {
+/** Le giornate di queste rotte (di un autista, o di una zona) con gli orari di log, consegne e ritiri: si leggono solo quei palmari, e le zone che hanno avuto. */
+export async function giornateDi(rotte: readonly RottaAutista[]): Promise<GiornataAutista[]> {
   if (!rotte.length) return [];
   const pda = [...new Set(rotte.map((r) => r.pda))], data = [...new Set(rotte.map((r) => r.data))], sue = new Map(rotte.map((r) => [`${r.data}|${r.pda}`, r.gruppo])), dove = { data: { in: data }, pda: { in: pda } };
   const mie = await db.glsPannelloGiorno.findMany({ where: dove, select: { data: true, zona: true } }), zone = { data: { in: data }, zona: { in: [...new Set(mie.map((x) => x.zona))] } };

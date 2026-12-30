@@ -3230,9 +3230,27 @@ model GlsRitiriZona {
   fatti  Int
   ore    Int[]
   motivi Json? // non fatti per motivo
+  localita Json? // ritiri per paese o frazione (elenco chiuso in src/domain/gls/localita.ts): dà il nome alla zona
   fileId String
 
   @@id([data, zona])
+}
+
+// Quello che una persona ha scritto su una zona di GLS (titolare 30/12/2026, zone di E3): vince sul calcolo dal log. Regole in src/domain/gls/zone.ts.
+model GlsZonaScelta {
+  codice   String   @id
+  nome     String? // null = il nome calcolato dai ritiri
+  titolare String? // SIC:<codice> | STD:<matricola>; «-» = nessun titolare; null = quello calcolato
+  da       String
+  il       DateTime
+}
+
+// Un autista GLS segnato a mano come jolly, o come non jolly.
+model GlsRuoloScelto {
+  persona String   @id
+  jolly   Boolean
+  da      String
+  il      DateTime
 }
 
 // Il pannello dei ritiri: per giorno, palmare e zona, ritiri affidati, fatti e non fatti. Serve a legare la zona al palmare.

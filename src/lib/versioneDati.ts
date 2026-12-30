@@ -44,7 +44,7 @@ const SQL = `select concat_ws('|',
   (select count(*) || ':' || coalesce(max("vistoIl")::text, '') || ':' || coalesce(max("gestitoIl")::text, '') from "ControlloCaso"),
   (select count(*) from "ContestazioneFattura"),
   (select max("createdAt") from "AuditLog" where action not like 'errore.%' and action not like 'auth.%' and action not like 'assistente.%'
-    and action not like 'corsi.%' and action not like 'telefoni.gattino.%' and action not like 'portali.mostra%' and action not like 'lavori.%' and action not like 'riunione.%' and action not like 'gls.tariffa.prova.%')
+    and action not like 'corsi.%' and action not like 'telefoni.gattino.%' and action not like 'portali.mostra%' and action not like 'lavori.%' and action not like 'riunione.%' and action not like 'gls.tariffa.prova.%' and action not like 'gls.zone.%')
 ) as v`;
 
 export async function versioneDati(): Promise<string> {
