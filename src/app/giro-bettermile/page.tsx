@@ -6,8 +6,8 @@ import { GiroBettermile } from "./GiroBettermile";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Giri GLS di oggi — FleetDSP", robots: { index: false, follow: false } };
 
-/** Dal telefono un giro lungo stanca: i numeri di oggi e un giorno passato. Dal computer tutto quello che manca. */
-const GIORNI_APP = 1;
+/** Dal telefono un giro lungo stanca: i numeri di oggi e tre giorni passati. Dal computer tutto quello che manca. */
+const GIORNI_APP = 3;
 
 /** Finestra aperta dal preferito «FleetDSP – Giri GLS» sulla pagina di Bettermile. */
 export default async function GiroBettermilePage({ searchParams }: { searchParams: Promise<{ app?: string }> }) {

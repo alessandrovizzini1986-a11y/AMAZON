@@ -80,7 +80,7 @@ describe("app Android e Q8", () => {
     expect(java).toContain('"com.google.android.gms".equals(chi.getPackageName())');
   });
   it("prima i due accessi, poi Q8 e poi Amazon; Q8 si salta, e se si ferma Amazon parte lo stesso (titolare 30/12/2026)", () => {
-    expect(java).toContain("if (serveBm() && !bmDentro) { passaA(BETTERMILE); return; }\n                if (serveQ8()) { passaA(PORTALE_Q8); return; }\n                partitoDaSolo = true;\n                faiIlGiro();");
+    expect(java).toContain("if (serveBm() && !bmAccesso) { passaA(BETTERMILE); return; }\n                if (serveQ8()) { passaA(PORTALE_Q8); return; }\n                partitoDaSolo = true;\n                faiIlGiro();");
     expect(java).toContain("esitoQ8 = Q8_SALTATO;\n                dopoQ8();");
     expect(java).toContain("if (poiAmazon || poiBm) vaiAvanti(10000);");
     expect(java).toContain("if (stato >= 500) { nonRisponde(); return; }");
@@ -103,6 +103,14 @@ describe("app Android e Bettermile", () => {
     expect(java).toContain("return null; // la richiesta va avanti da sola");
     expect(java).not.toMatch(/getRequestHeaders|Authorization/);
     expect(readFileSync("src/middleware.ts", "utf8")).toContain('"/login?dopo=giro-gls-app"');
+  });
+});
+
+describe("app Android: memoria (chiusa da sola il 30/12/2026)", () => {
+  it("un portale aperto per volta, e alla riapertura dice perché si era chiusa", () => {
+    expect(java).toContain("        tieniSolo(portale);\n");
+    for (const w of ["amazon", "q8", "bm"]) expect(java).toContain(`corpo.removeView(${w}); ${w}.destroy(); ${w} = null;`);
+    expect(java).toContain("getHistoricalProcessExitReasons(null, 0, 10)");
   });
 });
 

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { CAMPI, codiceSegnalibroBm, contiDi, elencoGiri, giorniDaLeggere, leggiGiro, pdaDaGiro, primoGiornoBm, totaliLive, type RichiestaBm, type RispostaBm } from "@/domain/gls/bettermile";
+import { codiceSegnalibroBm, contiDi, elencoGiri, giorniDaLeggere, leggiGiro, pdaDaGiro, primoGiornoBm, totaliLive, type RichiestaBm, type RispostaBm } from "@/domain/gls/bettermile";
 import { leggiGiornoBm, leggiOggiBm } from "@/app/giro-bettermile/giro";
 import { fraseFine, fraseGiorno, fraseLive } from "@/app/giro-bettermile/sintesi";
 import { soloPenaliGls } from "@/domain/gls/accessoPenali";
@@ -72,15 +72,75 @@ describe("Bettermile: la sequenza", () => {
   });
 });
 
-describe("Bettermile: il preferito", () => {
-  const codice = decodeURIComponent(codiceSegnalibroBm("https://sito.example/x").slice("javascript:".length));
-  it("non manda richieste sue, non legge token, cookie o archivi, non preme niente", () => {
-    expect(codice).not.toMatch(/fetch\(|\.send\(|setRequestHeader|getResponseHeader|authorization|token|document\.cookie|localStorage|sessionStorage|indexedDB|\.click\(|"(POST|PUT|DELETE|PATCH)"/i);
-    expect(codice).toContain("ev.origin!==SITO||ev.source!==w"); expect(codice).toContain("location.origin!==BM");
+describe("Bettermile: due giri insieme", () => {
+  it("con insieme 2 non sono mai più di due, e i giri salvati sono tutti", async () => {
+    const elenco = Array.from({ length: 25 }, (_, i) => ({ tourNumber: `E30${201 + i}`, tourId: uid(i) })), salvati: number[] = [];
+    let aperte = 0, massimo = 0;
+    const leggi = async (r: RichiestaBm): Promise<RispostaBm> => {
+      if (r.cosa !== "giro") return { tipo: "risposta", id: 1, status: 200, body: elenco };
+      massimo = Math.max(massimo, ++aperte); await new Promise((ok) => setTimeout(ok, 1)); aperte--;
+      return { tipo: "risposta", id: 1, status: 200, body: giro(201 + Number(r.tourId.slice(-3))) };
+    };
+    expect(await leggiGiornoBm("2026-12-15", new Set([203]), { leggi, insieme: 2, salva: async (g) => { await new Promise((ok) => setTimeout(ok, 3)); salvati.push(...g.map((x) => x.pda)); return { ok: true }; } })).toEqual({ giorno: "2026-12-15", stato: "letto", attesi: 25, letti: 25 });
+    expect([massimo, salvati.length, new Set(salvati).size]).toEqual([2, 24, 24]);
   });
-  it("nomi, telefoni, indirizzi e apparecchi non sono tra i campi che passano", () => { for (const c of ["phone", "contactNames", "street", "streetNumber", "locality", "username", "appUser", "deviceImei", "consigneeHint", "contactHints", "outcomeMessage", "description", "name", "assignments"]) expect(CAMPI).not.toContain(c); });
-  it("solo le pagine dei giri; mai «Account»", () => { expect(codice).toContain('P="#/subcontractor/gls-it/E3/statistics/"'); expect(codice).not.toMatch(/users|account/i); });
-  it("si esegue; nell'app la finestra lo sa", () => { expect(() => new Function(codice)).not.toThrow(); expect(decodeURIComponent(codiceSegnalibroBm("https://s.it", "app"))).toContain('"/giro-bettermile?app=1"'); });
+  it("il portale non accetta altre letture: fermo e lo dice; 400 = il giorno non c'è più", async () => {
+    const salva = async () => ({ ok: true as const });
+    expect(await leggiGiornoBm("2026-12-15", new Set(), { leggi: async () => ({ tipo: "risposta", id: 1, status: 429, rifiuto: true }), salva })).toEqual({ giorno: "2026-12-15", fermo: "rifiuto" });
+    expect(await leggiGiornoBm("2026-11-16", new Set(), { leggi: async () => ({ tipo: "risposta", id: 1, status: 400, errore: "x" }), salva })).toEqual({ giorno: "2026-11-16", stato: "sparito" });
+  });
+  it("l'elenco di oggi com'è scritto davvero: il palmare sta dentro le statistiche", () => { expect(elencoGiri([{ tourId: uid(1), tourStatisticEventApi: { tourNumber: "E30982", parcelStatisticApi: { done: 64, successful: 48, total: 64 } } }])).toEqual([{ pda: 982, tourId: uid(1), conti: null }]); });
+});
+
+/** Il preferito vero, eseguito in una pagina finta: `rete` risponde alle richieste, `chiedi` parla come la finestra del sito. */
+function pagina(rete: (url: string, init: RequestInit) => { status: number; body: unknown }, scadeTra = 3600) {
+  const codice = decodeURIComponent(codiceSegnalibroBm("https://sito.example/x").slice("javascript:".length)), gettone = (s: number) => `aa.${btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + s }))}.SEGRETO`;
+  const nome = "auth-prod.CognitoIdentityServiceProvider.x", richieste: { url: string; init: RequestInit }[] = [], uscite: unknown[] = [];
+  let ascolta: (e: unknown) => Promise<void> = async () => {};
+  const document = { cookie: `${nome}.idToken=${gettone(scadeTra)}; ${nome}.refreshToken=RINNOVO` }, location = { origin: "https://backoffice.bettermile.com", hash: "" };
+  const w = { postMessage: (m: unknown, a: string) => { expect(a).toBe("https://sito.example"); uscite.push(m); } };
+  const window = { open: () => w, addEventListener: (_: string, f: typeof ascolta) => { ascolta = f; } };
+  const fetch = async (url: string, init: RequestInit) => { richieste.push({ url, init }); const r = rete(url, init); return { status: r.status, text: async () => (typeof r.body === "string" ? r.body : JSON.stringify(r.body)) }; };
+  new Function("window", "document", "location", "fetch", "alert", codice)(window, document, location, fetch, () => {});
+  const chiedi = async (m: object, origin = "https://sito.example", source: unknown = w) => { await ascolta({ origin, source, data: m }); return uscite.at(-1) as RispostaBm; };
+  return { codice, richieste, uscite, chiedi, location, rinnova: () => { document.cookie = `${nome}.idToken=${gettone(3600)}`; } };
+}
+
+describe("Bettermile: il preferito", () => {
+  const pieno = { ...giro(201), driver: { name: "NOME", phone: "333" }, jobs: [{ ...lavoro(1, "DELIVERY", "SUCCESS", "2026-12-15T11:44:42.507Z"), internalId: uid(9), address: { street: "VIA SEGRETA", streetNumber: "7", locality: "PAESE", postalCode: "40013", coordinates: [{ lat: 44.54321, lon: 11.36789 }] }, consigneeHint: "NOTA", outcomeMessage: "FIRMATO DA", phone: "333" }], deviceImei: "123" };
+  it("solo GET ai dati di GLS; il token va nell'intestazione e non esce mai verso il sito", async () => {
+    const p = pagina(() => ({ status: 200, body: pieno })), r = await p.chiedi({ tipo: "chiama", id: 1, cosa: "giro", tourId: uid(1) });
+    expect(r).toMatchObject({ tipo: "risposta", id: 1, status: 200 });
+    expect(p.richieste.map((x) => [x.url, x.init.method, x.init.redirect])).toEqual([[`https://bobby.gls-ecl.com/api/tours/${uid(1)}`, "GET", "error"]]);
+    expect(JSON.stringify(p.richieste[0].init.headers)).toContain("SEGRETO"); expect(JSON.stringify(p.richieste)).not.toContain("RINNOVO");
+    expect(JSON.stringify(p.uscite)).not.toMatch(/SEGRETO|RINNOVO|NOME|333|SEGRETA|PAESE|NOTA|FIRMATO|123"/);
+    expect(leggiGiro(r.body, 201, "2026-12-15")).toMatchObject({ consegne: { tot: 1, ok: 1, ko: 0 } });
+  });
+  it("non risponde ad altri, e non accetta letture che non conosce", async () => {
+    const p = pagina(() => ({ status: 200, body: [] }));
+    await p.chiedi({ tipo: "chiama", id: 1, cosa: "giorno", giorno: "2026-12-15" }, "https://altro.example"); await p.chiedi({ tipo: "chiama", id: 1, cosa: "giorno", giorno: "2026-12-15" }, "https://sito.example", {});
+    expect([p.richieste.length, p.uscite.length]).toEqual([0, 0]);
+    expect(await p.chiedi({ tipo: "chiama", id: 2, cosa: "account" })).toMatchObject({ status: 0, errore: "lettura non permessa" });
+    expect((await p.chiedi({ tipo: "chiama", id: 3, cosa: "giro", tourId: "../users" })).body).toBeUndefined(); expect(p.richieste).toHaveLength(0);
+  });
+  it("si ferma con 401, 403 e 429, e dopo non chiede più niente", async () => {
+    for (const [s, atteso] of [[401, { blocco: "login" }], [403, { rifiuto: true }], [429, { rifiuto: true }]] as const) {
+      const p = pagina(() => ({ status: s, body: {} }));
+      expect(await p.chiedi({ tipo: "chiama", id: 1, cosa: "giorno", giorno: "2026-12-15" })).toMatchObject(atteso);
+      expect(await p.chiedi({ tipo: "chiama", id: 2, cosa: "giorno", giorno: "2026-12-16" })).toMatchObject(atteso); expect(p.richieste).toHaveLength(1);
+    }
+  });
+  it("accesso scaduto perché la pagina era ferma: apre un'altra pagina e aspetta che il portale lo rinnovi", async () => {
+    const p = pagina(() => ({ status: 200, body: [] }), -10); setTimeout(p.rinnova, 100);
+    expect(await p.chiedi({ tipo: "chiama", id: 1, cosa: "giorno", giorno: "2026-12-15" })).toMatchObject({ status: 200, body: [] });
+    expect(p.location.hash).toMatch(/^#\/subcontractor\/gls-it\/E3\/statistics\//);
+  });
+  it("un giorno che non c'è più risponde 400", async () => { expect(await pagina(() => ({ status: 400, body: {} })).chiedi({ tipo: "chiama", id: 1, cosa: "giorno", giorno: "2026-11-16" })).toMatchObject({ status: 400 }); });
+  it("niente archivi, niente clic, niente scritture; il token di rinnovo non si nomina", () => {
+    const codice = decodeURIComponent(codiceSegnalibroBm("https://sito.example/x"));
+    expect(codice).not.toMatch(/refreshToken|localStorage|sessionStorage|indexedDB|console\.|\.click\(|"(POST|PUT|DELETE|PATCH)"|\/\*|\n/); expect(codice).not.toMatch(/users|account/i);
+    expect(decodeURIComponent(codiceSegnalibroBm("https://s.it", "app"))).toContain('"/giro-bettermile?app=1"');
+  });
 });
 
 describe("Bettermile: accesso e parole", () => {
