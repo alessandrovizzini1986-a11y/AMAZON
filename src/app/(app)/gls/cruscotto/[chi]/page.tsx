@@ -12,6 +12,8 @@ import { requirePenaliGls } from "@/lib/auth";
 import { can } from "@/lib/rbac";
 import { oggiRoma } from "@/lib/portale-sync/server";
 import { datiAutista, gpsAutista } from "@/lib/gls/autistiKpi";
+import { datiZonaPersona } from "@/lib/gls/zone";
+import { frasePersonaZone } from "../../zone/sintesi";
 import { settimanaScritta } from "@/lib/mesi";
 import { NOME_GRUPPO } from "@/domain/gls/controllo";
 import { durataScritta, hhmm, type GiornataTipo } from "@/domain/gls/giornataTipo";
@@ -29,7 +31,7 @@ const TONO = { ok: "border-ok bg-ok-soft", guarda: "border-warn bg-warn-soft", n
 /** La scheda di un autista di GLS (titolare 28/12/2026: «per ogni autista anche il grafico della giornata tipo»). */
 export default async function SchedaAutistaGls({ params, searchParams }: { params: Promise<{ chi: string }>; searchParams: Promise<{ sett?: string }> }) {
   const user = await requirePenaliGls(), nomeMezzo = (g: keyof typeof NOME_GRUPPO) => (g === "NON ABBINATO" ? "Mezzo non conosciuto" : NOME_GRUPPO[g]), chi = chiDaIndirizzo(decodeURIComponent((await params).chi)), sp = await searchParams, sett = SETTIMANE_SCELTE.find((x) => String(x) === sp.sett) ?? 4;
-  const d = chi ? await datiAutista(chi, oggiRoma(), sett) : null;
+  const [d, zp] = chi ? await Promise.all([datiAutista(chi, oggiRoma(), sett), datiZonaPersona().catch(() => undefined)]) : [null, null];
   if (!chi || !d) notFound();
   // la telematica si legge solo per chi la può vedere: agli altri non arriva nemmeno il fatto che c'è
   const vede = !!user.superAdmin || can(user, "gls.telematica"), gps = vede ? await gpsAutista(chi, d.periodo.dal, d.periodo.al).catch((e) => { console.error("[scheda autista GLS]", e); return null; }) : null, tg = gps && tipoGps(gps);
@@ -57,7 +59,8 @@ export default async function SchedaAutistaGls({ params, searchParams }: { param
         <h2 className="text-[14px] font-semibold text-ink-muted">Migliora?</h2>
         <p className="mt-0.5 text-[19px] font-semibold leading-snug">{r.testo}<Guida cosa="Se la sua resa sale o scende davvero." da="Mandato di GLS e log giornaliero." come={`Ultime ${sett} settimane contro le ${sett} prima. Serve un cambio di almeno un punto, e più grande delle sue solite oscillazioni. Servono sei giornate in tutti e due i periodi.`} perche="La resa di una persona balla molto da un giorno all'altro: senza questa regola quasi tutti sembrerebbero cambiati." /></p>
         {d.altroContratto.length > 0 && <p className="mt-1 text-[14px] text-ink-muted">C&apos;è un&apos;altra scheda con lo stesso nome, di solito la stessa persona con un altro contratto: {d.altroContratto.map((k, i) => <span key={k}>{i > 0 && ", "}<Link href={`${indirizzoAutista(k)}?sett=${sett}`} className="font-semibold text-brand underline">aprila</Link></span>)}.</p>}
-        {x && x.inPiu >= 1 && <p className="mt-1 text-[14px] text-ink-muted">Prima di parlarne guarda i motivi: una zona difficile può pesare più della persona.</p>}
+        {x && x.inPiu >= 1 && <p className="mt-1 text-[14px] text-ink-muted">Prima di parlarne guarda i motivi.</p>}
+        {zp && <p className="mt-1 text-[14px] text-ink-muted">{frasePersonaZone(zp.persone.find((y) => y.chiave === chi))} <Link href="/gls/zone#zona-o-persona" className="font-semibold text-brand underline">Come lo so</Link></p>}
       </section>
 
       {numeri.length > 0 && <div className="grid grid-cols-2 gap-3 md:grid-cols-3">{numeri.map(([k, v, s, h]) => <a key={k} href={h} className="card flex flex-col gap-0.5 p-4 hover:border-brand"><span className="text-sm font-semibold text-ink-muted">{k}</span><span className="text-[26px] font-bold leading-tight tabular-nums">{v}<span aria-hidden className="ml-1 text-sm font-normal text-ink-muted">›</span></span><span className="text-xs text-ink-muted">{s}</span></a>)}</div>}

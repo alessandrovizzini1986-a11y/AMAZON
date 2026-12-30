@@ -1,4 +1,5 @@
 import type { DatiZone, RigaZona } from "@/lib/gls/zone";
+import { giudicate, sopra, type Voce, type ZonaPersona } from "@/domain/gls/zonaPersona";
 import { MIN_GIORNATE_RUOLO, NOME_RUOLO_GLS, type PersonaZone, type Ruolo } from "@/domain/gls/zone";
 
 /** Le frasi di «Zone di GLS» (docs/ux-guida/CARTA_TESTI.md): prima la risposta. */
@@ -32,3 +33,29 @@ export function rispostaZona(z: Pick<RigaZona, "titolare" | "sostituto" | "prese
   return primo ? `Nessuno. Ci sono andate ${z.presenze.length} persone, e chi ci va di più ha fatto ${primo.giorni} giorni su ${z.giorni}.` : "Non lo so: nel log manca chi guidava.";
 }
 export const TIPO_SCRITTO: Record<string, string> = { FURGONE: "Furgone", ELETTRICO: "Furgone elettrico", CASSONATO: "Cassonato", SPONDA: "Sponda", MOTRICE: "Motrice" };
+
+/** «È la zona o la persona?»: undefined = lettura non riuscita, null = nessun log. */
+export function rispostaZonaPersona(d: ZonaPersona | null | undefined): { tono: "guarda" | "ok" | "neutro"; testo: string } {
+  if (d === undefined) return { tono: "neutro", testo: "Non te lo so dire: non riesco a leggere i dati adesso. Ricarica la pagina." };
+  const z = d ? giudicate(d.zone) : [], p = d ? giudicate(d.persone) : [];
+  if (!z.length && !p.length) return { tono: "neutro", testo: "Non lo so ancora: servono più giornate con autisti diversi nella stessa zona." };
+  const nz = sopra(z).length, np = sopra(p).length, zone = nz === 1 ? "1 zona" : `${nz} zone`, autisti = np === 1 ? "1 autista" : `${np} autisti`;
+  if (!nz && !np) return { tono: "ok", testo: "Né l'una né l'altra: dove si può confrontare, niente esce dal normale." };
+  if (!np) return { tono: "guarda", testo: `La zona. Si torna con più pacchi in ${zone} su ${z.length}, chiunque ci vada.` };
+  if (!nz) return { tono: "guarda", testo: `La persona. ${autisti} su ${p.length} ${np === 1 ? "torna" : "tornano"} con più pacchi degli altri, nelle stesse zone.` };
+  return { tono: "guarda", testo: `Tutte e due. In ${zone} su ${z.length} si torna con più pacchi, chiunque ci vada. E ${autisti} su ${p.length} ${np === 1 ? "torna" : "tornano"} con più pacchi degli altri, nelle stesse zone.` };
+}
+const cifra = (x: number) => Math.abs(x).toLocaleString("it-IT", { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: "always" } as Intl.NumberFormatOptions);
+/** «+7,3 ogni 100 pacchi». */
+export const ogniCento = (v: Voce) => (v.quota === null ? "—" : `${v.quota < 0 ? "−" : "+"}${cifra(v.quota * 100)}`);
+export const ESITO_SCRITTO = { sopra: "Più pacchi riportati", normale: "Nel normale", nonSiSa: "Non si può dire" } as const;
+/** Una riga nella scheda della zona. */
+export function fraseZonaDifficile(v: Voce | undefined): string {
+  if (!v || v.esito === "nonSiSa") return "Non si può dire se la zona è difficile: ha poche giornate, o ci vanno quasi sempre le stesse persone.";
+  return v.esito === "sopra" ? `Sì, è una zona difficile: ${cifra(v.quota! * 100)} pacchi in più riportati ogni 100, chiunque ci vada.` : "No, qui si torna con i pacchi come nelle altre zone.";
+}
+/** Una riga nella scheda dell'autista. */
+export function frasePersonaZone(v: Voce | undefined): string {
+  if (!v || v.esito === "nonSiSa") return "Non si può dire quanto pesa la zona: ha poche giornate dove vanno anche altri.";
+  return v.esito === "sopra" ? `Tolta la zona, riporta ${cifra(v.quota! * 100)} pacchi in più ogni 100 rispetto agli altri: non è solo la zona.` : "Tolta la zona, riporta pacchi come gli altri.";
+}

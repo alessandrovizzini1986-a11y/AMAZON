@@ -30,7 +30,7 @@ Dal 24/12/2026 molte voci hanno un nome più semplice. Gli indirizzi delle pagin
 | **Amazon** | Come ci giudica Amazon | Il voto di ogni settimana, i pacchi non ricevuti, la sicurezza | Qualità e sicurezza |
 | **Amazon** | Costo di un pacco Amazon | Quanto costa, quanto rende e quali autisti | Costo per pacco |
 | **Amazon** | Documenti da mandare | Cosa caricare sul portale di Amazon, chi e entro quando | Compliance Tool, che era in Controlli |
-| **GLS** | Zone di GLS | chi va in ogni zona, chi è il titolare, chi fa il jolly, con che mezzo e a che ora. Nome e titolare si correggono a mano. Solo per il titolare e per chi segue GLS | — |
+| **GLS** | Zone di GLS | chi va in ogni zona, chi è il titolare, chi fa il jolly, se si torna con i pacchi per la zona o per la persona, con che mezzo e a che ora. Nome e titolare si correggono a mano. Solo per il titolare e per chi segue GLS | — |
 | **GLS** | Com'è andata GLS | Castel Maggiore giorno per giorno, e la Giornata tipo dell'autista. Solo per il titolare | Controllo giornaliero |
 | **GLS** | Carica i file GLS | I file di ogni giorno, e quali mancano | File GLS |
 | **GLS** | Penali e mandati GLS | Il mandato di ogni mese e le sanzioni | Mandati GLS |
