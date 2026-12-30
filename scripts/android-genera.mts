@@ -35,7 +35,7 @@ final class Costanti {
     static final String HOST_Q8 = ${JSON.stringify(new URL(PORTALE_Q8).host)};
     static final String Q8 = ${JSON.stringify(`${PORTALE_Q8}/private/dashboard`)};
     static final String ACCESSO_Q8 = "https://www.q8.it/";
-    static final String BM = ${JSON.stringify(`${PORTALE_BM}/${PAGINE_BM}live-status/tours`)};
+    static final String BM = ${JSON.stringify(`${PORTALE_BM}/${PAGINE_BM}activities/`)};
     static final String HOST_DATI_BM = ${JSON.stringify(new URL(DATI_BM).host)};
     static final int VERSIONE_CODICE = ${VERSIONE_SEGNALIBRO};
     private Costanti() {}

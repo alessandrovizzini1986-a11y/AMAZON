@@ -20,12 +20,12 @@ export function GiroBettermile({ oggi, giorni, fatti, alMassimo }: { oggi: strin
   const partito = useRef(false), basta = useRef(false);
 
   // l'app Android non legge la pagina: sa com'è andata dall'ancora dell'indirizzo
-  useEffect(() => { if (fine && new URLSearchParams(window.location.search).get("app") === "1") try { window.history.replaceState(null, "", `#${fine.ok ? "fine" : "fermato"}`); } catch { /* resta com'è */ } }, [fine]);
+  useEffect(() => { if (fine) console.info(`[giro] ${fine.testo}`); if (fine && new URLSearchParams(window.location.search).get("app") === "1") try { window.history.replaceState(null, "", `#${fine.ok ? "fine" : "fermato"}`); } catch { /* resta com'è */ } }, [fine]);
 
   useEffect(() => {
     if (partito.current) return;
     partito.current = true;
-    const log = (testo: string, ok: boolean) => { if (testo) setRighe((x) => [...x, { testo, ok }]); };
+    const log = (testo: string, ok: boolean) => { if (testo) console.info(`[giro] ${testo}`); if (testo) setRighe((x) => [...x, { testo, ok }]); };
     const portale = window.opener as Window | null;
     if (!portale) { setFine({ ok: false, testo: "Questa finestra si apre dal preferito «FleetDSP – Giri GLS», premuto sulla pagina di Bettermile." }); return; }
     const attesa = new Map<number, (m: RispostaBm) => void>();
@@ -42,7 +42,7 @@ export function GiroBettermile({ oggi, giorni, fatti, alMassimo }: { oggi: strin
       attesa.set(n, (m) => { clearTimeout(t); ok(m); });
       portale.postMessage({ tipo: "chiama", id: n, ...r }, PORTALE_BM);
     });
-    const d = { leggi, dice: setOra, basta: () => basta.current, insieme: 1 };
+    const d = { leggi, dice: (x: string) => { console.info(`[giro] ${x}`); setOra(x); }, basta: () => basta.current, insieme: 1 };
     void (async () => {
       for (let i = 0; i < 20 && !versione; i++) { portale.postMessage({ tipo: "ciao" }, PORTALE_BM); await new Promise((r) => setTimeout(r, 300)); }
       if (!versione) { setFine({ ok: false, testo: "La pagina di Bettermile non risponde. Torna lì e premi di nuovo il preferito." }); return; }

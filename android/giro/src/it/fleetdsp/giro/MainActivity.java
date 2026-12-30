@@ -5,6 +5,7 @@ import android.app.ActivityManager;
 import android.app.AlertDialog;
 import android.app.ApplicationExitInfo;
 import android.content.BroadcastReceiver;
+import android.content.ClipData;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.DialogInterface;
@@ -24,6 +25,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.webkit.ConsoleMessage;
 import android.webkit.CookieManager;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebChromeClient;
@@ -32,6 +34,8 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import android.webkit.WebViewRenderProcess;
+import android.webkit.WebViewRenderProcessClient;
 import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.FrameLayout;
@@ -152,6 +156,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle stato) {
         super.onCreate(stato);
+        Diario.apri(getApplicationContext());
+        Diario.sorveglia(getApplicationContext());
         codice = leggi("giro.js");
         codiceQ8 = leggi("giroQ8.js");
         codiceBm = leggi("giroBm.js");
@@ -167,9 +173,13 @@ public class MainActivity extends Activity {
         barra.setGravity(Gravity.CENTER_VERTICAL);
         barra.setBackgroundColor(BLU);
         barra.setPadding(dp(12), dp(6), dp(8), dp(6));
-        TextView nome = scritta("FleetDSP Giro", 16, true);
-        nome.setSingleLine(true);
-        barra.addView(nome, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        // sempre in vista, anche a giro in corso: se qualcosa si pianta il diario si prende da qui
+        Button problema = bottone("Problema?");
+        problema.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { mandaDiario(); }
+        });
+        barra.addView(problema, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(44)));
+        barra.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
         Button ricarica = bottone("\u21bb");
         ricarica.setContentDescription("Ricarica la pagina");
         ricarica.setOnClickListener(new View.OnClickListener() {
@@ -191,7 +201,7 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams pq = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(44));
         pq.leftMargin = dp(6);
         barra.addView(cambia, pq);
-        vai = bottone("\u25b6 Fai il giro");
+        vai = bottone("\u25b6 Giro");
         vai.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { faiIlGiro(); }
         });
@@ -259,9 +269,68 @@ public class MainActivity extends Activity {
         diPercheSiEraChiusa();
     }
 
+    private static String nomePortale(int p) { return p == PORTALE_Q8 ? "Q8" : p == BETTERMILE ? "Bettermile" : "Amazon"; }
+    private int portale() { return faseBm ? BETTERMILE : faseQ8 ? PORTALE_Q8 : AMAZON; }
+
+    /** Il diario in un file .md: nei Download, e da lì si condivide con chi si vuole. */
+    private void mandaDiario() {
+        Diario.scrivi("toccato \u00abProblema?\u00bb");
+        String adesso = "- Portale: " + nomePortale(portale()) + ", dentro: " + (dentro() ? "s\u00ec" : "no") + "\n- Pagina: " + Diario.dove(attiva() == null ? null : attiva().getUrl())
+            + "\n- Finestra del sito: " + (sito == null ? "chiusa" : Diario.dove(sito.getUrl()) + ", stato " + statoSito)
+            + "\n- Scritto in alto: " + (sito == null ? guida.getText() : testoGiro.getText())
+            + "\n- Esiti (0 da fare, 1 fatto, 2 fermato, 3 saltato): Q8 " + esitoQ8 + ", Bettermile " + esitoBm + ", Amazon fatto: " + (oggi().equals(giornoFatto) ? "s\u00ec" : "no")
+            + "\n- Accesso a Bettermile gi\u00e0 visto: " + (bmAccesso ? "s\u00ec" : "no") + ", pagine rotte: " + guasti + "\n";
+        final String testo = Diario.md(this, adesso), nome = "diario-giro-" + new SimpleDateFormat("yyyy-MM-dd-HHmm", Locale.ITALY).format(new Date()) + ".md";
+        Uri dove = null;
+        try { dove = Diario.salva(this, nome, testo); } catch (Exception e) { Diario.scrivi("diario non salvato nei Download: " + e); }
+        final Uri u = dove;
+        new AlertDialog.Builder(this).setTitle("Diario dell'app")
+            .setMessage(u == null ? "Tocca \u00abCondividi\u00bb per mandarlo. Dentro non ci sono password n\u00e9 codici."
+                : "\u00c8 nei Download del telefono: " + nome + ".\n\nCaricalo in chat, o tocca \u00abCondividi\u00bb. Dentro non ci sono password n\u00e9 codici.")
+            .setPositiveButton("Condividi", new DialogInterface.OnClickListener() {
+                @Override public void onClick(DialogInterface d, int quale) {
+                    Intent i = new Intent(Intent.ACTION_SEND).setType(u == null ? "text/plain" : "text/markdown").putExtra(Intent.EXTRA_SUBJECT, nome);
+                    if (u == null) i.putExtra(Intent.EXTRA_TEXT, testo.length() > 90000 ? testo.substring(0, 3000) + "\n[\u2026]\n" + testo.substring(testo.length() - 87000) : testo);
+                    else { i.putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION); i.setClipData(ClipData.newRawUri(nome, u)); }
+                    try { startActivity(Intent.createChooser(i, "Manda il diario")); } catch (RuntimeException e) { Diario.scrivi("condivisione non riuscita: " + e); }
+                }
+            })
+            .setNegativeButton("Chiudi", null).show();
+    }
+
+    /**
+     * Se una pagina non risponde più (Android lo dice ogni cinque secondi) si scrive nel diario, e dopo mezzo minuto il motore delle
+     * pagine si chiude: da lì `guasto` riapre tutto, invece di lasciare l'app piantata.
+     */
+    private void ascoltaMotore(WebView w, final String quale) {
+        if (Build.VERSION.SDK_INT < 29) return;
+        w.setWebViewRenderProcessClient(new WebViewRenderProcessClient() {
+            private int volte;
+            @Override public void onRenderProcessUnresponsive(WebView v, WebViewRenderProcess motore) {
+                Diario.scrivi("PAGINA BLOCCATA: " + quale + " non risponde (" + (++volte) + ")");
+                if (volte >= 6 && motore != null) { volte = 0; Diario.scrivi("chiudo il motore delle pagine e riapro"); motore.terminate(); }
+            }
+            @Override public void onRenderProcessResponsive(WebView v, WebViewRenderProcess motore) { if (volte > 0) Diario.scrivi(quale + " risponde di nuovo"); volte = 0; }
+        });
+    }
+
+    private void motoreCaduto(String quale, RenderProcessGoneDetail d) {
+        Diario.scrivi("MOTORE DELLE PAGINE CADUTO: " + quale + ", " + (d != null && d.didCrash() ? "errore" : "chiuso da Android o dall'app") + ". " + Diario.memoria(this));
+        guasto();
+    }
+
+    /** Dalle pagine dei portali solo quanti errori e in che punto, mai il testo; dalla finestra del sito anche i passi del giro. */
+    private void console(ConsoleMessage m, String quale, boolean delSito) {
+        String s = m.message() == null ? "" : m.message();
+        boolean errore = m.messageLevel() == ConsoleMessage.MessageLevel.ERROR;
+        if (delSito && (errore || s.startsWith("[giro]"))) Diario.scrivi("sito: " + s.substring(0, Math.min(300, s.length())));
+        else if (errore) Diario.scrivi(quale + ": un errore nella pagina, riga " + m.lineNumber());
+    }
+
     /** La pagina di Amazon. */
     private void creaAmazon() {
         amazon = new WebView(this);
+        ascoltaMotore(amazon, "Amazon");
         imposta(amazon);
         amazon.getSettings().setSupportMultipleWindows(true);
         amazon.getSettings().setJavaScriptCanOpenWindowsAutomatically(true);
@@ -273,6 +342,7 @@ public class MainActivity extends Activity {
     /** La pagina di Q8. Senza accesso il portale risponde 403: allora si apre www.q8.it, dove si entra come sempre. */
     private void creaQ8() {
         q8 = new WebView(this);
+        ascoltaMotore(q8, "Q8");
         imposta(q8);
         q8.getSettings().setSupportMultipleWindows(true);
         q8.getSettings().setJavaScriptCanOpenWindowsAutomatically(true);
@@ -283,9 +353,13 @@ public class MainActivity extends Activity {
         q8.loadUrl(Costanti.Q8);
     }
 
+    /** L'elenco dei giri del giorno: più leggero della mappa in diretta, che il giro non usa più da quando legge dalle API. */
+    private static String paginaBm() { return Costanti.BM + oggi().replace("-", ""); }
+
     /** La pagina di Bettermile. */
     private void creaBm() {
         bm = new WebView(this);
+        ascoltaMotore(bm, "Bettermile");
         imposta(bm);
         bm.getSettings().setSupportMultipleWindows(true);
         bm.getSettings().setJavaScriptCanOpenWindowsAutomatically(true);
@@ -293,13 +367,13 @@ public class MainActivity extends Activity {
         bm.setWebChromeClient(new FinestreAmazon());
         corpo.addView(bm, 0, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         bmDentro = false;
-        bm.loadUrl(Costanti.BM);
+        bm.loadUrl(paginaBm());
     }
 
     /** Si riapre da capo: la pagina tiene in memoria le risposte già viste, e il giro ha bisogno che le richieda. */
     private void riapriBm() {
         bmDentro = false;
-        if (bm.getUrl() == null) bm.loadUrl(Costanti.BM); else bm.reload();
+        if (bm.getUrl() == null) bm.loadUrl(paginaBm()); else bm.reload();
     }
 
     /**
@@ -333,8 +407,9 @@ public class MainActivity extends Activity {
                 String nota = x.getDescription() == null ? "" : x.getDescription();
                 new AlertDialog.Builder(this).setTitle("L'app si era chiusa da sola")
                     .setMessage(new SimpleDateFormat("d/M 'alle' HH:mm", Locale.ITALY).format(new Date(x.getTimestamp())) + ": " + perche + "."
-                        + (nota.length() > 0 ? "\n" + nota.substring(0, Math.min(160, nota.length())) : "") + "\n\nFai una foto a questo messaggio e mandala in chat: serve a correggerla.")
-                    .setPositiveButton("Va bene", null).show();
+                        + (nota.length() > 0 ? "\n" + nota.substring(0, Math.min(160, nota.length())) : "") + "\n\nTocca \u00abManda il diario\u00bb: serve a correggerla.")
+                    .setPositiveButton("Manda il diario", new DialogInterface.OnClickListener() { @Override public void onClick(DialogInterface d, int quale) { mandaDiario(); } })
+                    .setNegativeButton("Dopo", null).show();
                 return;
             }
         } catch (RuntimeException e) { /* il telefono non lo dice: si va avanti */ }
@@ -435,6 +510,7 @@ public class MainActivity extends Activity {
 
     /** Da un portale all'altro: resta aperto solo quello che serve. */
     private void passaA(int portale) {
+        Diario.scrivi("passo a " + nomePortale(portale) + " (ero su " + nomePortale(portale()) + ")");
         boolean aQ8 = portale == PORTALE_Q8, aBm = portale == BETTERMILE;
         chiudiSito();
         avviso = null;
@@ -519,7 +595,7 @@ public class MainActivity extends Activity {
             guida.setText(serveQ8() || (serveBm() && !bmAccesso) ? "\u2713 Sei dentro Amazon. Adesso passo all'altro accesso\u2026" : daQ8() + "Il giro di Amazon parte tra un attimo\u2026");
         } else {
             guida.setBackgroundColor(AZZURRO);
-            guida.setText("Sei dentro Amazon. Tocca \u00ab\u25b6 Fai il giro\u00bb per partire.");
+            guida.setText("Sei dentro Amazon. Tocca \u00ab\u25b6 Giro\u00bb per partire.");
         }
     }
 
@@ -534,10 +610,10 @@ public class MainActivity extends Activity {
             guida.setText("Bettermile (GLS) \u00b7 Se ti chiede l'accesso, entra qui sotto come sempre. Se sei gi\u00e0 dentro, aspetta un attimo.");
         } else if (esitoBm == Q8_FATTO) {
             guida.setBackgroundColor(VERDE);
-            guida.setText("\u2713 Bettermile fatto. Per aggiornarlo tocca \u00ab\u25b6 Fai il giro\u00bb.");
+            guida.setText("\u2713 Bettermile fatto. Per aggiornarlo tocca \u00ab\u25b6 Giro\u00bb.");
         } else {
             guida.setBackgroundColor(AZZURRO);
-            guida.setText(!partitoDaSolo ? "\u2713 Sei dentro Bettermile. Vado avanti\u2026" : bmPartitoDaSolo ? "Sei dentro Bettermile. Tocca \u00ab\u25b6 Fai il giro\u00bb per partire." : "\u2713 Sei dentro Bettermile. Il giro parte tra un attimo\u2026");
+            guida.setText(!partitoDaSolo ? "\u2713 Sei dentro Bettermile. Vado avanti\u2026" : bmPartitoDaSolo ? "Sei dentro Bettermile. Tocca \u00ab\u25b6 Giro\u00bb per partire." : "\u2713 Sei dentro Bettermile. Il giro parte tra un attimo\u2026");
         }
     }
 
@@ -556,7 +632,7 @@ public class MainActivity extends Activity {
             guida.setText(amazonFatto ? "\u2713 Q8 e Amazon fatti." : "\u2713 Q8 fatto. Manca Amazon: tocca \u00abCambia\u00bb.");
         } else {
             guida.setBackgroundColor(AZZURRO);
-            guida.setText(q8PartitoDaSolo ? "Sei dentro Q8. Tocca \u00ab\u25b6 Fai il giro\u00bb per partire." : "\u2713 Sei dentro Q8. Da qui faccio da solo: il giro parte tra un attimo\u2026");
+            guida.setText(q8PartitoDaSolo ? "Sei dentro Q8. Tocca \u00ab\u25b6 Giro\u00bb per partire." : "\u2713 Sei dentro Q8. Da qui faccio da solo: il giro parte tra un attimo\u2026");
         }
     }
 
@@ -575,6 +651,7 @@ public class MainActivity extends Activity {
         else if ("niente".equals(ancora)) { statoSito = SITO_FINE; niente = true; }
         else if ("fermato".equals(ancora)) statoSito = SITO_FERMATO;
         else statoSito = SITO_GIRO;
+        Diario.scrivi("finestra del sito: " + Diario.dove(indirizzo));
         if (statoSito == SITO_ACCESSO) {
             barraGiro.setBackgroundColor(BARRA_GIRO);
             testoGiro.setText("Ultimo accesso \u00b7 Entra nel sito con la tua email e la password");
@@ -635,6 +712,7 @@ public class MainActivity extends Activity {
             aggiornaGuida();
             return;
         }
+        Diario.scrivi("parte il giro di " + nomePortale(portale()));
         aspettoGiro = true;
         guasti = 0;
         avviso = null;
@@ -643,7 +721,8 @@ public class MainActivity extends Activity {
             @Override public void run() {
                 if (!aspettoGiro) return;
                 aspettoGiro = false;
-                avviso = "Il giro non \u00e8 partito. Tocca \u21bb per ricaricare la pagina, poi \u00ab\u25b6 Fai il giro\u00bb.";
+                Diario.scrivi("la finestra del sito non si \u00e8 aperta in 8 secondi");
+                avviso = "Il giro non \u00e8 partito. Tocca \u21bb per ricaricare la pagina, poi \u00ab\u25b6 Giro\u00bb.";
                 aggiornaGuida();
             }
         }, 8000);
@@ -678,7 +757,7 @@ public class MainActivity extends Activity {
                 if (guasti >= 3) {
                     avviso = "La pagina continua a chiudersi per un errore del telefono. Tocca \u21bb per riprovare; se succede ancora, chiudi l'app e riaprila.";
                 } else {
-                    avviso = "La pagina si \u00e8 riaperta dopo un errore del telefono. Quando vedi il portale, tocca \u00ab\u25b6 Fai il giro\u00bb.";
+                    avviso = "La pagina si \u00e8 riaperta dopo un errore del telefono. Quando vedi il portale, tocca \u00ab\u25b6 Giro\u00bb.";
                     amazon.loadUrl(Costanti.PORTALE);
                 }
                 aggiornaGuida();
@@ -703,10 +782,12 @@ public class MainActivity extends Activity {
         @Override
         public void onPageStarted(WebView v, String indirizzo, Bitmap icona) {
             caricamenti++;
+            Diario.scrivi("Amazon carica " + Diario.dove(indirizzo));
         }
 
         @Override
         public void onPageFinished(WebView v, String indirizzo) {
+            Diario.scrivi("Amazon caricata " + Diario.dove(indirizzo));
             aggiornaGuida();
             if (!faseQ8 && !faseBm && sulPortale(indirizzo)) avantiDaAmazon();
         }
@@ -724,7 +805,7 @@ public class MainActivity extends Activity {
 
         @Override
         public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
-            guasto();
+            motoreCaduto("Amazon", d);
             return true;
         }
     }
@@ -733,6 +814,7 @@ public class MainActivity extends Activity {
         @Override
         public void onPageStarted(WebView v, String indirizzo, Bitmap icona) {
             caricamentiQ8++;
+            Diario.scrivi("Q8 carica " + Diario.dove(indirizzo));
             q8Dentro = false;
             q8Rifiutato = false;
             avviso = null;
@@ -743,6 +825,7 @@ public class MainActivity extends Activity {
         public void onReceivedHttpError(WebView v, WebResourceRequest r, WebResourceResponse risposta) {
             if (!r.isForMainFrame()) return;
             int stato = risposta.getStatusCode();
+            Diario.scrivi("Q8 risponde " + stato);
             if (stato >= 500) { nonRisponde(); return; }
             if (!Costanti.HOST_Q8.equals(r.getUrl().getHost())) return;
             if (stato != 401 && stato != 403) return;
@@ -789,7 +872,7 @@ public class MainActivity extends Activity {
 
         @Override
         public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
-            guasto();
+            motoreCaduto("Q8", d);
             return true;
         }
     }
@@ -806,6 +889,7 @@ public class MainActivity extends Activity {
         @Override
         public void onPageStarted(WebView v, String indirizzo, Bitmap icona) {
             caricamentiBm++;
+            Diario.scrivi("Bettermile carica " + Diario.dove(indirizzo));
             chiesto = false;
             riportato = false;
             bmDentro = false;
@@ -824,10 +908,17 @@ public class MainActivity extends Activity {
             return null; // la richiesta va avanti da sola
         }
 
+        @Override
+        public void onPageFinished(WebView v, String indirizzo) { Diario.scrivi("Bettermile caricata " + Diario.dove(indirizzo)); }
+
+        @Override
+        public void doUpdateVisitedHistory(WebView v, String indirizzo, boolean ricarica) { Diario.scrivi("Bettermile \u00e8 su " + Diario.dove(indirizzo)); }
+
         /** La pagina ha chiesto dei dati: se entro tre secondi il portale non dice di no, si è dentro. */
         private void chiede() {
             if (chiesto || bmDentro || bm == null) return;
             chiesto = true;
+            Diario.scrivi("Bettermile chiede i dati dei giri");
             final int n = caricamentiBm;
             mano.postDelayed(new Runnable() {
                 @Override public void run() {
@@ -836,7 +927,8 @@ public class MainActivity extends Activity {
                     String dove = bm.getUrl() == null ? "" : bm.getUrl();
                     if (!suHost(dove, Uri.parse(Costanti.BM).getHost()) || dove.toLowerCase(Locale.ROOT).contains("login")) return;
                     // appena entrati il portale può aprire un'altra pagina: si va ai giri, una volta sola
-                    if (!dove.contains("#/subcontractor/")) { if (!riportato) { riportato = true; bm.loadUrl(Costanti.BM); } return; }
+                    if (!dove.contains("#/subcontractor/")) { if (!riportato) { riportato = true; bm.loadUrl(paginaBm()); } return; }
+                    Diario.scrivi("dentro Bettermile");
                     bmDentro = true;
                     bmAccesso = true;
                     CookieManager.getInstance().flush();
@@ -851,6 +943,7 @@ public class MainActivity extends Activity {
             int stato = risposta.getStatusCode();
             if (r.isForMainFrame() && stato >= 500) { nonRisponde(); return; }
             if (!Costanti.HOST_DATI_BM.equals(r.getUrl().getHost()) || (stato != 401 && stato != 403)) return;
+            Diario.scrivi("Bettermile rifiuta i dati: " + stato);
             chiesto = false;
             bmDentro = false;
             aggiornaGuida();
@@ -862,6 +955,7 @@ public class MainActivity extends Activity {
         }
 
         private void nonRisponde() {
+            Diario.scrivi("Bettermile non risponde");
             if (sito != null) return;
             avviso = "Bettermile non risponde. Tocca \u21bb per riprovare, oppure saltalo qui sotto.";
             aggiornaGuida();
@@ -874,7 +968,7 @@ public class MainActivity extends Activity {
 
         @Override
         public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
-            guasto();
+            motoreCaduto("Bettermile", d);
             return true;
         }
     }
@@ -945,6 +1039,9 @@ public class MainActivity extends Activity {
 
     private class FinestreAmazon extends WebChromeClient {
         @Override
+        public boolean onConsoleMessage(ConsoleMessage m) { console(m, nomePortale(portale()), false); return true; }
+
+        @Override
         public boolean onCreateWindow(WebView v, boolean dialogo, boolean gesto, Message risposta) {
             WebView.WebViewTransport trasporto = (WebView.WebViewTransport) risposta.obj;
             if (aspettoGiro && sito == null) {
@@ -981,7 +1078,7 @@ public class MainActivity extends Activity {
 
                 @Override
                 public boolean onRenderProcessGone(WebView w, RenderProcessGoneDetail d) {
-                    guasto();
+                    motoreCaduto("una finestra del portale", d);
                     return true;
                 }
             });
@@ -1010,6 +1107,8 @@ public class MainActivity extends Activity {
 
     private void apriSito() {
         sito = new WebView(this);
+        ascoltaMotore(sito, "il sito");
+        Diario.scrivi("si apre la finestra del sito");
         imposta(sito);
         sito.getSettings().setSupportMultipleWindows(false);
         sito.setWebViewClient(new WebViewClient() {
@@ -1037,11 +1136,14 @@ public class MainActivity extends Activity {
 
             @Override
             public boolean onRenderProcessGone(WebView w, RenderProcessGoneDetail d) {
-                guasto();
+                motoreCaduto("il sito", d);
                 return true;
             }
         });
         sito.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onConsoleMessage(ConsoleMessage m) { console(m, "il sito", true); return true; }
+
             @Override
             public void onCloseWindow(WebView w) {
                 mano.post(new Runnable() {
@@ -1062,6 +1164,7 @@ public class MainActivity extends Activity {
 
     private void chiudiSito() {
         if (sito == null) return;
+        Diario.scrivi("si chiude la finestra del sito, stato " + statoSito);
         WebView w = sito;
         sito = null;
         pannello.removeView(w);
@@ -1109,6 +1212,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        Diario.inPrimoPiano(true);
+        Diario.scrivi("app davanti");
         // un giorno nuovo: la pagina di Amazon si ricarica e il giro riparte da solo
         String adesso = oggi();
         if (sito == null && corpo != null && giornoAperto.length() > 0 && !adesso.equals(giornoAperto)) {
@@ -1128,11 +1233,20 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        Diario.inPrimoPiano(false);
+        Diario.scrivi("app in secondo piano");
         CookieManager.getInstance().flush();
     }
 
     @Override
+    public void onTrimMemory(int livello) {
+        super.onTrimMemory(livello);
+        Diario.scrivi("Android chiede memoria, livello " + livello + ". " + Diario.memoria(this));
+    }
+
+    @Override
     protected void onDestroy() {
+        Diario.scrivi("app chiusa");
         mano.removeCallbacksAndMessages(null);
         try { unregisterReceiver(ricevitore); } catch (RuntimeException e) { /* non registrato */ }
         if (q8 != null) { q8.destroy(); q8 = null; }

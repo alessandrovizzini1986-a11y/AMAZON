@@ -15,7 +15,7 @@ Regole che non vanno cambiate senza dirlo al titolare:
 - **Il codice del giro sta dentro l'app** (`assets/giro.js`, scritto quando si costruisce): l'app non scarica codice dal sito. Così il sito, anche se qualcuno lo manomettesse, non può far fare all'app niente di diverso dalle letture permesse (solo GET, solo i percorsi di `PERCORSI_PERMESSI`). Se il codice del giro cambia serve un'app nuova, come il preferito va rifatto.
 - L'app non legge password, cookie o contenuti delle pagine, non ha ponti tra le pagine e il telefono (`addJavascriptInterface`), non accede ai file né alla posizione. Unico permesso: Internet.
 - La finestra del sito resta sul sito (un collegamento verso altri indirizzi non si apre); la pagina di Amazon apre solo indirizzi `https`.
-- Il giro di Amazon parte da solo una volta per apertura (e di nuovo se cambia il giorno); poi c'è il pulsante «▶ Fai il giro».
+- Il giro di Amazon parte da solo una volta per apertura (e di nuovo se cambia il giorno); poi c'è il pulsante «▶ Giro».
 - **Il percorso è guidato e non si va avanti se il passo prima non è fatto** (titolare 20/12/2026): la riga in alto dice il passo (accesso 1 di 2 Amazon, accesso 2 di 2 Q8, poi giro di Q8, giro di Amazon, «Fatto» o «Il giro si è fermato»; l'accesso al sito, se serve, lo chiede il primo giro); il pulsante del giro è spento finché non si è dentro il portale; chiudere a giro in corso chiede conferma. L'app capisce il passo solo dall'indirizzo della finestra del sito (`/login`, `/giro-portale`, ancora `#fine` o `#fermato` messa dal sito a giro chiuso): non legge le pagine.
 - Se Android chiude il motore delle pagine (poca memoria, errore) l'app non si chiude: riapre la pagina di Amazon e lo dice; al terzo guasto in un minuto smette di riprovare.
 - Non lavora in secondo piano e non manda notifiche.
@@ -78,9 +78,18 @@ Dal 30/12/2026 non servono più il file `hosts` e il certificato: basta scrivere
 due giri in fila, il 403 di Q8, l'accesso con un modulo in una finestra nuova e l'app senza i servizi di Google. **Il «Consenti» sull'SMS
 no**: l'immagine con i servizi di Google (Android 11) senza accelerazione si riavvia di continuo. Si prova sul telefono.
 
+## Il diario (dalla versione 7)
+
+Titolare 30/12/2026: «mettici un qualcosa di debug, che ti fa un md che ti posso caricare dal telefonino». Il pulsante **«Problema?»** in alto, sempre acceso, salva `diario-giro-<data>.md` nei Download e lo fa condividere. `Diario.java` scrive ogni passo su un file dell'app nel momento in cui succede: se l'app si pianta, alla riapertura c'è ancora.
+
+- **Come si legge**: in testa telefono, motore delle pagine e chiusure ricordate da Android; poi le righe con l'ora. Da cercare per prime: `SCHERMATA BLOCCATA` (con il punto del codice), `PAGINA BLOCCATA`, `MOTORE DELLE PAGINE CADUTO`, `ERRORE DELL'APP`. Le righe «sito: [giro] …» sono i passi scritti dalla finestra del giro.
+- Dentro mai password, codici, token né contenuti delle pagine; degli indirizzi solo sito e percorso.
+- Una pagina che non risponde per mezzo minuto si chiude da sola e si riapre (da Android 10).
+
 ## Versioni
 
-- **6** (30/12/2026, in prova): Bettermile letto dalle API (tre giorni passati per volta) e **un portale aperto per volta**: quello da cui si esce si chiude davvero, l'accesso resta. La 5 si era chiusa da sola all'inizio di Bettermile, con quattro pagine aperte. Riaprendosi, l'app dice quando e perché si era chiusa (lo sa Android, dalla versione 11): il messaggio resta sul telefono. Quella per il sito, quando il titolare dice sì, sarà la 7.
+- **7** (30/12/2026, in prova): il diario; Bettermile si apre sull'elenco del giorno e non sulla mappa in diretta, perché 5 e 6 si sono piantate tutte e due appena partito quel giro. Quella per il sito sarà la 8.
+- **6** (30/12/2026, in prova): Bettermile letto dalle API (tre giorni passati per volta) e **un portale aperto per volta**: quello da cui si esce si chiude davvero, l'accesso resta. La 5 si era chiusa da sola all'inizio di Bettermile, con quattro pagine aperte. Riaprendosi, l'app dice quando e perché si era chiusa (lo sa Android, dalla versione 11): il messaggio resta sul telefono. 
 - **5** (30/12/2026, in prova): terzo giro, Bettermile. Si è chiusa da sola una volta.
 - **4** (30/12/2026, in prova): prima i due accessi, poi Q8 e poi Amazon; «Salta Q8».
 - **3** (30/12/2026, solo di prova): i giri diventano due, Amazon e poi Q8, con il codice dell'SMS scritto dall'app. Provata dal titolare sul telefono: tutti e due finiti senza errori, e l'elenco delle carte letto per la prima volta.
