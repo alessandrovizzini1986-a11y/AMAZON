@@ -20,5 +20,12 @@ const APERTI = [CASA_PENALI, "/gls/controllo", "/gls/giornata", "/gls/zone", "/g
   "/api/gls/cruscotto", "/api/gls/mattina", "/api/gls/penali", "/api/corsi/mattina-gls", "/api/segnala", "/api/errore-client", "/api/uso"];
 /** Solo per chi vede anche i costi: le due pagine mostrano sempre e solo GLS a chi ha questo ruolo. */
 const APERTI_COSTI = ["/gls/pacco", "/conto-economico/rotta"];
+/**
+ * La proposta di tariffa (titolare 30/12/2026): solo questa pagina e il suo Excel, solo a chi vede i costi **ed** è in AppConfig
+ * `gls.tariffa.utenti`. Gli altri file e gli appunti della trattativa restano del titolare. Il ruolo da solo non basta: lo decide `requireUser`.
+ */
+export const PAGINA_PROPOSTA = "/gls/tariffa/proposta";
+export const CHI_VEDE_PROPOSTA = "gls.tariffa.utenti";
+export const soloProposta = (percorso: string) => percorso === PAGINA_PROPOSTA || percorso === `/api${PAGINA_PROPOSTA}`;
 const dentro = (elenco: readonly string[], percorso: string) => elenco.some((p) => percorso === p || percorso.startsWith(`${p}/`));
 export const soloPenaliGls = (percorso: string, role: string = "GLS_PENALI") => dentro(APERTI, percorso) || (role === "GLS_COMPLETO" && dentro(APERTI_COSTI, percorso));

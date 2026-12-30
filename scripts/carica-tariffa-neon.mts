@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { neon } from "@neondatabase/serverless";
 import { PEZZO, eCategoria, erroreFile, erroreNota, numeriDa, numeriScritti, stessoNome } from "../src/domain/gls/tariffa";
-import { offertaDaFile } from "../src/lib/gls/leggiOfferta";
+import { letturaDaFile } from "../src/lib/gls/leggiOfferta";
 
 const [cartella, modo] = process.argv.slice(2), url = process.env.NEON_URL, CHI = "Sessione di lavoro";
 if (!cartella || !url) throw new Error("Uso: NEON_URL=… npx tsx scripts/carica-tariffa-neon.mts <cartella> [applica]");
@@ -24,10 +24,10 @@ for (const f of [...indice.file].reverse()) {
   const b = readFileSync(join(cartella, "file", f.nome)), no = erroreFile(f.nome, b.length) ?? (eCategoria(f.categoria) ? null : "categoria sconosciuta");
   if (no) { console.log("NO ", f.nome, no); continue; }
   const sha = createHash("sha256").update(b).digest("hex");
-  // l'offerta: se ne leggono anche i numeri, che la pagina mostra (un'offerta che non si legge si carica solo a mano, dalla pagina)
-  const letta = await offertaDaFile(new Uint8Array(b));
+  // l'offerta e la proposta: se ne leggono anche i numeri, che la pagina mostra (se non si leggono si caricano solo a mano, dalla pagina)
+  const letta = await letturaDaFile(new Uint8Array(b));
   if (letta && "manca" in letta) { console.log("NO ", f.nome, "numeri che non si leggono:", letta.manca.join("; ")); continue; }
-  const lettura = letta ? JSON.stringify(letta.offerta) : null, gia = vivi.find((v) => v.sha256 === sha);
+  const lettura = letta ? JSON.stringify(letta.lettura) : null, gia = vivi.find((v) => v.sha256 === sha);
   if (gia) {
     console.log("c'è già", f.nome, lettura && !gia.letta ? "(leggo i numeri)" : "");
     if (applica && lettura) await sql.query(`update "TariffaFile" set lettura=$2::jsonb where id=$1`, [gia.id, lettura]);

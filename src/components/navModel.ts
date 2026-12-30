@@ -225,6 +225,9 @@ export const MENU_OPERATIONS: NavGroup[] = [
 /** In più per gli operations in `gasolio.tessere.utenti` (domain/carburante/accesso.ts): lo aggiunge il guscio, il ruolo da solo non basta. */
 export const GRUPPO_TESSERE: NavGroup = { id: "ops-tessere", label: "Tessere del gasolio", icon: "fuel", items: [{ href: "/carburante-telepass/tessere", label: "Tessere del gasolio", icon: "fuel", descr: "quelle usate in modo strano, in tutte le station" }] };
 
+/** In più per chi segue GLS ed è in `gls.tariffa.utenti` (domain/gls/accessoPenali.ts): lo aggiunge il guscio, il ruolo da solo non basta. */
+export const GRUPPO_PROPOSTA: NavGroup = { id: "pen-proposta", label: "Proposta di tariffa", icon: "euro", items: [{ href: "/gls/tariffa/proposta", label: "Proposta di tariffa GLS", short: "Proposta", icon: "euro", descr: "il prezzo che chiediamo per il 2027, e i conti" }] };
+
 /**
  * Il menu di chi segue GLS (titolare 28/12/2026), fuori da GRUPPI per lo stesso motivo: cruscotto, controllo di ogni mattina, file,
  * penali, richieste. I costi solo a chi ha `gls.costi`. I nomi sono quelli delle voci di GLS.
@@ -474,6 +477,7 @@ export const PAGINE_INTERNE: Interna[] = [
   { href: "/fatture-amazon/tagli", label: "Fatture: tagli della mattina", descr: "le rotte che Amazon toglie la mattina stessa: quando e quante volte", perm: "fatturato.view", voce: "/fatture-amazon/fatturato", parole: "late cancel annullate" },
   { href: "/fatture-amazon/allinea", label: "Fatture: controllo con il tuo file", descr: "allineamento con il tuo Excel", perm: "fatture.allinea", voce: "/fatture-amazon" },
   { href: "/fatture-amazon/contestare", label: "Fatture: rotte da contestare", descr: "rotte pagate meno della tariffa", perm: "fatturato.view", voce: "/fatture-amazon/fatturato" },
+  { href: "/gls/tariffa/proposta", label: "Proposta di tariffa GLS", descr: "il prezzo che chiediamo per il 2027 e il 2028, e quanto ci resta", perm: "users.manage", voce: "/gls/tariffa", parole: "proposta finale prezzo spedizione rotta abort adeguamento" },
   { href: "/costi/gls/mandati/contesta", label: "Contesta le penali GLS", descr: "da dove nasce ogni penale, la prova, il testo e il pacchetto per la PEC", perm: "costi.view", voce: "/costi/gls/mandati", parole: "contestare reclamo ricorso penale multa gls storno pec raccomandata prova lettera" },
   { href: "/telefoni/censimento", label: "Censimento SIM", descr: "le station dicono a chi è ogni SIM; chiusura solo dopo i controlli", perm: "telefoni.view", voce: "/telefoni" },
   { href: "/fatture-amazon/tariffe", label: "Fatture: tariffe delle rotte", descr: "tariffe in vigore e aumenti, dalle fatture", perm: "fatturato.view", voce: "/fatture-amazon/fatturato" },

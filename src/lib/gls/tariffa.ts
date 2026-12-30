@@ -5,8 +5,9 @@ import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { FRASE_PIN, MAX_FILE, PEZZO, eCategoria, erroreFile, haStatoParco, ordinaFile, stessoNome } from "@/domain/gls/tariffa";
 import { offertaSalvata, type Offerta } from "@/domain/gls/offerta";
+import { propostaSalvata, type Proposta } from "@/domain/gls/proposta";
 import { esitoDa, mosseDa, type ProvaSalvata } from "@/domain/gls/simulatorePersone";
-import { offertaDaFile } from "@/lib/gls/leggiOfferta";
+import { letturaDaFile } from "@/lib/gls/leggiOfferta";
 
 /**
  * La pagina «Tariffa» di GLS: file e appunti della trattativa (docs/gls/PROMPT_tariffa.md). Solo il titolare: chi chiama ha già
@@ -25,10 +26,19 @@ export async function datiTariffa() {
 
 export type OffertaInUso = { offerta: Offerta; fileId: string; nome: string; caricatoIl: Date; /** un file più nuovo che c'è ma non si è potuto leggere */ nonLetta: string | null };
 /** L'offerta che la pagina mostra: l'ultima caricata che si legge. Se la più nuova non si legge, resta quella di prima e si dice. */
+const conLettura = () => db.tariffaFile.findMany({ where: { pronto: true, toltoIl: null, lettura: { not: Prisma.AnyNull } }, orderBy: { caricatoIl: "desc" }, take: 20, select: { id: true, nome: true, caricatoIl: true, lettura: true } });
+const eDiProposta = (x: unknown) => !!x && typeof x === "object" && (x as { tipo?: string }).tipo === "proposta";
 export async function offertaInUso(): Promise<OffertaInUso | null> {
-  const f = await db.tariffaFile.findMany({ where: { pronto: true, toltoIl: null, lettura: { not: Prisma.AnyNull } }, orderBy: { caricatoIl: "desc" }, take: 10, select: { id: true, nome: true, caricatoIl: true, lettura: true } });
+  const f = (await conLettura()).filter((x) => !eDiProposta(x.lettura));
   const buona = f.find((x) => offertaSalvata(x.lettura)), prima = f[0];
   return buona ? { offerta: offertaSalvata(buona.lettura)!, fileId: buona.id, nome: buona.nome, caricatoIl: buona.caricatoIl, nonLetta: prima.id === buona.id ? null : prima.nome } : null;
+}
+export type PropostaInUso = { proposta: Proposta; fileId: string; nome: string; caricatoIl: Date; nonLetta: string | null };
+/** La proposta finale: l'ultima caricata che si legge, con la stessa regola dell'offerta. */
+export async function propostaInUso(): Promise<PropostaInUso | null> {
+  const f = (await conLettura()).filter((x) => eDiProposta(x.lettura));
+  const buona = f.find((x) => propostaSalvata(x.lettura)), prima = f[0];
+  return buona ? { proposta: propostaSalvata(buona.lettura)!, fileId: buona.id, nome: buona.nome, caricatoIl: buona.caricatoIl, nonLetta: prima.id === buona.id ? null : prima.nome } : null;
 }
 
 /** Le prove del simulatore salvate, dalla più recente, e quelle tolte a mano che si possono rimettere. Una riga che non si legge si salta. */
@@ -77,18 +87,18 @@ export async function riceviParteTariffa(x: { fileId: string | null; sha256: str
   try { bytes = gunzipSync(Buffer.concat(parti.map((p) => Buffer.from(p.dati))), { maxOutputLength: MAX_FILE }); } catch { return scarta("Il file è arrivato rovinato: trascinalo di nuovo."); }
   if (bytes.length !== x.dimensione || createHash("sha256").update(bytes).digest("hex") !== x.sha256) return scarta("Il file è arrivato diverso da com'era partito: trascinalo di nuovo.");
   if (await contieneStatoParco(bytes)) return scarta(FRASE_PIN);
-  // se è l'offerta se ne leggono i numeri: quelli che non si leggono restano scritti, così la pagina sa dire perché
-  const letta = await offertaDaFile(bytes).catch(() => ({ manca: ["il file non si apre"] }));
+  // se è l'offerta o la proposta se ne leggono i numeri: quelli che non si leggono restano scritti, così la pagina sa dire perché
+  const letta = await letturaDaFile(bytes).catch(() => ({ cosa: "offerta" as const, manca: ["il file non si apre"] }));
   const altri = await db.tariffaFile.findMany({ where: { pronto: true, sostituitoIl: null, toltoIl: null }, select: { id: true, nome: true, nota: true } });
   const prima = altri.filter((a) => stessoNome(a.nome, nome));
   await db.$transaction([
     db.tariffaFile.updateMany({ where: { id: { in: prima.map((p) => p.id) } }, data: { sostituitoIl: new Date() } }),
     // chi non riscrive a cosa serve tiene la spiegazione della versione di prima
-    db.tariffaFile.update({ where: { id: riga.id }, data: { pronto: true, ...(letta ? { lettura: ("offerta" in letta ? letta.offerta : letta) as unknown as Prisma.InputJsonValue } : {}), ...(x.nota.trim() || !prima.length ? {} : { nota: prima[0].nota }) } }),
+    db.tariffaFile.update({ where: { id: riga.id }, data: { pronto: true, ...(letta ? { lettura: ("lettura" in letta ? letta.lettura : { manca: letta.manca, ...(letta.cosa === "proposta" ? { tipo: "proposta" } : {}) }) as unknown as Prisma.InputJsonValue } : {}), ...(x.nota.trim() || !prima.length ? {} : { nota: prima[0].nota }) } }),
   ]);
   const dove = prima.length ? "Salvato come versione nuova. Quella di prima resta scaricabile." : "Salvato.";
-  if (letta && "manca" in letta) return { ok: true, attenzione: true, frase: `${dove} Però non riesco a leggere i numeri: non trovo ${letta.manca.slice(0, 3).join(", ")}${letta.manca.length > 3 ? ` e altre ${letta.manca.length - 3} righe` : ""}. Aprilo con Excel, salvalo e caricalo di nuovo. Intanto la pagina mostra l'offerta di prima.` };
-  return { ok: true, frase: letta ? `${dove} Ho letto i numeri: la pagina mostra questa offerta.` : dove };
+  if (letta && "manca" in letta) return { ok: true, attenzione: true, frase: `${dove} Però non riesco a leggere i numeri: non trovo ${letta.manca.slice(0, 3).join(", ")}${letta.manca.length > 3 ? ` e altre ${letta.manca.length - 3} righe` : ""}. Aprilo con Excel, salvalo e caricalo di nuovo. Intanto la pagina mostra ${letta.cosa === "proposta" ? "la proposta" : "l'offerta"} di prima.` };
+  return { ok: true, frase: letta ? `${dove} Ho letto i numeri: la pagina mostra questa ${letta.cosa}.` : dove };
 }
 
 export const fileTariffa = (id: string) => db.tariffaFile.findFirst({ where: { id, pronto: true }, select: { id: true, nome: true, dimensione: true, _count: { select: { parti: true } } } });

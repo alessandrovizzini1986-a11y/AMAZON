@@ -12,7 +12,7 @@ import { euro, n, pc } from "./sintesi";
 
 type R = { nome: string; valori: (number | null)[]; f?: Formato; tot?: number | null; forte?: boolean };
 /** Una tabella dell'Excel: le voci sulle righe, le fasi o i mesi sulle colonne. */
-function Tabella({ colonne, righe, totale, file }: { colonne: string[]; righe: R[]; totale?: string; file: string }) {
+export function Tabella({ colonne, righe, totale, file }: { colonne: string[]; righe: R[]; totale?: string; file: string }) {
   const col = ["Voce", ...colonne, ...(totale ? [totale] : [])];
   return (
     <>
