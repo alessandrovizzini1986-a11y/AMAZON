@@ -16,10 +16,10 @@ export const passiProposta = ({ nome, chat, password }: { nome: string; /** la c
   { id: "prop-resta", bersaglio: "prop-resta", pagina, titolo: "Quanto ci resta",
     testo: ["La stessa proposta vista da noi: quello che rimane ogni mese, con i costi del 2026 e con gli aumenti del 2027.", "Questi numeri sono nostri: a GLS va solo il primo foglio dell'Excel."] },
   { id: "prop-prova", bersaglio: "prop-prova", pagina, titolo: "Prova a cambiare un numero",
-    testo: ["Responsabili che escono, assenze, prezzo, volumi: scrivi il tuo numero e il conto si rifà subito.", "È una prova: non salva niente e non cambia la proposta."] },
+    testo: ["Responsabili che escono, malattie, prezzo, volumi: scrivi il tuo numero e il conto si rifà subito.", "È una prova: non salva niente e non cambia la proposta."] },
   ...(chat ? [
     { id: "prop-chiedi", bersaglio: "chiedi", pagina, titolo: "✦ Chiedi: parla con Claude",
-      testo: ["Premi «Chiedi» e scrivi come parleresti a un collega. Per esempio: «perché il prezzo scende?», oppure «e se le assenze restano al 26%?».", "Claude legge la proposta e rifà i conti. Può sbagliare: controlla dal link che ti dà."] },
+      testo: ["Premi «Chiedi» e scrivi come parleresti a un collega. Per esempio: «perché il prezzo scende?», oppure «e se le malattie non scendono?».", "Claude legge la proposta e rifà i conti. Può sbagliare: controlla dal link che ti dà."] },
     { id: "prop-modifica", bersaglio: "chiedi", pagina, titolo: "Vuoi cambiare qualcosa?",
       testo: ["Dillo nella stessa chat. Claude riassume la richiesta, ti chiede conferma e la manda al titolare.", "Quando il titolare decide ti arriva un avviso. Le tue richieste sono anche in «Richieste modifica», nel menu."] },
   ] satisfies PassoTour[] : []),

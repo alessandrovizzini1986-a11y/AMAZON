@@ -18,7 +18,7 @@ export type Proposta = {
   alternative: { furgoni: Quattro; pesanti: Quattro; sabato: Quattro };
   condizioni: string[];
   conti: {
-    esodo: string; premio: number; quotaPremio: number; spedizioni: Quattro; rotte: Quattro; assenze: Quattro; responsabili: Quattro; giorniResponsabili: Quattro;
+    esodo: string; premio: number; quotaPremio: number; spedizioni: Quattro; rotte: Quattro; /** malattie, infortuni e congedi: senza ferie e ROL, che stanno in `base.ferie` */ assenze: Quattro; responsabili: Quattro; giorniResponsabili: Quattro;
     autisti: string[]; /** a inizio periodo, se ne esce uno al mese */ daUscire: Quattro; interinali: Quattro; ufficio: string[]; mezzi: Quattro;
     costo: Voce[]; totale: Quattro; esodoPenali: Quattro; struttura: Quattro; pareggio: Quattro; pieno: Quattro;
     resta26: Quattro; resta27: Quattro; restaAdeguato: Quattro; fermi: Quattro; minimo: Quattro;
@@ -31,7 +31,7 @@ export type Proposta = {
   prove: { nome: string; esito: string; cosa: string }[]; mancano: string[]; /** le spiegazioni scritte accanto alle righe: le legge l'assistente (domain/gls/propostaChat.ts) */ spiegazioni?: string[];
 };
 
-export type BaseProposta = { ufficio: number; motricisti: number; autisti: number; assenze: number; malattia: number; flotta: number; struttura: number; margine: number; esodo: number; penali: number; scatti: [number, number]; fissa: number; cassonati: number; /** dal più caro, nell'ordine del file */ canoni: { cassonato: boolean; canone: number }[] };
+export type BaseProposta = { ufficio: number; motricisti: number; autisti: number; assenze: number; /** la parte di ferie e ROL: è un diritto, resta uguale (manca nei file letti prima) */ ferie?: number; malattia: number; flotta: number; struttura: number; margine: number; esodo: number; penali: number; scatti: [number, number]; fissa: number; cassonati: number; /** dal più caro, nell'ordine del file */ canoni: { cassonato: boolean; canone: number }[] };
 
 const piano = (x: unknown) => String(x ?? "").replace(/\s+/g, " ").trim();
 const numero = (x: Cella | undefined): x is number => typeof x === "number" && Number.isFinite(x);
@@ -98,7 +98,7 @@ export function leggiProposta(f: Fogli): { proposta: Proposta } | { manca: strin
     condizioni: punti(P, 5),
     conti: {
       esodo: piano(riga(C, "ESODO NEL PREZZO?*")?.[1]) || "NO", premio: numero(premio?.[1]) ? (premio![1] as number) : 0, quotaPremio: numero(premio?.[4]) ? (premio![4] as number) : 1,
-      spedizioni: valori(C, "Spedizioni al mese", 2), rotte: valori(C, "Rotte al mese", 2), assenze: valori(C, "Assenze su 100 giornate", 1), responsabili: valori(C, "Responsabili che escono a consegnare*", 1), giorniResponsabili: valori(C, "giorni al mese, ciascuno", 1),
+      spedizioni: valori(C, "Spedizioni al mese", 2), rotte: valori(C, "Rotte al mese", 2), assenze: valori(C, "Malattie, infortuni e congedi su 100*", 1), responsabili: valori(C, "Responsabili che escono a consegnare*", 1), giorniResponsabili: valori(C, "giorni al mese, ciascuno", 1),
       autisti: testi(C, "Autisti + motricisti", 2), daUscire: valori(C, "Autisti ancora da far uscire*", 2), interinali: valori(C, "Interinali, in media", 2), ufficio: testi(C, "Coordinatori + ufficio", 2), mezzi: valori(C, "Mezzi", 2),
       costo: voci(C, COSTI, 3), totale: valori(C, "COSTO DI UNA ROTTA", 3), esodoPenali: valori(C, "Esodo e penali", 3), struttura: valori(C, "Struttura, 7%", 3), pareggio: valori(C, "SOTTO QUESTO PREZZO SI PERDE", 3), pieno: valori(C, "Prezzo con il margine pieno*", 3),
       resta26: valori(C, "CI RESTA AL MESE, con i costi del 2026", 4), resta27: valori(C, "CI RESTA AL MESE, con gli aumenti del 2027", 4), restaAdeguato: valori(C, "CI RESTA AL MESE, con l’adeguamento scelto", 5), fermi: valori(C, "Se il prezzo scende ma*", 4), minimo: valori(C, "PREZZO MINIMO A ROTTA*", 4),
@@ -106,7 +106,7 @@ export function leggiProposta(f: Fogli): { proposta: Proposta } | { manca: strin
       scelte: voci(C, ["Nessun adeguamento", "Solo lo scatto di giugno", "Percentuale fissa", "Tutti e due gli scatti", "Scatti e premio"], 5), frasi: frasi(C),
     },
     base: {
-      ufficio: uno(D, "Coordinatori e ufficio, al mese", 1), motricisti: uno(D, "Motricisti, al mese", 1), autisti: uno(D, "Autisti a libro paga*", 1), assenze: uno(D, "Assenze del*", 1), malattia: uno(D, "Un giorno di malattia*", 1), flotta: uno(D, "Mezzi in flotta", 1),
+      ufficio: uno(D, "Coordinatori e ufficio, al mese", 1), motricisti: uno(D, "Motricisti, al mese", 1), autisti: uno(D, "Autisti a libro paga*", 1), assenze: uno(D, "Assenze del*", 1), ferie: uno(D, "Ferie e permessi (ROL)*", 1), malattia: uno(D, "Un giorno di malattia*", 1), flotta: uno(D, "Mezzi in flotta", 1),
       struttura: uno(D, "Struttura, sui costi", 1), margine: uno(D, "Margine pieno, sui costi", 1), esodo: uno(D, "Esodo, al mese", 1), penali: valori(D, "Penali", 2, Math.max(1, q - 1)).reduce((a, b) => a + b, 0) / Math.max(1, q - 1),
       scatti: [uno(C, "Contratto nazionale: scatto*", 5), uno(C, "Contratto nazionale: scatto*", 5, 2)], fissa: uno(C, "COSA CHIEDIAMO A GLS DI COPRIRE?", 5, 4), cassonati: uno(C, "Cassonati che posso restituire*", 1), canoni,
     },

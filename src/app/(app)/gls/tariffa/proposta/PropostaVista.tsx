@@ -53,7 +53,7 @@ export function PropostaVista({ x }: { x: PropostaInUso }) {
       </section>
 
       <section className="card scroll-mt-28 p-4 md:p-5" id="prova" data-tour="prop-prova">
-        <h2 className="text-[19px] font-semibold">E se cambio qualcosa?<Guida cosa="I parametri della proposta, da muovere: responsabili, assenze, produttività, prezzo, volumi, esodo, premio e aumenti." da={`${da}I CONTI: sono le sue caselle gialle.`} come="Gli stessi conti dell'Excel, rifatti qui a ogni numero che cambi." perche="Al tavolo si chiede sempre: e se escono solo due responsabili?" /></h2>
+        <h2 className="text-[19px] font-semibold">E se cambio qualcosa?<Guida cosa="I parametri della proposta, da muovere: responsabili, malattie, produttività, prezzo, volumi, esodo, premio e aumenti." da={`${da}I CONTI: sono le sue caselle gialle.`} come="Gli stessi conti dell'Excel, rifatti qui a ogni numero che cambi." perche="Al tavolo si chiede sempre: e se escono solo due responsabili?" /></h2>
         <p className="mb-3 text-sm text-ink-muted">Scrivi i tuoi numeri: il conto cambia subito. Non salva niente e non tocca la proposta.</p>
         {tornaConIlFile(p) ? <EseCambio p={p} corti={punti.map((q) => q.stretta)} /> : <p className="rounded-control bg-warn-soft px-3 py-2 text-sm">Qui il conto non torna con l&apos;Excel, quindi non lo mostro. Usa le caselle gialle del foglio I CONTI.</p>}
       </section>

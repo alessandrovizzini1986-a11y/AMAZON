@@ -29,9 +29,9 @@ export function provaProposta(p: Proposta, x: Parametri): EsitoProva[] {
   const siPuo = b.canoni.filter((c) => !c.cassonato || ++cassonati <= x.cassonati).map((c) => c.canone);
   let autistiPrima = 0;
   return x.perRotta.map((q, i) => {
-    const R = x.spedizioni / q, rt = (R - x.responsabili[i] * x.giorni[i]) / rotte0, fa = (1 - b.assenze) / (1 - x.assenze[i]);
+    const R = x.spedizioni / q, rt = (R - x.responsabili[i] * x.giorni[i]) / rotte0, assenti = x.assenze[i] + (b.ferie ?? 0), fa = (1 - b.assenze) / (1 - assenti); // ferie e ROL si coprono sempre
     const autisti = b.autisti * rt * fa, mezzi = Math.ceil((b.flotta * R) / rotte0 - 1e-9);
-    const lavoro = autisti0 * rt * fa * (1 + (1 - b.malattia) * (b.assenze - x.assenze[i])) + b.motricisti + interinali0 * rt + b.ufficio;
+    const lavoro = autisti0 * rt * fa * (1 + (1 - b.malattia) * (b.assenze - assenti)) + b.motricisti + interinali0 * rt + b.ufficio;
     const costo = lavoro + mezzi0 * Math.max(1, R / rotte0) - siPuo.slice(0, Math.max(0, b.flotta - mezzi)).reduce((s, c) => s + c, 0) + altri0;
     const pareggio = ((costo + (x.esodo ? b.esodo : 0) + b.penali) * str) / R, incasso = x.prezzo[i] * R;
     const [s1, s2] = b.scatti, scatto = i === 0 ? s1 : i === 1 ? (1 + s1) * (1 + s2 * 0.75) - 1 : (1 + s1) * (1 + s2) - 1;
