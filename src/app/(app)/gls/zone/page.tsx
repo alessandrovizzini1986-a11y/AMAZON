@@ -33,7 +33,7 @@ export default async function ZoneGls({ searchParams }: { searchParams: Promise<
   const testa = <PageHeader pagina="/gls/zone" title="Zone di GLS" subtitle="Chi va in ogni zona, chi ne è il titolare e come va." />;
   if (!d) return <div className="flex flex-col gap-4">{testa}<p className="card p-5">Ancora nessun log giornaliero: si carica in <Link href="/gls/file" className="font-semibold text-brand underline">Carica i file GLS</Link>.</p></div>;
   const r = rispostaZone(d), vere = zoneVere(d.zone), senza = vere.filter((z) => !z.titolare), righe = senzaT ? senza : d.zone, ruoli = quantiRuoli(d.persone), nome = (k: string) => d.nomi[k] ?? "Nome non trovato";
-  // la mappa nasce da dove si fermano i furgoni: si legge solo per chi può vedere quei dati, agli altri non arriva niente
+  // si legge solo per chi può vederla: agli altri non arriva niente
   const vede = vedeMappaZone(user), mappa = vede ? await datiMappaZone(d.dal, d.al).catch((e) => { console.error("[mappa zone GLS]", e); return undefined; }) : null, inMappa = mappa ? zoneInMappa(mappa.zone, d.zone, nome, sett) : [], fuori = vere.filter((z) => !inMappa.some((x) => x.codice === z.codice));
   const href = (x: { sett?: number; v?: string | null }) => { const s = x.sett ?? sett, v = x.v === undefined ? (senzaT ? "senza" : null) : x.v; return `/gls/zone?sett=${s}${v ? `&v=${v}` : ""}`; }, dentro = (z: RigaZona) => `${indirizzoZona(z.codice)}?sett=${sett}`;
   const pill = (on: boolean) => `inline-flex min-h-[40px] items-center rounded-full border px-4 text-[14px] font-semibold ${on ? "border-brand bg-brand-light text-brand" : "border-line bg-surface-raised"}`;
@@ -59,11 +59,11 @@ export default async function ZoneGls({ searchParams }: { searchParams: Promise<
       </div>
 
       {vede && <section id="mappa" className="card scroll-mt-28 p-4 md:p-5">
-        <h2 className="text-[19px] font-semibold">Dove sono le zone?<Guida cosa="I confini di ogni zona, ricavati da dove si fermano i furgoni che ci vanno." da="Le posizioni dei furgoni, e la zona scritta nel log di quel giorno. Strade e civici di OpenStreetMap." come={`Il terreno è diviso in esagoni di circa 600 metri. Ognuno va alla zona che ci si ferma più spesso, in almeno due giorni; tra una sosta e l'altra vale la zona più vicina. Una zona vista meno di ${MIN_GIORNI_MAPPA} giorni non si disegna.`} perche="GLS non ci dà i confini: questa è una ricostruzione, e migliora con i giorni." /></h2>
-        {mappa === undefined ? <p className="mt-1 text-[15px]">Non riesco a leggere la mappa adesso. Ricarica la pagina.</p> : !inMappa.length ? <p className="mt-1 text-[15px]">Non lo so ancora: servono almeno {MIN_GIORNI_MAPPA} giorni di giri con le posizioni dei furgoni.</p> : <>
-          <p className="mt-1 text-[15px]">Ecco {inMappa.length} zone, viste in {mappa!.giorni} giorni di giri. I confini sono indicativi.</p>
+        <h2 className="text-[19px] font-semibold">Dove sono le zone?<Guida cosa="I confini di ogni zona, ricavati da dove si consegna." da="I giri letti da Bettermile, e la zona scritta nel log di quel giorno." come={`Il terreno è diviso in esagoni di circa 260 metri. Ognuno va alla zona che ci consegna più spesso, in almeno due giorni; tra una consegna e l'altra vale la zona più vicina. Una zona vista meno di ${MIN_GIORNI_MAPPA} giorni non si disegna.`} perche="GLS non ci dà i confini: questa è una ricostruzione. Si rifà da sola a ogni giro di Bettermile e migliora con i giorni." /></h2>
+        {mappa === undefined ? <p className="mt-1 text-[15px]">Non riesco a leggere la mappa adesso. Ricarica la pagina.</p> : !inMappa.length ? <p className="mt-1 text-[15px]">Non lo so ancora: servono almeno {MIN_GIORNI_MAPPA} giorni di giri letti da Bettermile, con il log degli stessi giorni.</p> : <>
+          <p className="mt-1 text-[15px]">Ecco {inMappa.length} zone, viste in {mappa!.giorni} giorni di consegne{mappa!.ultimo ? `, fino al ${corta(mappa!.ultimo)}` : ""}. Si aggiorna a ogni giro di Bettermile. I confini sono indicativi.</p>
           <MappaZone zone={inMappa} />
-          {fuori.length > 0 && <p className="mt-3 text-[14px] text-ink-muted">Non disegnate, perché i loro furgoni si vedono troppo poco: {fuori.map((z) => z.codice).join(", ")}.</p>}</>}
+          {fuori.length > 0 && <p className="mt-3 text-[14px] text-ink-muted">Non disegnate: {fuori.map((z) => z.codice).join(", ")}. Lì ho visto poche consegne, o ci va più spesso un'altra zona.</p>}</>}
       </section>}
 
       <ZonaPersona d={zp} nomeZona={(k) => d.zone.find((z) => z.codice === k)?.nome ?? null} />

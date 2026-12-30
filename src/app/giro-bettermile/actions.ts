@@ -1,11 +1,13 @@
 "use server";
 
+import { after } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { requireFileGls } from "@/lib/gls/file";
 import { oggiRoma } from "@/lib/portale-sync/server";
 import { liveGls } from "@/lib/gls/bettermile";
+import { registraEsagoni } from "@/lib/gls/mappaZone";
 import { primoGiornoBm } from "@/domain/gls/bettermile";
 import type { LiveGls } from "@/domain/gls/widgetGls";
 
@@ -52,5 +54,7 @@ export async function chiudiGiornoBm(input: unknown): Promise<{ letti: number } 
   const { giorno: g, attesi } = p.data, letti = await db.glsBmGiro.count({ where: { giorno: g } }), lettoIl = new Date();
   await db.glsBmGiorno.upsert({ where: { giorno: g }, create: { giorno: g, attesi, letti, lettoIl }, update: { attesi, letti, lettoIl, tentativi: { increment: 1 } } });
   await audit({ userId: user.id, action: "lavori.gls.bettermile", entity: "GlsBmGiorno", entityId: g, meta: { attesi, letti } });
+  // la mappa delle zone si rifà a ogni giorno letto; se il log di quel giorno non c'è ancora ci pensa il suo caricamento, o la notte
+  after(async () => { await registraEsagoni([g]).catch((e) => console.error("[mappa zone GLS]", e)); });
   return { letti };
 }

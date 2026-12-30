@@ -3252,7 +3252,19 @@ model GlsVia {
   punti  Json // [civico o null, lat, lon][]; per un paese [null, lat, lon]
 }
 
-// Dove si sono fermati i furgoni di una zona, giorno per giorno, in esagoni di circa 600 metri. Niente targhe né persone.
+// Dove ci sono state consegne di una zona, giorno per giorno, in esagoni di circa 260 metri: la mappa delle zone di GLS. Nasce dai
+// giri di Bettermile (GlsBmGiro) e dalla zona scritta nel log. Niente palmari né persone.
+model GlsZonaEsagono {
+  data    String
+  zona    String
+  q       Int
+  r       Int
+  fermate Int
+
+  @@id([data, zona, q, r])
+}
+
+// Ferma dal 30/12/2026: la mappa di prima, fatta con il GPS dei furgoni. Dove si sono fermati i furgoni di una zona, giorno per giorno, in esagoni di circa 600 metri. Niente targhe né persone.
 model GlsZonaCella {
   data  String
   zona  String
