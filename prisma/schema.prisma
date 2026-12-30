@@ -3245,6 +3245,24 @@ model GlsZonaScelta {
   il       DateTime
 }
 
+// La mappa delle zone di GLS (src/domain/gls/mappaZone.ts). Le vie della provincia di Bologna con la posizione dei numeri civici,
+// da OpenStreetMap (licenza ODbL), caricate una volta da scripts/carica-vie-gls-neon.mts: così nessun indirizzo esce dal sito.
+model GlsVia {
+  chiave String @id // «VIA GIUSEPPE BRINI»; «@PIANORO» = dove sta un paese
+  punti  Json // [civico o null, lat, lon][]; per un paese [null, lat, lon]
+}
+
+// Dove si sono fermati i furgoni di una zona, giorno per giorno, in esagoni di circa 600 metri. Niente targhe né persone.
+model GlsZonaCella {
+  data  String
+  zona  String
+  q     Int
+  r     Int
+  soste Int
+
+  @@id([data, zona, q, r])
+}
+
 // Un autista GLS segnato a mano come jolly, o come non jolly.
 model GlsRuoloScelto {
   persona String   @id
