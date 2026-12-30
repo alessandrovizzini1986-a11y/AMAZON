@@ -146,7 +146,7 @@ export default async function TesserePage({ searchParams }: { searchParams: Prom
           <li><strong>Carta bloccata</strong>: un rifornimento dopo il giorno in cui la carta risulta bloccata.</li>
           <li><strong>Più di un serbatoio</strong>: oltre {G.litriSerbatoio} litri in un rifornimento solo. Vale per Amazon: GLS ha anche i camion.</li>
           <li><strong>Furgone che beve troppo</strong>: il furgone della tessera quel mese ha fatto meno di {G.kmLitro} km con un litro. Si aggiunge solo a una tessera che ha già un altro segnale; gli altri furgoni sono nell&apos;elenco più sotto.</li>
-          <li>Queste regole e i furgoni che bevono troppo <strong>non mandano avvisi</strong>: si vedono qui. Le regole sono state provate sui mesi da settembre a dicembre 2026 prima di accenderle.</li>
+          <li>L&apos;avviso sul telefono arriva per le regole di prima (station ferma, notte, distributore nuovo) e per le tessere con due segnali diversi. Un segnale solo dei fogli dei giri, anche ripetuto, si vede qui e non avvisa.</li>
           <li>Per GLS «fuori giro» non c&apos;è: nel log dei giri di GLS la tessera non è scritta.</li>
           <li><strong>PAN</strong>: è il numero stampato sulla carta, uno per carta. La punzonatura (AMZ…) può passare a una carta nuova, il PAN no: per bloccare una tessera con Q8 serve quello. Se una punzonatura nel mese ha due PAN, li vedi tutti e due.</li>
           <li><strong>Distributore nuovo</strong>: dalle {Number(R.seraDa)} alle {Number(R.notteA)}, in un posto dove quella tessera non era mai andata. Vale solo per tessere con almeno {R.storiaMin} rifornimenti prima.</li>

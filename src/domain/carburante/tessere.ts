@@ -32,7 +32,7 @@ export type RifornimentoSegnato = {
   /** quel giorno né la tessera né il suo ultimo furgone sono nel foglio dei giri */ fuori?: boolean; /** l'ultimo giorno in cui la tessera era nel foglio */ ultimaUscita?: string | null;
 };
 export const SEGNALI = ["FERMA", "BLOCCATA", "FUORI", "CONSUMO", "SERBATOIO", "NOTTE", "NUOVO"] as const;
-/** I segnali di prima, quelli che mandano già l'avviso. Gli altri si vedono in pagina e basta, finché il titolare non lo dice. */
+/** I segnali di prima: da soli mandano l'avviso. Quelli nuovi lo mandano solo quando sono due insieme (`daAvviso`). */
 const DI_PRIMA: readonly Segnale[] = ["FERMA", "NOTTE", "NUOVO"];
 export type Segnale = (typeof SEGNALI)[number];
 export type CasoTessera = { /** solo segnali nuovi, visti poche volte: sta nella sezione chiusa */ debole?: boolean; /** km con un litro del suo furgone nel mese, se beve troppo */ consumo?: number; chiave: string; carta: string; /** i PAN usati con quella punzonatura nel mese: interi se l'anagrafica delle carte li ha, altrimenti le ultime quattro cifre */ pan: string[]; station: string; mese: string; segnali: Segnale[]; righe: RifornimentoSegnato[]; litri: number; importo: number; solito: string | null };
@@ -44,8 +44,12 @@ const giorniFuori = (xs: RifornimentoSegnato[]) => new Set(xs.filter((x) => x.fu
 
 /** Da guardare per prima: la station era ferma, la carta era bloccata, o ci sono due segnali diversi sulla stessa tessera. */
 export const eForte = (c: { segnali: Segnale[] }): boolean => c.segnali.includes("FERMA") || c.segnali.includes("BLOCCATA") || c.segnali.length > 1;
-/** Un caso che manda l'avviso e conta nel semaforo: ha almeno uno dei segnali di prima. */
-export const daAvviso = (c: { segnali: Segnale[] }): boolean => c.segnali.some((s) => DI_PRIMA.includes(s));
+/**
+ * Un caso che manda l'avviso e conta nel semaforo: ha almeno uno dei segnali di prima, oppure è tra quelli da guardare per
+ * primi (titolare 30/12/2026: «sì» all'avviso anche per le tessere trovate con i fogli dei giri). Un segnale nuovo da solo,
+ * anche ripetuto, si vede in pagina e non avvisa.
+ */
+export const daAvviso = (c: { segnali: Segnale[] }): boolean => eForte(c) || c.segnali.some((s) => DI_PRIMA.includes(s));
 
 /**
  * Un caso = una tessera in un mese. La chiave porta l'ultimo rifornimento segnato: se dopo «gestito» ne arriva uno nuovo, il

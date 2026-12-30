@@ -61,11 +61,11 @@ describe("i segnali con i fogli dei giri: pochi e ripetuti", () => {
   it("se anche il suo furgone beve troppo, una tessera con un segnale debole diventa da guardare per prima; senza altri segnali non nasce un caso", () => {
     const f = [{ station: "DLO2", targa: "AB123CD", mese: "2026-12", litri: 800, km: 1900, giorni: 19, tessere: [{ carta: "AMZ001", pan: null }, { carta: "AMZ009", pan: null }] }];
     const [c] = conConsumo(casiTessere([r("2026-12-05", { fuori: true }), r("2026-12-09", { fuori: true })]), f);
-    expect([c.debole, eForte(c), daAvviso(c), c.segnali, segnaliInParole(c)]).toEqual([false, true, false, ["FUORI", "CONSUMO"], "2 giorni in cui né la tessera né il suo furgone erano in giro, il suo furgone ha fatto 2,4 km con un litro"]);
+    expect([c.debole, eForte(c), daAvviso(c), c.segnali, segnaliInParole(c)]).toEqual([false, true, true, ["FUORI", "CONSUMO"], "2 giorni in cui né la tessera né il suo furgone erano in giro, il suo furgone ha fatto 2,4 km con un litro"]);
     expect(conConsumo(casiTessere([r("2026-12-05")]), f)).toEqual([]);
     expect(conConsumo(casiTessere([r("2026-11-05", { notte: true })]), f)[0].segnali).toEqual(["NOTTE"]); // altro mese
   });
-  it("un caso con i soli segnali nuovi non manda avvisi; con uno di prima sì, e la chiave resta quella di prima", () => {
+  it("un segnale nuovo da solo non manda avvisi; con uno di prima sì, e la chiave resta quella di prima", () => {
     const prima = casiTessere([r("2026-12-05", { notte: true })])[0];
     const dopo = casiTessere([r("2026-12-05", { notte: true }), r("2026-12-20", { fuori: true }), r("2026-12-21", { fuori: true }), r("2026-12-22", { serbatoio: true })])[0];
     expect(dopo.chiave).toBe(prima.chiave);
