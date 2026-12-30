@@ -37,6 +37,16 @@ per evitare timeout e solo dopo Amazon, dandomi la possibilità di saltare il gi
 - **Codice via SMS**: SMS User Consent. Android mostra quel solo messaggio e chiede «Consenti»; l'app prende le sei cifre e le scrive in `#otp-code`, solo su `www.q8.it` e solo se la casella è in vista. Non preme «Accedi», non salva il codice, non lo manda al sito. Nessun permesso sugli SMS: non aggiungerlo. Se il mittente è in rubrica, o mancano i servizi di Google, Android non avvisa l'app e il codice si scrive a mano.
 - Se Q8 cambia nome alla casella, l'app mostra il codice in alto e chiede di scriverlo.
 
+## Il giro di Bettermile (dalla versione 5)
+
+I giri di GLS (titolare 30/12/2026: «sempre saltabile»). L'accesso si chiede dopo quello di Amazon, prima di Q8; di solito resta valido e
+non si vede niente. **Il giro è l'ultimo**: l'ordine è Q8, Amazon, Bettermile. «Salta Bettermile oggi» c'è finché il giro non è fatto.
+
+- Bettermile è una pagina sola: l'app capisce di essere dentro quando la pagina chiede i dati dei giri a `bobby.gls-ecl.com` e nessuno risponde 401 o 403. Guarda solo a chi va la richiesta.
+- Dentro parte `assets/giroBm.js`, lo stesso codice del preferito, che apre `/giro-bettermile?app=1`: i numeri di oggi e un giorno passato. I giorni arretrati si recuperano dal computer.
+- L'esito non resta sul telefono: durante il giorno si può rifare per aggiornare i numeri di oggi («Cambia» → Bettermile).
+- «Cambia» in alto porta a uno dei tre portali.
+
 ## Costruirla
 
 Serve l'SDK Android (strumenti da riga di comando, `build-tools;35.0.0` e `platforms;android-34`; con `build-tools;34.0.0` e Java 21 lo strumento `d8` si rompe) e Java 17 o più recente e Gradle (8.9 o più recente).
@@ -70,6 +80,7 @@ no**: l'immagine con i servizi di Google (Android 11) senza accelerazione si ria
 
 ## Versioni
 
+- **5** (30/12/2026, in prova): terzo giro, Bettermile. Quella da scaricare dal sito, quando il titolare dice sì, sarà la 6.
 - **4** (30/12/2026, in prova): prima i due accessi, poi Q8 e poi Amazon; «Salta Q8».
 - **3** (30/12/2026, solo di prova): i giri diventano due, Amazon e poi Q8, con il codice dell'SMS scritto dall'app. Provata dal titolare sul telefono: tutti e due finiti senza errori, e l'elenco delle carte letto per la prima volta.
 

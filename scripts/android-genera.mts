@@ -1,12 +1,13 @@
 /**
  * Prepara i due file che l'app Android «FleetDSP Giro» porta dentro di sé (vedi android/giro/LEGGIMI.md):
- *  - assets/giro.js e assets/giroQ8.js: il codice dei due giri, lo stesso dei preferiti, nella versione per l'app;
+ *  - assets/giro.js, assets/giroQ8.js e assets/giroBm.js: il codice dei tre giri, lo stesso dei preferiti, nella versione per l'app;
  *  - gen/…/Costanti.java: il sito e il portale con cui l'app può parlare.
  * Uso: npx tsx scripts/android-genera.mts <origine del sito, es. https://…> <cartella di build> <versione dell'app, numero intero>
  * La versione finisce nel saluto che il codice manda al sito: così il sito sa cosa quell'app capisce (per esempio «niente di nuovo»).
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { codiceSegnalibroBm, DATI_BM, PAGINE_BM, PORTALE_BM } from "../src/domain/gls/bettermile";
 import { codiceSegnalibroQ8, PORTALE_Q8, VERSIONE_PREFERITO_Q8 } from "../src/domain/q8/giro";
 import { codiceSegnalibro, PORTALE, VERSIONE_SEGNALIBRO } from "../src/lib/portale-sync/giro";
 
@@ -20,6 +21,7 @@ const codice = decodeURIComponent(codiceSegnalibro(sito.origin, "app", versioneA
 mkdirSync(join(cartella, "assets"), { recursive: true });
 writeFileSync(join(cartella, "assets", "giro.js"), codice);
 writeFileSync(join(cartella, "assets", "giroQ8.js"), decodeURIComponent(codiceSegnalibroQ8(sito.origin, "app").slice("javascript:".length)));
+writeFileSync(join(cartella, "assets", "giroBm.js"), decodeURIComponent(codiceSegnalibroBm(sito.origin, "app").slice("javascript:".length)));
 
 const dir = join(cartella, "gen", "it", "fleetdsp", "giro");
 mkdirSync(dir, { recursive: true });
@@ -33,6 +35,8 @@ final class Costanti {
     static final String HOST_Q8 = ${JSON.stringify(new URL(PORTALE_Q8).host)};
     static final String Q8 = ${JSON.stringify(`${PORTALE_Q8}/private/dashboard`)};
     static final String ACCESSO_Q8 = "https://www.q8.it/";
+    static final String BM = ${JSON.stringify(`${PORTALE_BM}/${PAGINE_BM}live-status/tours`)};
+    static final String HOST_DATI_BM = ${JSON.stringify(new URL(DATI_BM).host)};
     static final int VERSIONE_CODICE = ${VERSIONE_SEGNALIBRO};
     private Costanti() {}
 }

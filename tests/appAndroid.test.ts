@@ -29,11 +29,13 @@ describe("app Android del giro", () => {
     expect(java).not.toMatch(/onReceivedSslError|setWebContentsDebuggingEnabled|getCookie\(/);
   });
   it("esegue solo il codice che porta dentro di sé, mai codice scaricato", () => {
-    // i due giri vengono dai file dell'app, letti all'avvio; il terzo scrive il codice dell'SMS nella sua casella
-    expect(java.match(/evaluateJavascript\(/g)).toHaveLength(3);
-    expect(java).toContain("if (faseQ8) q8.evaluateJavascript(codiceQ8, null); else amazon.evaluateJavascript(codice, null);");
+    // i tre giri vengono dai file dell'app, letti all'avvio; il quarto scrive il codice dell'SMS nella sua casella
+    expect(java.match(/evaluateJavascript\(/g)).toHaveLength(4);
+    expect(java).toContain("if (faseBm) bm.evaluateJavascript(codiceBm, null); else if (faseQ8) q8.evaluateJavascript(codiceQ8, null); else amazon.evaluateJavascript(codice, null);");
     expect(java).toContain('codiceQ8 = leggi("giroQ8.js")');
     expect(genera).toContain('codiceSegnalibroQ8(sito.origin, "app")');
+    expect(java).toContain('codiceBm = leggi("giroBm.js")');
+    expect(genera).toContain('codiceSegnalibroBm(sito.origin, "app")');
     expect(java).toContain('codice = leggi("giro.js")');
     expect(java).not.toMatch(/HttpURLConnection|openConnection|loadUrl\("javascript:/);
     expect(genera).toContain('codiceSegnalibro(sito.origin, "app", versioneApp)');
@@ -78,9 +80,9 @@ describe("app Android e Q8", () => {
     expect(java).toContain('"com.google.android.gms".equals(chi.getPackageName())');
   });
   it("prima i due accessi, poi Q8 e poi Amazon; Q8 si salta, e se si ferma Amazon parte lo stesso (titolare 30/12/2026)", () => {
-    expect(java).toContain("if (serveQ8()) { passaA(true); return; }\n                partitoDaSolo = true;\n                faiIlGiro();");
+    expect(java).toContain("if (serveBm() && !bmDentro) { passaA(BETTERMILE); return; }\n                if (serveQ8()) { passaA(PORTALE_Q8); return; }\n                partitoDaSolo = true;\n                faiIlGiro();");
     expect(java).toContain("esitoQ8 = Q8_SALTATO;\n                dopoQ8();");
-    expect(java).toContain("if (poiAmazon) vaiAvanti(10000);");
+    expect(java).toContain("if (poiAmazon || poiBm) vaiAvanti(10000);");
     expect(java).toContain("if (stato >= 500) { nonRisponde(); return; }");
   });
   it("il giro di Q8 parte solo dentro il portale, e la finestra sa di essere nell'app", () => {
@@ -88,6 +90,19 @@ describe("app Android e Q8", () => {
     expect(decodeURIComponent(codiceSegnalibroQ8("https://fleet.example.it", "app"))).toContain('"/giro-q8?app=1"');
     expect(decodeURIComponent(codiceSegnalibroQ8("https://fleet.example.it"))).not.toContain("app=1");
     expect(readFileSync("src/middleware.ts", "utf8")).toContain('"/login?dopo=giro-q8-app"');
+  });
+});
+
+describe("app Android e Bettermile", () => {
+  it("ultimo giro, sempre saltabile, anche quando è solo l'accesso (titolare 30/12/2026)", () => {
+    expect(java).toContain("if (faseBm) { esitoBm = Q8_SALTATO; dopoBm(); return; }");
+    expect(java).toContain("if (!partitoDaSolo) { dopoBm(); return; }");
+    expect(java).toContain('"Salta Bettermile oggi"');
+  });
+  it("capisce di essere dentro da chi va la richiesta, mai dal token né dalla risposta", () => {
+    expect(java).toContain("return null; // la richiesta va avanti da sola");
+    expect(java).not.toMatch(/getRequestHeaders|Authorization/);
+    expect(readFileSync("src/middleware.ts", "utf8")).toContain('"/login?dopo=giro-gls-app"');
   });
 });
 
