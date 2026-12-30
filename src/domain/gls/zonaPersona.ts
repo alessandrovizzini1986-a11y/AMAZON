@@ -21,7 +21,8 @@ export const DAL_LOG_ZONE = "2026-08-24";
 type Riga = { zona: string; chi: string; a: number; /** non consegnate in più dell'attesa per giorno e mezzo */ x: number };
 type Coppia = [number, number];
 const piu = (m: Map<string, Coppia>, k: string, x: number, a: number) => { const y = m.get(k); if (y) { y[0] += x; y[1] += a; } else m.set(k, [x, a]); };
-function senzaGiornoEMezzo(g: readonly GiornataZona[]): Riga[] {
+/** Serve anche a «Chi mando in quale zona?» (chiInZona.ts): stesso punto di partenza. */
+export function senzaGiornoEMezzo(g: readonly GiornataZona[]): Riga[] {
   const mezzo = new Map<string, Coppia>(), giorno = new Map<string, Coppia>(), tot: Coppia = [0, 0];
   for (const r of g) { piu(mezzo, r.gruppo, r.non, r.affidate); tot[0] += r.non; tot[1] += r.affidate; }
   const media = tot[0] / tot[1], righe = g.map((r) => { const m = mezzo.get(r.gruppo)!; return { ...r, x: r.non - (m[0] / m[1] - media) * r.affidate }; });

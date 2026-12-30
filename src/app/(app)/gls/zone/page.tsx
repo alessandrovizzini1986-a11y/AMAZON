@@ -50,6 +50,7 @@ export default async function ZoneGls({ searchParams }: { searchParams: Promise<
         <p className="mt-0.5 text-[19px] font-semibold leading-snug">{r.testo}<Guida cosa="Se ogni zona ha una persona che ci va quasi sempre." da="Log giornaliero di GLS: zona e autista di ogni giorno." come={`Titolare = chi ha fatto almeno il ${num(d.soglie.titolare)}% dei giorni della zona, e almeno ${MIN_GIORNATE_RUOLO}. Contano le zone uscite almeno ${MIN_GIORNATE_RUOLO} giorni. Se una persona ha scritto il titolare a mano, vale quello.`} perche="Nessun file di GLS dice chi è il titolare: questa è la proposta del sito, e si corregge." /></p>
         <p className="mt-1 text-[14px] text-ink-muted">Dal {corta(d.dal)} al {corta(d.al)}, dal log di GLS. {NOTA_USO}</p>
       </section>
+      <Link href="/gls/zone/chi" className="card flex items-center justify-between gap-3 p-4 hover:border-brand md:p-5"><span><b className="block text-[17px] text-brand">Manca qualcuno? Chi mando in quale zona</b><span className="block text-[14.5px] text-ink-muted">Segni chi non c&apos;è e il sito propone chi mandare. Con le riserve di ogni zona.</span></span><span aria-hidden className="text-xl text-ink-muted">›</span></Link>
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <NumeroGrande etichetta="Zone uscite" valore={num(d.zone.length)} sotto={d.zone.length > vere.length ? `${num(d.zone.length - vere.length)} per meno di ${MIN_GIORNATE_RUOLO} giorni` : `tutte almeno ${MIN_GIORNATE_RUOLO} giorni`} href="#zone" vai="Vedi le zone" />
