@@ -10,6 +10,8 @@ import { getConfigStringArray } from "@/lib/config";
 import { apreFileGls } from "@/lib/gls/accesso";
 import { chiaveTour, haTour, passiTour } from "@/content/tour";
 import { CHIAVE_TOUR_OPERATIONS, passiOperations } from "@/content/tourOperations";
+import { CHIAVE_TOUR_PROPOSTA, passiProposta } from "@/content/tourProposta";
+import { PAGINA_PROPOSTA } from "@/domain/gls/accessoPenali";
 import { CASA_OPERATIONS, stationsOperations } from "@/domain/presenze/operations";
 import { Gattino } from "@/components/gattino/Gattino";
 import { ProtezioneGattino } from "@/components/gattino/Protezione";
@@ -26,6 +28,7 @@ export default async function AuthenticatedLayout({ children }: { children: Reac
       {haTour(user.role) && !user.deveCambiarePassword && <Suspense fallback={null}><TourDiBenvenuto user={user} /></Suspense>}
       {haTour(user.role) && !user.deveCambiarePassword && <Suspense fallback={null}><TourDelleNovita user={user} /></Suspense>}
       {user.role === "OPERATIONS" && !user.deveCambiarePassword && <Suspense fallback={null}><TourOperations user={user} /></Suspense>}
+      {user.proposta && !user.deveCambiarePassword && <Suspense fallback={null}><TourProposta user={user} /></Suspense>}
       <Suspense fallback={null}><GattinoDelCensimento user={user} /></Suspense>
     </AppShell>
   );
@@ -62,6 +65,19 @@ async function TourOperations({ user }: { user: Awaited<ReturnType<typeof requir
   try { auto = !(await db.tourVisto.findUnique({ where: { userId_chiave: { userId: user.id, chiave: CHIAVE_TOUR_OPERATIONS } }, select: { id: true } })); } catch { /* senza database niente giro automatico */ }
   const nome = user.name.trim().split(/\s+/)[0] || user.name;
   return <Tour variante="operations" passi={passiOperations({ nome, stations: stationsOperations(user.stazioni) })} chiave={CHIAVE_TOUR_OPERATIONS} auto={auto} home={CASA_OPERATIONS} />;
+}
+
+/** Il giro di chi apre la proposta di tariffa GLS: parte da solo la prima volta, spiega la pagina e la chat, e propone di cambiare la password. */
+async function TourProposta({ user }: { user: Awaited<ReturnType<typeof requireUser>> }) {
+  let auto = false, password = false;
+  try {
+    const [visto, invito] = await Promise.all([
+      db.tourVisto.findUnique({ where: { userId_chiave: { userId: user.id, chiave: CHIAVE_TOUR_PROPOSTA } }, select: { id: true } }),
+      db.notificaUtente.count({ where: { userId: user.id, href: "/account#password", lettaIl: null } }),
+    ]);
+    auto = !visto; password = invito > 0;
+  } catch { /* senza database niente giro automatico */ }
+  return <Tour variante="proposta" passi={passiProposta({ nome: user.name.trim().split(/\s+/)[0] || user.name, chat: !!process.env.ANTHROPIC_API_KEY, password })} chiave={CHIAVE_TOUR_PROPOSTA} auto={auto} home={PAGINA_PROPOSTA} />;
 }
 
 /** Tour di benvenuto: parte da solo se l'utente non l'ha ancora fatto con il ruolo che ha adesso. */

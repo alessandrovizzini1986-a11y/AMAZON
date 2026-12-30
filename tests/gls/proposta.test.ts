@@ -4,9 +4,11 @@ import type { Fogli } from "@/domain/gls/offerta";
 import { eProposta, leggiProposta, periodoDelMese, propostaSalvata, type Proposta } from "@/domain/gls/proposta";
 import { offertaSalvata } from "@/domain/gls/offerta";
 import { PAGINA_PROPOSTA, soloPenaliGls, soloProposta } from "@/domain/gls/accessoPenali";
-import { GRUPPO_PROPOSTA, SOLO_SUPER, bloccato, menuPer } from "@/components/navModel";
+import { GRUPPO_PROPOSTA, SOLO_SUPER, bloccato, conProposta, menuPer } from "@/components/navModel";
 import { parametriDelFile, provaProposta, tornaConIlFile } from "@/domain/gls/provaProposta";
-import { frasePrezzo, fraseResta, leggiNumero } from "@/app/(app)/gls/tariffa/proposta/sintesi";
+import { parametriConMosse, propostaInTesto, provaInTesto } from "@/domain/gls/propostaChat";
+import { passiProposta } from "@/content/tourProposta";
+import { fraseAumento, frasePrezzo, fraseResta, leggiNumero } from "@/app/(app)/gls/tariffa/proposta/sintesi";
 
 // numeri inventati: quelli veri stanno solo nel database
 const q = (x: number) => [x, x + 1, x + 2, x + 3], PER = ["Gen–apr 2027", "Mag–ago 2027", "Set–dic 2027", "Da gennaio 2028"];
@@ -14,7 +16,7 @@ const tre = (nome: string, a: number) => [nome, a, a, a * 2];
 const fogli = (): Fogli => ({
   "PROPOSTA PER GLS": [["Proposta"], ["1 — Cosa garantiamo", ...PER], ["Spedizioni affidate per rotta: partenza", ...q(10)], ["Spedizioni affidate per rotta: impegno a fine periodo", ...q(11)], ["Consegnate su 100 affidate, obiettivo", "9%", "9%", "9%", "9%"], ["Capacità massima al giorno, spedizioni affidate", 7, 7, 7, "da concordare"],
     ["2 — Il prezzo", ...PER], ["TARIFFA, € a spedizione affidata", 4, 3, 2, 1], ["La stessa tariffa, € a rotta", ...q(40)], ["Rotta annullata dopo la richiesta (abort), € a rotta", ...q(20)],
-    ["3 — L’adeguamento", ...PER], ["Aumento da aggiungere alla tariffa", ...q(0.01)], ["     € a spedizione", ...q(0.1)], ["     € a rotta", ...q(5)], ["TARIFFA CON L’ADEGUAMENTO, € a spedizione affidata", ...q(4.1)], ["     la stessa, € a rotta", ...q(45)],
+    ["3 — L’adeguamento", ...PER], ["Aumento della tariffa", ...q(0.01)], ["     € a spedizione", ...q(0.1)], ["     € a rotta", ...q(5)], ["TARIFFA CON L’AUMENTO, € a spedizione affidata", ...q(4.1)], ["     la stessa, € a rotta", ...q(45)],
     ["4 — In alternativa", ...PER], ["Due tariffe, stesso totale: furgoni e cassonati, € a spedizione", ...q(3)], ["     sponde e motrici, € a rotta", ...q(60)], ["Sabato a chiamata, € a rotta", ...q(40)], ["5 — Le condizioni"], ["• Una condizione inventata."]],
   "COSA È SUCCESSO NEL 2026": [["", "Gennaio", "Febbraio", "Due mesi"], ...["Spedizioni affidate", "Rotte fatte", "Affidate per rotta", "Autisti e motricisti", "Interinali", "Coordinatori e ufficio", "Mezzi", "Telefoni, DPI, formazione, materiale", "TUTTI I COSTI", "Struttura, 7%", "Margine che è rimasto", "FATTURATO", "Costo di una rotta", "Fatturato di una rotta", "Costo di una spedizione"].map((x, i) => tre(x, i + 1)),
     ...["Tutte", "Senza scioperi, agosto e sabati", "Senza le giornate sotto le 9 spedizioni", "GIORNATE BUONE: senza affiancamenti"].map((x) => [x, 1, 2, 3, 4, 5, 6]), ["1. Una frase inventata."]],
@@ -51,6 +53,11 @@ describe("proposta di tariffa letta dall'Excel", () => {
     const zero = fogli(); zero["PROPOSTA PER GLS"].find((r) => String(r[0]).startsWith("TARIFFA, €"))![1] = 0; expect("manca" in leggiProposta(zero)).toBe(true);
   });
   it("il periodo di un mese", () => { expect(["2026-12", "2027-01", "2027-04", "2027-05", "2027-12", "2028-01"].map(periodoDelMese)).toEqual([0, 0, 0, 1, 2, 3]); });
+  it("l'aumento è uno solo, e parte dal 1° giugno", () => {
+    const x = letta(); expect(fraseAumento(x)).toBeNull();
+    x.adeguamento = { ...x.adeguamento, cosa: "Giugno", pct: [0, 0.014, 0.014, 0.014], tariffaSpedizione: [4, 3.04, 2, 1] };
+    expect(fraseAumento(x)).toBe("Dal 1° giugno 2027 la tariffa sale dell'1,4%, per lo scatto del contratto nazionale: a maggio resta 3,00 €, da giugno è 3,04 €.");
+  });
   it("le frasi: «sì» solo se resta in tutti i periodi", () => {
     expect(frasePrezzo(letta())).toBe("Da 4,00 € a spedizione si scende a 1,00 €. In cambio ogni furgone passa da 10 a 13 spedizioni affidate.");
     expect(fraseResta([1, 0, 2, 3], PER, "così")).toBe("Sì, così: in ogni periodo ci resta qualcosa.");
@@ -77,7 +84,8 @@ describe("e se cambio qualcosa?", () => {
     expect(a.minimo).toBeCloseTo(11.275 + (88 + 10) * 1.1 / 100); expect(a.resta).toBeCloseTo(72.5 - 11);
     expect(b.resta).toBeCloseTo(a.resta); expect(prova({ copre: "Niente" })[1].resta).toBeCloseTo(72.5 - 11 - 880 * (1.1 * 1.15 - 1) * 1.1);
     // 80 rotte: otto mezzi, si restituiscono un cassonato e il furgone (il secondo cassonato no)
-    expect(prova({ copre: "Giugno" })[0].adeguamento).toBe(0); expect(prova({ copre: "Giugno" })[1].adeguamento * 1200).toBeCloseTo(880 * (1.1 * 1.15 - 1.1) * 1.1);
+    expect(prova({ copre: "Giugno" })[0].adeguamento).toBe(0); // uno scatto del 20% su 880 di lavoro già cresciuto del 10%: un aumento solo, che nei quattro mesi vale per tre
+    const g = prova({ copre: "Giugno" })[1]; expect(g.adeguamento).toBe(0.177); expect(g.resta).toBeCloseTo(prova({ copre: "Niente" })[1].resta + 1200 * 0.177 * 0.75);
     expect(c.mezzi).toBe(8); expect(c.costoRotta * 80).toBeCloseTo(800 * 0.8 + 10 + 40 * 0.8 + 30 + (100 - 9 - 5) + 20); expect(c.autisti).toBeCloseTo(6.4);
   });
   it("ogni parametro si muove nel verso giusto", () => {
@@ -89,6 +97,37 @@ describe("e se cambio qualcosa?", () => {
   it("i numeri scritti a mano", () => { expect(["84.131", "84131", "23,5", "23.5", "2 %", "1.234,5"].map(leggiNumero)).toEqual([84131, 84131, 23.5, 23.5, 2, 1234.5]); expect(["", "due", "-3", "1,2,3"].map(leggiNumero)).toEqual([null, null, null, null]); });
 });
 
+describe("l'assistente sulla proposta", () => {
+  const file = (): Fogli => { const f = fogli(); f["I CONTI"].find((r) => r[0] === "Assenze su 100 giornate")!.push("Obiettivo inventato."); f["LE 3 IPOTESI"].splice(4, 0, ["Il sabato, in un anno", "a", "b", "c"], ["Costi in più per lavorare il sabato", null, null, 77]); return f; };
+  const p = (): Proposta => { const r = leggiProposta(file()); if (!("proposta" in r)) throw new Error(r.manca.join()); return r.proposta; };
+  it("legge tutto quello che c'è nella pagina e nel file, con le spiegazioni", () => {
+    const t = propostaInTesto(p());
+    for (const x of ["Tariffa € a spedizione affidata | 4,00 | 3,00 | 2,00 | 1,00", "| da concordare", "- Una condizione inventata.", "Assenze su 100 giornate: Obiettivo inventato.", "Costi in più per lavorare il sabato: differenza 77", "Come funziona | uno | due | tre", "- Manca una cosa."]) expect(t, x).toContain(x);
+    expect(t).not.toMatch(/undefined|NaN|\[object/);
+  });
+  it("cambia solo quello che gli si chiede, e rifiuta numeri impossibili", () => {
+    const base = parametriDelFile(p()), x = parametriConMosse(p(), { responsabili: [null, 2, 2, 2], assenze: [null, null, 23, null], premio: 50, copre: "Niente" });
+    if (typeof x === "string") throw new Error(x);
+    expect(x.responsabili).toEqual([base.responsabili[0], 2, 2, 2]); expect(x.assenze[2]).toBeCloseTo(0.23); expect(x.assenze[0]).toBe(base.assenze[0]); expect(x.quotaPremio).toBe(0.5); expect(x.copre).toBe("Niente"); expect(x.prezzo).toEqual(base.prezzo);
+    for (const m of [{ responsabili: [1, 2] }, { prezzo: [1, 1, 1, 1] }, { assenze: [0, 0, 0, 90] }, { spedizioni: "tante" }, { copre: "Boh" }]) expect(typeof parametriConMosse(p(), m), JSON.stringify(m)).toBe("string");
+    expect(provaInTesto(p(), x)).toContain("Differenza al mese €");
+  });
+  it("ha solo la proposta: niente dati del sito, niente appunti, niente modifiche ai dati", () => {
+    const s = leggi("src/lib/assistente/strumenti.ts"), t = leggi("src/lib/assistente/tariffa.ts");
+    expect(s).toContain("strumentiTariffa = (user: SessionUser, ctx: Contesto) => [...strumentiProposta(), strumentoRichiesta(user, ctx)]");
+    expect(t).not.toMatch(/tariffaNota|datiTariffa|vistePer|azioniPer|@\/lib\/db/);
+    expect(s).toContain("if (user.superAdmin) strumenti.push(...strumentiProposta())");
+    const r = leggi("src/app/api/assistente/route.ts"); expect(r).toContain("!puoUsareAssistente(user.role) && !!user.proposta"); expect(r).toMatch(/soloTariffa \? strumentiTariffa\(.*\) : strumentiPer\(/);
+    expect(soloProposta("/api/assistente")).toBe(true); expect(soloProposta("/api/assistente/azione")).toBe(false); expect(soloPenaliGls("/api/assistente", "GLS_COMPLETO")).toBe(false);
+  });
+  it("il giro guidato spiega la chat solo se c'è, e la password solo a chi ha ancora quella di un altro", () => {
+    const id = (chat: boolean, password: boolean) => passiProposta({ nome: "Prova", chat, password }).map((x) => x.id);
+    expect(id(true, true)).toEqual(["prop-benvenuto", "prop-prezzo", "prop-resta", "prop-prova", "prop-chiedi", "prop-modifica", "prop-password", "prop-fine"]);
+    expect(id(false, false)).toEqual(["prop-benvenuto", "prop-prezzo", "prop-resta", "prop-prova", "prop-fine"]);
+    const vista = leggi("src/app/(app)/gls/tariffa/proposta/PropostaVista.tsx"); for (const b of ["prop-prezzo", "prop-resta", "prop-prova"]) expect(vista).toContain(`data-tour="${b}"`);
+  });
+});
+
 describe("chi vede la proposta", () => {
   it("si aprono solo la pagina e il suo Excel, mai il resto della trattativa", () => {
     for (const p of [PAGINA_PROPOSTA, "/api/gls/tariffa/proposta"]) expect(soloProposta(p), p).toBe(true);
@@ -97,6 +136,9 @@ describe("chi vede la proposta", () => {
     for (const r of ["GLS_PENALI", "GLS_COMPLETO"]) for (const p of ["/gls/tariffa", PAGINA_PROPOSTA, "/api/gls/tariffa/proposta"]) expect(soloPenaliGls(p, r), `${r} ${p}`).toBe(false);
     expect(bloccato(PAGINA_PROPOSTA, SOLO_SUPER)).toBe(true); expect(bloccato("/api/gls/tariffa/proposta", SOLO_SUPER)).toBe(true);
     expect(menuPer("GLS_COMPLETO").flatMap((g) => g.items.map((i) => i.href))).not.toContain(PAGINA_PROPOSTA); expect(GRUPPO_PROPOSTA.items[0].href).toBe(PAGINA_PROPOSTA);
+    // chi ha già i costi la trova lì: stessi gruppi di prima, la barra non si allunga
+    const m = conProposta(menuPer("GLS_COMPLETO")); expect(m).toHaveLength(menuPer("GLS_COMPLETO").length); expect(m.find((g) => g.id === "pen-costi")!.items[0].href).toBe(PAGINA_PROPOSTA);
+    expect(conProposta(menuPer("GLS_PENALI")).at(-1)).toBe(GRUPPO_PROPOSTA);
   });
   it("il blocco sta sul server, in pagina e nello scarico, e vale solo per chi vede i costi ed è in elenco", () => {
     for (const p of ["src/app/(app)/gls/tariffa/proposta/page.tsx", "src/app/api/gls/tariffa/proposta/route.ts"]) expect(leggi(p), p).toContain("await requireProposta()");

@@ -26,6 +26,7 @@ const APERTI_COSTI = ["/gls/pacco", "/conto-economico/rotta"];
  */
 export const PAGINA_PROPOSTA = "/gls/tariffa/proposta";
 export const CHI_VEDE_PROPOSTA = "gls.tariffa.utenti";
-export const soloProposta = (percorso: string) => percorso === PAGINA_PROPOSTA || percorso === `/api${PAGINA_PROPOSTA}`;
+/** La chat dell'assistente c'è, ma solo sulla proposta (`strumentiTariffa`): `/api/assistente/azione`, che cambia i dati, resta chiusa. */
+export const soloProposta = (percorso: string) => [PAGINA_PROPOSTA, `/api${PAGINA_PROPOSTA}`, "/api/assistente"].includes(percorso);
 const dentro = (elenco: readonly string[], percorso: string) => elenco.some((p) => percorso === p || percorso.startsWith(`${p}/`));
 export const soloPenaliGls = (percorso: string, role: string = "GLS_PENALI") => dentro(APERTI, percorso) || (role === "GLS_COMPLETO" && dentro(APERTI_COSTI, percorso));

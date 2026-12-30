@@ -11,6 +11,7 @@ import { nascostiElenchi, pagineCercabili, puoAprire } from "@/components/navMod
 import { cercaBlocchi, meseValido, tabella, totali } from "@/domain/assistente";
 import { vistePer } from "./viste";
 import { azioniPer } from "./azioni";
+import { strumentiProposta } from "./tariffa";
 
 export type Proposta = { id: string; riassunto: string; prima: string; dopo: string };
 import { getConfigStringArray } from "@/lib/config";
@@ -25,7 +26,9 @@ const taglia = (s: string, n: number) => (s.length > n ? `${s.slice(0, n)}…` :
  */
 type AllegatoChat = { tipo: "pdf" | "immagine" | "testo"; nome: string; dati: string; media?: string };
 
-export function strumentiPer(user: SessionUser, ctx: { pagina: string | null; allegati: AllegatoChat[]; proposte?: Proposta[]; puoRichiedere?: boolean } = { pagina: null, allegati: [] }) {
+type Contesto = { pagina: string | null; allegati: AllegatoChat[]; proposte?: Proposta[]; puoRichiedere?: boolean };
+
+export function strumentiPer(user: SessionUser, ctx: Contesto = { pagina: null, allegati: [] }) {
   const vedeFlotta = can(user, "vehicle.view") && puoAprire(user, "/vehicles");
   const soloStation = user.role === "ADMIN" ? undefined : user.stationId ?? "__nessuna__";
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -153,40 +156,10 @@ ${azioni.map((a) => `- ${a.id}: ${a.descr}`).join("\n")}`,
       },
     }));
   }
+  // la proposta di tariffa GLS è del titolare (e di chi è in elenco, che ha una chat sua: `strumentiTariffa`)
+  if (user.superAdmin) strumenti.push(...strumentiProposta());
   // solo il super admin: richieste di modifica al sito, che lavora Claude Code
-  if (user.superAdmin || ctx.puoRichiedere) {
-    const daApprovare = !user.superAdmin;
-    strumenti.push(betaTool({
-      name: "richiesta_modifica",
-      description: `Salva una richiesta di modifica al sito (una funzione nuova, un errore da correggere, un testo, un controllo) per Claude Code, che la legge e la lavora in una sessione di sviluppo. Usalo SOLO dopo che l'utente ha confermato il riassunto. Gli allegati della conversazione vengono salvati con la richiesta.${daApprovare ? " Questo utente non è il titolare: la richiesta va prima al titolare, che la approva o la scarta." : ""}`,
-      inputSchema: {
-        type: "object",
-        properties: {
-          titolo: { type: "string", description: "titolo breve, es. 'Ferie residue: export Excel per station'" },
-          descrizione: { type: "string", description: "cosa va cambiato e perché, con le pagine coinvolte e gli esempi dati dall'utente" },
-        },
-        required: ["titolo", "descrizione"],
-        additionalProperties: false,
-      },
-      run: async ({ titolo, descrizione }) => {
-        const r = await db.richiestaSviluppo.create({
-          data: {
-            titolo: String(titolo).slice(0, 200), descrizione: String(descrizione).slice(0, 8000), pagina: ctx.pagina, creatoDaId: user.id, creatoDa: user.name, stato: daApprovare ? "DA_APPROVARE" : "NUOVA",
-            allegati: { create: ctx.allegati.map((a) => ({ nome: a.nome.slice(0, 200), tipo: a.tipo === "pdf" ? "application/pdf" : a.tipo === "immagine" ? (a.media ?? "image/png") : "text/plain", dati: a.tipo === "testo" ? Buffer.from(a.dati, "utf8") : Buffer.from(a.dati, "base64") })) },
-          },
-          select: { numero: true },
-        });
-        await audit({ userId: user.id, action: "richiesta.sviluppo", entity: "RichiestaSviluppo", entityId: String(r.numero), meta: { titolo: String(titolo).slice(0, 200), allegati: ctx.allegati.length, daApprovare } });
-        if (daApprovare) {
-          // un avviso a ogni super admin: approva o scarta in /richieste
-          const capi = await db.user.findMany({ where: { superAdmin: true, active: true }, select: { id: true } });
-          await db.notificaUtente.createMany({ data: capi.map((c) => ({ userId: c.id, titolo: `Richiesta di modifica n. ${r.numero} da approvare`, testo: `${user.name} chiede: ${String(titolo).slice(0, 200)}${ctx.allegati.length ? ` (${ctx.allegati.length} allegati)` : ""}.`, href: "/richieste", etichetta: "Approva o scarta", creataDa: user.name })) });
-          return `Richiesta n. ${r.numero} salvata${ctx.allegati.length ? ` con ${ctx.allegati.length} allegati` : ""} e mandata al titolare per l'approvazione. Quando decide, ti arriva un avviso sul sito.`;
-        }
-        return `Richiesta n. ${r.numero} salvata${ctx.allegati.length ? ` con ${ctx.allegati.length} allegati` : ""}. La trovi in /richieste; Claude Code la lavora alla prossima sessione di sviluppo.`;
-      },
-    }));
-  }
+  if (user.superAdmin || ctx.puoRichiedere) strumenti.push(strumentoRichiesta(user, ctx));
   if (vedeFlotta) {
     strumenti.push(
       betaTool({
@@ -224,3 +197,41 @@ ${azioni.map((a) => `- ${a.id}: ${a.descr}`).join("\n")}`,
   }
   return strumenti;
 }
+
+/** La richiesta di modifica: quella di chi non è il titolare aspetta la sua approvazione. */
+function strumentoRichiesta(user: SessionUser, ctx: Contesto) {
+  const daApprovare = !user.superAdmin;
+  return betaTool({
+    name: "richiesta_modifica",
+    description: `Salva una richiesta di modifica al sito (una funzione nuova, un errore da correggere, un testo, un controllo) per Claude Code, che la legge e la lavora in una sessione di sviluppo. Usalo SOLO dopo che l'utente ha confermato il riassunto. Gli allegati della conversazione vengono salvati con la richiesta.${daApprovare ? " Questo utente non è il titolare: la richiesta va prima al titolare, che la approva o la scarta." : ""}`,
+    inputSchema: {
+      type: "object",
+      properties: {
+        titolo: { type: "string", description: "titolo breve, es. 'Ferie residue: export Excel per station'" },
+        descrizione: { type: "string", description: "cosa va cambiato e perché, con le pagine coinvolte e gli esempi dati dall'utente" },
+      },
+      required: ["titolo", "descrizione"],
+      additionalProperties: false,
+    },
+    run: async ({ titolo, descrizione }) => {
+      const r = await db.richiestaSviluppo.create({
+        data: {
+          titolo: String(titolo).slice(0, 200), descrizione: String(descrizione).slice(0, 8000), pagina: ctx.pagina, creatoDaId: user.id, creatoDa: user.name, stato: daApprovare ? "DA_APPROVARE" : "NUOVA",
+          allegati: { create: ctx.allegati.map((a) => ({ nome: a.nome.slice(0, 200), tipo: a.tipo === "pdf" ? "application/pdf" : a.tipo === "immagine" ? (a.media ?? "image/png") : "text/plain", dati: a.tipo === "testo" ? Buffer.from(a.dati, "utf8") : Buffer.from(a.dati, "base64") })) },
+        },
+        select: { numero: true },
+      });
+      await audit({ userId: user.id, action: "richiesta.sviluppo", entity: "RichiestaSviluppo", entityId: String(r.numero), meta: { titolo: String(titolo).slice(0, 200), allegati: ctx.allegati.length, daApprovare } });
+      if (daApprovare) {
+        // un avviso a ogni super admin: approva o scarta in /richieste
+        const capi = await db.user.findMany({ where: { superAdmin: true, active: true }, select: { id: true } });
+        await db.notificaUtente.createMany({ data: capi.map((c) => ({ userId: c.id, titolo: `Richiesta di modifica n. ${r.numero} da approvare`, testo: `${user.name} chiede: ${String(titolo).slice(0, 200)}${ctx.allegati.length ? ` (${ctx.allegati.length} allegati)` : ""}.`, href: "/richieste", etichetta: "Approva o scarta", creataDa: user.name })) });
+        return `Richiesta n. ${r.numero} salvata${ctx.allegati.length ? ` con ${ctx.allegati.length} allegati` : ""} e mandata al titolare per l'approvazione. Quando decide, ti arriva un avviso sul sito.`;
+      }
+      return `Richiesta n. ${r.numero} salvata${ctx.allegati.length ? ` con ${ctx.allegati.length} allegati` : ""}. La trovi in /richieste; Claude Code la lavora alla prossima sessione di sviluppo.`;
+    },
+  });
+}
+
+/** Chi ha la chat solo sulla proposta di tariffa GLS: legge la proposta, prova altri numeri, manda una richiesta. Nessun altro dato del sito. */
+export const strumentiTariffa = (user: SessionUser, ctx: Contesto) => [...strumentiProposta(), strumentoRichiesta(user, ctx)];

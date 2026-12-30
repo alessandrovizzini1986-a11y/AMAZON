@@ -225,8 +225,13 @@ export const MENU_OPERATIONS: NavGroup[] = [
 /** In più per gli operations in `gasolio.tessere.utenti` (domain/carburante/accesso.ts): lo aggiunge il guscio, il ruolo da solo non basta. */
 export const GRUPPO_TESSERE: NavGroup = { id: "ops-tessere", label: "Tessere del gasolio", icon: "fuel", items: [{ href: "/carburante-telepass/tessere", label: "Tessere del gasolio", icon: "fuel", descr: "quelle usate in modo strano, in tutte le station" }] };
 
-/** In più per chi segue GLS ed è in `gls.tariffa.utenti` (domain/gls/accessoPenali.ts): lo aggiunge il guscio, il ruolo da solo non basta. */
-export const GRUPPO_PROPOSTA: NavGroup = { id: "pen-proposta", label: "Proposta di tariffa", icon: "euro", items: [{ href: "/gls/tariffa/proposta", label: "Proposta di tariffa GLS", short: "Proposta", icon: "euro", descr: "il prezzo che chiediamo per il 2027, e i conti" }] };
+/**
+ * In più per chi segue GLS ed è in `gls.tariffa.utenti` (domain/gls/accessoPenali.ts): lo aggiunge il guscio (`conProposta`), il ruolo da
+ * solo non basta. Chi vede già i costi la trova lì insieme: un gruppo in più, con «Chiedi», faceva uscire la barra dallo schermo di un PC.
+ */
+export const GRUPPO_PROPOSTA: NavGroup = { id: "pen-proposta", label: "Proposta", icon: "euro", items: [{ href: "/gls/tariffa/proposta", label: "Proposta di tariffa GLS", short: "Proposta", icon: "euro", descr: "il prezzo che chiediamo per il 2027, e i conti" }] };
+export const conProposta = (gruppi: NavGroup[]): NavGroup[] => (gruppi.some((g) => g.id === "pen-costi")
+  ? gruppi.map((g) => (g.id === "pen-costi" ? { ...g, label: "Tariffa e costi", items: [...GRUPPO_PROPOSTA.items, ...g.items] } : g)) : [...gruppi, GRUPPO_PROPOSTA]);
 
 /**
  * Il menu di chi segue GLS (titolare 28/12/2026), fuori da GRUPPI per lo stesso motivo: cruscotto, controllo di ogni mattina, file,
