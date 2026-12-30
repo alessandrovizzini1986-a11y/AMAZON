@@ -37,6 +37,7 @@ export function Tour({ passi, chiave, auto, home, variante = "benvenuto" }: { pa
   const [i, setI] = useState<number | null>(null);
   const [lista, setLista] = useState(passi);
   const [rect, setRect] = useState<Rett | null>(null);
+  const [, ridisegna] = useState(0);
   const [posto, setPosto] = useState<Posto>({ modo: "centro" });
   const scheda = useRef<HTMLDivElement>(null), titolo = useRef<HTMLHeadingElement>(null);
   const primaDelTour = useRef<HTMLElement | null>(null), avviato = useRef(false), filtrato = useRef(false);
@@ -83,8 +84,13 @@ export function Tour({ passi, chiave, auto, home, variante = "benvenuto" }: { pa
   // una tappa che sta su un'altra pagina: ci va da solo
   useEffect(() => {
     if (i === null || i === 0 || !passo?.pagina || pathname === passo.pagina) return;
+    // appena entrati, a volte la pagina nuova arriva ma React la tiene in sospeso finché qualcosa non si ridisegna (misurato il 30/12/2026:
+    // 1 volta su 4, schermo scuro e bloccato): mentre si aspetta ci si ridisegna ogni mezzo secondo, e dopo 15 il giro si rimanda
+    let volte = 0;
     router.push(passo.pagina);
-  }, [i, passo, pathname, router]);
+    const t = setInterval(() => { if (++volte > 30) { clearInterval(t); rimanda(); } else ridisegna(volte); }, 500);
+    return () => clearInterval(t);
+  }, [i, passo, pathname, router, rimanda]);
 
   // sulla Home: toglie le tappe facoltative il cui elemento non c'è (es. nessun avviso)
   useEffect(() => {
