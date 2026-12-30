@@ -7,7 +7,7 @@ import { PageHeader } from "@/components/ui";
 import { Guida } from "@/components/Guida";
 import { ThSpiegato } from "@/components/ThSpiegato";
 import { GIRI_DAL } from "@/domain/carburante/giornale";
-import { deiSuoi, esitoRifornimento, fraseDettaglio, giriStrani, kmDelGiro, type Esito } from "@/domain/carburante/furgone";
+import { deiSuoi, esitoRifornimento, fraseDettaglio, giriStrani, kmDelGiro, kmNonScritti, type Esito } from "@/domain/carburante/furgone";
 import { REGOLE_GIRI as G } from "@/domain/carburante/tessere";
 import { datiDettaglio } from "@/lib/carburante/tessere";
 import { isMese, meseScritto, meseSpostato } from "@/lib/mesi";
@@ -33,7 +33,7 @@ export default async function DettaglioPage({ searchParams }: { searchParams: Pr
   // chi guidava lo vede solo il titolare (deciso da lui); il foglio ha solo l'ID del portale, il nome viene dal giro di Amazon
   const ids = user.superAdmin ? [...new Set(giri.map((g) => g.autista).filter(Boolean))] : [];
   const nomi = new Map((ids.length ? await db.transporterAmazon.findMany({ where: { transporterId: { in: ids } }, select: { transporterId: true, nomeAmazon: true, nomePersona: true } }) : []).map((t) => [t.transporterId, t.nomePersona || t.nomeAmazon]));
-  const suoi = deiSuoi(rifornimenti, targa), litri = suoi.reduce((a, r) => a + r.litri, 0), euro = suoi.reduce((a, r) => a + r.importo, 0), km = giri.reduce((a, g) => a + (kmDelGiro(g) ?? 0), 0);
+  const suoi = deiSuoi(rifornimenti, targa), litri = suoi.reduce((a, r) => a + r.litri, 0), euro = suoi.reduce((a, r) => a + r.importo, 0), km = giri.reduce((a, g) => a + (kmDelGiro(g) ?? 0), 0), fuoriFoglio = targa ? kmNonScritti(giri) : 0;
   const altrui = rifornimenti.length - suoi.length, strani = targa ? giriStrani(giri) : [];
   const chi = targa ?? carta!, pan = carta ? [...new Set(rifornimenti.map((r) => r.pan))] : [], station = [...new Set([...giri, ...rifornimenti].map((x) => x.station))].join(", ");
   const verso = (m: string) => `${INDIRIZZO}?${new URLSearchParams({ ...(targa ? { targa } : { carta: carta! }), mese: m })}`;
@@ -42,8 +42,8 @@ export default async function DettaglioPage({ searchParams }: { searchParams: Pr
       <PageHeader pagina="/carburante-telepass/tessere/dettaglio" poi={chi} title={`${targa ? "Furgone" : "Tessera"} ${chi}, ${meseScritto(mese)}`} subtitle="I rifornimenti del mese accanto al giornale di bordo: i km tornano o no?" />
       <div className="flex flex-col gap-1.5">
         <p className="text-[19px] font-bold leading-snug md:text-[22px]">{fraseDettaglio(rifornimenti, targa)}</p>
-        <p className="text-sm">{[station, pan.length ? `PAN ${pan.join(" e ")}` : "", `${num(litri, 0)} litri`, `${num(euro)} €`, giri.length ? `${num(km, 0)} km nei giri` : "nessun giro nel foglio", km && litri ? `${num(km / litri, 1)} km con un litro` : ""].filter(Boolean).join(" · ")}</p>
-        <div className="text-sm">La prova sono i km scritti alla pompa.<Guida cosa="Se ogni rifornimento l'ha fatto un furgone uscito quel giorno." da={`${Q8} e ${GIRI}`} come={`I km scritti alla pompa devono stare tra la partenza e l'arrivo del furgone, con ${G.kmMargine} km di margine. Sotto i ${num(G.kmMinimi, 0)} km non li considero scritti.`} perche="La tessera scritta nel foglio non basta: la mette una formula che parte dalla targa, non chi guida." /> I km li scrive chi fa gasolio: possono essere sbagliati. Prima di parlarne, chiedi alla station.</div>
+        <p className="text-sm">{[station, pan.length ? `PAN ${pan.join(" e ")}` : "", `${num(litri, 0)} litri`, `${num(euro)} €`, giri.length ? `${num(km, 0)} km nei giri${fuoriFoglio ? ` più ${num(fuoriFoglio, 0)} non scritti` : ""}` : "nessun giro nel foglio", targa && km && litri ? `${num((km + fuoriFoglio) / litri, 1)} km con un litro` : ""].filter(Boolean).join(" · ")}</p>
+        <div className="text-sm">La prova sono i km scritti alla pompa.<Guida cosa="Se ogni rifornimento l'ha fatto un furgone uscito quel giorno." da={`${Q8} e ${GIRI}`} come={`I km scritti alla pompa devono stare tra la partenza e l'arrivo del furgone, con ${G.kmMargine} km di margine, o in fila tra il giro prima e quello dopo del furgone della tessera. Sotto i ${num(G.kmMinimi, 0)} km non li considero scritti.`} perche="La tessera scritta nel foglio non basta: la mette una formula che parte dalla targa, non chi guida." /> {fuoriFoglio > 0 ? `I km non scritti sono quelli fatti tra un giro e l'altro: quei giri mancano dal foglio. ` : ""}I km li scrive chi fa gasolio: possono essere sbagliati. Prima di parlarne, chiedi alla station.</div>
         <div className="flex flex-wrap gap-2 print:hidden">
           <Link className="btn-secondary" href="/carburante-telepass/tessere">← Tutte le tessere</Link>
           {meseSpostato(mese, -1) >= GIRI_DAL.slice(0, 7) && <Link className="btn-secondary" href={verso(meseSpostato(mese, -1))}>← {meseScritto(meseSpostato(mese, -1))}</Link>}
