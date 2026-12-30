@@ -5,7 +5,8 @@ import { requireSuperAdmin } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { erroreNota, numeriLetti } from "@/domain/gls/tariffa";
-import { riceviParteTariffa, type EsitoTariffa } from "@/lib/gls/tariffa";
+import { erroreNomeProva, esitoDi, mosseDa, nomeProva, simula, stessoNomeProva } from "@/domain/gls/simulatorePersone";
+import { offertaInUso, riceviParteTariffa, type EsitoTariffa } from "@/lib/gls/tariffa";
 
 const QUI = "/gls/tariffa";
 type Esito = { ok: true } | { ok: false; errore: string };
@@ -52,6 +53,37 @@ export async function togliNotaTariffa(id: string): Promise<Esito> {
   const r = await db.tariffaNota.updateMany({ where: { id: String(id), toltaIl: null }, data: { toltaIl: new Date() } });
   if (!r.count) return { ok: false, errore: "Questo appunto non c'è più." };
   await audit({ userId: user.id, action: "gls.tariffa.nota.tolta", entity: "TariffaNota", entityId: String(id) });
+  revalidatePath(QUI);
+  return { ok: true };
+}
+
+/** Salva una prova del simulatore. Il risultato lo rifà il sito, non arriva dal browser. Stesso nome = prende il posto di quella di prima. */
+export async function salvaProvaTariffa(x: { nome: string; anno: number; mosse: unknown }): Promise<Esito> {
+  const user = await requireSuperAdmin();
+  const nome = nomeProva(x?.nome), mosse = mosseDa(x?.mosse), no = erroreNomeProva(nome);
+  if (no) return { ok: false, errore: no };
+  if (!mosse || (x.anno !== 2027 && x.anno !== 2028)) return { ok: false, errore: "La prova non è arrivata bene: ricarica la pagina e riprova." };
+  const persone = (await offertaInUso())?.offerta.persone;
+  if (!persone) return { ok: false, errore: "Manca l'Excel dell'offerta con il simulatore: caricalo prima." };
+  const esito = esitoDi(simula(persone, x.anno === 2028 ? 1 : 0, mosse));
+  const prima = (await db.tariffaProva.findMany({ where: { toltaIl: null }, select: { id: true, nome: true } })).filter((p) => stessoNomeProva(p.nome, nome)).map((p) => p.id);
+  await db.$transaction([
+    db.tariffaProva.updateMany({ where: { id: { in: prima } }, data: { toltaIl: new Date(), sostituita: true } }),
+    db.tariffaProva.create({ data: { nome, anno: x.anno, mosse, esito, salvataDa: user.name } }),
+  ]);
+  await audit({ userId: user.id, action: "gls.tariffa.prova.salvata", entity: "TariffaProva", meta: { nome } });
+  revalidatePath(QUI);
+  return { ok: true };
+}
+
+/** Toglie una prova dall'elenco, o ce la rimette. Non cancella niente. */
+export async function togliProvaTariffa(id: string, togli: boolean): Promise<Esito> {
+  const user = await requireSuperAdmin();
+  const p = await db.tariffaProva.findFirst({ where: { id: String(id), sostituita: false }, select: { id: true, nome: true } });
+  if (!p) return { ok: false, errore: "Questa prova non c'è più: ricarica la pagina." };
+  if (!togli && (await db.tariffaProva.findMany({ where: { toltaIl: null, id: { not: p.id } }, select: { nome: true } })).some((q) => stessoNomeProva(q.nome, p.nome))) return { ok: false, errore: `C'è già una prova con il nome «${p.nome}»: togli prima quella.` };
+  await db.tariffaProva.update({ where: { id: p.id }, data: { toltaIl: togli ? new Date() : null } });
+  await audit({ userId: user.id, action: togli ? "gls.tariffa.prova.tolta" : "gls.tariffa.prova.rimessa", entity: "TariffaProva", entityId: p.id, meta: { nome: p.nome } });
   revalidatePath(QUI);
   return { ok: true };
 }

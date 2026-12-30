@@ -50,4 +50,5 @@ Il poka-yoke: un file si riconosce da quello che ha dentro; nella zona sbagliata
 legge si conserva, ma la pagina resta sui numeri di prima e lo dice; un valore vuoto non diventa mai zero.
 
 **Simulatore delle persone** (stesso giorno): fissi, part-time e MOG in più o in meno, per tutto l'anno o un mese solo, 2027 o 2028. Risponde
-«bastano?» e «quanto costano rispetto al piano?». «Metti i MOG che bastano» calcola il minimo mese per mese. Non salva niente.
+«bastano?» e «quanto costano rispetto al piano?». «Metti i MOG che bastano» calcola il minimo mese per mese. Una prova
+si salva con un nome, si riapre, si toglie e si confronta con il piano e con le altre.

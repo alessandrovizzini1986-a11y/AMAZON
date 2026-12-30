@@ -3300,6 +3300,21 @@ model TariffaFileParte {
   @@id([fileId, n])
 }
 
+/// Le prove del simulatore delle persone salvate dal titolare. Niente si cancella: tolta o sostituita si segna.
+model TariffaProva {
+  id         String    @id @default(cuid())
+  nome       String
+  anno       Int // 2027 o 2028
+  mosse      Json // src/domain/gls/simulatorePersone.ts, Mosse
+  esito      Json // com'era il risultato quando è stata salvata
+  salvataDa  String
+  salvataIl  DateTime  @default(now())
+  toltaIl    DateTime?
+  sostituita Boolean   @default(false) // tolta perché ne è stata salvata un'altra con lo stesso nome
+
+  @@index([toltaIl, salvataIl])
+}
+
 model TariffaNota {
   id        String    @id @default(cuid())
   ordine    Int

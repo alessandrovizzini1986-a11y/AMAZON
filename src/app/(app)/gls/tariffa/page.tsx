@@ -5,7 +5,7 @@ import { Esplodi } from "@/components/Esplodi";
 import { SchedePagina } from "@/components/SchedePagina";
 import { renderMarkdown } from "@/lib/vademecum";
 import { VademecumContent } from "@/app/(app)/vademecum/VademecumContent";
-import { datiTariffa, offertaInUso } from "@/lib/gls/tariffa";
+import { datiTariffa, offertaInUso, proveTariffa } from "@/lib/gls/tariffa";
 import { datiControlloGls, targheSenzaTipo, totaliPerMezzo } from "@/lib/gls/controllo";
 import { festiviGls, fileGlsDal } from "@/lib/gls/file";
 import { chiaveWeek, giorniCheNonTornano, giornoDellaSettimana, perMezzo } from "@/domain/gls/controllo";
@@ -28,7 +28,7 @@ const SCHEDE = [{ id: "come-va", label: "Come va" }, { id: "offerta", label: "L'
 export default async function TariffaPage({ searchParams }: { searchParams: Promise<{ mese?: string; periodo?: string }> }) {
   await requireSuperAdmin();
   const sp = await searchParams, oggi = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
-  const [d, uso, c, file, daGuardare] = await Promise.all([datiTariffa(), offertaInUso(), datiControlloGls(oggi), fileGlsDal(`${meseSpostato(oggi.slice(0, 7), -1)}-01`, oggi), db.glsFile.count({ where: { stato: "DA_VERIFICARE" } })]);
+  const [d, uso, c, file, daGuardare, prove] = await Promise.all([datiTariffa(), offertaInUso(), datiControlloGls(oggi), fileGlsDal(`${meseSpostato(oggi.slice(0, 7), -1)}-01`, oggi), db.glsFile.count({ where: { stato: "DA_VERIFICARE" } }), proveTariffa()]);
   const mese = isMese(sp.mese) ? sp.mese : (c.finoAl.mandato ?? oggi).slice(0, 7), periodo: Periodo = sp.periodo === "giorno" || sp.periodo === "settimana" ? sp.periodo : "mese";
   const conMandato = c.righe.filter((g) => g.volumi && g.haMandato), delMese = conMandato.filter((g) => g.data.startsWith(mese));
   // l'ultimo giorno in cui siamo usciti davvero: un mandato a zero (la vigilia) non è una giornata da guardare
@@ -53,7 +53,7 @@ export default async function TariffaPage({ searchParams }: { searchParams: Prom
       <p className={`rounded-control px-4 py-3 text-sm ${daFare.length ? "bg-warn-soft" : "bg-ok-soft"}`}>{daFare.length ? <>Da fare: <b>{inFrase(daFare[0].titolo)}</b>. {daFare[0].stato}.{daFare.length > 1 ? ` Poi ${daFare.length === 2 ? "un'altra cosa" : `altre ${daFare.length - 1} cose`}.` : ""} <a className="font-semibold underline" href="#carica">Apri i passi</a></> : "✓ I file ci sono tutti: i numeri arrivano fino a ieri."}</p>
       <SchedePagina schede={SCHEDE} />
       <div data-scheda="come-va"><ComeVa mese={mese} periodo={periodo} righe={righe} delMese={delMese} gruppi={gruppi} offerta={offerta} fase={fase} ritmo={ritmo} conto={conto} chiuso={!mancano.length && delMese.length > 0} nonTornano={giorniCheNonTornano(righe, gruppi)} /></div>
-      <div data-scheda="offerta">{uso ? <OffertaVista x={uso} /> : <p id="offerta" className="card p-5">Non lo so ancora: manca l&apos;Excel dell&apos;offerta. <a className="font-semibold text-brand underline" href="#carica-offerta">Caricalo</a></p>}</div>
+      <div data-scheda="offerta">{uso ? <OffertaVista x={uso} prove={prove} /> : <p id="offerta" className="card p-5">Non lo so ancora: manca l&apos;Excel dell&apos;offerta. <a className="font-semibold text-brand underline" href="#carica-offerta">Caricalo</a></p>}</div>
       <div data-scheda="carica"><Passi passi={passi} daGuardare={daGuardare} /></div>
       <div data-scheda="archivio" className="flex flex-col gap-5" id="archivio">
       <section className="flex flex-col gap-4" id="file">
