@@ -16,7 +16,7 @@ riapre tra un mese deve ritrovare i numeri, il ragionamento e l'ultima versione 
 4. **Caricare**: si trascina il file, si sceglie che cos'è, si conferma. Lo stesso nome = versione nuova.
 
 ## Regole
-- **Solo il titolare**: `SOLO_SUPER`, `requireSuperAdmin()` nella pagina, in ogni azione e nello scarico. Nessun altro ruolo la vede
+- **Solo il titolare** (tranne la proposta finale, in fondo): `SOLO_SUPER`, `requireSuperAdmin()` nella pagina, in ogni azione e nello scarico. Nessun altro ruolo la vede
   nel menu, nella ricerca o nell'assistente.
 - **Nel codice niente cifre**: prezzi, costi, margini e penali stanno solo nel database (`TariffaNota`, `TariffaFile`). Nel repo ci
   sono struttura, regole e questo prompt. Nemmeno nei test: esempi inventati.
@@ -52,3 +52,8 @@ legge si conserva, ma la pagina resta sui numeri di prima e lo dice; un valore v
 **Simulatore delle persone** (stesso giorno): fissi, part-time e MOG in più o in meno, per tutto l'anno o un mese solo, 2027 o 2028. Risponde
 «bastano?» e «quanto costano rispetto al piano?». «Metti i MOG che bastano» calcola il minimo mese per mese. Una prova
 si salva con un nome, si riapre, si toglie e si confronta con il piano e con le altre.
+
+## Terza parte: la proposta finale (titolare 30/12/2026)
+Una pagina sola, `/gls/tariffa/proposta`, per il titolare e per chi lui mette in elenco. In testa due domande: che prezzo proponiamo, ci resta
+qualcosa. Il resto si apre: aumenti, costo di una rotta, persone e mezzi, il 2026, le tre ipotesi, le condizioni, le prove. I valori si leggono
+dall'Excel; l'Excel si scarica da lì. Gli altri file e gli appunti della trattativa restano del solo titolare.

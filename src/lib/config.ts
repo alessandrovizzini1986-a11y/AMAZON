@@ -205,6 +205,12 @@ export const CONFIG_DEFAULTS: Record<
     type: "string[]",
     description: "Gli Operations che aprono anche «Tessere del gasolio da controllare»: vedono e caricano i fogli dei giri di tutte le station. Togli il nome per richiuderla",
   },
+  "gls.tariffa.utenti": {
+    nome: "Chi vede la proposta di tariffa GLS", gruppo: "GLS e gli altri appalti",
+    value: "[]",
+    type: "string[]",
+    description: "Chi, oltre al titolare, apre la pagina «Proposta di tariffa GLS» e scarica il suo Excel. Vale solo per chi segue GLS e vede i costi. Gli altri file della trattativa restano chiusi",
+  },
   "gls.file.utenti": {
     nome: "Chi carica i file di GLS", gruppo: "GLS e gli altri appalti",
     value: "[]",

@@ -5,10 +5,11 @@ import { Esplodi } from "@/components/Esplodi";
 import { SchedePagina } from "@/components/SchedePagina";
 import { renderMarkdown } from "@/lib/vademecum";
 import { VademecumContent } from "@/app/(app)/vademecum/VademecumContent";
-import { datiTariffa, offertaInUso, proveTariffa } from "@/lib/gls/tariffa";
+import { datiTariffa, offertaInUso, propostaInUso, proveTariffa } from "@/lib/gls/tariffa";
 import { datiControlloGls, targheSenzaTipo, totaliPerMezzo } from "@/lib/gls/controllo";
 import { festiviGls, fileGlsDal } from "@/lib/gls/file";
 import { chiaveWeek, giorniCheNonTornano, giornoDellaSettimana, perMezzo } from "@/domain/gls/controllo";
+import { periodoDelMese } from "@/domain/gls/proposta";
 import { contoMese, faseDelMese, giorniDaFare, ritmoMese } from "@/domain/gls/offerta";
 import { isMese, meseSpostato } from "@/lib/mesi";
 import { CATEGORIE, numeriDa, numeriScritti, pesoScritto } from "@/domain/gls/tariffa";
@@ -16,6 +17,7 @@ import { ScriviNota, TogliFile } from "./Comandi";
 import { ComeVa, type Periodo } from "./ComeVa";
 import { OffertaVista } from "./OffertaVista";
 import { Passi } from "./Passi";
+import { frasePrezzo } from "./proposta/sintesi";
 import { daFareQui, inFrase, passiFile } from "./sintesi";
 
 export const dynamic = "force-dynamic";
@@ -28,7 +30,7 @@ const SCHEDE = [{ id: "come-va", label: "Come va" }, { id: "offerta", label: "L'
 export default async function TariffaPage({ searchParams }: { searchParams: Promise<{ mese?: string; periodo?: string }> }) {
   await requireSuperAdmin();
   const sp = await searchParams, oggi = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
-  const [d, uso, c, file, daGuardare, prove] = await Promise.all([datiTariffa(), offertaInUso(), datiControlloGls(oggi), fileGlsDal(`${meseSpostato(oggi.slice(0, 7), -1)}-01`, oggi), db.glsFile.count({ where: { stato: "DA_VERIFICARE" } }), proveTariffa()]);
+  const [d, uso, c, file, daGuardare, prove, finale] = await Promise.all([datiTariffa(), offertaInUso(), datiControlloGls(oggi), fileGlsDal(`${meseSpostato(oggi.slice(0, 7), -1)}-01`, oggi), db.glsFile.count({ where: { stato: "DA_VERIFICARE" } }), proveTariffa(), propostaInUso()]);
   const mese = isMese(sp.mese) ? sp.mese : (c.finoAl.mandato ?? oggi).slice(0, 7), periodo: Periodo = sp.periodo === "giorno" || sp.periodo === "settimana" ? sp.periodo : "mese";
   const conMandato = c.righe.filter((g) => g.volumi && g.haMandato), delMese = conMandato.filter((g) => g.data.startsWith(mese));
   // l'ultimo giorno in cui siamo usciti davvero: un mandato a zero (la vigilia) non è una giornata da guardare
@@ -51,8 +53,9 @@ export default async function TariffaPage({ searchParams }: { searchParams: Prom
     <div className="flex flex-col gap-5">
       <PageHeader pagina="/gls/tariffa" title="Tariffa GLS" subtitle="Come va GLS adesso, contro la tariffa del 2027 che stiamo chiedendo." />
       <p className={`rounded-control px-4 py-3 text-sm ${daFare.length ? "bg-warn-soft" : "bg-ok-soft"}`}>{daFare.length ? <>Da fare: <b>{inFrase(daFare[0].titolo)}</b>. {daFare[0].stato}.{daFare.length > 1 ? ` Poi ${daFare.length === 2 ? "un'altra cosa" : `altre ${daFare.length - 1} cose`}.` : ""} <a className="font-semibold underline" href="#carica">Apri i passi</a></> : "✓ I file ci sono tutti: i numeri arrivano fino a ieri."}</p>
-      <SchedePagina schede={SCHEDE} />
-      <div data-scheda="come-va"><ComeVa mese={mese} periodo={periodo} righe={righe} delMese={delMese} gruppi={gruppi} offerta={offerta} fase={fase} ritmo={ritmo} conto={conto} chiuso={!mancano.length && delMese.length > 0} nonTornano={giorniCheNonTornano(righe, gruppi)} /></div>
+      {finale && <a href="/gls/tariffa/proposta" className="card flex flex-wrap items-center gap-x-4 gap-y-2 border-brand p-4 hover:shadow-lift"><span className="min-w-0 flex-1 basis-60"><b className="block text-[17px]">La proposta finale</b><span className="text-sm text-ink-muted">{frasePrezzo(finale.proposta)}</span></span><span className="font-semibold text-brand">Aprila →</span></a>}
+      <SchedePagina schede={finale ? SCHEDE.map((s) => (s.id === "offerta" ? { ...s, label: "L'offerta di prima" } : s)) : SCHEDE} />
+      <div data-scheda="come-va"><ComeVa mese={mese} periodo={periodo} righe={righe} delMese={delMese} gruppi={gruppi} offerta={offerta} perRotta={finale ? finale.proposta.prezzo.partenza[periodoDelMese(mese)] : offerta?.volumi.perRotta[fase] ?? null} finale={!!finale} fase={fase} ritmo={ritmo} conto={conto} chiuso={!mancano.length && delMese.length > 0} nonTornano={giorniCheNonTornano(righe, gruppi)} /></div>
       <div data-scheda="offerta">{uso ? <OffertaVista x={uso} prove={prove} /> : <p id="offerta" className="card p-5">Non lo so ancora: manca l&apos;Excel dell&apos;offerta. <a className="font-semibold text-brand underline" href="#carica-offerta">Caricalo</a></p>}</div>
       <div data-scheda="carica"><Passi passi={passi} daGuardare={daGuardare} /></div>
       <div data-scheda="archivio" className="flex flex-col gap-5" id="archivio">

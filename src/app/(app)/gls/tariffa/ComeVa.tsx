@@ -21,13 +21,15 @@ function Numero({ nome, valore, sotto, evidenza }: { nome: string; valore: strin
 }
 
 /** Il controllo di ogni giorno: affidato, consegnato, ritiri e rotte, contro la produttività messa nella tariffa, e mezzo per mezzo. */
-export function ComeVa({ mese, periodo, righe, delMese, gruppi, offerta, fase, ritmo, conto, chiuso, nonTornano }: {
+export function ComeVa({ mese, periodo, righe, delMese, gruppi, offerta, perRotta: tariffa, finale, fase, ritmo, conto, chiuso, nonTornano }: {
   mese: string; periodo: Periodo;
   /** i giorni del periodo scelto e quelli di tutto il mese, solo con il mandato */
   righe: RigaGiorno[]; delMese: RigaGiorno[]; gruppi: Map<string, RigaGruppo[]>;
+  /** le spedizioni per rotta messe nel prezzo: della proposta finale, o dell'offerta finché la proposta non c'è */
+  perRotta: number | null; finale: boolean;
   offerta: Offerta | null; fase: number; ritmo: Ritmo; conto: Conto | null; chiuso: boolean; nonTornano: string[];
 }) {
-  const t = riepilogo(righe), tariffa = offerta?.volumi.perRotta[fase] ?? null, ultimo = righe.at(-1);
+  const t = riepilogo(righe), ultimo = righe.at(-1);
   const inParole = periodo === "mese" ? aMese(mese) : periodo === "giorno" ? (ultimo ? `${GIORNO[ultimo.giorno]} ${corta(ultimo.data)}` : "quel giorno") : righe.length ? `nella settimana dal ${corta(righe[0].data)} al ${corta(ultimo!.data)}` : "in quella settimana";
   const mezzi = gruppiSommati(righe.map((g) => gruppi.get(g.data) ?? [])), nostri = mezzi.filter((g) => g.rotte > 0);
   const giorni = delMese.filter((g) => g.operativo), colonneMezzo = (["VAN", "CASSONATO", "SPONDA", "MOTRICE", "NON ABBINATO"] as const).filter((k) => delMese.some((g) => (gruppi.get(g.data) ?? []).some((x) => x.gruppo === k && x.rotte > 0)));
@@ -60,7 +62,7 @@ export function ComeVa({ mese, periodo, righe, delMese, gruppi, offerta, fase, r
 
       <section className="card flex flex-col gap-4 p-4 md:p-5">
         <div>
-          <h2 className="text-[19px] font-semibold">Siamo produttivi quanto dice la tariffa?<Guida cosa="Affidato, consegnato, ritiri e rotte del periodo scelto, e la produttività contro quella dell'offerta." da={`${DA_MANDATO} La produttività della tariffa viene dall'Excel dell'offerta.`} come="Le percentuali e le medie sono sempre somma ÷ somma. Un giorno senza mandato manca: non vale zero." perche="Il prezzo regge se ogni furgone porta almeno le spedizioni messe nel conto." /></h2>
+          <h2 className="text-[19px] font-semibold">Siamo produttivi quanto dice la tariffa?<Guida cosa="Affidato, consegnato, ritiri e rotte del periodo scelto, e la produttività contro quella della tariffa." da={`${DA_MANDATO} La produttività della tariffa viene dall'Excel ${finale ? "della proposta finale" : "dell'offerta"}.`} come="Le percentuali e le medie sono sempre somma ÷ somma. Un giorno senza mandato manca: non vale zero." perche="Il prezzo regge se ogni furgone porta almeno le spedizioni messe nel conto." /></h2>
           <p className="mt-1">{fraseProduttivita(t.affidatePerRotta, tariffa, inParole)}</p>
           {ultimo && <p className="text-sm text-ink-muted">Mandati fino al {lunga(ultimo.data)}.</p>}
         </div>
@@ -93,9 +95,9 @@ export function ComeVa({ mese, periodo, righe, delMese, gruppi, offerta, fase, r
 
       {offerta && (
         <section className="card scroll-mt-28 p-4 md:p-5" id="mese-tariffa">
-          <h2 className="text-[19px] font-semibold">Con la tariffa nuova, {meseScritto(mese)} starebbe in piedi?<Guida cosa="Le spedizioni del mese messe sotto il prezzo dell'offerta." da="I mandati del mese e l'Excel dell'offerta, foglio BREAK EVEN." come={`Incasso = spedizioni × prezzo della fase ${offerta.fasi[fase]}, almeno il minimo garantito. Costi = costi fissi della fase, più il costo delle spedizioni che i nostri autisti non riescono a portare. Se il mese non è finito, per i giorni che mancano vale la previsione di GLS; dove non c'è, la media dei giorni già fatti.`} perche="Dice subito se un mese vero regge il prezzo che chiediamo." /></h2>
+          <h2 className="text-[19px] font-semibold">Con {finale ? "l'offerta di prima" : "la tariffa nuova"}, {meseScritto(mese)} starebbe in piedi?<Guida cosa="Le spedizioni del mese messe sotto il prezzo dell'offerta." da="I mandati del mese e l'Excel dell'offerta, foglio BREAK EVEN." come={`Incasso = spedizioni × prezzo della fase ${offerta.fasi[fase]}, almeno il minimo garantito. Costi = costi fissi della fase, più il costo delle spedizioni che i nostri autisti non riescono a portare. Se il mese non è finito, per i giorni che mancano vale la previsione di GLS; dove non c'è, la media dei giorni già fatti.`} perche="Dice subito se un mese vero regge il prezzo che chiediamo." /></h2>
           <p className="mt-1">{fraseMese(mese, ritmo, conto, chiuso)}</p>
-          <p className="text-sm text-ink-muted">È una stima con i costi del piano, non il conto vero di quel mese. Le penali sono fuori.</p>
+          <p className="text-sm text-ink-muted">È una stima con i costi del piano, non il conto vero di quel mese. Le penali sono fuori.{finale && <> I prezzi sono quelli dell&apos;offerta di prima, non della <a className="font-semibold text-brand underline" href="/gls/tariffa/proposta">proposta finale</a>.</>}</p>
           <dl className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Numero nome={chiuso ? "Spedizioni del mese" : "Spedizioni a fine mese"} valore={chiuso ? n(ritmo.affidate) : ritmo.stima === null ? "—" : `≈ ${n(ritmo.stima)}`} sotto={chiuso ? "mandati completi" : `finora ${n(ritmo.affidate)}; ${ritmo.mancano === 1 ? "manca un giorno" : `mancano ${n(ritmo.mancano)} giorni`}`} evidenza />
             <Numero nome="Punto di pareggio" valore={n(offerta.pareggio.spedizioni[fase])} sotto="sotto queste spedizioni si perde" />
