@@ -8,12 +8,13 @@ import { confermaFileGls, giaCaricatiGls, requireFileGls, riceviParteGls, segnaA
 import { aggiornaPenaliDaStampe, cercaPenaliGls } from "@/lib/gls/penali";
 import { rivediDopo, rivediDopoFile } from "@/lib/gls/righeAperte";
 import { registraSosteRecenti } from "@/lib/telematica/soste";
+import { registraCelleRecenti } from "@/lib/gls/mappaZone";
 import { giorniCaricati } from "@/lib/gls/mandati";
 import type { Verdetto } from "@/domain/gls/fileGls";
 
 const oggiRoma = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
-/** Il log dice chi guidava: a risposta già data si rifanno le soste del giro degli ultimi giorni. Se non riesce ci pensa la notte. */
-const cercaSoste = () => after(() => registraSosteRecenti(oggiRoma()).catch(() => 0));
+/** Il log dice chi guidava: a risposta già data si rifanno le soste del giro e la mappa delle zone degli ultimi giorni. Se non riesce ci pensa la notte. */
+const cercaSoste = () => after(async () => { await registraSosteRecenti(oggiRoma()).catch(() => 0); await registraCelleRecenti().catch(() => 0); });
 
 /** Prima di caricare: quali di questi file (dal loro sha256) il sito ha già. Non scrive niente. */
 export async function fileGiaCaricati(hash: string[]): Promise<string[]> {
