@@ -50,7 +50,7 @@ export const PAROLE_RICERCA: Record<string, string> = {
   "/presenze/gls": "mancanti cartellino castel maggiore non timbra timbrature badge gls badgebox",
   "/personale-buste": "addebitate addebiti danni pagati dagli autisti multe autisti trattenute busta paga stipendio costo ferie permessi multe straordinari somministrati contratti scadenza",
   "/personale-buste/archivio": "collega ex dipendente trattenute trattenuta ultimo stipendio foglio busta paga cedolino lul pdf stipendio di un dipendente",
-  "/personale-buste/controlli": "straordinario straordinari pagati due volte forfettario forfait doppi busta paga errori controllo forfait trattenute",
+  "/personale-buste/controlli": "malattia pagata come lavoro lavorata in busta straordinario straordinari pagati due volte forfettario forfait doppi busta paga errori controllo forfait trattenute",
   "/personale-buste/anagrafica": "data assunzione assunto quando telefono cellulare privato email autista dipendente quanti siamo dipendente dipendenti scheda contratto assunto scadenza organico leogruppo",
   "/personale-assenze": "malattia malati infortunio assente assenti",
   "/personale-assenze/certificati": "malattia malati oggi certificato inps chi manca",

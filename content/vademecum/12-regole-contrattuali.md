@@ -97,6 +97,7 @@ Solo per il titolare. Trascini il file HR **LeogruppoCompleto_MMAAAA** e il sito
 Solo per il titolare, tutto dai cedolini in archivio:
 
 - **Straordinario a forfait**: chi ha la voce di forfait in busta e nello stesso mese ha anche straordinari o supplementari pagati. Sono le buste da contestare all'ufficio paghe. Le maggiorazioni festive e notturne sono a parte.
+- **Malattia pagata come lavoro**: chi nel tracking è in malattia ma in busta quel giorno risulta al lavoro. Si confronta giorno per giorno, da novembre 2026, solo per i dipendenti delle station Amazon. Accanto c'è scritto se quel giorno ha consegnato su Amazon: se sì, può essere sbagliato il tracking. Un caso nuovo manda un avviso sul telefono.
 - **Costo per rotta STD**: il costo dell'agenzia preso dal consuntivo contabile (per station e mese) diviso tra i somministrati in proporzione alla loro busta, e poi per i giorni lavorati del calendario. Si vede per station e per persona, dal più caro. Contano solo i mesi con buste, calendario e consuntivo.
 - **Multe, danni e trattenute**: per persona, il totale dell'anno di multe stradali, danni e provvedimenti disciplinari, cessioni e pignoramenti, trattenute sindacali e altre.
 

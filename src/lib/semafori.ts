@@ -13,6 +13,7 @@ import { livello, ordinaSemafori, type Semaforo } from "@/domain/semafori";
 import { inValidazioneOltre, scaduta } from "@/domain/compliance/stato";
 import { controllaAreaC } from "@/domain/telepass/areaC";
 import { datiAnomalie, datiAssenze, datiCarenza, datiForfait } from "@/lib/personale/controlliBuste";
+import { datiMalattiaPagata } from "@/lib/personale/malattiaPagata";
 import { trackingSenzaCertificato } from "@/lib/personale/certificati";
 import { datiConfronto } from "@/lib/personale/confronto";
 import { datiOreAdecco } from "@/lib/personale/oreAdecco";
@@ -52,7 +53,7 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4)), { soloAnno
   // soloAnno: per l'anno prima servono solo i controlli che dipendono dall'anno (PER_ANNO); tracking, notti, Area C e ROL
   // non cambiano con l'anno e li fa già il giro dell'anno in corso. Saltati qui restano "senza dato" e vengono scartati.
   const nonAnno = <T,>(f: () => Promise<T>): Promise<T | null> => (soloAnno ? Promise.resolve(null) : prova(f));
-  const [salvati, forfait, assenze, anomalie, carenza, confronto, notti, compliance, areaC, rolExf, incroci, queryStd, oreAdecco, scadMezzi, portale, dnr, tariffe, registro, totali, dop, archivio, daControllare, peak, segnate, penGls, aumento, tessere] = await Promise.all([
+  const [salvati, forfait, assenze, anomalie, carenza, confronto, notti, compliance, areaC, rolExf, incroci, queryStd, oreAdecco, scadMezzi, portale, dnr, tariffe, registro, totali, dop, archivio, daControllare, peak, segnate, penGls, aumento, tessere, malPagata] = await Promise.all([
     statiCasi(),
     prova(() => datiForfait(anno)), prova(() => datiAssenze(anno)), prova(() => datiAnomalie(anno)), prova(() => datiCarenza(anno)), nonAnno(() => datiConfronto()),
     nonAnno(() => db.notteFuoriBase.groupBy({ by: ["stato"], _count: { _all: true } })),
@@ -77,6 +78,7 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4)), { soloAnno
     // l'aumento annunciato da Amazon dal 1° gennaio 2027: pagato davvero, arretrato compreso?
     nonAnno(() => aumentoCaricato()),
     nonAnno(() => datiTessere()),
+    prova(() => datiMalattiaPagata(anno)),
   ]);
   // presenze del mese scorso salvate con Presenze Amazon → Fine mese, per station e popolazione (review 15/12/2026: un dato che
   // manca deve comparire nei Controlli, non restare invisibile dietro un confronto fatto su un mese più vecchio)
@@ -117,6 +119,13 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4)), { soloAnno
     copertura: copBuste && `solo SIC; ${copBuste}`,
     impattoEuro: car ? car.reduce((a, x) => a + x.inPiu, 0) : undefined,
     guida: { cosa: "Persone delle station dove la riduzione della carenza è applicata (Configurazione: carenza.sedi.attive) con un evento dal quarto in poi pagato più della regola.", da: "i cedolini in archivio (voci di carenza con le date del certificato, calendari dei LUL) e il registro dei certificati di malattia", come: "CCNL Logistica, art. 54 bis: per le malattie brevi che iniziano a ridosso di un giorno non lavorativo, dal quarto evento dell'anno i primi tre giorni si pagano al 75%, poi 50%, 25%, niente. La riduzione non scatta da sola: serve la verifica in azienda con i sindacati del territorio.", perche: "Sono domande per l'ufficio paghe, non errori certi: di solito è un evento che loro non contano. Nelle altre station pagare al 100% è corretto, e i soldi trattenuti andrebbero comunque redistribuiti (art. 38)." } });
+  const mpT = malPagata?.casi ?? null, mp = mpT?.filter((x) => aperto("MALATTIA_LAVORATA")(chiaveCaso.busta({ ...x, gruppo: "SIC" }))) ?? null;
+  const mpGiorni = mp?.reduce((a, x) => a + x.giorni.length, 0) ?? 0, mpEuro = mp?.reduce((a, x) => a + (x.euro ?? 0), 0) ?? 0;
+  metti({ id: "malattia-lavorata", gruppo: "Buste paga", titolo: "Malattia pagata come lavoro", casi: mp ? mp.length : null, grave: true,
+    dettaglio: !mp ? "manca un mese con i giorni del tracking e la busta" : mp.length ? `${mpGiorni === 1 ? "1 giorno" : `${mpGiorni} giorni`}, circa ${euro(mpEuro)} di paga${gestiti(mpT!.length, mp.length)}` : `nessun caso aperto${gestiti(mpT?.length ?? 0, 0)}`, href: `/personale-buste/controlli?vista=malattia&station=tutte&anno=${anno}`,
+    copertura: malPagata ? `${malPagata.confrontate} buste dei dipendenti Amazon, lavoro di ${malPagata.mesi.map(mm).join(", ")}` : undefined,
+    impattoEuro: mp ? mpEuro : undefined,
+    guida: { cosa: "Dipendenti che un giorno sono in malattia nel tracking, ma in busta quel giorno risultano al lavoro.", da: "i giorni del tracking salvati dai controlli delle presenze e il calendario dei cedolini in archivio", come: "Si confrontano giorno per giorno, per codice fiscale. Una malattia pagata come ferie o permesso qui non c'è: quel giorno non risulta lavorato.", perche: "Un giorno di malattia non è un giorno di lavoro: la paga è diversa, la trasferta non spetta e la busta segna una presenza che non c'è stata." } });
   // tracking contro certificati di malattia: solo se il registro copre tutto il mese, altrimenti il dato manca
   const malTrack = soloAnno ? null : await prova(() => trackingSenzaCertificato());
   const mg = malTrack?.giorni ?? null;
@@ -275,7 +284,7 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4)), { soloAnno
 }
 
 /** Controlli che guardano un anno solo (buste e registro Compliance di quell'anno). */
-const PER_ANNO = ["forfait", "assenze", "anomalie", "carenza", "compliance"];
+const PER_ANNO = ["forfait", "assenze", "anomalie", "carenza", "malattia-lavorata", "compliance"];
 /**
  * Semafori dell'anno in corso più quelli dell'anno prima per i controlli che dipendono dall'anno: fino a fine marzo
  * sempre (le buste di dicembre arrivano a gennaio), dopo solo se hanno ancora casi aperti. Il titolo dice l'anno.

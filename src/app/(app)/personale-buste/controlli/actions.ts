@@ -4,6 +4,8 @@ import { requireSuperAdmin } from "@/lib/auth";
 import { DS_FATTURATO } from "@/domain/fatture/fatturato";
 import { ASSENZE_NON_RETRIBUITE, TIPI_TRATTENUTA, type TipoTrattenuta } from "@/domain/personale/controlliBuste";
 import { datiAnomalie, datiAssenze, datiCarenza, datiForfait, datiRottaStd, datiTrattenute, type Anomalia } from "@/lib/personale/controlliBuste";
+import { datiMalattiaPagata } from "@/lib/personale/malattiaPagata";
+import { giorniInParole } from "@/domain/personale/malattiaPagata";
 import { chiaveCaso, statoPerChiave, type ControlloCaso } from "@/domain/casi";
 import { statiCasi } from "@/lib/casi";
 
@@ -37,6 +39,12 @@ export async function excelControlli(f: FiltroControlli): Promise<Excel> {
     const riga = (t: string, x: Anomalia) => [t, x.mese, x.gruppo, x.station, x.codice, x.nome, x.competenze, x.trattenute, x.netto, x.importo, x.cessatoIl, x.nota ?? (x.giorniA !== null && x.giorniB !== null ? `${x.giorniA} giorni di trasferta, ${x.giorniB} lavorati` : "")];
     return { colonne: ["Controllo", "Busta", "Gruppo", "Station", "Codice", "Nome", "Competenze €", "Trattenute €", "Netto €", "Importo della voce €", "Cessato il", "Nota"],
       righe: [...aperti(a.netto, "NETTO").map((x) => riga("Netto zero o negativo", x)), ...aperti(a.cessati, "CESSATI").map((x) => riga("Busta dopo la cessazione", x)), ...aperti(a.trasferte, "TRASFERTE").map((x) => riga("Trasferte più dei giorni lavorati", x))] };
+  }
+  if (f.vista === "malattia") {
+    const [d, salvati] = await Promise.all([datiMalattiaPagata(anno), statiCasi()]);
+    const m = statoPerChiave(salvati, "MALATTIA_LAVORATA");
+    return { colonne: ["Nome", "Codice", "Station", "Mese di lavoro", "Busta", "Giorni", "Quanti giorni", "Ore in busta", "Giorni con consegne su Amazon", "Paga di quei giorni €"],
+      righe: diQui(d?.casi ?? []).filter((x) => m[chiaveCaso.busta({ ...x, gruppo: "SIC" })]?.stato !== "GESTITO").map((x) => [x.nome, x.codice, x.station, x.meseLavoro, x.mese, giorniInParole(x.giorni), x.giorni.length, x.ore, x.consegne, x.euro]) };
   }
   if (f.vista === "carenza") {
     const c = diQui(await datiCarenza(anno));

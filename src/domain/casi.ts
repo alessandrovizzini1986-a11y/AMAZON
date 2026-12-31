@@ -4,10 +4,10 @@ import { settimanaAmazon } from "@/lib/costo-pacco/periods";
  * Casi dei controlli: un caso è una cosa trovata da un controllo (una busta con forfait e straordinari, una persona
  * con una sospensione non trattenuta…). Il controllo li ricalcola ogni volta; qui c'è solo cosa ne è stato fatto.
  */
-export const CONTROLLI_CASO = { FORFAIT: "Straordinari pagati a chi ha il forfait", ASSENZE: "Assenze non retribuite pagate", NETTO: "Netto zero o negativo", CESSATI: "Busta dopo la cessazione", TRASFERTE: "Trasferte oltre i giorni lavorati", CARENZA: "Carenza di malattia da ridurre", COMPLIANCE: "Compliance: documento scaduto", DNR: "DNR in salita", TARIFFE: "Rotte pagate meno della tariffa", TARIFFA_NUOVA: "Tariffa Amazon cambiata", AUMENTO: "Aumento di gennaio: Amazon ha pagato meno", CONTESTA: "Contestazione segnata a mano", PENALE_GLS: "Penale di GLS da contestare", TESSERA: "Tessera del gasolio da controllare" } as const;
+export const CONTROLLI_CASO = { FORFAIT: "Straordinari pagati a chi ha il forfait", ASSENZE: "Assenze non retribuite pagate", NETTO: "Netto zero o negativo", CESSATI: "Busta dopo la cessazione", TRASFERTE: "Trasferte oltre i giorni lavorati", CARENZA: "Carenza di malattia da ridurre", MALATTIA_LAVORATA: "Malattia nel tracking, lavoro in busta", COMPLIANCE: "Compliance: documento scaduto", DNR: "DNR in salita", TARIFFE: "Rotte pagate meno della tariffa", TARIFFA_NUOVA: "Tariffa Amazon cambiata", AUMENTO: "Aumento di gennaio: Amazon ha pagato meno", CONTESTA: "Contestazione segnata a mano", PENALE_GLS: "Penale di GLS da contestare", TESSERA: "Tessera del gasolio da controllare" } as const;
 export type ControlloCaso = keyof typeof CONTROLLI_CASO;
 /** Controlli gravi: un caso nuovo fa partire un avviso al titolare. */
-export const CASI_CON_AVVISO: ControlloCaso[] = ["FORFAIT", "ASSENZE", "COMPLIANCE", "TARIFFE", "TARIFFA_NUOVA", "AUMENTO", "TESSERA"];
+export const CASI_CON_AVVISO: ControlloCaso[] = ["FORFAIT", "ASSENZE", "MALATTIA_LAVORATA", "COMPLIANCE", "TARIFFE", "TARIFFA_NUOVA", "AUMENTO", "TESSERA"];
 /** Controlli che avvisano anche al primo caso di sempre: prima di quel caso non c'era niente da trovare in silenzio. */
 const SUBITO: ControlloCaso[] = ["AUMENTO"];
 
@@ -16,6 +16,7 @@ const quanti = (n: number, uno: string, piu: string) => (n === 1 ? uno : `${n} $
 const TITOLO_AVVISO: Partial<Record<ControlloCaso, (n: number) => string>> = {
   FORFAIT: (n) => `${quanti(n, "Una busta da contestare", "buste da contestare")}: straordinari pagati a chi ha il forfait`,
   ASSENZE: (n) => `${quanti(n, "Un'assenza non retribuita risulta pagata", "assenze non retribuite risultano pagate")}: da verificare`,
+  MALATTIA_LAVORATA: (n) => `${quanti(n, "Una persona in malattia pagata", "persone in malattia pagate")} come se avesse${n === 1 ? "" : "ro"} lavorato`,
   COMPLIANCE: (n) => (n === 1 ? "Scaduto: un documento da mandare" : `Scaduti: ${n} documenti da mandare`),
   TARIFFE: (n) => `Amazon ha pagato meno del giusto: ${quanti(n, "una riga di fattura", "righe di fattura")}`,
   AUMENTO: (n) => `Aumento di gennaio: Amazon ha pagato meno del promesso, ${quanti(n, "un caso", "casi")}`,

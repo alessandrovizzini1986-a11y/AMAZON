@@ -6,6 +6,7 @@ import { avvisiDaMandare, casiNuovi, chiaveCaso, titoloAvviso, type Caso, type S
 import { meseScritto } from "@/lib/mesi";
 import { scaduta } from "@/domain/compliance/stato";
 import { datiAnomalie, datiAssenze, datiCarenza, datiForfait } from "@/lib/personale/controlliBuste";
+import { datiMalattiaPagata } from "@/lib/personale/malattiaPagata";
 import { righe as righeCompliance, oggiRoma } from "@/lib/compliance/dati";
 import { rottePagateMenoCaricate, tariffeCaricate } from "@/lib/fatture/tariffeSotto";
 import { aumentoCaricato } from "@/lib/fatture/aumento";
@@ -25,7 +26,7 @@ const casiDelleTessere = async (): Promise<Caso[]> => ((await datiTessere())?.re
 /** I casi che i controlli trovano oggi, con una chiave stabile. I conti li fanno le sezioni di ogni controllo. */
 export async function casiAttuali(anno = Number(oggiRoma().slice(0, 4)), { soloAnno = false } = {}): Promise<Caso[]> {
   const oggi = oggiRoma(), b = `/personale-buste/controlli?station=tutte&anno=${anno}&vista=`;
-  const [carenza, forfait, assenze, anomalie, compliance, dnr, tariffe, cambi, penali, aumento, tessere] = await Promise.all([
+  const [carenza, forfait, assenze, anomalie, compliance, dnr, tariffe, cambi, penali, aumento, tessere, malattia] = await Promise.all([
     prova(() => datiCarenza(anno), []),
     prova(() => datiForfait(anno).then((f) => f.conErrore), []), prova(() => datiAssenze(anno), []),
     prova(() => datiAnomalie(anno), { netto: [], cessati: [], trasferte: [] }), prova(() => righeCompliance({ anno }), []),
@@ -35,6 +36,7 @@ export async function casiAttuali(anno = Number(oggiRoma().slice(0, 4)), { soloA
     soloAnno ? [] : prova(() => datiContestazioni().then((d) => inTempo(d.xs, oggi).si), []),
     soloAnno ? [] : prova(() => aumentoCaricato().then(casiAumento), []),
     soloAnno ? [] : prova(casiDelleTessere, []),
+    prova(() => datiMalattiaPagata(anno).then((d) => d?.casi ?? []), []),
   ]);
   return [
     ...forfait.map((x): Caso => ({ controllo: "FORFAIT", chiave: chiaveCaso.forfait(x), titolo: `${x.nome} (${x.station}), busta di ${meseScritto(x.mese)}`, href: b + "forfait" })),
@@ -43,6 +45,7 @@ export async function casiAttuali(anno = Number(oggiRoma().slice(0, 4)), { soloA
     ...anomalie.cessati.map((x): Caso => ({ controllo: "CESSATI", chiave: chiaveCaso.busta(x), titolo: `${x.nome} (${x.station}), busta di ${meseScritto(x.mese)}`, href: b + "anomalie" })),
     ...anomalie.trasferte.map((x): Caso => ({ controllo: "TRASFERTE", chiave: chiaveCaso.busta(x), titolo: `${x.nome} (${x.station}), busta di ${meseScritto(x.mese)}`, href: b + "anomalie" })),
     ...carenza.filter((x) => x.segnale).map((x): Caso => ({ controllo: "CARENZA", chiave: chiaveCaso.carenza(x, anno), titolo: `${x.nome} (${x.station}): carenza pagata più della regola dove la riduzione è applicata`, href: b + "carenza" })),
+    ...malattia.map((x): Caso => ({ controllo: "MALATTIA_LAVORATA", chiave: chiaveCaso.busta({ ...x, gruppo: "SIC" }), titolo: `${x.nome} (${x.station}): ${x.giorni.length === 1 ? "1 giorno" : `${x.giorni.length} giorni`} di malattia di ${meseScritto(x.meseLavoro)} ${x.giorni.length === 1 ? "pagato come lavorato" : "pagati come lavorati"}`, href: b + "malattia" })),
     ...compliance.filter((r) => scaduta(r, r.workflow, oggi)).map((r): Caso => ({ controllo: "COMPLIANCE", chiave: r.id, titolo: `${r.entita} ${r.area} · ${meseScritto(`${r.anno}-${String(r.mese).padStart(2, "0")}`)} · ${r.folder}`, href: "/compliance" })),
     ...(dnr?.driver ?? []).map((x): Caso => ({ controllo: "DNR", chiave: chiaveCaso.dnr(x, dnr!.fine), titolo: `${x.nome} (${x.stazione}): ${x.dnrRecenti} pacchi non ricevuti (DNR), ${x.perMilleRecente.toLocaleString("it-IT", { maximumFractionDigits: 1, useGrouping: "always" })} ogni mille`, href: "/costo-pacco/driver" })),
     // rotte pagate meno della tariffa: non dipendono dall'anno guardato, uguali nei due giri (registraCasi toglie i doppioni)
