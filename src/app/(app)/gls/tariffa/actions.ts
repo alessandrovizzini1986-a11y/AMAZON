@@ -41,10 +41,20 @@ export async function salvaNotaTariffa(x: { id: string | null; titolo: string; s
   const vecchia = x.id ? await db.tariffaNota.findFirst({ where: { id: String(x.id), toltaIl: null } }) : null;
   if (x.id && !vecchia) return { ok: false, errore: "Questo appunto è cambiato nel frattempo: ricarica la pagina." };
   const ordine = vecchia?.ordine ?? ((await db.tariffaNota.aggregate({ _max: { ordine: true } }))._max.ordine ?? 0) + 10;
-  const nuova = await db.tariffaNota.create({ data: { ordine, titolo, sintesi, testo, numeri: numeriLetti(String(x?.numeri ?? "").slice(0, 4000)), scrittaDa: user.name }, select: { id: true } });
+  const nuova = await db.tariffaNota.create({ data: { ordine, titolo, sintesi, testo, numeri: numeriLetti(String(x?.numeri ?? "").slice(0, 4000)), condivisa: vecchia?.condivisa ?? false, scrittaDa: user.name }, select: { id: true } });
   if (vecchia) await db.tariffaNota.update({ where: { id: vecchia.id }, data: { toltaIl: new Date(), primaDi: nuova.id } });
   await audit({ userId: user.id, action: vecchia ? "gls.tariffa.nota.corretta" : "gls.tariffa.nota.nuova", entity: "TariffaNota", entityId: nuova.id });
   revalidatePath(QUI);
+  return { ok: true };
+}
+
+/** Mostra un appunto anche a chi apre la proposta, o lo rimette solo tra i tuoi. */
+export async function condividiNotaTariffa(id: string, condivisa: boolean): Promise<Esito> {
+  const user = await requireSuperAdmin();
+  const r = await db.tariffaNota.updateMany({ where: { id: String(id), toltaIl: null }, data: { condivisa: condivisa === true } });
+  if (!r.count) return { ok: false, errore: "Questo appunto non c'è più." };
+  await audit({ userId: user.id, action: condivisa ? "gls.tariffa.nota.condivisa" : "gls.tariffa.nota.riservata", entity: "TariffaNota", entityId: String(id) });
+  revalidatePath(QUI); revalidatePath(`${QUI}/proposta`);
   return { ok: true };
 }
 

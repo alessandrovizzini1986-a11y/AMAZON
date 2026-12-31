@@ -1,13 +1,13 @@
 import "server-only";
 import { betaTool } from "@anthropic-ai/sdk/helpers/beta/json-schema";
 import type { BetaRunnableTool } from "@anthropic-ai/sdk/lib/tools/BetaRunnableTool";
-import { propostaInUso } from "@/lib/gls/tariffa";
+import { contiAParte, propostaInUso } from "@/lib/gls/tariffa";
 import { tornaConIlFile } from "@/domain/gls/provaProposta";
 import { parametriConMosse, propostaInTesto, provaInTesto, type Mosse } from "@/domain/gls/propostaChat";
 
 /**
  * Gli strumenti sulla proposta di tariffa GLS: la leggono, e provano altri parametri con gli stessi conti della pagina. Solo quello che
- * sta nella pagina e nel suo Excel: gli appunti e gli altri file della trattativa non si leggono mai da qui.
+ * sta nella pagina e nel suo Excel, conti a parte compresi: gli altri appunti e file della trattativa non si leggono mai da qui.
  */
 const quattro = (descr: string) => ({ type: "array" as const, items: { type: ["number" as const, "null" as const] }, minItems: 4, maxItems: 4, description: `${descr}. Quattro valori, nell'ordine: gen–apr 2027, mag–ago 2027, set–dic 2027, da gennaio 2028. null = come nel file` });
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -18,6 +18,12 @@ export function strumentiProposta(): BetaRunnableTool<any>[] {
       description: "Tutta la proposta di tariffa GLS, letta dal suo Excel: prezzi, impegni, aumento, alternative, condizioni, costo di una rotta, quanto resta, persone e mezzi, il 2026 vero, le tre ipotesi, il sabato, le spiegazioni riga per riga e cosa manca. Usala prima di rispondere a ogni domanda sulla tariffa.",
       inputSchema: { type: "object", properties: {}, required: [], additionalProperties: false },
       run: async () => { const x = await propostaInUso(); return x ? `File: ${x.nome}, caricato il ${x.caricatoIl.toLocaleDateString("it-IT", { timeZone: "Europe/Rome" })}. Pagina: /gls/tariffa/proposta\n\n${propostaInTesto(x.proposta)}` : "La proposta non è ancora stata caricata."; },
+    }),
+    betaTool({
+      name: "conti_a_parte",
+      description: "Le verifiche fatte fuori dalla proposta che il titolare ha scelto di mostrare, per esempio quanto costa davvero un autista. Usala quando la domanda parla del costo di un autista, della trasferta o di un conto che nella proposta non c'è. Non cambiano i prezzi della proposta.",
+      inputSchema: { type: "object", properties: {}, required: [], additionalProperties: false },
+      run: async () => { const c = await contiAParte(); return c.length ? `Pagina: /gls/tariffa/proposta#conti\n\n${c.map((x) => `## ${x.titolo}\n${x.sintesi}\n\n${x.testo}`).join("\n\n")}` : "Non ce ne sono."; },
     }),
     betaTool({
       name: "prova_tariffa",

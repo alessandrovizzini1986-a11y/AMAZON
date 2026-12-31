@@ -13,7 +13,7 @@ import { periodoDelMese } from "@/domain/gls/proposta";
 import { contoMese, faseDelMese, giorniDaFare, ritmoMese } from "@/domain/gls/offerta";
 import { isMese, meseSpostato } from "@/lib/mesi";
 import { CATEGORIE, numeriDa, numeriScritti, pesoScritto } from "@/domain/gls/tariffa";
-import { ScriviNota, TogliFile } from "./Comandi";
+import { MostraNota, ScriviNota, TogliFile } from "./Comandi";
 import { ComeVa, type Periodo } from "./ComeVa";
 import { OffertaVista } from "./OffertaVista";
 import { Passi } from "./Passi";
@@ -104,7 +104,7 @@ export default async function TariffaPage({ searchParams }: { searchParams: Prom
           <Esplodi key={x.id} id={`nota-${x.id}`} titolo={x.titolo} riassunto={x.sintesi || undefined}>
             {numeriDa(x.numeri).length > 0 && <ul className="mb-3 list-disc pl-5 text-sm">{numeriDa(x.numeri).map((k) => <li key={k.nome}>{k.nome}: <b>{k.valore}</b>{k.sotto ? ` (${k.sotto})` : ""}</li>)}</ul>}
             <VademecumContent html={renderMarkdown(x.testo)} />
-            <p className="mt-3 flex flex-wrap items-center gap-3 text-xs text-ink-muted">Scritto il {quando(x.scrittaIl)} da {x.scrittaDa}. <ScriviNota nota={{ id: x.id, titolo: x.titolo, sintesi: x.sintesi, testo: x.testo, numeri: numeriScritti(numeriDa(x.numeri)) }} togliere /></p>
+            <p className="mt-3 flex flex-wrap items-center gap-3 text-xs text-ink-muted">Scritto il {quando(x.scrittaIl)} da {x.scrittaDa}. <ScriviNota nota={{ id: x.id, titolo: x.titolo, sintesi: x.sintesi, testo: x.testo, numeri: numeriScritti(numeriDa(x.numeri)) }} togliere /> <MostraNota id={x.id} condivisa={x.condivisa} /></p>
           </Esplodi>
         ))}
         <ScriviNota nota={null} />
