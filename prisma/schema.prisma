@@ -3411,6 +3411,7 @@ model TariffaNota {
   testo     String    @db.Text // markdown
   numeri    Json? // [{ nome, valore, sotto }]: i numeri grandi in testa
   primaDi   String? // la correzione che l'ha sostituita
+  condivisa Boolean   @default(false) // true = la legge anche chi apre la proposta (pagina, chat), nella parte «Conti a parte»
   toltaIl   DateTime?
   scrittaDa String
   scrittaIl DateTime  @default(now())

@@ -130,6 +130,17 @@ describe("l'assistente sulla proposta", () => {
   });
 });
 
+describe("conti a parte", () => {
+  it("chi apre la proposta legge solo gli appunti che il titolare ha scelto di mostrare", () => {
+    const lib = leggi("src/lib/gls/tariffa.ts"), pag = leggi("src/app/(app)/gls/tariffa/proposta/page.tsx"), az = leggi("src/app/(app)/gls/tariffa/actions.ts"), chat = leggi("src/lib/assistente/tariffa.ts");
+    expect(lib).toMatch(/contiAParte = \(\) => db\.tariffaNota\.findMany\(\{ where: \{ toltaIl: null, condivisa: true \}/);
+    expect(pag).toContain("contiAParte()"); expect(pag).not.toMatch(/datiTariffa|tariffaNota/); expect(chat).toContain("contiAParte()");
+    expect(leggi("prisma/schema.prisma")).toMatch(/condivisa +Boolean +@default\(false\)/);
+    const f = az.slice(az.indexOf("export async function condividiNotaTariffa")); expect(f.slice(0, 200)).toContain("requireSuperAdmin()");
+    expect(az).toContain("condivisa: vecchia?.condivisa ?? false");
+  });
+});
+
 describe("chi vede la proposta", () => {
   it("si aprono solo la pagina e il suo Excel, mai il resto della trattativa", () => {
     for (const p of [PAGINA_PROPOSTA, "/api/gls/tariffa/proposta"]) expect(soloProposta(p), p).toBe(true);

@@ -24,6 +24,9 @@ export async function datiTariffa() {
   return { ...ordinaFile(file), note };
 }
 
+/** Gli appunti che il titolare ha scelto di mostrare anche a chi apre la proposta. Gli altri non escono mai da qui. */
+export const contiAParte = () => db.tariffaNota.findMany({ where: { toltaIl: null, condivisa: true }, orderBy: [{ ordine: "asc" }, { scrittaIl: "asc" }], select: { id: true, titolo: true, sintesi: true, testo: true, numeri: true, scrittaIl: true } });
+
 export type OffertaInUso = { offerta: Offerta; fileId: string; nome: string; caricatoIl: Date; /** un file più nuovo che c'è ma non si è potuto leggere */ nonLetta: string | null };
 /** L'offerta che la pagina mostra: l'ultima caricata che si legge. Se la più nuova non si legge, resta quella di prima e si dice. */
 const conLettura = () => db.tariffaFile.findMany({ where: { pronto: true, toltoIl: null, lettura: { not: Prisma.AnyNull } }, orderBy: { caricatoIl: "desc" }, take: 20, select: { id: true, nome: true, caricatoIl: true, lettura: true } });

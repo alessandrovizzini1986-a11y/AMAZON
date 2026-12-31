@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAvvisoUscita } from "@/components/Percorso";
-import { salvaNotaTariffa, togliFileTariffa, togliNotaTariffa } from "./actions";
+import { condividiNotaTariffa, salvaNotaTariffa, togliFileTariffa, togliNotaTariffa } from "./actions";
 
 const NIENTE = "Non ho avuto risposta: ricarica la pagina e guarda se è andato a buon fine.";
 
@@ -23,6 +23,17 @@ export function TogliFile({ id, nome, rimetti = false }: { id: string; nome: str
       {errore && <span role="alert" className="text-danger">{errore}</span>}
     </span>
   );
+}
+
+/** Mostra un appunto anche a chi apre la proposta, o lo toglie da lì. */
+export function MostraNota({ id, condivisa }: { id: string; condivisa: boolean }) {
+  const router = useRouter(), [lavoro, setLavoro] = useState(false), [errore, setErrore] = useState("");
+  const fai = async () => {
+    setLavoro(true); setErrore("");
+    try { const r = await condividiNotaTariffa(id, !condivisa); if (r.ok) router.refresh(); else setErrore(r.errore); } catch { setErrore(NIENTE); }
+    setLavoro(false);
+  };
+  return <span className="inline-flex flex-wrap items-center gap-2 text-sm">{condivisa && <b className="text-ok">Lo legge anche chi apre la proposta.</b>}<button type="button" className="btn-secondary h-11 text-sm" disabled={lavoro} onClick={() => void fai()}>{condivisa ? "Togli dalla proposta" : "Mostra nella proposta"}</button>{errore && <span role="alert" className="text-danger">{errore}</span>}</span>;
 }
 
 type Nota = { id: string; titolo: string; sintesi: string; testo: string; numeri: string };
