@@ -16,8 +16,11 @@ import { durataScritta, hhmm } from "@/domain/gls/giornataTipo";
 import { SETTIMANE_GRAFICO, indirizzoAutista, motiviInVista, quota } from "@/domain/gls/autistiKpi";
 import { MIN_GIORNATE_RUOLO, zonaDaIndirizzo, zonaScritta } from "@/domain/gls/zone";
 import { corta, giornate, num, pct } from "../../cruscotto/sintesi";
+import { datiMappaZone, vedeMappaZone } from "@/lib/gls/mappaZone";
 import { CorreggiZona } from "../Correggi";
-import { NOTA_USO, SETTIMANE_ZONE, TIPO_SCRITTO, fraseZonaDifficile, rispostaZona } from "../sintesi";
+import { MappaZone } from "../MappaZone";
+import { conVicine, quotaPrivati, zoneInMappa } from "../mappa";
+import { COME_MAPPA, NOTA_USO, SETTIMANE_ZONE, TIPO_SCRITTO, fraseZonaDifficile, rispostaZona } from "../sintesi";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -25,7 +28,7 @@ export const metadata = { title: "Zona di GLS — FleetDSP" };
 
 /** Una zona di GLS: chi ci va, con che mezzo, a che ora, come va (titolare 30/12/2026). */
 export default async function ZonaGls({ params, searchParams }: { params: Promise<{ z: string }>; searchParams: Promise<{ sett?: string }> }) {
-  await requirePenaliGls();
+  const user = await requirePenaliGls();
   const codice = zonaDaIndirizzo(decodeURIComponent((await params).z)), sp = await searchParams, sett = SETTIMANE_ZONE.find((x) => String(x) === sp.sett) ?? 8, [s, zp] = codice ? await Promise.all([datiZona(codice, sett), datiZonaPersona().catch(() => undefined)]) : [null, null];
   if (!codice || !s) notFound();
   const { d, zona: z } = s, v = z.volumi, nome = (k: string) => d.nomi[k] ?? "Nome non trovato", motivi = motiviInVista(s.motivi, 6), mancate = motivi.reduce((t, m) => t + m.quanti, 0), t = s.tipo, { da, a } = estremi([t]), giorniMezzi = s.mezzi.reduce((x, m) => x + m.giorni, 0);
@@ -40,6 +43,7 @@ export default async function ZonaGls({ params, searchParams }: { params: Promis
     [`Penali, ${SETTIMANE_GRAFICO} settimane`, z.penali ? num(z.penali.quante) : "—", z.penali ? (z.penali.quante ? `${num(z.penali.euro, 2)} €` : "nessuna trovata, per ora") : "non si leggono adesso", "#penali"],
   ];
   const colTot = { giorni: s.chi.reduce((x, c) => x + c.giorni, 0), rotte: s.chi.reduce((x, c) => x + c.volumi.rotte, 0), aff: s.chi.reduce((x, c) => x + c.volumi.affidate, 0), cons: s.chi.reduce((x, c) => x + c.volumi.consegnate, 0), rit: s.chi.reduce((x, c) => x + c.volumi.ritiri, 0), ritF: s.chi.reduce((x, c) => x + c.volumi.ritiriFatti, 0) };
+  const mappa = vedeMappaZone(user) ? await datiMappaZone(d.dal, d.al).catch((e) => { console.error("[mappa zone GLS]", e); return undefined; }) : null, inMappa = mappa ? conVicine(zoneInMappa(mappa.zone, d.zone, nome, sett, mappa.dentro), z.codice) : [];
   const scelte = [...d.persone.map((p) => p.chi), ...(z.titolare && !d.persone.some((p) => p.chi === z.titolare!.chi) ? [z.titolare.chi] : [])].map((chi) => ({ chi, nome: nome(chi) })).sort((x, y) => x.nome.localeCompare(y.nome, "it"));
   return (
     <div className="flex flex-col gap-5">
@@ -54,6 +58,13 @@ export default async function ZonaGls({ params, searchParams }: { params: Promis
       </section>
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3">{numeri.map(([k, val, sotto, h]) => <a key={k} href={h} className="card flex flex-col gap-0.5 p-4 hover:border-brand"><span className="text-sm font-semibold text-ink-muted">{k}</span><span className="text-[24px] font-bold leading-tight tabular-nums">{val}<span aria-hidden className="ml-1 text-sm font-normal text-ink-muted">›</span></span><span className="text-xs text-ink-muted">{sotto}</span></a>)}</div>
+
+      {mappa !== null && <section id="mappa" className="card scroll-mt-28 p-4 md:p-5">
+        <h2 className="text-[19px] font-semibold">Cosa c&apos;è dentro la zona?<Guida cosa="Dove si consegna di più, dove si torna indietro, se sono privati o aziende." da="I giri letti da Bettermile, e la zona scritta nel log di quel giorno." come={COME_MAPPA} perche="Per preparare chi ci va la prima volta, e per capire dove si perdono le consegne." /></h2>
+        {mappa === undefined ? <p className="mt-1 text-[15px]">Non riesco a leggere la mappa adesso. Ricarica la pagina.</p> : !inMappa.length ? <p className="mt-1 text-[15px]">Non lo so ancora: qui ho visto poche consegne, o ci va più spesso un&apos;altra zona.</p> : <>
+          <MappaZone zone={inMappa} privati={quotaPrivati(mappa.dentro)} fissa={z.codice} />
+          <p className="mt-2 text-[14px] text-ink-muted">Visto in {mappa.zone.find((x) => x.codice === z.codice)!.giorni} giorni di consegne, fino al {corta(mappa.ultimo!)}. I confini sono indicativi.</p></>}
+      </section>}
 
       <section id="chi" className="card scroll-mt-28 p-4 md:p-5">
         <div className="flex flex-wrap items-start justify-between gap-3"><h2 className="text-[19px] font-semibold">Chi ci va?<Guida cosa="Tutte le persone uscite in questa zona, da chi ci va di più." da="Log giornaliero (chi e quando) e mandato (pacchi)." come="Un giorno conta una volta. Se escono in due nella stessa zona, conta per tutti e due." perche="Per sapere chi mandarci quando il titolare manca." /></h2>

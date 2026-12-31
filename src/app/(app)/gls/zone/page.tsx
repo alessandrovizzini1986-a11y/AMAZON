@@ -15,10 +15,14 @@ import { corta, num, pct } from "../cruscotto/sintesi";
 import { CorreggiJolly } from "./Correggi";
 import { ZonaPersona } from "./ZonaPersona";
 import { MappaZone } from "./MappaZone";
-import { zoneInMappa } from "./mappa";
+import { quotaPrivati, zoneInMappa } from "./mappa";
 import { datiMappaZone, vedeMappaZone } from "@/lib/gls/mappaZone";
+import { datiChiInZona } from "@/lib/gls/chiInZona";
+import { oggiRoma } from "@/lib/portale-sync/server";
 import { MIN_GIORNI_MAPPA } from "@/domain/gls/mappaZone";
-import { NOTA_USO, SETTIMANE_ZONE, quantiRuoli, rispostaZone, ruoloScritto, zoneVere } from "./sintesi";
+import { daElenchi } from "@/domain/gls/chiInZona";
+import { scelte } from "./chi/sintesi";
+import { COME_MAPPA, NOTA_USO, SETTIMANE_ZONE, quantiRuoli, rispostaZone, ruoloScritto, zoneVere } from "./sintesi";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -34,7 +38,9 @@ export default async function ZoneGls({ searchParams }: { searchParams: Promise<
   if (!d) return <div className="flex flex-col gap-4">{testa}<p className="card p-5">Ancora nessun log giornaliero: si carica in <Link href="/gls/file" className="font-semibold text-brand underline">Carica i file GLS</Link>.</p></div>;
   const r = rispostaZone(d), vere = zoneVere(d.zone), senza = vere.filter((z) => !z.titolare), righe = senzaT ? senza : d.zone, ruoli = quantiRuoli(d.persone), nome = (k: string) => d.nomi[k] ?? "Nome non trovato";
   // si legge solo per chi può vederla: agli altri non arriva niente
-  const vede = vedeMappaZone(user), mappa = vede ? await datiMappaZone(d.dal, d.al).catch((e) => { console.error("[mappa zone GLS]", e); return undefined; }) : null, inMappa = mappa ? zoneInMappa(mappa.zone, d.zone, nome, sett) : [], fuori = vere.filter((z) => !inMappa.some((x) => x.codice === z.codice));
+  const vede = vedeMappaZone(user), [mappa, chi] = await Promise.all([vede ? datiMappaZone(d.dal, d.al).catch((e) => { console.error("[mappa zone GLS]", e); return undefined; }) : null, vede ? datiChiInZona(oggiRoma()).catch((e) => { console.error("[mappa zone GLS] riserve", e); return null; }) : null]);
+  const sanno = chi && new Map(scelte(daElenchi(chi.abilita), chi.zone, chi.persone.map((p) => p.chi)).map((x) => [x.z.codice, { abituale: x.z.abituale, quanti: x.sanno.length }]));
+  const inMappa = mappa ? zoneInMappa(mappa.zone, d.zone, nome, sett, mappa.dentro, sanno) : [], fuori = vere.filter((z) => !inMappa.some((x) => x.codice === z.codice));
   const href = (x: { sett?: number; v?: string | null }) => { const s = x.sett ?? sett, v = x.v === undefined ? (senzaT ? "senza" : null) : x.v; return `/gls/zone?sett=${s}${v ? `&v=${v}` : ""}`; }, dentro = (z: RigaZona) => `${indirizzoZona(z.codice)}?sett=${sett}`;
   const pill = (on: boolean) => `inline-flex min-h-[40px] items-center rounded-full border px-4 text-[14px] font-semibold ${on ? "border-brand bg-brand-light text-brand" : "border-line bg-surface-raised"}`;
   const som = (f: (z: RigaZona) => number) => righe.reduce((s, z) => s + f(z), 0), resa = (z: RigaZona) => quota(z.volumi.consegnate, z.volumi.affidate), aff = som((z) => z.volumi.affidate), cons = som((z) => z.volumi.consegnate), rotte = som((z) => z.volumi.rotte), rit = som((z) => z.volumi.ritiri), ritF = som((z) => z.volumi.ritiriFatti);
@@ -60,10 +66,10 @@ export default async function ZoneGls({ searchParams }: { searchParams: Promise<
       </div>
 
       {vede && <section id="mappa" className="card scroll-mt-28 p-4 md:p-5">
-        <h2 className="text-[19px] font-semibold">Dove sono le zone?<Guida cosa="I confini di ogni zona, ricavati da dove si consegna." da="I giri letti da Bettermile, e la zona scritta nel log di quel giorno." come={`Il terreno è diviso in esagoni di circa 260 metri. Ognuno va alla zona che ci consegna più spesso, in almeno due giorni; tra una consegna e l'altra vale la zona più vicina. Una zona vista meno di ${MIN_GIORNI_MAPPA} giorni non si disegna.`} perche="GLS non ci dà i confini: questa è una ricostruzione. Si rifà da sola a ogni giro di Bettermile e migliora con i giorni." /></h2>
+        <h2 className="text-[19px] font-semibold">Dove sono le zone, e cosa c&apos;è dentro?<Guida cosa="I confini di ogni zona e cosa c'è dentro, ricavati da dove si consegna." da="I giri letti da Bettermile, e la zona scritta nel log di quel giorno." come={COME_MAPPA} perche="GLS non ci dà i confini: questa è una ricostruzione. Si rifà da sola a ogni giro di Bettermile e migliora con i giorni." /></h2>
         {mappa === undefined ? <p className="mt-1 text-[15px]">Non riesco a leggere la mappa adesso. Ricarica la pagina.</p> : !inMappa.length ? <p className="mt-1 text-[15px]">Non lo so ancora: servono almeno {MIN_GIORNI_MAPPA} giorni di giri letti da Bettermile, con il log degli stessi giorni.</p> : <>
-          <p className="mt-1 text-[15px]">Ecco {inMappa.length} zone, viste in {mappa!.giorni} giorni di consegne{mappa!.ultimo ? `, fino al ${corta(mappa!.ultimo)}` : ""}. Si aggiorna a ogni giro di Bettermile. I confini sono indicativi.</p>
-          <MappaZone zone={inMappa} />
+          <p className="mt-1 text-[15px]">Ecco {inMappa.length} zone, viste in {mappa!.giorni} giorni di consegne{mappa!.ultimo ? `, fino al ${corta(mappa!.ultimo)}` : ""}. I confini sono indicativi.</p>
+          <MappaZone zone={inMappa} privati={quotaPrivati(mappa!.dentro)} />
           {fuori.length > 0 && <p className="mt-3 text-[14px] text-ink-muted">Non disegnate: {fuori.map((z) => z.codice).join(", ")}. Lì ho visto poche consegne, o ci va più spesso un'altra zona.</p>}</>}
       </section>}
 

@@ -12,8 +12,13 @@ import { requirePenaliGls } from "@/lib/auth";
 import { can } from "@/lib/rbac";
 import { oggiRoma } from "@/lib/portale-sync/server";
 import { datiAutista, gpsAutista } from "@/lib/gls/autistiKpi";
-import { datiZonaPersona } from "@/lib/gls/zone";
-import { frasePersonaZone } from "../../zone/sintesi";
+import { datiZonaPersona, datiZone } from "@/lib/gls/zone";
+import { datiMappaZone, vedeMappaZone } from "@/lib/gls/mappaZone";
+import { indirizzoZona, zonaScritta } from "@/domain/gls/zone";
+import { livello } from "@/domain/gls/chiInZona";
+import { COME_MAPPA, frasePersonaZone } from "../../zone/sintesi";
+import { MappaColori } from "../../zone/MappaColori";
+import { COLORE_GIORNATE } from "../../zone/mappa";
 import { settimanaScritta } from "@/lib/mesi";
 import { NOME_GRUPPO } from "@/domain/gls/controllo";
 import { durataScritta, hhmm, type GiornataTipo } from "@/domain/gls/giornataTipo";
@@ -35,6 +40,15 @@ export default async function SchedaAutistaGls({ params, searchParams }: { param
   if (!chi || !d) notFound();
   // la telematica si legge solo per chi la può vedere: agli altri non arriva nemmeno il fatto che c'è
   const vede = !!user.superAdmin || can(user, "gls.telematica"), gps = vede ? await gpsAutista(chi, d.periodo.dal, d.periodo.al).catch((e) => { console.error("[scheda autista GLS]", e); return null; }) : null, tg = gps && tipoGps(gps);
+  // in quali zone va: le ultime otto settimane, come in «Zone di GLS»
+  const dove = await (async () => {
+    if (!vedeMappaZone(user)) return null;
+    const z = await datiZone(8), m = z && (await datiMappaZone(z.dal, z.al));
+    if (!z || !m) return null;
+    const giorni = new Map(z.zone.flatMap((y) => { const q = y.presenze.find((k) => k.chi === chi); return q ? [[y.codice, q.giorni] as const] : []; })), nomi = new Map(z.zone.map((y) => [y.codice, y.nome]));
+    const forme = m.zone.map(({ codice, anelli, centro }) => { const n = giorni.get(codice) ?? 0, l = livello(n); return { codice, anelli, centro, livello: l, titolo: zonaScritta(codice, nomi.get(codice) ?? null), tinta: COLORE_GIORNATE[l].tinta, spenta: !n, riga: n ? giornate(n) : "nessuna giornata", href: `${indirizzoZona(codice)}?sett=8` }; });
+    return { dal: z.dal, al: z.al, zone: [...giorni].sort((y, k) => k[1] - y[1]), forme, legenda: Object.entries(COLORE_GIORNATE).map(([k, y]) => ({ ...y, quanti: forme.filter((f) => f.livello === k).length })).filter((y) => y.quanti) };
+  })().catch((e) => { console.error("[scheda autista GLS] mappa", e); return null; });
   const x = d.riga, c = d.cruscotto, p = d.periodo, noto = x?.gruppo !== "NON ABBINATO", metro = x ? c.metro[x.gruppo] ?? null : null, r = rispostaAutista(d.nome, x, metro, sett, noto), mezzo = x ? nomeMezzo(x.gruppo) : "Tutti i mezzi";
   const pill = (on: boolean) => `inline-flex min-h-[40px] items-center rounded-full border px-4 text-[14px] font-semibold ${on ? "border-brand bg-brand text-white" : "border-line bg-surface-raised"}`;
   const tutti = new Map(c.settimane.map((s) => [s.settimana, s])), sue = new Map(d.settimane.map((s) => [s.settimana, s])), sett26 = c.settimane, q = (a?: { consegnate: number; affidate: number }) => { const y = a ? quota(a.consegnate, a.affidate) : null; return y === null ? null : y * 100; };
@@ -71,6 +85,12 @@ export default async function SchedaAutistaGls({ params, searchParams }: { param
         <VediNumeri file={`GLS ${d.nome} settimane`} colonne={["Settimana", "Giornate", "Pacchi affidati", "Consegnati", "Consegnati %", "Tutti %"]} formati={[null, "numero", "numero", "numero", "pct", "pct"]} righe={sett26.map((s) => { const y = sue.get(s.settimana); return [settimanaScritta(s.settimana, s.dal, s.al), y?.giorni ?? 0, y?.affidate ?? null, y?.consegnate ?? null, q(y), q(s)]; })}
           totale={(() => { const y = d.settimane.reduce((o, s) => ({ g: o.g + s.giorni, affidate: o.affidate + s.affidate, consegnate: o.consegnate + s.consegnate }), { g: 0, affidate: 0, consegnate: 0 }); return ["Totale", y.g, y.affidate, y.consegnate, q(y), null]; })()} />
       </Riquadro>
+
+      {dove && dove.zone.length > 0 && <section id="dove" className="card scroll-mt-28 p-4 md:p-5">
+        <h2 className="text-[19px] font-semibold">In quali zone va?<Guida cosa="Le zone in cui è uscito questo autista, e quante volte." da="Log giornaliero di GLS per le zone, giri di Bettermile per i confini." come={`${COME_MAPPA} «La conosce bene» = almeno 15 giornate, «ci sa andare» = almeno 5.`} perche="Per vedere se le sue zone sono vicine, e dove può dare una mano." /></h2>
+        <p className="mb-3 mt-1 text-[15px]">{dove.zone.length === 1 ? "Una zona sola" : `${dove.zone.length} zone`} dal {corta(dove.dal)} al {corta(dove.al)}: {dove.zone.slice(0, 5).map(([k, n]) => `${k} (${n})`).join(", ")}{dove.zone.length > 5 ? ` e altre ${dove.zone.length - 5}` : ""}. Tra parentesi le giornate.</p>
+        {dove.forme.length > 0 && <MappaColori forme={dove.forme} legenda={dove.legenda} invito="Tocca una zona per vedere quante giornate ci ha fatto." attorno={dove.zone.map(([k]) => k)} />}
+      </section>}
 
       <section id="giornata" className="card scroll-mt-28 p-4 md:p-5">
         <h2 className="text-[19px] font-semibold">La sua giornata tipo<Guida cosa="A che ora di solito arriva, parte, consegna e rientra, accanto a chi guida lo stesso tipo di mezzo." da="Log giornaliero di GLS e ora di ogni esito nelle stampe di consegne e ritiri." come="Ogni orario è quello di mezzo delle sue giornate, da lunedì a venerdì. Fine consegne = quando ha chiuso il 95% degli esiti. I ritiri si contano solo se la zona quel giorno era solo sua." perche="Dice se parte tardi, se finisce presto o se allunga il giro." /></h2>

@@ -6,6 +6,8 @@ import { ThSpiegato } from "@/components/ThSpiegato";
 import { ScaricaExcel } from "@/components/panoramica/Grafici";
 import { requirePenaliGls } from "@/lib/auth";
 import { datiChiInZona } from "@/lib/gls/chiInZona";
+import { datiMappaZone, vedeMappaZone } from "@/lib/gls/mappaZone";
+import { giornoPiu } from "@/domain/gls/autistiKpi";
 import { MIN_CAMBIO, MIN_CONOSCE, MIN_SA, PUNTI_CAMBIO, daElenchi, livello, puoGuidare, type Candidato } from "@/domain/gls/chiInZona";
 import { indirizzoZona, zonaScritta } from "@/domain/gls/zone";
 import { corta, num } from "../../cruscotto/sintesi";
@@ -20,10 +22,12 @@ export const metadata = { title: "Chi mando in quale zona? — FleetDSP" };
 
 /** «Chi mando in quale zona?» (titolare 30/12/2026). Regole in src/domain/gls/chiInZona.ts, soglie e prove nel prompt in docs/gls. */
 export default async function ChiInZona() {
-  await requirePenaliGls();
+  const user = await requirePenaliGls();
   const ora = new Date(), oggi = ora.toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" }), d = await datiChiInZona(oggi);
   const testa = <PageHeader pagina="/gls/zone/chi" title="Chi mando in quale zona?" subtitle="Segna chi manca, e il sito propone chi mandare." backHref="/gls/zone" backLabel="Zone di GLS" />;
   if (!d) return <div className="flex flex-col gap-4">{testa}<p className="card p-5">Non lo so ancora: servono i log giornalieri con le zone. Si caricano in <Link href="/gls/file" className="font-semibold text-brand underline">Carica i file GLS</Link>.</p></div>;
+  // i confini delle ultime otto settimane, gli stessi di «Zone di GLS»
+  const mappa = vedeMappaZone(user) ? await datiMappaZone(giornoPiu(d.al, -55), d.al).catch((e) => { console.error("[mappa zone GLS]", e); return null; }) : null;
   const a = daElenchi(d.abilita), attivi = d.persone.map((p) => p.chi), nome = (k: string) => d.nomi[k] ?? "Nome non trovato", righe = scelte(a, d.zone.filter((z) => z.abituale), attivi), r = rispostaScelte(righe);
   const sole = righe.filter((x) => x.sanno.length < 2), cambi = righe.filter((x) => x.cambio), titolari = new Set(d.zone.flatMap((z) => (z.titolare ? [z.titolare] : []))), quante = new Map<string, number>();
   for (const c of a.coppie.values()) if (c.giornate >= MIN_SA) quante.set(c.chi, (quante.get(c.chi) ?? 0) + 1);
@@ -36,7 +40,7 @@ export default async function ChiInZona() {
   return (
     <div className="flex flex-col gap-5">
       {testa}
-      <Piano d={d} giorno={giorno} />
+      <Piano d={d} giorno={giorno} confini={mappa?.zone.map(({ codice, anelli, centro }) => ({ codice, anelli, centro })) ?? []} />
 
       <section id="risposta" className={`rounded-card border-l-4 px-4 py-3 ${r.tono === "ok" ? "border-ok bg-ok-soft" : r.tono === "guarda" ? "border-warn bg-warn-soft" : "border-line bg-surface-raised"}`}>
         <h2 className="text-[14px] font-semibold text-ink-muted">Se manca uno, c&apos;è chi lo sostituisce?</h2>
