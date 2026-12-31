@@ -10,6 +10,8 @@ import { DS_FATTURATO } from "@/domain/fatture/fatturato";
 const STATION_BUSTE = [...DS_FATTURATO, "GLS"];
 import { ASSENZE_NON_RETRIBUITE, TIPI_TRATTENUTA, type TipoTrattenuta } from "@/domain/personale/controlliBuste";
 import { datiAnomalie, datiAssenze, datiCarenza, datiCarenzaStation, datiForfait, datiRottaStd, datiTrattenute, type Anomalia } from "@/lib/personale/controlliBuste";
+import { datiMalattiaPagata } from "@/lib/personale/malattiaPagata";
+import { giorniInParole, type MalattiaPagata } from "@/domain/personale/malattiaPagata";
 import { ExportControlli } from "./ExportControlli";
 import { SegnaCaso } from "@/components/SegnaCaso";
 import { chiaveCaso, statoPerChiave, type ControlloCaso } from "@/domain/casi";
@@ -33,6 +35,7 @@ const VISTE = [
   ["forfait", "Straordinario a forfait", "chi ha il forfait non deve avere anche straordinari pagati"],
   ["assenze", "Assenze non retribuite", "sospensioni e permessi non retribuiti: sono stati tolti dalla paga?"],
   ["anomalie", "Buste da guardare", "netto a zero, buste dopo l'uscita, troppe trasferte"],
+  ["malattia", "Malattia pagata come lavoro", "malattia nel tracking, ma in busta quel giorno risulta lavorato"],
   ["carenza", "Carenza di malattia", "dalla quarta malattia breve accanto a un riposo, dove l'ufficio paghe la riduce"],
   ["std", "Somministrati: costo per rotta", "quanto costa ognuno, per ogni giorno lavorato"],
   ["trattenute", "Multe, danni e trattenute", "persona per persona, tutto l'anno"],
@@ -202,6 +205,33 @@ export default async function ControlliBustePage({ searchParams }: { searchParam
         </Sezione>
       </>
     );
+  } else if (vista === "malattia") {
+    const d = await datiMalattiaPagata(anno).catch(() => undefined);
+    const sm = stato("MALATTIA_LAVORATA"), km = (x: MalattiaPagata) => chiaveCaso.busta({ ...x, gruppo: "SIC" });
+    const tutti = primaAperti(diQui(d?.casi ?? []), (x) => sm.gestito(km(x))), ap = tutti.filter((x) => !sm.gestito(km(x)));
+    const giorni = sommaDi(ap, (x) => x.giorni.length), conEuro = ap.filter((x) => x.euro !== null);
+    const da = "i giorni del tracking salvati dai controlli delle presenze e il calendario dei cedolini in archivio (dipendenti delle 7 station Amazon)";
+    const come = "Si confrontano giorno per giorno, per codice fiscale: nel tracking quel giorno c'è solo malattia, in busta ci sono ore di lavoro. Se quel giorno ha lavorato in un'altra station non è un caso.";
+    const fin = d?.mesi.length ? `Confrontate ${num(d.confrontate, 0)} buste di tutte le station, lavoro di ${d.mesi.map(mm).join(", ")}.` : "";
+    nExcel = ap.length;
+    corpo = d === undefined ? <p className="card p-4" role="alert">In questo momento non riesco a leggere i dati. Ricarica la pagina.</p>
+      : station === "GLS" ? <p className="card p-4">Per GLS non lo so: qui si confronta solo il tracking delle station Amazon.</p>
+      : !d ? <p className="card p-4">Per il {anno} non lo so: manca un mese con i giorni del tracking e la busta insieme. I giorni del tracking ci sono da novembre 2026.</p> : (
+      <>
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+          <Tessera l="Persone" href="#malattia" v={num(ap.length, 0)} rosso={ap.length > 0} g={{ cosa: "Persone in malattia nel tracking e al lavoro in busta, negli stessi giorni.", da, come }} />
+          <Tessera l="Giorni" href="#malattia" v={num(giorni, 0)} rosso={giorni > 0} g={{ cosa: "Quanti giorni di malattia risultano lavorati in busta.", da, come }} />
+          <Tessera l="Paga di quei giorni" href="#malattia" v={ap.length && !conEuro.length ? "—" : `${num(sommaDi(conEuro, (x) => x.euro ?? 0), 0)} €`} rosso={ap.length > 0} g={{ cosa: "Quanto valgono, circa, quei giorni pagati come lavoro.", da, come: "Paga di un giorno scritta in busta × giorni. Le trasferte non ci sono.", perche: "Non è tutto da recuperare: se la malattia vale, una parte della paga spetta lo stesso." }} />
+        </div>
+        <Sezione id="malattia" titolo="Malattia nel tracking, lavoro in busta" nota={`${fin} Il nome apre il cedolino.${GESTITI}`} g={{ cosa: "Una riga per persona e busta, con i giorni che non tornano.", da, come, perche: "Un giorno di malattia non è un giorno di lavoro: la trasferta non spetta e la busta segna una presenza che non c'è stata. Può anche essere sbagliato il tracking: guarda se quel giorno ha consegnato su Amazon." }}>
+          <table className="table-base text-sm">
+            <thead><tr><th>Nome</th><th>Station</th><th>Mese di lavoro</th><th>Busta</th><th>Giorni</th><th className="text-right">Quanti</th><th className="text-right">Ore in busta</th><th>Consegne su Amazon</th><th className="text-right">Paga €</th><th /></tr></thead>
+            <tbody>{tutti.map((x) => <tr key={x.id} className={sm.gestito(km(x)) ? "opacity-60" : ""}><td>{cedolino(x.id, x.nome)}</td><td>{x.station}</td><td>{mm(x.meseLavoro)}</td><td>{mm(x.mese)}</td><td>{giorniInParole(x.giorni)}</td><td className="text-right font-mono font-semibold text-danger">{x.giorni.length}</td><td className="text-right font-mono">{num(x.ore, 1)}</td><td>{x.consegne === null ? "non lo so" : x.consegne === 0 ? "nessuna" : `in ${quante(x.consegne, "giorno", "giorni")}: controlla il tracking`}</td><td className="text-right font-mono">{num(x.euro)}</td><td><SegnaCaso controllo="MALATTIA_LAVORATA" chiave={km(x)} titolo={`${x.nome} (${x.station}), busta ${x.mese.split("-").reverse().join("/")}`} stato={sm.di(km(x))} /></td></tr>)}{!tutti.length && <tr><td colSpan={10} className="text-ok">✓ Nessuno, tra le buste confrontate.</td></tr>}</tbody>
+            <Piede righe={tutti} celle={(g) => <><td></td><td></td><td></td><td>{casi(g.length, g.filter((x) => sm.gestito(km(x))).length)}</td><td className="text-right font-mono">{sommaDi(g, (x) => x.giorni.length)}</td><td className="text-right font-mono">{num(sommaDi(g, (x) => x.ore), 1)}</td><td></td><td className="text-right font-mono">{num(sommaDi(g, (x) => x.euro ?? 0))}</td><td></td></>} />
+          </table>
+        </Sezione>
+      </>
+    );
   } else if (vista === "carenza") {
     const sk = stato("CARENZA"), kc = (x: { codice: string }) => chiaveCaso.carenza(x, anno);
     const [tutti, riep] = await Promise.all([datiCarenza(anno), datiCarenzaStation(anno)]);
@@ -337,10 +367,10 @@ export default async function ControlliBustePage({ searchParams }: { searchParam
   const attiva = VISTE.find(([v]) => v === vista)!;
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader pagina="/personale-buste/controlli" title="Controlli sulle buste" subtitle="Sei controlli sui cedolini: scegli quale." />
+      <PageHeader pagina="/personale-buste/controlli" title="Controlli sulle buste" subtitle="Sette controlli sui cedolini: scegli quale." />
       <nav aria-label="Controlli" className="flex flex-col gap-2 print:hidden">
-        <div className="[&>nav]:!mb-0"><Tabs etichetta="I sei controlli" posto="sotto" attiva={url({ vista })} schede={VISTE.map(([v, l]) => ({ href: url({ vista: v }), label: l }))} /></div>
-        {/* sul telefono una riga che scorre: prima i sei controlli e le station andavano a capo e il primo numero era in fondo allo schermo */}
+        <div className="[&>nav]:!mb-0"><Tabs etichetta="I sette controlli" posto="sotto" attiva={url({ vista })} schede={VISTE.map(([v, l]) => ({ href: url({ vista: v }), label: l }))} /></div>
+        {/* sul telefono una riga che scorre: prima i controlli e le station andavano a capo e il primo numero era in fondo allo schermo */}
         <div className="flex items-center gap-1.5 overflow-x-auto py-1 [scrollbar-width:none] sm:flex-wrap [&::-webkit-scrollbar]:hidden [&>*]:shrink-0" role="group" aria-label="Station e anno">
           <span className="mr-1 text-xs font-semibold text-ink-muted">Station</span>
           <Link href={url({ station: "tutte" })} className={pill(!station)}>Tutte</Link>

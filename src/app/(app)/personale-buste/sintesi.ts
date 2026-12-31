@@ -145,7 +145,7 @@ export type PassoBuste = { titolo: string; testo: string; fatto: boolean | null;
 export type DopoBuste = { riassunto: string; passi: PassoBuste[] };
 
 /** I controlli di Buste paga → Controlli che hanno un semaforo; a inizio anno e con casi vecchi l'id porta anche l'anno («forfait-2026»). */
-const CONTROLLI = ["forfait", "assenze", "anomalie", "carenza"];
+const CONTROLLI = ["forfait", "assenze", "malattia-lavorata", "anomalie", "carenza"];
 
 export type Arrivo = {
   /** `no` = mai arrivata una busta; `attesa` = non c'è ancora la prima che il registro guarda (a gennaio parte da dicembre); `non-letto` = lettura non riuscita */
