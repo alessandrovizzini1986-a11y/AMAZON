@@ -1,4 +1,4 @@
-import { cambioDaGuardare, chiSaAndare, type Abilita, type Candidato, type Livello, type Piano } from "@/domain/gls/chiInZona";
+import { cambioDaGuardare, chiSaAndare, type Abilita, type Candidato, type Livello, type Piano, type RigaPiano } from "@/domain/gls/chiInZona";
 import { zonaScritta } from "@/domain/gls/zone";
 import type { ZonaPiano } from "@/lib/gls/chiInZona";
 
@@ -33,3 +33,8 @@ export function testoPiano(p: Piano, zone: readonly ZonaPiano[], nome: (chi: str
   const cambi = p.righe.filter((r) => !r.solito), soliti = p.righe.filter((r) => r.solito);
   return [`Zone GLS, ${giorno}`, ...(cambi.length ? ["", "Da guardare:", ...cambi.map(riga)] : []), ...(soliti.length ? ["", "Come sempre:", ...soliti.map(riga)] : [])].join("\n");
 }
+/** Il piano sulla mappa: il colore dice dove guardare. */
+export const COLORE_PIANO = {
+  scoperta: { tinta: "#d64545", nome: "scoperta" }, debole: { tinta: "#f47230", nome: "chi ci va la conosce poco" }, cambio: { tinta: "#257de0", nome: "un sostituto che ci sa andare" }, solito: { tinta: "#2e9e5b", nome: "l'autista di sempre" }, ferma: { tinta: "#98a2b3", nome: "oggi non esce" },
+} as const;
+export const comeCoperta = (r: Pick<RigaPiano, "chi" | "solito" | "livello"> | undefined): keyof typeof COLORE_PIANO => (!r ? "ferma" : !r.chi ? "scoperta" : r.livello === "mai" || r.livello === "provato" ? "debole" : r.solito ? "solito" : "cambio");

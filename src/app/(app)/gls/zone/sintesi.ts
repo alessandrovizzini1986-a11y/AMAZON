@@ -1,4 +1,5 @@
 import type { DatiZone, RigaZona } from "@/lib/gls/zone";
+import { MIN_GIORNI_MAPPA, SPESSO } from "@/domain/gls/mappaZone";
 import { giudicate, sopra, type Voce, type ZonaPersona } from "@/domain/gls/zonaPersona";
 import { MIN_GIORNATE_RUOLO, NOME_RUOLO_GLS, type PersonaZone, type Ruolo } from "@/domain/gls/zone";
 
@@ -6,6 +7,8 @@ import { MIN_GIORNATE_RUOLO, NOME_RUOLO_GLS, type PersonaZone, type Ruolo } from
 export const SETTIMANE_ZONE = [8, 13] as const;
 /** Regola del titolare (30/12/2026): si scrive in piccolo nella pagina e in ogni Excel. */
 export const NOTA_USO = "Questi dati servono a organizzare il lavoro e a formare, non a fare contestazioni alle persone.";
+/** La «i» della mappa, uguale in tutte le pagine che la mostrano. */
+export const COME_MAPPA = `Il terreno è diviso in punti di circa 260 metri. Ognuno va alla zona che ci consegna più spesso, in almeno due giorni; una zona vista meno di ${MIN_GIORNI_MAPPA} giorni non si disegna. «Si torna indietro spesso» = contando anche i punti attaccati, almeno ${SPESSO.tornate} pacchi tornati e ${String(SPESSO.volte).replace(".", ",")} volte la media della zona. È un segnale: su 100 punti così, 68 restano sopra la media anche negli altri giorni, presi a caso 41. I numeri sono di Bettermile, quelli ufficiali restano i mandati.`;
 /** Le zone che escono davvero: una vista solo pochi giorni non si giudica. */
 export const zoneVere = <T extends { giorni: number }>(zone: readonly T[]) => zone.filter((z) => z.giorni >= MIN_GIORNATE_RUOLO);
 

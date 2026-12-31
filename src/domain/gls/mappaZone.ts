@@ -16,18 +16,28 @@ export function cellaDi([lat, lon]: Punto): Cella {
   if (dq > dr && dq > ds) Q = -R - S; else if (dr > ds) R = -Q - S;
   return { q: Q + 0, r: R + 0 };
 }
-const vertici = ({ q, r }: Cella): Punto[] => { const x = W * (q + r / 2), y = 1.5 * RAGGIO * r; return [0, 1, 2, 3, 4, 5].map((i) => { const t = (Math.PI / 180) * (60 * i + 30); return [LAT0 + (y + RAGGIO * Math.sin(t)) / KY, LON0 + (x + RAGGIO * Math.cos(t)) / KX]; }); };
+export const vertici = ({ q, r }: Cella): Punto[] => { const x = W * (q + r / 2), y = 1.5 * RAGGIO * r; return [0, 1, 2, 3, 4, 5].map((i) => { const t = (Math.PI / 180) * (60 * i + 30); return [LAT0 + (y + RAGGIO * Math.sin(t)) / KY, LON0 + (x + RAGGIO * Math.cos(t)) / KX]; }); };
 const vicine = ({ q, r }: Cella): Cella[] => [[1, 0], [-1, 0], [0, 1], [0, -1], [1, -1], [-1, 1]].map(([a, b]) => ({ q: q + a, r: r + b }));
 
+/** Una fermata con almeno una consegna: quante, quante a privati, quante con l'esito scritto, quante tornate indietro. */
+export type FermataConsegna = { pda: number; lat: number; lon: number; consegne: number; privati: number; esiti: number; tornate: number };
+export type EsagonoGiorno = Cella & { zona: string; fermate: number; consegne: number; privati: number; esiti: number; tornate: number };
+/**
+ * Un palmare che quel giorno ha lasciato senza esito più di una consegna su dieci non le segna: i suoi esiti non contano (le consegne sì).
+ * Così i pacchi tornati di Bettermile vanno zona per zona come quelli dei mandati (dicembre 2026: 7,0 su 100 contro 7,4, le stesse zone in testa).
+ */
+export const SENZA_ESITO = 0.1;
 /** I giri di un giorno → gli esagoni di ogni zona. Vale solo un palmare che quel giorno, nel log, aveva una zona sola. */
-export type FermataConsegna = { pda: number; lat: number; lon: number };
-export function esagoniDelGiorno(fermate: readonly FermataConsegna[], zone: ReadonlyMap<number, ReadonlySet<string>>): (Cella & { zona: string; fermate: number })[] {
-  const out = new Map<string, Cella & { zona: string; fermate: number }>();
+export function esagoniDelGiorno(fermate: readonly FermataConsegna[], zone: ReadonlyMap<number, ReadonlySet<string>>): EsagonoGiorno[] {
+  const out = new Map<string, EsagonoGiorno>(), segna = new Map<number, [consegne: number, esiti: number]>();
+  for (const f of fermate) { const s = segna.get(f.pda) ?? [0, 0]; s[0] += f.consegne; s[1] += f.esiti; segna.set(f.pda, s); }
   for (const f of fermate) {
     const z = zone.get(f.pda);
     if (z?.size !== 1) continue;
-    const zona = [...z][0], c = cellaDi([f.lat, f.lon]), k = `${zona}|${c.q}|${c.r}`, x = out.get(k);
-    if (x) x.fermate++; else out.set(k, { ...c, zona, fermate: 1 });
+    const zona = [...z][0], c = cellaDi([f.lat, f.lon]), k = `${zona}|${c.q}|${c.r}`, [tutte, scritte] = segna.get(f.pda)!, vale = scritte >= tutte * (1 - SENZA_ESITO);
+    const x = out.get(k) ?? { ...c, zona, fermate: 0, consegne: 0, privati: 0, esiti: 0, tornate: 0 };
+    x.fermate++; x.consegne += f.consegne; x.privati += f.privati; if (vale) { x.esiti += f.esiti; x.tornate += f.tornate; }
+    out.set(k, x);
   }
   return [...out.values()];
 }
@@ -131,4 +141,52 @@ export function contorno(celle: readonly Cella[]): Punto[][] {
     if (giro.length > 2) anelli.push(giro);
   }
   return anelli;
+}
+
+// ───────────────────────── dentro una zona ─────────────────────────
+
+/** Le somme di un esagono nel periodo, in forma corta per il browser. */
+export type Somme = [q: number, r: number, consegne: number, privati: number, esiti: number, tornate: number];
+export type RigaEsiti = RigaCella & { consegne: number | null; privati: number | null; esiti: number | null; tornate: number | null };
+/** Gli esagoni di ogni zona, tolti gli indirizzi messi dal portale in un'altra città. Un giorno senza conteggi non è zero: resta fuori. */
+export function sommeZone(righe: readonly RigaEsiti[]): Map<string, Somme[]> {
+  const cuore = cuori(righe), out = new Map<string, Somme[]>();
+  for (const x of righe) {
+    const h = cuore.get(x.zona)!;
+    if (!x.consegne || metri(mezzoDi(x), h.punto) > h.oltre) continue;
+    const l = out.get(x.zona) ?? []; l.push([x.q, x.r, x.consegne, x.privati ?? 0, x.esiti ?? 0, x.tornate ?? 0]); out.set(x.zona, l);
+  }
+  return out;
+}
+
+/** Consegne in un giorno di uscita: da qui in su il colore sale. */
+export const PER_GIORNO = [0.5, 1.5, 4] as const;
+/** Sotto cinque consegne di un punto non si dice niente: in campagna potrebbe essere una casa sola. */
+export const MIN_PUNTO = 5;
+/**
+ * «Qui si torna indietro spesso»: contando un esagono con i sei intorno, almeno 30 esiti, 6 pacchi tornati e 1,6 volte la media
+ * della zona; e da solo almeno 1,3 volte. Un posto con meno di 5 ritorni su 100 della zona non si segna.
+ * Misurato su dicembre 2026 (20 divisioni a caso dei giorni): 68 punti così su 100 restano sopra la media negli altri giorni, presi a caso 41.
+ */
+export const SPESSO = { esiti: 30, tornate: 6, volte: 1.6, daSolo: 1.3, parte: 0.05 } as const;
+export type Clienti = "privati" | "misti" | "aziende" | "pochi";
+export type Ritorni = "spesso" | "normali" | "pochi";
+export type EsagonoLetto = { c: Cella; consegne: number; alGiorno: number; quanti: 0 | 1 | 2 | 3; clienti: Clienti; privati: number; ritorni: Ritorni; esiti: number; tornate: number };
+export type DentroZona = { esagoni: EsagonoLetto[]; consegne: number; /** quanti esagoni bastano per metà delle consegne */ meta: number; /** quota a privati */ privati: number | null; /** quota tornata; null = nessun esito */ tornano: number | null; /** i posti dove si torna indietro spesso, con la loro quota di consegne e di ritorni */ spesso: { posti: number; consegne: number; tornate: number } };
+
+export function dentroZona(somme: readonly Somme[], giorni: number): DentroZona {
+  const di = new Map(somme.map((x) => [chiave({ q: x[0], r: x[1] }), x])), tot = (i: 2 | 3 | 4 | 5) => somme.reduce((s, x) => s + x[i], 0), consegne = tot(2), esiti = tot(4), tornate = tot(5), media = esiti ? tornate / esiti : null;
+  const esagoni = somme.map(([q, r, n, p, e, t]): EsagonoLetto => {
+    const c = { q, r }, qui = [c, ...vicine(c)].flatMap((v) => { const y = di.get(chiave(v)); return y ? [y] : []; }), E = qui.reduce((s, x) => s + x[4], 0), T = qui.reduce((s, x) => s + x[5], 0), alGiorno = giorni ? n / giorni : 0;
+    return {
+      c, consegne: n, alGiorno, quanti: PER_GIORNO.filter((x) => alGiorno >= x).length as 0 | 1 | 2 | 3, privati: p, clienti: n < MIN_PUNTO ? "pochi" : p >= n * (2 / 3) ? "privati" : p <= n / 3 ? "aziende" : "misti", esiti: e, tornate: t,
+      ritorni: media === null || E < SPESSO.esiti ? "pochi" : T >= SPESSO.tornate && T / E >= media * SPESSO.volte && e > 0 && t / e >= media * SPESSO.daSolo ? "spesso" : "normali",
+    };
+  });
+  // un posto con pochi dei ritorni della zona non è una notizia, anche se lì si torna indietro spesso
+  const per = new Map(esagoni.map((x) => [chiave(x.c), x])), posti = pezzi(esagoni.filter((x) => x.ritorni === "spesso").map((x) => x.c)).filter((l) => { const suoi = l.map((c) => per.get(chiave(c))!), conta = suoi.reduce((s, x) => s + x.tornate, 0) >= tornate * SPESSO.parte; if (!conta) for (const x of suoi) x.ritorni = "normali"; return conta; });
+  const caldi = esagoni.filter((x) => x.ritorni === "spesso"), quota = (f: (x: EsagonoLetto) => number, su: number) => (su ? caldi.reduce((s, x) => s + f(x), 0) / su : 0);
+  let meta = 0, n = 0;
+  for (const x of [...esagoni].sort((a, b) => b.consegne - a.consegne)) { if (n >= consegne / 2) break; n += x.consegne; meta++; }
+  return { esagoni, consegne, meta, privati: consegne ? tot(3) / consegne : null, tornano: media, spesso: { posti: posti.length, consegne: quota((x) => x.esiti, esiti), tornate: quota((x) => x.tornate, tornate) } };
 }
